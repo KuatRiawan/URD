@@ -425,12 +425,42 @@ describe('Audit siklus revisi dan pengembalian LHPP', () => {
       .send({ methodSummary: 'Mengubah narasi dokumen yang sudah final.' });
     expect(edit.status).toBe(409);
     isCode(edit, 'LHPP_LOCKED');
+
+    // E7 bergantung pada status SIAP_PREVIEW, jadi alihkan ke status tersebut
+    // sebelum test berikutnya berjalan.
+    await query(
+      `UPDATE lhpp_documents
+       SET status = 'SIAP_PREVIEW',
+           lhpp_no = NULL,
+           verification_code = NULL,
+           document_hash = NULL,
+           finalized_by = NULL,
+           finalized_at = NULL,
+           published_at = NULL,
+           pdf_file_id = NULL,
+           docx_file_id = NULL,
+           template_version_id = NULL,
+           equipment_type_id = NULL,
+           equipment_subtype_id = NULL,
+           inspection_type_code = NULL,
+           data_snapshot = NULL,
+           version = 1,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [lhppId]
+    );
+    await query(
+      `UPDATE inspections SET status = 'DRAF', revision_no = 0, updated_at = NOW()
+       WHERE id = (SELECT inspection_id FROM lhpp_documents WHERE id = $1)`,
+      [lhppId]
+    );
   });
 
   it('E7 catatan pengembalian tampil sebagai catatan aktif hanya saat status DIKEMBALIKAN', async () => {
     // E5 sudah memfinalisasi LHPP, sehingga LHPP sekarang dalam status FINAL.
     // Kita kembalikan ke SIAP_PREVIEW dengan mengatur ulang status di DB agar
     // skenario pengembalian bisa dijalankan.
+    console.log('[E7] DB reset sebelum: LHPP status =', (await query('SELECT status FROM lhpp_documents WHERE id = $1', [lhppId])).rows[0]?.status);
     await query(
       `UPDATE lhpp_documents
        SET status = 'SIAP_PREVIEW',
@@ -467,12 +497,14 @@ describe('Audit siklus revisi dan pengembalian LHPP', () => {
          AND object_id = (SELECT object_id FROM lhpp_documents WHERE id = $1)`,
       [lhppId]
     );
+    console.log('[E7] setelah DB reset: LHPP =', (await query('SELECT status, version, review_notes FROM lhpp_documents WHERE id = $1', [lhppId])).rows[0]);
 
     // Kembalikan LHPP ke status DIKEMBALIKAN lewat endpoint API.
     const returnedNow = await request(app)
       .post(`/api/v1/lhpp/${lhppId}/return`)
       .set(auth(tokens.ADMIN_KANTOR))
       .send({ note: RETURN_NOTE });
+    console.log('[E7] return response:', returnedNow.status, JSON.stringify(returnedNow.body));
     expect(returnedNow.status).toBe(200);
     expect(returnedNow.body.lhpp.status).toBe('DIKEMBALIKAN');
 
@@ -529,5 +561,142 @@ describe('Audit siklus revisi dan pengembalian LHPP', () => {
     // Validasi perilaku di sisi API: riwayat revisi tetap mencatat RETURNED.
     const history = await revisions();
     expect(history.find((r) => r.action === 'RETURNED')).toBeTruthy();
+  });
+
+  it('E8 admin menghapus catatan pengembalian lewat endpoint clear-return-note', async () => {
+    // E5 sudah memfinalisasi LHPP, jadi kita reset ke SIAP_PREVIEW dulu.
+    await query(
+      `UPDATE lhpp_documents
+       SET status = 'SIAP_PREVIEW',
+           lhpp_no = NULL,
+           verification_code = NULL,
+           document_hash = NULL,
+           finalized_by = NULL,
+           finalized_at = NULL,
+           published_at = NULL,
+           pdf_file_id = NULL,
+           docx_file_id = NULL,
+           template_version_id = NULL,
+           equipment_type_id = NULL,
+           equipment_subtype_id = NULL,
+           inspection_type_code = NULL,
+           data_snapshot = NULL,
+           version = 1,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [lhppId]
+    );
+    await query(
+      `UPDATE inspections SET status = 'DRAF', revision_no = 0, updated_at = NOW()
+       WHERE id = (SELECT inspection_id FROM lhpp_documents WHERE id = $1)`,
+      [lhppId]
+    );
+    await query(
+      `UPDATE order_objects
+       SET unit_status = 'LHPP_DRAF',
+           updated_at = NOW()
+       WHERE order_id = (SELECT order_id FROM lhpp_documents WHERE id = $1)
+         AND object_id = (SELECT object_id FROM lhpp_documents WHERE id = $1)`,
+      [lhppId]
+    );
+
+    // Pastikan LHPP dalam status DIKEMBALIKAN dengan review_notes terisi.
+    const returnedNow = await request(app)
+      .post(`/api/v1/lhpp/${lhppId}/return`)
+      .set(auth(tokens.ADMIN_KANTOR))
+      .send({ note: RETURN_NOTE });
+    expect(returnedNow.status).toBe(200);
+    expect(returnedNow.body.lhpp.status).toBe('DIKEMBALIKAN');
+    expect(returnedNow.body.lhpp.review_notes).toBe(RETURN_NOTE);
+
+    // Menghapus catatan pengembalian.
+    const cleared = await request(app)
+      .post(`/api/v1/lhpp/${lhppId}/clear-return-note`)
+      .set(auth(tokens.ADMIN_KANTOR))
+      .send({});
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.cleared).toBe(true);
+    expect(cleared.body.lhpp.review_notes).toBeNull();
+    expect(cleared.body.lhpp.reviewed_by).toBeNull();
+    expect(cleared.body.lhpp.reviewed_at).toBeNull();
+    expect(cleared.body.message).toContain('dihapus');
+
+    // Verifikasi di detail LHPP: review_notes sudah NULL.
+    const detailAfterClear = await detailLhpp();
+    expect(detailAfterClear.review_notes).toBeNull();
+
+    // Jika admin mencoba menghapus lagi (sudah tidak ada catatan), harus OK dengan
+    // cleared=false dan tidak mengubah status.
+    const clearedAgain = await request(app)
+      .post(`/api/v1/lhpp/${lhppId}/clear-return-note`)
+      .set(auth(tokens.ADMIN_KANTOR))
+      .send({});
+    expect(clearedAgain.status).toBe(200);
+    expect(clearedAgain.body.cleared).toBe(false);
+    expect(clearedAgain.body.message).toContain('Tidak ada catatan');
+
+    // Non-admin ditolak.
+    const byInspector = await request(app)
+      .post(`/api/v1/lhpp/${lhppId}/clear-return-note`)
+      .set(auth(tokens.INSPECTOR_A))
+      .send({});
+    expect(byInspector.status).toBe(403);
+
+    // LHPP dalam status SIAP_PREVIEW tidak bisa dihapus catatannya.
+    // Reopen inspection dulu karena sebelumnya sudah TERKIRIM.
+    await request(app)
+      .post(`/api/v1/inspections/${inspectionId}/reopen`)
+      .set(auth(tokens.INSPECTOR_A))
+      .send({ reason: 'Membuka form untuk uji clear-return-note.', targetSection: 'Uji Fungsi' });
+
+    const firstSubmit = await submitInspection({
+      token: tokens.INSPECTOR_A,
+      inspectionId,
+      payload: {
+        conclusion: 'MEMENUHI_SYARAT',
+        conclusionNotes: 'Hasil uji beban dan fungsi memenuhi syarat K3.',
+        workPhase: 'FIELD',
+        handoffToWord: true
+      }
+    });
+    expect(firstSubmit.status).toBe(200);
+    expect(firstSubmit.body.lhpp.status).toBe('SIAP_PREVIEW');
+
+    const addNoteAgain = await request(app)
+      .post(`/api/v1/lhpp/${lhppId}/return`)
+      .set(auth(tokens.ADMIN_KANTOR))
+      .send({ note: 'Catatan baru.' });
+    expect(addNoteAgain.status).toBe(200);
+
+    // Reopen inspection lagi sebelum resubmit.
+    await request(app)
+      .post(`/api/v1/inspections/${inspectionId}/reopen`)
+      .set(auth(tokens.INSPECTOR_A))
+      .send({ reason: 'Membuka form untuk resubmit.', targetSection: 'Uji Fungsi' });
+
+    const resubmitted = await submitInspection({
+      token: tokens.INSPECTOR_A,
+      inspectionId,
+      payload: {
+        conclusion: 'MEMENUHI_SYARAT',
+        conclusionNotes: 'Hasil uji beban dan fungsi memenuhi syarat K3.',
+        workPhase: 'FIELD',
+        handoffToWord: true
+      }
+    });
+    expect(resubmitted.status).toBe(200);
+    expect(resubmitted.body.lhpp.status).toBe('SIAP_PREVIEW');
+
+    const clearWhileSiapPreview = await request(app)
+      .post(`/api/v1/lhpp/${lhppId}/clear-return-note`)
+      .set(auth(tokens.ADMIN_KANTOR))
+      .send({});
+    expect(clearWhileSiapPreview.status).toBe(409);
+    isCode(clearWhileSiapPreview, 'LHPP_NOT_READY');
+
+    // Riwayat revisi mencatat RETURN_NOTE_CLEARED.
+    const history2 = await revisions();
+    expect(history2.find((r) => r.action === 'RETURN_NOTE_CLEARED')).toBeTruthy();
+    expect(history2.filter((r) => r.action === 'RETURN_NOTE_CLEARED').length).toBe(1);
   });
 });

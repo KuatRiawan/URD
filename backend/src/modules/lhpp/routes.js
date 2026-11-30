@@ -416,10 +416,12 @@ router.put(
           );
         }
 
+        // Selama LHPP masih DIKEMBALIKAN, unit tetap berada pada tahap revisi agar
+        // antrean "perlu revisi" tidak hilang hanya karena narasi draf disimpan.
         await syncOrderUnitStatus(db, {
           orderId: cur.order_id,
           objectId: cur.object_id,
-          unitStatus: 'LHPP_DRAF',
+          unitStatus: cur.status === 'DIKEMBALIKAN' ? 'PERLU_REVISI' : 'LHPP_DRAF',
           actorId: req.user.id
         });
 
@@ -1078,6 +1080,76 @@ router.post(
       });
 
       return res.json(updated);
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// Admin Kantor menghapus catatan pengembalian yang sudah tidak relevan.
+// Hanya可用 ketika LHPP sedang berada di status DIKEMBALIKAN.
+router.post(
+  '/:id/clear-return-note',
+  authorize('ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+
+      const result = await withTransaction(async (db) => {
+        const cur = await fetchFullLhppContext(db, id);
+        if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
+
+        if (!cur.review_notes) {
+          return { lhpp: cur, cleared: false, message: 'Tidak ada catatan pengembalian untuk dihapus.' };
+        }
+
+        if (!['DIKEMBALIKAN'].includes(cur.status)) {
+          throw new AppError(
+            409,
+            'LHPP_NOT_READY',
+            `Hanya LHPP berstatus Dikembalikan yang dapat membersihkan catatan pengembalian. Status saat ini: ${cur.status}.`
+          );
+        }
+
+        const { rows } = await db.query(
+          `UPDATE lhpp_documents
+           SET review_notes = NULL,
+               reviewed_by = NULL,
+               reviewed_at = NULL,
+               updated_at = now()
+           WHERE id = $1
+           RETURNING *`,
+          [id]
+        );
+
+        await db.query(
+          `INSERT INTO lhpp_revisions (lhpp_id, version, action, note, snapshot, actor_id)
+           VALUES ($1, $2, 'RETURN_NOTE_CLEARED', $3, $4, $5)`,
+          [
+            id,
+            cur.version,
+            'Catatan pengembalian dihapus oleh Admin Kantor',
+            { status: 'DIKEMBALIKAN', cleared_by: req.user.id },
+            req.user.id
+          ]
+        );
+
+        await recordAudit(
+          {
+            userId: req.user.id,
+            action: 'LHPP_CLEAR_RETURN_NOTE',
+            entity: 'lhpp_documents',
+            entityId: id,
+            summary: { cleared: true },
+            ip: req.ip
+          },
+          db
+        );
+
+        return { lhpp: rows[0], cleared: true, message: 'Catatan pengembalian berhasil dihapus.' };
+      });
+
+      return res.json(result);
     } catch (err) {
       return next(err);
     }

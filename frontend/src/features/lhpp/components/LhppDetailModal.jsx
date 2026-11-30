@@ -65,6 +65,33 @@ export function LhppDetailModal({
   const [validationResult, setValidationResult] = useState(null);
   const [sourceDocFile, setSourceDocFile] = useState(null);
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [clearingNote, setClearingNote] = useState(false);
+
+  const handleClearReturnNote = async () => {
+    if (!detailLhpp?.id || !detailLhpp.review_notes) return;
+    if (!canManage) return;
+    if (detailLhpp.status !== 'DIKEMBALIKAN') {
+      toast('Hapus catatan hanya dapat dilakukan saat LHPP sedang dikembalikan.', 'warning');
+      return;
+    }
+    setClearingNote(true);
+    try {
+      const res = await api.post(`/lhpp/${detailLhpp.id}/clear-return-note`);
+      const data = res.data?.data || res.data;
+      if (data?.cleared) {
+        toast('Catatan pengembalian berhasil dihapus.', 'success');
+        if (handleRefreshDetail) {
+          await handleRefreshDetail(detailLhpp.id);
+        }
+      } else {
+        toast(data?.message || 'Gagal menghapus catatan pengembalian.', 'warning');
+      }
+    } catch (err) {
+      toast(err.response?.data?.error?.message || 'Gagal menghapus catatan pengembalian.', 'error');
+    } finally {
+      setClearingNote(false);
+    }
+  };
 
   const handleValidate = async () => {
     if (!detailLhpp?.id) return;
@@ -233,9 +260,26 @@ export function LhppDetailModal({
                 </>
               )}
               {detailLhpp.status === 'DIKEMBALIKAN' && (
-                <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-400">
-                  Menunggu perbaikan Ahli K3. Dokumen tidak dapat difinalisasi sebelum diajukan ulang.
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-400">
+                    Menunggu perbaikan Ahli K3. Dokumen tidak dapat difinalisasi sebelum diajukan ulang.
+                  </span>
+                  {canManage && detailLhpp.review_notes && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleClearReturnNote}
+                      >
+                        Hapus catatan
+                      </Button>
+                      {clearingNote && (
+                        <span className="text-[11px] text-slate-400">Menghapus…</span>
+                      )}
+                    </>
+                  )}
+                </div>
               )}
               <Button
                 type="button"
