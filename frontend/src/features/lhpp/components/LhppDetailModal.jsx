@@ -179,9 +179,14 @@ export function LhppDetailModal({
                   </span>
                 )}
               </div>
-              {detailLhpp.review_notes && (
+              {detailLhpp.status === 'DIKEMBALIKAN' && detailLhpp.review_notes && (
                 <p className="mt-1 text-xs text-red-700 dark:text-red-400 font-semibold">
                   Catatan Review Terakhir: {detailLhpp.review_notes}
+                </p>
+              )}
+              {detailLhpp.status !== 'DIKEMBALIKAN' && detailLhpp.review_notes && (
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  Catatan pengembalian sebelumnya: {detailLhpp.review_notes}
                 </p>
               )}
             </div>
