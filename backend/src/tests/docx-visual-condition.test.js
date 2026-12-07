@@ -99,17 +99,27 @@ describe('DOCX forklift — kondisi pemeriksaan visual mengikuti hasil inspeksi'
     ]);
 
     const cells = rows[0].split('|');
-    expect(cells.at(-3)).toBe('☐');
-    expect(cells.at(-2)).toBe('☐');
+    expect(cells.at(-3)).toBe('-');
+    expect(cells.at(-2)).toBe('-');
   });
 
-  it('menghasilkan blanko kosong (☐ di kedua kolom) saat dokumen belum berisi data', async () => {
+  it('menghasilkan blanko kosong (- di kedua kolom) saat dokumen belum berisi data', async () => {
     const buffer = await generateLhppDocxBuffer({ object_name: 'Forklift Toyota 5FD50', category_name: 'PTP' });
     const xml = extractXmlEntry(buffer, 'word/document.xml');
     const rows = tableRowTexts(xml, 'Korosi');
 
     const cells = rows[0].split('|');
-    expect(cells.at(-3)).toBe('☐');
-    expect(cells.at(-2)).toBe('☐');
+    expect(cells.at(-3)).toBe('-');
+    expect(cells.at(-2)).toBe('-');
+  });
+
+  it('menandai kolom Tidak Memenuhi (NOK) saat hasil inspeksi TIDAK_BAIK', async () => {
+    const { rows } = await renderForkliftRows([
+      { label: 'Korosi', choice_value: 'TIDAK_BAIK', note: 'Korosi ringan' }
+    ]);
+
+    const cells = rows[0].split('|');
+    expect(cells.at(-3)).toBe('-');
+    expect(cells.at(-2)).toBe('√');
   });
 });

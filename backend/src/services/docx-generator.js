@@ -302,14 +302,14 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
 
   const getConditionChoice = (patterns, forceBlank = false) => {
     if (isBlank || forceBlank) {
-      return { ok: '☐', nok: '☐', ket: '' };
+      return { ok: '-', nok: '-', ket: '' };
     }
     const match = findResult(patterns);
     if (!match || !match.choice_value) {
-      return { ok: '☐', nok: '☐', ket: '' };
+      return { ok: '-', nok: '-', ket: '' };
     }
     const val = normalizeCondition(match.choice_value);
-    const ket = match.notes || match.keterangan || '';
+    const ket = match.notes || match.note || match.keterangan || '';
     if (val === 'MEMENUHI' || val === 'SESUAI' || val === 'BAIK' || val === 'PASS' || val === 'OK') {
       return { ok: '√', nok: '-', ket };
     }
@@ -317,16 +317,19 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
       val === 'TIDAK MEMENUHI' ||
       val === 'TIDAK SESUAI' ||
       val === 'TIDAK MEMENUHI SYARAT' ||
+      val === 'TIDAK BAIK' ||
+      val === 'RUSAK' ||
       val === 'BURUK' ||
       val === 'FAIL' ||
-      val === 'NOK'
+      val === 'NOK' ||
+      val === 'TIDAK'
     ) {
       return { ok: '-', nok: '√', ket };
     }
-    if (val === 'N/A' || val === 'NA' || val === 'TIDAK ADA') {
+    if (val === 'N/A' || val === 'NA' || val === 'TIDAK ADA' || val === 'TIDAK BERLAKU') {
       return { ok: '-', nok: '-', ket: 'N/A' };
     }
-    return { ok: '☐', nok: '☐', ket };
+    return { ok: '-', nok: '-', ket };
   };
 
   // 2. Photo resolver helpers:
@@ -1077,12 +1080,73 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
     makeVisualRow(null, null, 'Ruangan', /ruangan charging/i)
   ];
 
+  const evalItemCondition = (item) => {
+    if (!item || !item.choice_value) {
+      return { ok: '-', nok: '-', ket: item?.note || item?.notes || '' };
+    }
+    const val = normalizeCondition(item.choice_value);
+    const ket = item.notes || item.note || item.keterangan || '';
+    if (val === 'MEMENUHI' || val === 'SESUAI' || val === 'BAIK' || val === 'PASS' || val === 'OK') {
+      return { ok: '√', nok: '-', ket };
+    }
+    if (
+      val === 'TIDAK MEMENUHI' ||
+      val === 'TIDAK SESUAI' ||
+      val === 'TIDAK MEMENUHI SYARAT' ||
+      val === 'TIDAK BAIK' ||
+      val === 'RUSAK' ||
+      val === 'BURUK' ||
+      val === 'FAIL' ||
+      val === 'NOK' ||
+      val === 'TIDAK'
+    ) {
+      return { ok: '-', nok: '√', ket };
+    }
+    if (val === 'N/A' || val === 'NA' || val === 'TIDAK ADA' || val === 'TIDAK BERLAKU') {
+      return { ok: '-', nok: '-', ket: ket || 'N/A' };
+    }
+    return { ok: '-', nok: '-', ket };
+  };
+
+  const hasStructuredSections = Array.isArray(results) && results.some((r) => Boolean(r.section));
+  const dynamicVisualItems = hasStructuredSections
+    ? results.filter(
+        (r) =>
+          !/data umum|data teknis|mesin hidup|pengujian|ndt|dokumentasi|temuan|finding/i.test(r.section || '') &&
+          String(r.input_type || '').toUpperCase() !== 'PHOTO'
+      )
+    : [];
+
+  const finalBab3Rows =
+    dynamicVisualItems.length > 0
+      ? [
+          ...bab3Rows.slice(0, 3),
+          ...dynamicVisualItems.map((item) => {
+            const parts = String(item.section || 'Pemeriksaan Visual').split(' - ').map((s) => s.trim());
+            const cleaned = parts[0].replace(/^\d+\.\s*/, '');
+            const lokasi = parts.length >= 3 ? parts[1] : cleaned;
+            const komponen = parts.length >= 3 ? parts.slice(2).join(' - ') : parts[1] || 'Umum';
+            const cond = evalItemCondition(item);
+            return new TableRow({
+              children: [
+                createCell(lokasi, { widthDxa: 1800, bold: true }),
+                createCell(komponen, { widthDxa: 2000 }),
+                createCell(item.label, { widthDxa: 3480 }),
+                createCell(cond.ok, { widthDxa: 950, align: AlignmentType.CENTER }),
+                createCell(cond.nok, { widthDxa: 950, align: AlignmentType.CENTER }),
+                createCell(cond.ket || (isBlank ? '' : '-'), { widthDxa: 900, align: AlignmentType.CENTER })
+              ]
+            });
+          })
+        ]
+      : bab3Rows;
+
   contentChildren.push(
     new Table({
       width: { size: 10080, type: WidthType.DXA },
       columnWidths: [1800, 2000, 3480, 950, 950, 900],
       borders: TABLE_BORDERS_BLACK,
-      rows: bab3Rows
+      rows: finalBab3Rows
     }),
     new Paragraph({ children: [new PageBreak()] })
   );
@@ -1152,12 +1216,36 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
     makeEngineRow('- Tuas-tuas kendali', /tuas kendali/i)
   ];
 
+  const dynamicEngineItems = hasStructuredSections
+    ? results.filter(
+        (r) => /mesin hidup/i.test(r.section || '') && String(r.input_type || '').toUpperCase() !== 'PHOTO'
+      )
+    : [];
+
+  const finalBab4Rows =
+    dynamicEngineItems.length > 0
+      ? [
+          ...bab4Rows.slice(0, 3),
+          ...dynamicEngineItems.map((item) => {
+            const cond = evalItemCondition(item);
+            return new TableRow({
+              children: [
+                createCell(item.label, { widthDxa: 4880 }),
+                createCell(cond.ok, { widthDxa: 1800, align: AlignmentType.CENTER }),
+                createCell(cond.nok, { widthDxa: 1800, align: AlignmentType.CENTER }),
+                createCell(cond.ket || (isBlank ? '' : '-'), { widthDxa: 1600, align: AlignmentType.CENTER })
+              ]
+            });
+          })
+        ]
+      : bab4Rows;
+
   contentChildren.push(
     new Table({
       width: { size: 10080, type: WidthType.DXA },
       columnWidths: [4880, 1800, 1800, 1600],
       borders: TABLE_BORDERS_BLACK,
-      rows: bab4Rows
+      rows: finalBab4Rows
     }),
     new Paragraph({ children: [new PageBreak()] })
   );

@@ -78,7 +78,8 @@ export function InspectionDetailModal({
     missingItems,
     photosCount,
     inspectorSig,
-    canSubmit
+    canSubmit,
+    submitBlockedReason
   } = useInspectionDetailForm({ inspectionId, user, onSaved, confirm });
 
   useEffect(() => {
@@ -87,6 +88,12 @@ export function InspectionDetailModal({
       setFeedback('');
     }
   }, [feedback, toast, setFeedback]);
+
+  useEffect(() => {
+    if (error) {
+      toast(error, 'error');
+    }
+  }, [error, toast]);
 
   if (!inspectionId || !activeDetail?.inspection) return null;
 
@@ -166,20 +173,28 @@ export function InspectionDetailModal({
           </Button>
         )}
         {formStep === lastStepId && (
-          <>
+          <div className="flex flex-col items-end gap-1 w-full sm:w-auto">
             {isInspector && isDraftStatus ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                icon={PaperPlaneTilt}
-                disabled={submitting || !canSubmit}
-                loading={submitting}
-                className="w-full sm:w-auto"
-                onClick={handleSubmitFinal}
-              >
-                {submitLabel}
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  icon={PaperPlaneTilt}
+                  disabled={submitting || !canSubmit}
+                  loading={submitting}
+                  title={submitBlockedReason || undefined}
+                  className="w-full sm:w-auto"
+                  onClick={handleSubmitFinal}
+                >
+                  {submitLabel}
+                </Button>
+                {!canSubmit && submitBlockedReason && (
+                  <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400 text-right max-w-sm">
+                    Tidak bisa kirim: {submitBlockedReason}
+                  </p>
+                )}
+              </>
             ) : (
               <Button
                 type="button"
@@ -191,7 +206,7 @@ export function InspectionDetailModal({
                 Tutup Formulir
               </Button>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>
@@ -263,6 +278,14 @@ export function InspectionDetailModal({
           conclusion={draftConclusion}
         />
 
+        {(!isInspector || !isDraftStatus) && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+            {!isInspector
+              ? 'Mode Hanya Baca: formulir hanya dapat diisi atau diubah oleh Inspector / Ahli K3 yang bertugas.'
+              : `Formulir tidak dapat diisi karena statusnya "${activeDetail.inspection.status}" (sudah terkirim/terkunci). Gunakan tombol "Buka Kunci / Revisi" di atas jika ingin mengubah data.`}
+          </div>
+        )}
+
         {formStep === 1 && (
           <div key="section-1" className="space-y-6 animate-section-in">
             <StepChecklist
@@ -333,6 +356,7 @@ export function InspectionDetailModal({
         {formStep === 5 && (
           <div key="section-8" className="space-y-6 animate-section-in">
             <StepPhotosFindings
+              items={activeDetail.items || []}
               photos={activeDetail.photos || []}
               findings={activeDetail.findings || []}
               findingForm={findingForm}

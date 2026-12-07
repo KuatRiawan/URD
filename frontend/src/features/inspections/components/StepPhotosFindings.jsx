@@ -89,6 +89,7 @@ export const PHOTO_CATEGORIES = [
 ];
 
 export function StepPhotosFindings({
+  items = [],
   photos = [],
   findings = [],
   findingForm = { severity: 'MAYOR', description: '', recommendation: '' },
@@ -128,8 +129,27 @@ export function StepPhotosFindings({
     setEditingPhotoId(null);
   };
 
+  const customPhotoItems = (items || []).filter(
+    (it) => String(it.input_type || '').toUpperCase() === 'PHOTO'
+  );
+
+  const activeCategories =
+    customPhotoItems.length > 0
+      ? customPhotoItems.map((it) => ({
+          key: `ITEM_${it.id}`,
+          tag: `[${it.label}]`,
+          label: it.label,
+          subtitle: it.section || 'Dokumentasi foto sesuai pengaturan Admin Sistem',
+          matcher: (p) => {
+            const cat = String(p.doc_category || p.docCategory || '').toUpperCase();
+            const cap = String(p.caption || '').toLowerCase();
+            return cat === `ITEM_${it.id}` || cap.includes(String(it.label || '').toLowerCase());
+          }
+        }))
+      : PHOTO_CATEGORIES;
+
   // Group photos
-  const categorizedPhotos = PHOTO_CATEGORIES.map((cat) => {
+  const categorizedPhotos = activeCategories.map((cat) => {
     const matched = photos.filter((p) => cat.matcher(p));
     return {
       ...cat,
@@ -138,7 +158,7 @@ export function StepPhotosFindings({
   });
 
   const uncategorizedPhotos = photos.filter(
-    (p) => !PHOTO_CATEGORIES.some((cat) => cat.matcher(p))
+    (p) => !activeCategories.some((cat) => cat.matcher(p))
   );
 
   return (
@@ -158,7 +178,9 @@ export function StepPhotosFindings({
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Dokumentasikan 5 kategori utama. Foto otomatis dipetakan ke Bab VIII Dokumen Resmi LHPP.
+                {customPhotoItems.length > 0
+                  ? `Dokumentasikan ${activeCategories.length} slot foto sesuai template Admin Sistem. Foto otomatis masuk ke Bab VIII LHPP.`
+                  : 'Dokumentasikan 5 kategori utama. Foto otomatis dipetakan ke Bab VIII Dokumen Resmi LHPP.'}
               </p>
             </div>
           </div>

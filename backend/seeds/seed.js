@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { env } from '../src/config/env.js';
 import { runMigrations } from '../src/database/migrate.js';
@@ -505,7 +506,7 @@ async function seedOfficialLhppTemplates(db, adminUserId) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   seedDatabase()
     .then(({ seedPassword }) => {
       console.log('Seed data awal PT Upaya Riksa Daya berhasil dijalankan.');

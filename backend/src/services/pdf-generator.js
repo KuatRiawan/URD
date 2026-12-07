@@ -27,7 +27,7 @@ const LHPP_SKP_APPENDIX_FILES = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, '../assets/lhpp/skp/manifest.json'), 'utf8')
 );
 
-function getLhppSkpAppendixPaths(categoryCode) {
+export function getLhppSkpAppendixPaths(categoryCode) {
   return (LHPP_SKP_APPENDIX_FILES[categoryCode] || []).map((fileName) =>
     path.resolve(__dirname, '../assets/lhpp/skp', categoryCode, fileName)
   ).filter((filePath) => fs.existsSync(filePath));
@@ -3438,6 +3438,16 @@ function categoryOptions(report, data) {
 // GENERATE LHPP
 // ============================================================================
 export async function generateLhppPdfBuffer(data, options = {}) {
+  if (options.engine !== 'pdfkit') {
+    try {
+      const { generateLhppPdfFromHtml } = await import('./lhpp-html-renderer.js');
+      return await generateLhppPdfFromHtml(data, options);
+    } catch (err) {
+      if (err?.message !== 'NO_HEADLESS_BROWSER_FOUND') {
+        console.warn('[LHPP PDF] HTML renderer failed, falling back to pdfkit:', err?.message || err);
+      }
+    }
+  }
   const report = buildLhppReportContent(data);
   const qrText = data.verification_code
     ? `https://upayariksadaya.com/verifikasi/${data.verification_code}`

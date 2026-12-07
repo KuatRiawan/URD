@@ -50,6 +50,8 @@ const DOMAIN_ICON_MAP = {
 
 const INPUT_TYPES = [
   { value: 'CHOICE', label: 'Pilihan Sesuai / Tidak Sesuai (CHOICE)' },
+  { value: 'SINGLE_SELECT', label: 'Pilihan Tunggal Custom (SINGLE_SELECT)' },
+  { value: 'MULTI_SELECT', label: 'Checkbox Banyak Pilihan (MULTI_SELECT)' },
   { value: 'NUMBER', label: 'Angka Pengukuran (NUMBER)' },
   { value: 'TEXT', label: 'Teks Singkat (TEXT)' },
   { value: 'LONG_TEXT', label: 'Uraian Catatan (LONG_TEXT)' },
@@ -152,7 +154,8 @@ function ChecklistBuilderContent({
     max_value: '',
     is_required: true,
     requires_note: false,
-    requires_photo: false
+    requires_photo: false,
+    optionsText: ''
   });
   const [initTemplateModal, setInitTemplateModal] = useState({ open: false, name: '' });
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
@@ -719,21 +722,28 @@ function ChecklistBuilderContent({
 
   // Item Add / Edit / Delete / Reorder
   const handleOpenCreateItem = () => {
+    const isPhotoSection = /dokumentasi|foto/i.test(activeSection || '');
     setItemModal({ open: true, mode: 'create', item: null });
     setItemForm({
       section: activeSection || 'Pemeriksaan Visual & Fisik',
       label: '',
-      input_type: 'CHOICE',
+      input_type: isPhotoSection ? 'PHOTO' : 'CHOICE',
       unit: '',
       min_value: '',
       max_value: '',
       is_required: true,
       requires_note: false,
-      requires_photo: false
+      requires_photo: isPhotoSection,
+      optionsText: ''
     });
   };
 
   const handleOpenEditItem = (item) => {
+    const rawOpts = Array.isArray(item.options) ? item.options : [];
+    const optionsText = rawOpts
+      .map((o) => (o && typeof o === 'object' ? o.label || o.value : String(o || '')))
+      .filter(Boolean)
+      .join(', ');
     setItemModal({ open: true, mode: 'edit', item });
     setItemForm({
       section: item.section || activeSection,
@@ -744,7 +754,8 @@ function ChecklistBuilderContent({
       max_value: item.max_value ?? '',
       is_required: item.is_required !== false,
       requires_note: !!item.requires_note,
-      requires_photo: !!item.requires_photo
+      requires_photo: !!item.requires_photo,
+      optionsText
     });
   };
 
@@ -755,10 +766,25 @@ function ChecklistBuilderContent({
       return;
     }
 
+    const parsedOptions = ['SINGLE_SELECT', 'MULTI_SELECT'].includes(itemForm.input_type)
+      ? String(itemForm.optionsText || '')
+          .split(/[\n,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+
+    if (['SINGLE_SELECT', 'MULTI_SELECT'].includes(itemForm.input_type) && parsedOptions.length === 0) {
+      toast('Isi minimal 1 opsi pilihan (pisahkan dengan koma) untuk tipe ini.', 'error');
+      return;
+    }
+
+    const itemPayload = { ...itemForm, options: parsedOptions };
+    delete itemPayload.optionsText;
+
     let updatedItems;
     if (itemModal.mode === 'edit' && itemModal.item) {
       updatedItems = effectiveItems.map((i) =>
-        i.seq === itemModal.item.seq ? { ...i, ...itemForm } : i
+        i.seq === itemModal.item.seq ? { ...i, ...itemPayload } : i
       );
     } else {
       const nextSeq = effectiveItems.length > 0 ? Math.max(...effectiveItems.map((i) => i.seq)) + 1 : 1;
@@ -766,7 +792,7 @@ function ChecklistBuilderContent({
         ...effectiveItems,
         {
           seq: nextSeq,
-          ...itemForm
+          ...itemPayload
         }
       ];
     }
@@ -774,6 +800,52 @@ function ChecklistBuilderContent({
     await persistTemplateItems(updatedItems);
     setItemModal({ open: false, mode: 'create', item: null });
     toast('Butir pemeriksaan berhasil disimpan.', 'success');
+  };
+
+  const handleApplyPresetSection = async (presetType) => {
+    const nextSeqStart = effectiveItems.length > 0 ? Math.max(...effectiveItems.map((i) => i.seq)) + 1 : 1;
+    let presetSection = 'Dokumentasi Foto';
+    let presetItems = [];
+
+    if (presetType === 'PHOTO') {
+      presetSection = 'Dokumentasi Foto';
+      presetItems = [
+        { label: 'Foto Unit (Tampak Depan & Samping)', input_type: 'PHOTO', is_required: true, requires_note: true, requires_photo: true },
+        { label: 'Foto Nameplate & Identitas Alat', input_type: 'PHOTO', is_required: true, requires_note: false, requires_photo: true },
+        { label: 'Foto Pengujian / Uji Fungsi', input_type: 'PHOTO', is_required: true, requires_note: true, requires_photo: true },
+        { label: 'Foto Stiker Riksa Uji', input_type: 'PHOTO', is_required: false, requires_note: false, requires_photo: true }
+      ];
+    } else if (presetType === 'NDT') {
+      presetSection = 'Pengujian & NDT';
+      presetItems = [
+        { label: 'Surface Preparation (Kondisi Permukaan)', input_type: 'MULTI_SELECT', options: ['As-Welded', 'As-Rolled', 'As-Forged', 'Grinding', 'Machining', 'Blasting', 'Wire Brush'], is_required: true, requires_note: false, requires_photo: false },
+        { label: 'Surface Preparation (Waktu Uji)', input_type: 'MULTI_SELECT', options: ['Before/After Pwht', 'Before/After Load Test', 'Other'], is_required: false, requires_note: false, requires_photo: false },
+        { label: 'Magnetization Techniques', input_type: 'SINGLE_SELECT', options: ['Yoke', 'Prod'], is_required: true, requires_note: false, requires_photo: false },
+        { label: 'Magnetization Currents', input_type: 'SINGLE_SELECT', options: ['AC', 'DC', 'Permanent'], is_required: true, requires_note: false, requires_photo: false },
+        { label: 'Examination Medium', input_type: 'SINGLE_SELECT', options: ['Dry Visible', 'Wet Visible', 'Wet Fluorescent'], is_required: true, requires_note: false, requires_photo: false },
+        { label: 'NDT MPI — Bagian 1 (mis. Fork Kanan)', input_type: 'CHOICE', is_required: true, requires_note: true, requires_photo: true },
+        { label: 'NDT MPI — Bagian 2 (mis. Fork Kiri)', input_type: 'CHOICE', is_required: true, requires_note: true, requires_photo: true }
+      ];
+    } else if (presetType === 'TECH') {
+      presetSection = 'Data Teknis';
+      presetItems = [
+        { label: 'Perlengkapan / Attachment', input_type: 'TEXT', is_required: false, requires_note: false, requires_photo: false },
+        { label: 'Kapasitas / Daya Terpasang', input_type: 'NUMBER', unit: 'kg', is_required: false, requires_note: false, requires_photo: false }
+      ];
+    }
+
+    const mapped = presetItems.map((p, idx) => ({
+      seq: nextSeqStart + idx,
+      section: presetSection,
+      unit: '',
+      min_value: '',
+      max_value: '',
+      ...p
+    }));
+
+    await persistTemplateItems([...effectiveItems, ...mapped]);
+    setActiveSection(presetSection);
+    toast(`Preset bagian "${presetSection}" (${mapped.length} butir) ditambahkan.`, 'success');
   };
 
   const handleDeleteItem = async (seq) => {
@@ -830,7 +902,8 @@ function ChecklistBuilderContent({
           maxValue: it.max_value !== '' && it.max_value !== null ? Number(it.max_value) : null,
           isRequired: it.is_required !== false,
           requiresNote: !!it.requires_note,
-          requiresPhoto: !!it.requires_photo
+          requiresPhoto: !!it.requires_photo,
+          options: Array.isArray(it.options) ? it.options : []
         }))
       };
 
@@ -1416,7 +1489,21 @@ function ChecklistBuilderContent({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              icon={CheckCircle}
+              disabled={submitting || !activeTemplate}
+              loading={submitting}
+              onClick={async () => {
+                await persistTemplateItems(effectiveItems);
+                toast('Perubahan checklist berhasil disimpan dan disinkronkan ke draf aktif.', 'success');
+              }}
+            >
+              Simpan Perubahan
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -1516,6 +1603,44 @@ function ChecklistBuilderContent({
                   </div>
                 );
               })}
+            </div>
+
+            <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#86868B]">
+                Tambah Cepat (Preset)
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  icon={Plus}
+                  onClick={() => handleApplyPresetSection('PHOTO')}
+                  className="justify-start text-[11px]"
+                >
+                  Slot Foto Dokumentasi
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  icon={Plus}
+                  onClick={() => handleApplyPresetSection('NDT')}
+                  className="justify-start text-[11px]"
+                >
+                  Bagian Uji NDT / MPI
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  icon={Plus}
+                  onClick={() => handleApplyPresetSection('TECH')}
+                  className="justify-start text-[11px]"
+                >
+                  Bagian Data Teknis
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -2056,6 +2181,26 @@ function ChecklistBuilderContent({
               />
             </div>
           </div>
+
+          {['SINGLE_SELECT', 'MULTI_SELECT'].includes(itemForm.input_type) && (
+            <div className="p-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/[0.06]">
+              <label className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-1">
+                Daftar Opsi Pilihan (pisahkan dengan koma) *
+              </label>
+              <textarea
+                rows={2}
+                value={itemForm.optionsText}
+                onChange={(e) => setItemForm({ ...itemForm, optionsText: e.target.value })}
+                placeholder="Contoh: As-Welded, As-Rolled, Grinding, Wire Brush"
+                className="w-full px-3 py-2 text-xs rounded-lg border border-black/[0.12] dark:border-white/[0.12] bg-white dark:bg-[#151821] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E]"
+              />
+              <p className="text-[10px] text-[#86868B] mt-1">
+                {itemForm.input_type === 'MULTI_SELECT'
+                  ? 'Inspector dapat mencentang lebih dari satu opsi (checkbox).'
+                  : 'Inspector memilih tepat satu opsi dari daftar ini.'}
+              </p>
+            </div>
+          )}
 
           {itemForm.input_type === 'NUMBER' && (
             <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/[0.06]">

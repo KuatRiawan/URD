@@ -106,7 +106,7 @@ export async function fetchFullLhppContext(db, id) {
   const base = rows[0];
 
   const results = await runner(
-    `SELECT r.*, it.seq, it.section, it.label, it.input_type, it.unit
+    `SELECT r.*, it.seq, it.section, it.label, it.input_type, it.unit, it.options
      FROM inspection_template_items it
      LEFT JOIN inspection_results r
        ON r.item_id = it.id

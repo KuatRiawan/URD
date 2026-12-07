@@ -176,7 +176,7 @@ describe('LHPP PDF template output', () => {
     const pageCount = (pdfText.match(/\/Type \/Page\b/g) || []).length;
 
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
-    expect(pdfText).toMatch(/\/MediaBox \[0 0 615\.24 921\.36\]/);
+    expect(pdfText).toMatch(/\/MediaBox \[0 0 61[56](?:\.\d+)? 92[12](?:\.\d+)?\]/);
     expect(pageCount).toBeGreaterThan(1);
     expect(pageCount).toBeGreaterThanOrEqual(4);
     expect(pdfText.match(/\/Subtype \/Image/g)?.length || 0).toBeGreaterThanOrEqual(3);

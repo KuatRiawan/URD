@@ -631,6 +631,36 @@ router.post(
           insertedItems.push(itemRows[0]);
         }
 
+        // Sinkronkan inspeksi DRAF milik template ini yang belum memiliki jawaban terisi
+        await db.query(
+          `DELETE FROM inspection_results ir
+           USING inspections i, inspection_template_versions tv
+           WHERE ir.inspection_id = i.id
+             AND tv.id = i.template_version_id
+             AND tv.template_id = $1
+             AND i.status = 'DRAF'
+             AND NOT EXISTS (
+               SELECT 1 FROM inspection_results r2
+               WHERE r2.inspection_id = i.id
+                 AND (r2.choice_value IS NOT NULL OR r2.text_value IS NOT NULL OR r2.number_value IS NOT NULL OR r2.date_value IS NOT NULL)
+             )`,
+          [tpl.id]
+        );
+        await db.query(
+          `UPDATE inspections i
+           SET template_version_id = $2, updated_at = now()
+           FROM inspection_template_versions tv
+           WHERE tv.id = i.template_version_id
+             AND tv.template_id = $1
+             AND i.status = 'DRAF'
+             AND NOT EXISTS (
+               SELECT 1 FROM inspection_results r2
+               WHERE r2.inspection_id = i.id
+                 AND (r2.choice_value IS NOT NULL OR r2.text_value IS NOT NULL OR r2.number_value IS NOT NULL OR r2.date_value IS NOT NULL)
+             )`,
+          [tpl.id, ver.id]
+        );
+
         await recordAudit(
           {
             userId: req.user.id,
@@ -731,6 +761,16 @@ router.post(
              FROM inspection_template_items
              WHERE version_id = $2
              ORDER BY seq ASC`,
+            [newVer.id, activeVers[0].id]
+          );
+
+          // Perbarui inspeksi DRAF yang belum memiliki jawaban agar otomatis memakai versi AKTIF terbaru
+          await db.query(
+            `UPDATE inspections i
+             SET template_version_id = $1, updated_at = now()
+             WHERE i.template_version_id = $2
+               AND i.status = 'DRAF'
+               AND NOT EXISTS (SELECT 1 FROM inspection_results ir WHERE ir.inspection_id = i.id)`,
             [newVer.id, activeVers[0].id]
           );
         }
@@ -2163,12 +2203,11 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
         [id]
       );
       const hasInspectorSignature = sigRows.some((s) => ['INSPECTOR', 'AHLI_K3'].includes(s.signer_role));
-      const hasClientSignature = sigRows.some((s) => ['PERWAKILAN_KLIEN', 'PIC_KLIEN'].includes(s.signer_role));
-      if (!hasInspectorSignature || !hasClientSignature) {
+      if (!hasInspectorSignature) {
         throw new AppError(
           400,
           'SIGNATURES_REQUIRED',
-          'Tanda tangan Ahli K3 dan perwakilan klien wajib tersimpan sebelum pemeriksaan dikirim.'
+          'Tanda tangan Ahli K3 wajib tersimpan sebelum pemeriksaan dikirim.'
         );
       }
 

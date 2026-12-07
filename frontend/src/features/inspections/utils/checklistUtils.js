@@ -333,8 +333,8 @@ export function isFieldRelevantItem(item) {
 }
 
 /** Butir yang berlaku pada fase kerja aktif inspector. */
-export function filterItemsForPhase(items = [], workPhase = 'OFFICE') {
-  return workPhase === 'FIELD' ? items.filter(isFieldRelevantItem) : items;
+export function filterItemsForPhase(items = []) {
+  return items;
 }
 
 /**

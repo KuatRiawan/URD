@@ -875,6 +875,15 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     (workPhase === 'FIELD' || missingRequiredItems.length === 0) &&
     !submitting;
 
+  const submitBlockedReason = !inspectorSig
+    ? 'Tanda tangan Ahli K3 wajib disimpan terlebih dahulu sebelum mengajukan.'
+    : workPhase !== 'FIELD' && missingRequiredItems.length > 0
+      ? `Masih ada ${missingRequiredItems.length} butir wajib belum diisi (misal: ${missingRequiredItems
+          .slice(0, 2)
+          .map((i) => i.label)
+          .join(', ')}).`
+      : '';
+
   return {
     activeDetail,
     loading,
@@ -931,6 +940,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     clientSig,
     uploadingItemId,
     missingRequiredItems,
-    canSubmit
+    canSubmit,
+    submitBlockedReason
   };
 }

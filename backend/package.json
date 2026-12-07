@@ -30,13 +30,13 @@
     "nodemailer": "^10.2.1",
     "pdfkit": "^0.17.0",
     "pg": "^8.16.0",
+    "puppeteer-core": "^25.16.0",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.13.0",
     "globals": "^17.13.0",
-    "puppeteer-core": "^25.16.0",
     "supertest": "^7.1.0",
     "vitest": "^3.2.0"
   }
