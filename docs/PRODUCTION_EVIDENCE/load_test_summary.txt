@@ -1,0 +1,9 @@
+URD Controlled Load & Performance Test Report (2026-12-09T08:54:30.165Z)
+Environment: local-staging-equivalent | Runner: Node v22.20.0
+
+Tier 10 VUs (40 reqs in 214ms): RPS=186.92 | p50=32.92ms | p95=113.6ms | p99=141.74ms | max=141.74ms | 2xx=40 4xx=0 5xx=0 err=0
+Tier 25 VUs (100 reqs in 395ms): RPS=253.04 | p50=59.83ms | p95=232.54ms | p99=277.93ms | max=299.11ms | 2xx=100 4xx=0 5xx=0 err=0
+Tier 50 VUs (200 reqs in 540ms): RPS=370.61 | p50=96.71ms | p95=282.24ms | p99=356.59ms | max=401.57ms | 2xx=200 4xx=0 5xx=0 err=0
+
+Concurrent LHPP DOCX (5 VUs): total=5, elapsed=84ms, p50=65.31ms, p95=83.42ms, 2xx=5, 5xx=0
+Server Memory After: rss=125.1MB, heapUsed=40.7MB | DB Pool: total=20, idle=20, waiting=0

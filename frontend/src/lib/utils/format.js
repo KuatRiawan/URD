@@ -36,7 +36,7 @@ export const UNIT_STATUS_LABELS = {
   TERJADWAL: 'Terjadwal',
   DITUGASKAN: 'Ditugaskan',
   SEDANG_DIPERIKSA: 'Sedang Diperiksa',
-  CHECKLIST_BELUM_LENGKAP: 'Checklist Belum Lengkap',
+  CHECKLIST_BELUM_LENGKAP: 'Dokumentasi Belum Lengkap',
   MENUNGGU_TTD: 'Menunggu Tanda Tangan',
   PEMERIKSAAN_TERKIRIM: 'Pemeriksaan Terkirim',
   FORM_TERKIRIM: 'Form Terkirim',
@@ -47,7 +47,7 @@ export const UNIT_STATUS_LABELS = {
   LHPP_FINAL: 'LHPP Final',
   BAP_DRAF: 'Draf BAP',
   BAP_DIPROSES: 'BAP Diproses',
-  BAP_SIAP_PREVIEW: 'BAP Siap Preview',
+  BAP_SIAP_PREVIEW: 'BAP Siap Pratinjau',
   BAP_FINAL: 'BAP Final',
   SIAP_DISTRIBUSI: 'Siap Distribusi',
   SEBAGIAN_DOKUMEN_DIKIRIM: 'Sebagian Dokumen Dikirim',
@@ -88,7 +88,7 @@ export const SERVICE_TYPE_LABELS = {
 
 export const LHPP_STATUS_LABELS = {
   DRAF: 'Draf',
-  SIAP_PREVIEW: 'Siap Preview',
+  SIAP_PREVIEW: 'Menunggu QC',
   FINAL: 'Final (Terkunci)',
   TERBIT: 'Terbit (Terkunci)',
   DIKEMBALIKAN: 'Dikembalikan (Perlu Revisi)',

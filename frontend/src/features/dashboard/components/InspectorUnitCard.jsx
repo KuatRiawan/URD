@@ -5,7 +5,6 @@ import {
   CheckCircle,
   Clock,
   Eye,
-  FilePdf,
   Info,
   MapPin,
   Phone,
@@ -24,7 +23,8 @@ export function InspectorUnitCard({
   onRespondAssignment,
   onOpenRejectModal,
   onOpenInspection,
-  onOpenDetailModal
+  onOpenDetailModal,
+  onPreviewPdf
 }) {
   const isCompleted = [
     'LHPP_FINAL',
@@ -42,26 +42,34 @@ export function InspectorUnitCard({
   const [downloadingLetter, setDownloadingLetter] = useState(false);
   const [cardError, setCardError] = useState('');
 
-  const handleDownloadLetter = async (e) => {
+  const handlePreviewOrDownloadLetter = async (e) => {
     e.stopPropagation();
+    const refLabel = u.po_number || u.order_no || u.order_id;
+    const filename = `Surat-Tugas-${String(refLabel).replace(/\//g, '-')}.pdf`;
     try {
       setDownloadingLetter(true);
       setCardError('');
+      if (onPreviewPdf) {
+        await onPreviewPdf(
+          `/orders/${u.order_id}/assignment-letter.pdf`,
+          `Pratinjau Surat Tugas - ${refLabel}`,
+          filename
+        );
+        return;
+      }
       const res = await api.get(`/orders/${u.order_id}/assignment-letter.pdf`, {
         responseType: 'blob'
       });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute(
-        'download',
-        `Surat-Tugas-${(u.po_number || u.order_no || u.order_id).replace(/\//g, '-')}.pdf`
-      );
+      link.setAttribute('download', filename);
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.URL.revokeObjectURL(url);
     } catch {
-      setCardError('Gagal mengunduh berkas Surat Tugas. Pastikan Anda telah ditugaskan pada order ini.');
+      setCardError('Gagal memuat Surat Tugas. Pastikan Anda telah ditugaskan pada order ini.');
     } finally {
       setDownloadingLetter(false);
     }
@@ -125,7 +133,7 @@ export function InspectorUnitCard({
               <>
                 <span className="text-slate-300 dark:text-slate-600">&bull;</span>
                 <span>
-                  SWL: <strong className="text-slate-800 dark:text-slate-200">{u.capacity}</strong>
+                  Kapasitas: <strong className="text-slate-800 dark:text-slate-200">{u.capacity}</strong>
                 </span>
               </>
             )}
@@ -145,13 +153,14 @@ export function InspectorUnitCard({
             </div>
             <button
               type="button"
-              onClick={handleDownloadLetter}
+              onClick={handlePreviewOrDownloadLetter}
               disabled={downloadingLetter}
-              className="inline-flex items-center gap-1 min-h-9 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-[#C81E1E] dark:hover:text-rose-400 transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50"
-              title="Unduh Surat Tugas Resmi PT Upaya Riksa Daya"
+              aria-label="Pratinjau Surat Tugas Resmi"
+              className="inline-flex items-center gap-1 min-h-10 sm:min-h-9 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-[#C81E1E] dark:hover:text-rose-400 transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50"
+              title="Pratinjau Surat Tugas Resmi sebelum mengunduh"
             >
-              <FilePdf size={13} className="text-[#C81E1E] shrink-0" weight="bold" />
-              <span>{downloadingLetter ? '...' : 'Surat Tugas'}</span>
+              <Eye size={13} className="text-[#C81E1E] shrink-0" weight="bold" />
+              <span>{downloadingLetter ? 'Memuat...' : 'Surat Tugas'}</span>
             </button>
           </div>
 
@@ -179,10 +188,11 @@ export function InspectorUnitCard({
               <div className="flex items-center gap-1.5 shrink-0">
                 <a
                   href={`tel:${contactPhone}`}
+                  aria-label={`Telepon ${u.contact_name || 'PIC Klien'}`}
                   title="Hubungi PIC via Telepon"
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 transition-colors shadow-2xs"
+                  className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 transition-colors shadow-2xs"
                 >
-                  <Phone size={13} weight="bold" />
+                  <Phone size={13} weight="bold" aria-hidden="true" />
                   <span>Telp</span>
                 </a>
                 {waNumber && (
@@ -190,10 +200,11 @@ export function InspectorUnitCard({
                     href={`https://wa.me/${waNumber}`}
                     target="_blank"
                     rel="noreferrer"
+                    aria-label={`WhatsApp ${u.contact_name || 'PIC Klien'}`}
                     title="Hubungi PIC via WhatsApp"
-                    className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-colors shadow-2xs"
+                    className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-colors shadow-2xs"
                   >
-                    <WhatsappLogo size={14} weight="bold" />
+                    <WhatsappLogo size={14} weight="bold" aria-hidden="true" />
                     <span>WA</span>
                   </a>
                 )}

@@ -16,6 +16,7 @@ import { STATUS_TONE } from '../orderConstants.js';
 export function OrderTable({
   orders,
   openOrderDetail,
+  handlePreviewAssignmentPdf,
   handleDownloadAssignmentPdf,
   handleDownloadBastPdf,
   page,
@@ -125,9 +126,14 @@ export function OrderTable({
                     label="Dokumen PO"
                     items={[
                       !isMarketing && hasAssignments && {
-                        label: 'Surat Tugas (PDF)',
-                        icon: DownloadSimple,
-                        onClick: () => handleDownloadAssignmentPdf(order.id, order.order_no)
+                        label: 'Pratinjau Surat Tugas',
+                        icon: Eye,
+                        onClick: () =>
+                          (handlePreviewAssignmentPdf || handleDownloadAssignmentPdf)(
+                            order.id,
+                            order.order_no,
+                            order.po_number
+                          )
                       },
                       isCompleted && handleDownloadBastPdf && {
                         label: 'BAST (PDF)',
@@ -253,9 +259,14 @@ export function OrderTable({
                           label="Dokumen PO"
                           items={[
                             !isMarketing && hasAssignments && {
-                              label: 'Surat Tugas (PDF)',
-                              icon: DownloadSimple,
-                              onClick: () => handleDownloadAssignmentPdf(order.id, order.order_no)
+                              label: 'Pratinjau Surat Tugas',
+                              icon: Eye,
+                              onClick: () =>
+                                (handlePreviewAssignmentPdf || handleDownloadAssignmentPdf)(
+                                  order.id,
+                                  order.order_no,
+                                  order.po_number
+                                )
                             },
                             isCompleted && handleDownloadBastPdf && {
                               label: 'BAST (PDF)',

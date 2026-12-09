@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { env } from '../config/env.js';
 import { pool, withTransaction } from './pool.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -8,6 +9,9 @@ const migrationsDir = path.resolve(__dirname, '../../migrations');
 
 export async function runMigrations({ reset = false } = {}) {
   if (reset) {
+    if (env.isProd || process.env.NODE_ENV === 'production') {
+      throw new Error('Operasi migrasi --reset (DROP SCHEMA CASCADE) DILARANG pada environment production.');
+    }
     await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   }
 

@@ -45,6 +45,9 @@ export async function resolveLhppTemplate(dbOrQuery, {
             t.output_format, t.is_active, t.active_version_id,
             v.id AS version_id, v.version_number, v.version_code, v.title AS version_title,
             v.regulation_reference, v.layout_config, v.field_mappings, v.sections, v.effective_date,
+            v.docx_template_file_id, v.detected_placeholders,
+            tpl_fa.storage_key AS template_docx_storage_key,
+            tpl_fa.original_name AS template_docx_file_name,
             CASE
               WHEN t.equipment_subtype_id IS NOT NULL AND t.inspection_type_code IS NOT NULL THEN 1
               WHEN t.equipment_subtype_id IS NOT NULL THEN 2
@@ -57,6 +60,7 @@ export async function resolveLhppTemplate(dbOrQuery, {
             END AS specificity_rank
      FROM lhpp_templates t
      JOIN lhpp_template_versions v ON v.id = t.active_version_id
+     LEFT JOIN file_attachments tpl_fa ON tpl_fa.id = v.docx_template_file_id AND tpl_fa.deleted_at IS NULL
      WHERE t.is_active = true
        AND v.is_active = true
        AND v.effective_date <= CURRENT_DATE

@@ -1,9 +1,15 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from './config/env.js';
+import { checkDatabaseHealth, getPoolStats } from './database/pool.js';
+import { authenticate } from './middleware/authenticate.js';
+import { authorize } from './middleware/authorize.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { notFound } from './middleware/not-found.js';
 import auditRoutes from './modules/audit-log/routes.js';
@@ -29,12 +35,49 @@ import scheduleRoutes from './modules/scheduling/routes.js';
 import suketRoutes from './modules/suket/routes.js';
 import systemSettingsRoutes from './modules/system-settings/routes.js';
 import userRoutes from './modules/users/routes.js';
+import { logger } from './services/logger.js';
+import { getMetricsSnapshot, recordHttpMetric } from './services/metrics.js';
 import { AppError } from './utils/http.js';
 
 export const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', env.trustProxy);
+
+// Request correlation ID & request latency/metrics tracking
+app.use((req, res, next) => {
+  const incoming = typeof req.headers['x-request-id'] === 'string' ? req.headers['x-request-id'].trim() : '';
+  const requestId = incoming && incoming.length <= 64 ? incoming : crypto.randomUUID();
+  req.requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
+
+  const started = process.hrtime.bigint();
+  res.on('finish', () => {
+    const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
+    recordHttpMetric({
+      statusCode: res.statusCode,
+      durationMs,
+      path: req.originalUrl || req.url
+    });
+    if (!env.isTest) {
+      const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
+      logger[level]('http.request', {
+        requestId,
+        method: req.method,
+        path: req.originalUrl || req.url,
+        statusCode: res.statusCode,
+        durationMs: Math.round(durationMs * 100) / 100,
+        ip: req.ip
+      });
+    }
+  });
+  next();
+});
 
 app.use(
   helmet({
+    hsts: env.isProd && env.enableHsts ? { maxAge: 31536000, includeSubDomains: true } : false,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    frameguard: { action: 'sameorigin' },
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
@@ -48,7 +91,10 @@ app.use(
   })
 );
 
-const allowedOrigins = env.corsOrigin.split(',').map((o) => o.trim());
+const allowedOrigins = env.corsOrigin
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 app.use(
   cors({
     origin(origin, cb) {
@@ -107,10 +153,80 @@ if (!env.isTest) {
       }
     })
   );
+  app.use(
+    ['/api/v1/auth/refresh', '/api/v1/auth/change-password'],
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 40,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Terlalu banyak permintaan sesi atau kata sandi. Coba beberapa saat lagi.'
+        }
+      }
+    })
+  );
+  app.use(
+    ['/api/v1/verify', '/api/v1/portal/access'],
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 120,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Terlalu banyak permintaan verifikasi. Silakan coba beberapa saat lagi.'
+        }
+      }
+    })
+  );
 }
 
 app.get('/api/v1/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'PT Upaya Riksa Daya API' });
+  res.json({
+    status: 'ok',
+    service: 'PT Upaya Riksa Daya API',
+    uptimeSec: Math.round(process.uptime()),
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/v1/ready', async (req, res) => {
+  const checks = {
+    database: { status: 'error' },
+    storage: { status: 'error' }
+  };
+
+  try {
+    checks.database = await checkDatabaseHealth();
+  } catch (err) {
+    checks.database = { status: 'error', message: String(err?.message || 'DB unreachable') };
+  }
+
+  try {
+    await fs.mkdir(env.storageDir, { recursive: true });
+    await fs.access(env.storageDir, fsConstants.R_OK | fsConstants.W_OK);
+    checks.storage = { status: 'ok' };
+  } catch (err) {
+    checks.storage = { status: 'error', message: String(err?.message || 'Storage inaccessible') };
+  }
+
+  const allReady = checks.database.status === 'ok' && checks.storage.status === 'ok';
+  if (!allReady) {
+    logger.warn('health.readiness_degraded', { requestId: req.requestId, checks });
+  }
+  return res.status(allReady ? 200 : 503).json({
+    status: allReady ? 'ready' : 'degraded',
+    checks,
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/v1/metrics', authenticate, authorize('ADMIN_SISTEM'), (_req, res) => {
+  return res.json(getMetricsSnapshot({ databasePool: getPoolStats() }));
 });
 
 app.use('/api/v1/auth', authRoutes);
@@ -139,4 +255,3 @@ app.use('/api/v1/system-settings', systemSettingsRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
-

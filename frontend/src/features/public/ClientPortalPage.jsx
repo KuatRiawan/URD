@@ -39,10 +39,55 @@ export function ClientPortalPage() {
     setLoading(true);
     setError('');
     api
-      .get(`/public/portal/${encodeURIComponent(token || '')}`)
+      .get(`/portal/access/${encodeURIComponent(token || '')}`)
       .then((res) => {
         if (!active) return;
-        setData(res.data);
+        const payload = res.data || {};
+        if (Array.isArray(payload.units)) {
+          setData(payload);
+          return;
+        }
+        const orders = (payload.orders || []).map((ord) => {
+          const objs = Array.isArray(ord.objects) ? ord.objects : [];
+          const doneCount = objs.filter((o) =>
+            ['COMPLETED', 'APPROVED', 'DELIVERED', 'SELESAI'].includes(o.unitStatus || o.lhppStatus)
+          ).length;
+          return {
+            ...ord,
+            orderNo: ord.order_no,
+            poNumber: ord.po_number,
+            progressPct: objs.length ? Math.round((doneCount / objs.length) * 100) : 0
+          };
+        });
+        const units = orders.flatMap((ord) =>
+          (ord.objects || []).map((obj, idx) => ({
+            orderUnitId: `${ord.id}-${obj.objectId || idx}`,
+            orderId: ord.id,
+            orderNo: ord.order_no,
+            poNumber: ord.po_number,
+            locationText: [ord.location_name, ord.location_city].filter(Boolean).join(', '),
+            scheduledStart: ord.start_at,
+            objectName: obj.name,
+            serialNo: obj.serialNumber,
+            bidang: obj.categoryCode,
+            subBidang: obj.categoryName,
+            status: obj.lhppStatus || obj.unitStatus || ord.status,
+            resultStatus: obj.conclusion,
+            bap: obj.bapNo ? { no: obj.bapNo, status: obj.bapStatus, code: obj.bapVerificationCode } : null,
+            lhpp: obj.lhppNo ? { no: obj.lhppNo, status: obj.lhppStatus, code: obj.lhppVerificationCode } : null
+          }))
+        );
+        setData({
+          ...payload,
+          orders,
+          units,
+          summary: {
+            totalOrders: orders.length,
+            totalUnits: units.length,
+            bapReadyCount: units.filter((u) => Boolean(u.bap)).length,
+            lhppApprovedCount: units.filter((u) => ['APPROVED', 'DELIVERED', 'FINAL'].includes(u.lhpp?.status)).length
+          }
+        });
       })
       .catch((err) => {
         if (!active) return;
@@ -56,8 +101,6 @@ export function ClientPortalPage() {
       active = false;
     };
   }, [token]);
-
-  const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api/v1';
 
   const filteredUnits =
     selectedOrderId === 'ALL'
@@ -208,12 +251,12 @@ export function ClientPortalPage() {
                   ) : (
                     filteredUnits.map((unit) => {
                       const badge = STATUS_BADGE[unit.status] || STATUS_BADGE.PENDING;
-                      const bapDownloadUrl = unit.bap?.id
-                        ? `${apiBase}/public/portal/${encodeURIComponent(token)}/bap/${unit.bap.id}/pdf`
+                      const bapVerifyUrl = unit.bap?.code
+                        ? `/verifikasi/${encodeURIComponent(unit.bap.code)}`
                         : null;
-                      const lhppDownloadUrl =
-                        unit.lhpp?.id && ['APPROVED', 'DELIVERED'].includes(unit.lhpp.status)
-                          ? `${apiBase}/public/portal/${encodeURIComponent(token)}/lhpp/${unit.lhpp.id}/pdf`
+                      const lhppVerifyUrl =
+                        unit.lhpp?.code && ['APPROVED', 'DELIVERED', 'FINAL'].includes(unit.lhpp.status)
+                          ? `/verifikasi/${encodeURIComponent(unit.lhpp.code)}`
                           : null;
 
                       return (
@@ -269,32 +312,28 @@ export function ClientPortalPage() {
                           </td>
                           <td className="text-right">
                             <div className="inline-flex items-center justify-end gap-2 flex-wrap">
-                              {bapDownloadUrl ? (
-                                <a
-                                  href={bapDownloadUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
+                              {bapVerifyUrl ? (
+                                <Link
+                                  to={bapVerifyUrl}
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] bg-white dark:bg-[#1C1F2B] hover:bg-black/[0.03] text-[#1D1D1F] dark:text-[#F5F5F7] font-semibold text-[11px] border border-black/[0.08] dark:border-white/[0.10] transition-colors"
                                 >
                                   <ClipboardText size={14} weight="bold" />
-                                  <span>Unduh BAP</span>
+                                  <span>Verifikasi BAP</span>
                                   <DownloadSimple size={12} weight="bold" />
-                                </a>
+                                </Link>
                               ) : (
                                 <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">BAP Proses</span>
                               )}
 
-                              {lhppDownloadUrl ? (
-                                <a
-                                  href={lhppDownloadUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
+                              {lhppVerifyUrl ? (
+                                <Link
+                                  to={lhppVerifyUrl}
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] bg-[#C81E1E] hover:bg-[#B01818] text-white font-semibold text-[11px] shadow-xs transition-colors"
                                 >
                                   <FilePdf size={14} weight="fill" />
-                                  <span>Unduh LHPP</span>
+                                  <span>Verifikasi LHPP</span>
                                   <DownloadSimple size={12} weight="bold" />
-                                </a>
+                                </Link>
                               ) : (
                                 <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">LHPP Proses</span>
                               )}
@@ -312,8 +351,12 @@ export function ClientPortalPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#11141C] px-4 sm:px-8 py-4 text-center text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-        &copy; {new Date().getFullYear()} PT Upaya Riksa Daya
+      <footer className="border-t border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#11141C] px-4 sm:px-8 py-4 text-center text-[11px] text-[#6E6E73] dark:text-[#98989D] space-x-2">
+        <span>&copy; {new Date().getFullYear()} PT Upaya Riksa Daya</span>
+        <span aria-hidden="true">&middot;</span>
+        <Link to="/privacy" className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline">
+          Pemberitahuan Privasi (UU PDP)
+        </Link>
       </footer>
     </div>
   );

@@ -127,7 +127,7 @@ export function PaginationBar({
           type="button"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="inline-flex min-h-[36px] sm:min-h-[32px] items-center gap-1 rounded-[9px] border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#1C1F2B] px-3 sm:px-2.5 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-45 transition-colors cursor-pointer"
+          className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-[9px] border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#1C1F2B] px-3 sm:px-2.5 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-45 transition-colors cursor-pointer"
         >
           <CaretLeft size={13} weight="bold" aria-hidden="true" />
           <span>Sebelumnya</span>
@@ -139,7 +139,7 @@ export function PaginationBar({
           type="button"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="inline-flex min-h-[36px] sm:min-h-[32px] items-center gap-1 rounded-[9px] border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#1C1F2B] px-3 sm:px-2.5 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-45 transition-colors cursor-pointer"
+          className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 rounded-[9px] border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#1C1F2B] px-3 sm:px-2.5 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.03] dark:hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-45 transition-colors cursor-pointer"
         >
           <span>Berikutnya</span>
           <CaretRight size={13} weight="bold" aria-hidden="true" />

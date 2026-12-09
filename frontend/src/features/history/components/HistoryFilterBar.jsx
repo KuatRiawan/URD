@@ -67,7 +67,7 @@ export function HistoryFilterBar({
         </div>
         <button
           type="submit"
-          className="h-9 px-3.5 text-xs font-semibold bg-[#C81E1E] text-white rounded-[10px] hover:bg-[#AD1919] transition-colors cursor-pointer shadow-[0_1px_2px_rgba(200,30,30,0.2)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E]"
+          className="min-h-[44px] sm:min-h-0 h-11 sm:h-9 px-4 sm:px-3.5 text-xs font-semibold bg-[#C81E1E] text-white rounded-[10px] hover:bg-[#AD1919] transition-colors cursor-pointer shadow-[0_1px_2px_rgba(200,30,30,0.2)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E]"
         >
           Cari
         </button>

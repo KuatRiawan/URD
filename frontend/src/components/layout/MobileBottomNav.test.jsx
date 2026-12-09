@@ -79,14 +79,14 @@ describe('MobileBottomNav and MobileNavDrawer Integration', () => {
     const items = getVisibleNav('ADMIN_SISTEM');
 
     render(
-      <MemoryRouter initialEntries={['/app/settings?tab=role_specific&subtab=checklists']}>
+      <MemoryRouter initialEntries={['/app/settings?tab=role_specific&subtab=lhpp_templates']}>
         <SidebarNav items={items} />
       </MemoryRouter>
     );
 
-    const checklistItem = screen.getByRole('menuitem', { name: 'Checklist Pemeriksaan' });
-    expect(checklistItem).toBeInTheDocument();
-    expect(checklistItem).toHaveAttribute('aria-current', 'page');
+    const templateItem = screen.getByRole('menuitem', { name: 'Template Dokumen LHPP' });
+    expect(templateItem).toBeInTheDocument();
+    expect(templateItem).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('menuitem', { name: 'Profil Lembaga PJK3' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Katalog Klasifikasi Alat' })).toBeInTheDocument();
 
@@ -95,11 +95,11 @@ describe('MobileBottomNav and MobileNavDrawer Integration', () => {
 
     fireEvent.click(subToggle);
     expect(subToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('menuitem', { name: 'Checklist Pemeriksaan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Template Dokumen LHPP' })).not.toBeInTheDocument();
 
     fireEvent.click(subToggle);
     expect(subToggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('menuitem', { name: 'Checklist Pemeriksaan' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Template Dokumen LHPP' })).toBeInTheDocument();
   });
 
   it('renders GlobalSearchDialog without ESC badge or footer helper text', () => {

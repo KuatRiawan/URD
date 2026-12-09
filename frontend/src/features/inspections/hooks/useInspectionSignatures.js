@@ -61,6 +61,44 @@ export function useInspectionSignatures({
     setSigFeedbackClient('');
   };
 
+  const handleConfirmSavedSignature = async () => {
+    setSigErrorInspector('');
+    setSigFeedbackInspector('');
+    if (!activeDetail?.inspection) {
+      setSigErrorInspector('Data inspeksi tidak ditemukan.');
+      return;
+    }
+    const nameToUse = (inspectorSigName || user?.fullName || '').trim();
+    if (!nameToUse) {
+      setSigErrorInspector('Nama Ahli K3 / Inspector wajib diisi.');
+      return;
+    }
+    setSavingInspector(true);
+    if (externalSetSubmitting) externalSetSubmitting(true);
+    try {
+      await api.post(`/inspections/${activeDetail.inspection.id}/signatures`, {
+        signerRole: 'AHLI_K3',
+        signerName: nameToUse,
+        signerTitle: (inspectorSigTitle || user?.signerTitle || 'Ahli K3 Spesialis').trim(),
+        useSavedSignature: true
+      });
+      setReSigningInspector(false);
+      setSigFeedbackInspector('Tanda tangan tersimpan dari profil berhasil dikonfirmasi.');
+      if (setFeedback) setFeedback('Tanda tangan Inspector berhasil dikonfirmasi.');
+      await openDetail(activeDetail.inspection.id);
+    } catch (err) {
+      const msg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        'Gagal menggunakan tanda tangan tersimpan dari profil.';
+      setSigErrorInspector(msg);
+      if (setError) setError(msg);
+    } finally {
+      setSavingInspector(false);
+      if (externalSetSubmitting) externalSetSubmitting(false);
+    }
+  };
+
   const handleApplySavedSignature = () => {
     if (!user?.signatureUrl) {
       setSigErrorInspector('Anda belum menyimpan tanda tangan digital di Pengaturan Profil.');
@@ -340,6 +378,7 @@ export function useInspectionSignatures({
     initSignatures,
     clearInspectorCanvas,
     handleApplySavedSignature,
+    handleConfirmSavedSignature,
     handleInspectorPointerDown,
     handleInspectorPointerMove,
     handleInspectorPointerUp,

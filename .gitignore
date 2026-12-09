@@ -28,6 +28,7 @@ build/
 .local/
 /storage/
 backend/storage/*
+backend/uploads/
 !.backend/storage/uploads/
 
 # AI Agent Local Cache

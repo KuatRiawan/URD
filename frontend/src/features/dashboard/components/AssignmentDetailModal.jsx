@@ -82,15 +82,22 @@ export function AssignmentDetailModal({
     }
   };
 
-  const handlePreviewLetter = () => {
+  const handlePreviewLetter = async () => {
+    const refLabel = u.po_number || u.order_no || u.order_id;
+    const filename = `Surat-Tugas-${String(refLabel).replace(/\//g, '-')}.pdf`;
     if (onPreviewPdf) {
-      onPreviewPdf(
-        `/orders/${u.order_id}/assignment-letter.pdf`,
-        `Surat Tugas - ${u.po_number || u.order_no}`,
-        `Surat-Tugas-${(u.po_number || u.order_no || u.order_id).replace(/\//g, '-')}.pdf`
-      );
+      setDownloadingLetter(true);
+      try {
+        await onPreviewPdf(
+          `/orders/${u.order_id}/assignment-letter.pdf`,
+          `Pratinjau Surat Tugas - ${refLabel}`,
+          filename
+        );
+      } finally {
+        setDownloadingLetter(false);
+      }
     } else {
-      handleDownloadLetter();
+      await handleDownloadLetter();
     }
   };
 
@@ -153,7 +160,7 @@ export function AssignmentDetailModal({
             }}
             className="w-full sm:w-auto"
           >
-            Lihat Dokumen Hasil Riksa Uji
+            Lihat Form &amp; Unduh LHPP
           </Button>
         ) : isInProgress ? (
           <Button
@@ -167,7 +174,7 @@ export function AssignmentDetailModal({
             }}
             className="w-full sm:w-auto"
           >
-            Lanjutkan Lembar Pemeriksaan
+            Lanjutkan Form Lapangan
           </Button>
         ) : (
           <Button
@@ -181,7 +188,7 @@ export function AssignmentDetailModal({
             }}
             className="w-full sm:w-auto"
           >
-            Mulai Pemeriksaan Sekarang
+            Mulai Form Lapangan
           </Button>
         )}
       </div>
@@ -248,7 +255,7 @@ export function AssignmentDetailModal({
                 </span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800/80">
-                <span className="text-slate-500 dark:text-slate-400">Kapasitas / SWL</span>
+                <span className="text-slate-500 dark:text-slate-400">Kapasitas</span>
                 <span className="font-bold text-slate-900 dark:text-white">
                   {u.capacity || '-'}
                 </span>
@@ -368,22 +375,14 @@ export function AssignmentDetailModal({
             <div className="flex items-center gap-2 shrink-0">
               <Button
                 type="button"
-                variant="secondary"
-                size="sm"
-                icon={FilePdf}
-                onClick={handlePreviewLetter}
-              >
-                Pratinjau Surat Tugas
-              </Button>
-              <Button
-                type="button"
                 variant="primary"
                 size="sm"
+                icon={FilePdf}
                 disabled={downloadingLetter}
                 loading={downloadingLetter}
-                onClick={handleDownloadLetter}
+                onClick={handlePreviewLetter}
               >
-                Unduh PDF
+                Pratinjau &amp; Unduh Surat Tugas
               </Button>
             </div>
           </div>

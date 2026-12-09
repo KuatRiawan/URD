@@ -5,6 +5,7 @@ import {
   CheckCircle,
   ClipboardText,
   DownloadSimple,
+  Eye,
   FileCsv,
   FileText,
   Info,
@@ -57,6 +58,7 @@ export function OrderDetailModal({
   error,
   setError,
   handleOpenCsvImport,
+  handlePreviewAssignmentPdf,
   handleDownloadAssignmentPdf,
   handleDownloadBastPdf,
   handleDownloadUnitPdf,
@@ -334,11 +336,17 @@ export function OrderDetailModal({
                   {hasAssignments && (
                     <button
                       type="button"
-                      onClick={() => handleDownloadAssignmentPdf(activeOrder.id, activeOrder.order_no)}
+                      onClick={() =>
+                        (handlePreviewAssignmentPdf || handleDownloadAssignmentPdf)(
+                          activeOrder.id,
+                          activeOrder.order_no,
+                          activeOrder.po_number
+                        )
+                      }
                       className="min-h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                     >
-                      <DownloadSimple size={14} />
-                      <span>Surat Tugas</span>
+                      <Eye size={14} className="text-[#C81E1E]" />
+                      <span>Pratinjau Surat Tugas</span>
                     </button>
                   )}
 
@@ -967,7 +975,7 @@ export function OrderDetailModal({
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 transition-colors cursor-pointer"
                             >
                               <DownloadSimple size={13} weight="bold" />
-                              <span>Unduh LHPP</span>
+                              <span>Pratinjau &amp; Unduh LHPP</span>
                             </button>
                           )}
                         </div>

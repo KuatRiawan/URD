@@ -1,0 +1,27 @@
+URD Clean Staging Database Initialization, Integrity & Backup/Restore Verification Evidence
+Timestamp: 2026-12-09T09:25:10Z
+Script: scripts/init-clean-staging-db.sh urd_staging_clean --with-seed --with-backup-restore --cleanup
+PostgreSQL Server: Local PostgreSQL 16 (port 5433)
+
+[1/7] Database target bersih dibuat: urd_staging_clean (diblokir jika urd_dev/postgres)
+[2/7] Migrasi SQL diterapkan penuh: 41 berkas (001_core.sql s/d 041_lhpp_template_docx_file.sql)
+[3/7] Seed data master & akun sintetik bersih (seed.js): OK
+[4/7] Audit Skema & Integritas:
+  - Tables: 55 | Migrations: 41 | Foreign Keys: 155 | Unique Constraints: 30 | Indexes: 176
+  - Timezone: Asia/Jakarta
+  - Orphan FK References: 0
+[5/7] Imutabilitas Audit & Rollback Transaksi:
+  - Audit Trigger Append-Only Enforced (UPDATE & DELETE blocked): true
+  - Transaction Rollback Check (uncommitted client rows): 0
+[6/7] Uji Role Least-Privilege (non-superuser read-only):
+  - SELECT count(*) FROM users: 6
+  - DELETE FROM users denied (permission denied): 1
+[7/7] Backup Terenkripsi AES-256-CBC & Isolated pg_restore Verification:
+  - Backup created: encrypted=true, tables=55, migrations=41
+  - SHA-256 manifest: db.dump.enc: OK, uploads.tar.gz.enc: OK
+  - Isolated restore schema: migrations=41, foreign_keys=155, indexes=176, Orphan FK Refs=0
+  - Parity Check: MATCH (100%: users=6,clients=1,orders=0,test_objects=0,inspections=0,bap=0,lhpp=0,audit_logs=1)
+  - Storage archive extraction: OK (1 synthetic sample file)
+  - Cleanup: Database sementara & role uji dibersihkan otomatis.
+
+Status: PASS (Local PostgreSQL 16 verification — script siap dijalankan pada PostgreSQL staging eksternal)

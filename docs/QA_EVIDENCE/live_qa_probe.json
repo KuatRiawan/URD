@@ -1,0 +1,149 @@
+{
+  "timestamp": "2026-12-09T08:03:56.363Z",
+  "api": {
+    "liveBackendHotReloaded": true,
+    "logins": {
+      "superAdmin": {
+        "status": 200,
+        "ms": 132,
+        "token": "[REDACTED_JWT]",
+        "xRequestId": "b5de282f-5cbc-4834-b3f3-2df5c93130c3"
+      },
+      "adminKantor": {
+        "status": 200,
+        "ms": 97,
+        "token": "[REDACTED_JWT]",
+        "xRequestId": "413fa239-0c1f-4710-b86a-a8543404b40b"
+      },
+      "marketing": {
+        "status": 200,
+        "ms": 95,
+        "token": "[REDACTED_JWT]",
+        "xRequestId": "68a8817c-a5c1-41e1-bc44-1c8b6f8905bc"
+      },
+      "pimpinan": {
+        "status": 200,
+        "ms": 92,
+        "token": "[REDACTED_JWT]",
+        "xRequestId": "b11abc96-e44d-49e0-8afe-2cead0f46839"
+      },
+      "inspector": {
+        "status": 200,
+        "ms": 91,
+        "token": "[REDACTED_JWT]",
+        "xRequestId": "f45ec78c-efd4-4d3a-9ff5-d4a9ce195ccd"
+      }
+    },
+    "def001_mktSignatureDownloadStatus": 403,
+    "def003_malformedOrderUuidStatus": 400,
+    "def005_xRequestIdSample": "13d7f6f7-8231-4849-a647-2beb7c3321a4",
+    "docxVerification": {
+      "generationMs": 358,
+      "sizeBytes": 1213956,
+      "allEightChaptersPresent": true,
+      "chaptersFound": [
+        {
+          "chapter": "DATA UMUM",
+          "present": true
+        },
+        {
+          "chapter": "DATA TEKNIS",
+          "present": true
+        },
+        {
+          "chapter": "PEMERIKSAAN VISUAL",
+          "present": true
+        },
+        {
+          "chapter": "MESIN HIDUP",
+          "present": true
+        },
+        {
+          "chapter": "PENGUJIAN",
+          "present": true
+        },
+        {
+          "chapter": "KESIMPULAN",
+          "present": true
+        },
+        {
+          "chapter": "SYARAT",
+          "present": true
+        },
+        {
+          "chapter": "DOKUMENTASI",
+          "present": true
+        }
+      ]
+    }
+  },
+  "ui": [
+    {
+      "role": "marketing",
+      "url": "/app/orders",
+      "loadMs": 3603,
+      "desktopOverflow": false,
+      "mobileOverflow": false,
+      "consoleErrorCount": 10,
+      "pageErrorCount": 0,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageErrors": []
+    },
+    {
+      "role": "admin_kantor",
+      "url": "/app/lhpp",
+      "loadMs": 3464,
+      "desktopOverflow": false,
+      "mobileOverflow": false,
+      "consoleErrorCount": 1,
+      "pageErrorCount": 0,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageErrors": []
+    },
+    {
+      "role": "inspector",
+      "url": "/app/dashboard",
+      "loadMs": 3435,
+      "desktopOverflow": false,
+      "mobileOverflow": false,
+      "consoleErrorCount": 1,
+      "pageErrorCount": 0,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageErrors": []
+    },
+    {
+      "role": "pimpinan",
+      "url": "/app/dashboard",
+      "loadMs": 3465,
+      "desktopOverflow": false,
+      "mobileOverflow": false,
+      "consoleErrorCount": 1,
+      "pageErrorCount": 0,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageErrors": []
+    },
+    {
+      "role": "super_admin",
+      "url": "/app/settings?tab=role_specific&subtab=lhpp_templates",
+      "loadMs": 3592,
+      "desktopOverflow": false,
+      "mobileOverflow": false,
+      "consoleErrorCount": 1,
+      "pageErrorCount": 0,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageErrors": []
+    }
+  ]
+}

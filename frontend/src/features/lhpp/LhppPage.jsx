@@ -10,6 +10,7 @@ import { LHPP_STATUS_LABELS } from '../../lib/utils/format.js';
 import { LhppTable } from './components/LhppTable.jsx';
 import { LhppDetailModal } from './components/LhppDetailModal.jsx';
 import { PdfPreviewModal } from '../inspections/components/PdfPreviewModal.jsx';
+import { DocxPreviewModal } from '../inspections/components/DocxPreviewModal.jsx';
 
 export function LhppPage() {
   const confirm = useConfirm();
@@ -54,6 +55,7 @@ export function LhppPage() {
     }
   }, [feedback, toast]);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [focusUpload, setFocusUpload] = useState(false);
   const [draftForm, setDraftForm] = useState({
     methodSummary: '',
     technicalNotes: '',
@@ -77,11 +79,24 @@ export function LhppPage() {
   const [photoCaption, setPhotoCaption] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
-  // Pratinjau PDF
+  // Pratinjau PDF & Word (.docx)
   const [pdfPreviewModalOpen, setPdfPreviewModalOpen] = useState(false);
   const [previewPdfUrl, setPreviewPdfUrl] = useState(null);
   const [previewPdfTitle, setPreviewPdfTitle] = useState('');
   const [previewPdfFilename, setPreviewPdfFilename] = useState('');
+  const [previewAction, setPreviewAction] = useState({
+    onDownload: null,
+    downloadLabel: 'Unduh PDF',
+    downloadTitle: 'Unduh Berkas PDF Resmi',
+    downloading: false
+  });
+  const [docxPreview, setDocxPreview] = useState({
+    open: false,
+    blob: null,
+    title: '',
+    filename: '',
+    downloading: false
+  });
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -240,17 +255,141 @@ export function LhppPage() {
     try {
       const res = await api.get(`/lhpp/${id}/pdf`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      setPreviewPdfUrl(url);
+      setPreviewPdfUrl((prev) => {
+        if (prev) window.URL.revokeObjectURL(prev);
+        return url;
+      });
       setPreviewPdfTitle(`Dokumen LHPP: ${lhppNo || 'Draf LHPP'}`);
       setPreviewPdfFilename(`${(lhppNo || 'LHPP').replace(/\//g, '-')}.pdf`);
+      setPreviewAction({
+        onDownload: () => handleDownloadPdf(id, lhppNo),
+        downloadLabel: 'Unduh PDF',
+        downloadTitle: 'Unduh Berkas PDF LHPP Resmi',
+        downloading: false
+      });
       setPdfPreviewModalOpen(true);
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal memuat pratinjau PDF LHPP.');
     }
   };
 
+  const handlePreviewDocx = async (lhppId, lhppNo) => {
+    try {
+      const res = await api.get(`/lhpp/${lhppId}/docx`, { responseType: 'blob' });
+      const blob = new Blob([res.data], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      });
+      setDocxPreview({
+        open: true,
+        blob,
+        title: `Pratinjau Dokumen LHPP (Word): ${lhppNo || 'Draf LHPP'}`,
+        filename: `${(lhppNo || 'LHPP').replace(/\//g, '-')}.docx`,
+        downloading: false
+      });
+    } catch (err) {
+      setError(err.response?.data?.message || 'Gagal memuat pratinjau dokumen Word (.docx) LHPP.');
+    }
+  };
+
+  const closeDocxPreview = () => {
+    setDocxPreview({ open: false, blob: null, title: '', filename: '', downloading: false });
+  };
+
+  const handleDownloadUploadedDoc = async (lhpp) => {
+    if (!lhpp?.id) return;
+    try {
+      setPreviewAction((prev) => ({ ...prev, downloading: true }));
+      const res = await api.get(`/lhpp/${lhpp.id}/uploaded-document?download=1`, {
+        responseType: 'blob'
+      });
+      const mime =
+        lhpp.source_file_mime ||
+        res.headers?.['content-type'] ||
+        'application/octet-stream';
+      const fallbackExt = mime.includes('pdf') ? 'pdf' : 'docx';
+      const filename =
+        lhpp.source_file_name ||
+        `${(lhpp.lhpp_no || 'LHPP-Inspector').replace(/\//g, '-')}.${fallbackExt}`;
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: mime }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal mengunduh dokumen LHPP unggahan Inspector.'
+      );
+    } finally {
+      setPreviewAction((prev) => ({ ...prev, downloading: false }));
+    }
+  };
+
+  const handlePreviewUploadedDoc = async (lhpp) => {
+    if (!lhpp?.id) return;
+    try {
+      const res = await api.get(`/lhpp/${lhpp.id}/uploaded-document`, { responseType: 'blob' });
+      const mime =
+        lhpp.source_file_mime ||
+        res.headers?.['content-type'] ||
+        'application/octet-stream';
+      const filename =
+        lhpp.source_file_name ||
+        `${(lhpp.lhpp_no || 'LHPP-Inspector').replace(/\//g, '-')}.${mime.includes('pdf') ? 'pdf' : 'docx'}`;
+
+      if (mime.includes('pdf') || filename.toLowerCase().endsWith('.pdf')) {
+        const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        setPreviewPdfUrl((prev) => {
+          if (prev) window.URL.revokeObjectURL(prev);
+          return url;
+        });
+        setPreviewPdfTitle(`Dokumen LHPP Unggahan Inspector: ${filename}`);
+        setPreviewPdfFilename(filename);
+        setPreviewAction({
+          onDownload: () => handleDownloadUploadedDoc(lhpp),
+          downloadLabel: 'Unduh Dokumen',
+          downloadTitle: 'Unduh Dokumen LHPP Unggahan Inspector',
+          downloading: false
+        });
+        setPdfPreviewModalOpen(true);
+        return;
+      }
+
+      if (
+        mime.includes('wordprocessingml') ||
+        filename.toLowerCase().endsWith('.docx')
+      ) {
+        const blob = new Blob([res.data], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        });
+        setDocxPreview({
+          open: true,
+          blob,
+          title: `Pratinjau LHPP Unggahan Inspector: ${filename}`,
+          filename,
+          downloading: false
+        });
+        return;
+      }
+
+      // Legacy .doc fallback: direct download
+      await handleDownloadUploadedDoc(lhpp);
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal memuat pratinjau dokumen LHPP unggahan Inspector.'
+      );
+    }
+  };
+
   const handleDownloadPdf = async (id, lhppNo) => {
     try {
+      setPreviewAction((prev) => ({ ...prev, downloading: true }));
       const res = await api.get(`/lhpp/${id}/pdf`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
@@ -262,11 +401,14 @@ export function LhppPage() {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal mengunduh berkas PDF LHPP.');
+    } finally {
+      setPreviewAction((prev) => ({ ...prev, downloading: false }));
     }
   };
 
   const handleDownloadDocx = async (lhppId, lhppNo) => {
     try {
+      setPreviewAction((prev) => ({ ...prev, downloading: true }));
       const res = await api.get(`/lhpp/${lhppId}/docx`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(
         new Blob([res.data], {
@@ -282,6 +424,8 @@ export function LhppPage() {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal mengunduh berkas Word (.docx) LHPP.');
+    } finally {
+      setPreviewAction((prev) => ({ ...prev, downloading: false }));
     }
   };
 
@@ -313,9 +457,18 @@ export function LhppPage() {
     try {
       const res = await api.get(`/bap/${bapId}/pdf`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      setPreviewPdfUrl(url);
+      setPreviewPdfUrl((prev) => {
+        if (prev) window.URL.revokeObjectURL(prev);
+        return url;
+      });
       setPreviewPdfTitle(`Dokumen Berita Acara: ${bapNo}`);
       setPreviewPdfFilename(`${(bapNo || 'BAP').replace(/\//g, '-')}.pdf`);
+      setPreviewAction({
+        onDownload: () => handleDownloadBapPdf(bapId, bapNo),
+        downloadLabel: 'Unduh PDF',
+        downloadTitle: 'Unduh Berkas PDF BAP Resmi',
+        downloading: false
+      });
       setPdfPreviewModalOpen(true);
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal memuat pratinjau PDF BAP.');
@@ -344,6 +497,12 @@ export function LhppPage() {
     }
     setPreviewPdfUrl(null);
     setPdfPreviewModalOpen(false);
+    setPreviewAction({
+      onDownload: null,
+      downloadLabel: 'Unduh',
+      downloadTitle: 'Unduh Berkas Resmi',
+      downloading: false
+    });
   };
 
   const handleRecordDelivery = async (e) => {
@@ -429,8 +588,10 @@ export function LhppPage() {
         title={isPimpinan ? 'Monitoring Dokumen LHPP' : 'Dokumen LHPP & BAP'}
         subtitle={
           isPimpinan
-            ? 'Pengawasan narasi teknis, antrean kendali mutu (QC), revisi, dan pengesahan LHPP.'
-            : 'Penyusunan narasi teknis, pengesahan dokumen resmi, dan berkas PDF ber-QR verifikasi.'
+            ? 'Pengawasan draf dokumen teknis, antrean kendali mutu (QC), revisi, dan pengesahan LHPP.'
+            : isInspector
+            ? 'Unduh draf Word (.docx) 8 bab untuk dilengkapi di kantor, unggah kembali, dan pantau status kendali mutu.'
+            : 'Kendali mutu (QC), pratinjau dokumen Word & PDF resmi, pengesahan, dan berkas QR verifikasi.'
         }
         actions={
           <select
@@ -499,22 +660,36 @@ export function LhppPage() {
       ) : items.length === 0 ? (
         <EmptyState
           title="Belum ada dokumen LHPP"
-          description="Dokumen LHPP dibuat otomatis ketika Ahli K3 mengirim form hasil inspeksi lapangan."
+          description="Draf LHPP dibuat otomatis setelah Inspector menyelesaikan Data Umum & Dokumentasi pada Form Lapangan."
         />
       ) : (
         <LhppTable
           items={items}
-          openDetail={openDetail}
+          canUpload={isInspector}
+          isAdmin={canManage}
+          openDetail={(id) => {
+            setFocusUpload(false);
+            openDetail(id);
+          }}
+          onOpenUpload={(id) => {
+            setFocusUpload(true);
+            openDetail(id);
+          }}
           handlePreviewPdf={handlePreviewPdf}
-          handleDownloadPdf={handleDownloadPdf}
+          handlePreviewDocx={handlePreviewDocx}
+          handlePreviewUploadedDoc={handlePreviewUploadedDoc}
         />
       )}
 
       {/* Modal Detail & Persetujuan LHPP */}
       <LhppDetailModal
         open={detailOpen}
-        onClose={() => setDetailOpen(false)}
+        onClose={() => {
+          setDetailOpen(false);
+          setFocusUpload(false);
+        }}
         detailLhpp={detailLhpp}
+        focusUpload={focusUpload}
         canManage={canManage}
         isInspector={isInspector}
         isPimpinan={isPimpinan}
@@ -533,7 +708,9 @@ export function LhppPage() {
         handleReturnLhpp={handleReturnLhpp}
         handlePreviewPdf={handlePreviewPdf}
         handleDownloadPdf={handleDownloadPdf}
+        handlePreviewDocx={handlePreviewDocx}
         handleDownloadDocx={handleDownloadDocx}
+        handlePreviewUploadedDoc={handlePreviewUploadedDoc}
         handleDownloadRecommendationsPdf={handleDownloadRecommendationsPdf}
         handlePreviewBapPdf={handlePreviewBapPdf}
         handleDownloadBapPdf={handleDownloadBapPdf}
@@ -542,16 +719,32 @@ export function LhppPage() {
         handleUploadPhoto={handleUploadPhoto}
         handleDeletePhoto={handleDeletePhoto}
         handleRecordDelivery={handleRecordDelivery}
-        handleRefreshDetail={() => openDetail(detailLhpp?.id)}
+        handleRefreshDetail={async () => {
+          if (detailLhpp?.id) await openDetail(detailLhpp.id);
+          await loadData();
+        }}
       />
 
-      {/* Modal Pratinjau PDF Aktual */}
+      {/* Modal Pratinjau PDF Aktual Sebelum Unduh */}
       <PdfPreviewModal
         open={pdfPreviewModalOpen}
         onClose={closePdfPreview}
         title={previewPdfTitle}
         pdfUrl={previewPdfUrl}
         filename={previewPdfFilename}
+        onDownload={previewAction.onDownload}
+        downloadLabel={previewAction.downloadLabel}
+        downloadTitle={previewAction.downloadTitle}
+        downloading={previewAction.downloading}
+      />
+
+      {/* Modal Pratinjau Word (.docx) Asli Sebelum Unduh */}
+      <DocxPreviewModal
+        open={docxPreview.open}
+        onClose={closeDocxPreview}
+        title={docxPreview.title}
+        docxBlob={docxPreview.blob}
+        filename={docxPreview.filename}
       />
     </div>
   );

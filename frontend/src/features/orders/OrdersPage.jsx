@@ -13,6 +13,7 @@ import { OrderTable } from './components/OrderTable.jsx';
 import { CreatePoWizardModal } from './components/CreatePoWizardModal.jsx';
 import { OrderDetailModal } from './components/OrderDetailModal.jsx';
 import { CsvImportModal } from './components/CsvImportModal.jsx';
+import { PdfPreviewModal } from '../inspections/components/PdfPreviewModal.jsx';
 import { useOrderManagement } from './hooks/useOrderManagement.js';
 
 export function OrdersPage() {
@@ -84,6 +85,9 @@ export function OrdersPage() {
     csvTargetOrderId,
     handleOpenCsvImport,
     handleImportCsv,
+    pdfPreview,
+    handlePreviewAssignmentPdf,
+    handleClosePdfPreview,
     handleDownloadAssignmentPdf,
     handleDownloadBatchBapPdf,
     handleDownloadBastPdf,
@@ -340,6 +344,7 @@ export function OrdersPage() {
             userClosedRef.current = false;
             openOrderDetail(id);
           }}
+          handlePreviewAssignmentPdf={handlePreviewAssignmentPdf}
           handleDownloadAssignmentPdf={handleDownloadAssignmentPdf}
           handleDownloadBastPdf={handleDownloadBastPdf}
           page={page}
@@ -418,6 +423,7 @@ export function OrdersPage() {
         setError={setError}
         handleOpenCsvImport={handleOpenCsvImport}
         handleDownloadBatchBapPdf={handleDownloadBatchBapPdf}
+        handlePreviewAssignmentPdf={handlePreviewAssignmentPdf}
         handleDownloadAssignmentPdf={handleDownloadAssignmentPdf}
         handleDownloadBastPdf={handleDownloadBastPdf}
         handleDownloadUnitPdf={handleDownloadUnitPdf}
@@ -445,6 +451,17 @@ export function OrdersPage() {
         handleImportCsv={handleImportCsv}
         submitting={submitting}
       />
+
+      {/* Modal Pratinjau PDF Resmi (Surat Tugas) Sebelum Unduh */}
+      {pdfPreview?.open && (
+        <PdfPreviewModal
+          open={pdfPreview.open}
+          onClose={handleClosePdfPreview}
+          title={pdfPreview.title}
+          pdfUrl={pdfPreview.url}
+          filename={pdfPreview.filename}
+        />
+      )}
     </div>
   );
 }

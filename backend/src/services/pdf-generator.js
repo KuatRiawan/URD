@@ -5,7 +5,7 @@ import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { env } from '../config/env.js';
 import { resolveAttachmentPath } from '../storage/file-storage.js';
-import { getCompanyProfile } from './system-settings-service.js';
+import { getAllSystemSettings, getCompanyProfile } from './system-settings-service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -929,19 +929,20 @@ export function buildLhppReportContent(inputData) {
   const readDateField = (...keys) => {
     const value = readField(...keys);
     if (value === '-') return value;
-    return formatIndoDate(value);
+    const formatted = formatIndoDate(value);
+    return formatted === '-' ? value : formatted;
   };
   const templateIdentityRows = {
     PAA: [
       ['Pemilik', readField('client_name')], ['Alamat', readField('client_address')],
-      ['Pemakai', readField('pemakai', 'client_name')], ['Pengurus / Penanggung jawab', readField('pengurus', 'contact_name')],
-      ['Lokasi Unit', readField('install_location')], ['Jenis Pesawat', readField('jenis_pesawat', 'object_name')],
+      ['Pemakai', readField('user_name', 'pemakai', 'client_name')], ['Pengurus / Penanggung jawab', readField('pic_name', 'pengurus', 'contact_name')],
+      ['Lokasi Unit', readField('install_location')], ['Jenis Pesawat', readField('equipment_type_override', 'jenis_pesawat', 'object_name')],
       ['Item No', readField('item_no')], ['Nomor Seri Unit', readField('serial_number')],
-      ['Merk / Model', readField('brand', 'model')], ['Tahun', readField('manufacture_year')],
-      ['Kapasitas Angkat', readField('capacity', 'swl')], ['Standar yang dipakai', readField('standard_ref')],
-      ['Digunakan untuk', readField('digunakan_untuk')], ['Tanggal diperiksa', readDateField('inspection_date')],
-      ['Jenis Pemeriksaan', readField('inspection_type')], ['No. Ijin Pemakaian', readField('previous_permit_no')],
-      ['Diperiksa Oleh', readField('inspector_name')]
+      ['Merk / Model', readField('brand_model') !== '-' ? readField('brand_model') : (joinParts([data.brand, data.model]) || '-')], ['Tahun', readField('manufacture_year')],
+      ['Kapasitas Angkat', readField('capacity', 'swl')], ['Standar yang dipakai', readField('standard_used', 'standard_ref')],
+      ['Digunakan untuk', readField('usage_purpose', 'digunakan_untuk')], ['Tanggal diperiksa', readDateField('inspection_date')],
+      ['Jenis Pemeriksaan', readField('inspection_type_override', 'inspection_type', 'inspection_type_code')], ['No. Ijin Pemakaian', readField('previous_permit_no')],
+      ['Diperiksa Oleh', readField('inspected_by', 'inspector_name')]
     ],
     PUBT: [
       ['Pemilik', readField('client_name')], ['Alamat', readField('client_address')],
@@ -1016,19 +1017,19 @@ export function buildLhppReportContent(inputData) {
     templateIdentityRows.FORKLIFT = [
       ['Pemilik', v(/pemilik/i, readField('client_name'))],
       ['Alamat', v(/^alamat/i, readField('client_address'))],
-      ['Pemakai', v(/pemakai/i, readField('pemakai', 'client_name'))],
+      ['Pemakai', v(/pemakai/i, readField('user_name', 'pemakai', 'client_name'))],
       ['Alamat', v(/alamat.*pemakai/i, readField('user_address', 'client_address'))],
-      ['Pengurus / Penanggung Jawab', v(/pengurus|penanggung/i, readField('pengurus', 'contact_name'))],
+      ['Pengurus / Penanggung Jawab', v(/pengurus|penanggung/i, readField('pic_name', 'pengurus', 'contact_name'))],
       ['Lokasi Unit', v(/lokasi/i, readField('install_location'))],
       ['Nama Operator', v(/operator/i, readField('operator_name'))],
-      ['Jenis Pesawat', v(/jenis pesawat/i, 'Forklift')],
-      ['Merk / Type', v(/merk|type/i, [data.brand, data.model].filter(Boolean).join(' / ') || '-')],
+      ['Jenis Pesawat', v(/jenis pesawat/i, readField('equipment_type_override', 'object_name'))],
+      ['Merk / Type', v(/merk|type/i, readField('brand_model') !== '-' ? readField('brand_model') : ([data.brand, data.model].filter(Boolean).join(' / ') || '-'))],
       ['Pabrik Pembuat', v(/pabrik/i, readField('manufacturer'))],
       ['Negara & Tahun Pembuatan', v(/negara|tahun/i, readField('manufacture_year'))],
       ['Nomor Seri / No. Unit', v(/nomor seri|no\.?\s*unit/i, readField('serial_number'))],
       ['Kapasitas / SWL', v(/kapasitas|swl/i, readField('capacity', 'swl'))],
-      ['Standar yang Dipakai', v(/standar/i, 'Permenaker No. 8 Tahun 2020')],
-      ['Digunakan Untuk', v(/digunakan/i, readField('digunakan_untuk'))],
+      ['Standar yang Dipakai', v(/standar/i, readField('standard_used', 'standard_ref'))],
+      ['Digunakan Untuk', v(/digunakan/i, readField('usage_purpose', 'digunakan_untuk'))],
       ['Ijin Pemakaian Sebelumnya', v(/ijin|izin/i, readField('previous_permit_no'))],
       ['Sertifikat Operator', v(/sertifikat/i, readField('operator_license_no'))]
     ];
@@ -1107,9 +1108,12 @@ export function buildLhppReportContent(inputData) {
       ? [
           'I. DATA UMUM',
           'II. DATA TEKNIS',
-          'III. PEMERIKSAAN VISUAL & PENGUJIAN',
-          'IV. KESIMPULAN & SYARAT K3',
-          'V. DOKUMENTASI FOTO'
+          'III. PEMERIKSAAN VISUAL & FUNGSI',
+          'IV. PEMERIKSAAN DENGAN MESIN HIDUP',
+          'V. PENGUJIAN',
+          'VI. KESIMPULAN',
+          'VII. SYARAT - SYARAT',
+          'VIII. DOKUMENTASI'
         ]
       : category.sectionTitles || [
           `1. Data Umum & Identitas Objek (${data.category_name || category.fullName})`,
@@ -2344,23 +2348,6 @@ function renderPaa(c, report, data, ctx) {
   drawPhotoGrid(c, report.photos, { grid: LHPP_PROFILES.PAA.grid, captionPosition: ctx.captionPosition });
 }
 
-function sortPhotosForForkliftSection(photos) {
-  const slotPatterns = [
-    /3\.1|tampak unit|tampak depan|tampak samping|unit/i,
-    /3\.2|visual|nameplate/i,
-    /3\.3|uji fungsi|fungsi/i,
-    /3\.4|uji beban|defleksi|load/i,
-    /3\.5|stiker|riksa uji/i,
-    /temuan|finding|ndt/i
-  ];
-  const score = (p) => {
-    const cap = String(p.caption || p.originalName || '').toLowerCase();
-    const idx = slotPatterns.findIndex((rx) => rx.test(cap));
-    return idx === -1 ? 99 : idx;
-  };
-  return [...(photos || [])].sort((a, b) => score(a) - score(b));
-}
-
 function renderForklift(c, report, data, ctx) {
   const f = (...k) => fieldOf(data, ...k);
   const td = asObject(data.technical_data);
@@ -2394,27 +2381,35 @@ function renderForklift(c, report, data, ctx) {
   c.y += 0.5;
 
   const capDisplay = data.capacity
-    ? `${data.capacity}${data.capacity_unit ? ` ${data.capacity_unit}` : ''}`
+    ? /[a-zA-Z]/.test(String(data.capacity))
+      ? String(data.capacity)
+      : `${data.capacity}${data.capacity_unit ? ` ${data.capacity_unit}` : ''}`
     : '-';
 
+  const gd = data.general_data && typeof data.general_data === 'object' ? data.general_data : {};
   const bab1Rows = [
-    ['Pemilik', v(/pemilik/i, data.client_name)],
-    ['Alamat', v(/^alamat$/i, data.client_address)],
-    ['Pemakai', v(/pemakai/i, data.client_name)],
-    ['Alamat', v(/alamat.*pemakai/i, data.client_address)],
-    ['Pengurus / Penanggung Jawab', v(/pengurus|penanggung/i, data.contact_name || '-')],
-    ['Lokasi Unit', v(/lokasi/i, dashText(data.install_location))],
-    ['Jenis Pesawat', v(/jenis pesawat/i, data.object_name || 'Forklift')],
-    ['Nomor Seri Unit', v(/nomor seri/i, data.serial_number || '-')],
-    ['Merk / Model', v(/merk|model/i, [data.brand, data.model].filter(Boolean).join(' / ') || '-')],
-    ['Tahun', v(/^tahun$|tahun pembuatan/i, data.manufacture_year ? String(data.manufacture_year) : '-')],
-    ['Kapasitas Angkat', v(/kapasitas/i, capDisplay)],
-    ['Standar Yang Dipakai', v(/standar/i, f('standard_ref'))],
-    ['Digunakan Untuk', v(/digunakan/i, f('digunakan_untuk'))],
-    ['Tanggal Diperiksa', v(/tanggal/i, data.inspected_at ? formatIndoDate(data.inspected_at) : '-')],
-    ['Jenis Pemeriksaan', v(/jenis pemeriksaan/i, data.inspection_type_code || '-')],
-    ['Nomor Ijin Pemakai', v(/nomor ijin|izin/i, data.previous_permit_no || '-')],
-    ['Diperiksa Oleh', v(/diperiksa oleh/i, data.inspector_name || '-')]
+    ['Pemilik', v(/pemilik/i, gd.owner_name ?? data.client_name)],
+    ['Alamat', v(/^alamat$/i, gd.owner_address ?? data.client_address)],
+    ['Pemakai', v(/pemakai/i, gd.user_name ?? data.user_name ?? data.client_name)],
+    ['Alamat', v(/alamat.*pemakai/i, gd.user_address ?? data.user_address ?? data.client_address)],
+    ['Pengurus / Penanggung Jawab', v(/pengurus|penanggung/i, gd.pic_name ?? data.pic_name ?? data.contact_name ?? '-')],
+    ['Lokasi Unit', v(/lokasi/i, dashText(gd.install_location ?? data.install_location))],
+    ['Jenis Pesawat', v(/jenis pesawat/i, gd.equipment_type ?? data.equipment_type_override ?? data.object_name ?? 'Forklift')],
+    ['Nomor Seri Unit', v(/nomor seri/i, gd.serial_number ?? data.serial_number ?? '-')],
+    ['Merk / Model', v(/merk|model/i, gd.brand_model ?? data.brand_model ?? ([gd.brand ?? data.brand, gd.model ?? data.model].filter(Boolean).join(' / ') || '-'))],
+    ['Tahun', v(/^tahun$|tahun pembuatan/i, gd.manufacture_year ?? (data.manufacture_year ? String(data.manufacture_year) : '-'))],
+    ['Kapasitas Angkat', v(/kapasitas/i, gd.capacity ?? capDisplay)],
+    ['Standar Yang Dipakai', v(/standar/i, gd.standard_used ?? data.standard_used ?? f('standard_ref'))],
+    ['Digunakan Untuk', v(/digunakan/i, gd.usage_purpose ?? data.usage_purpose ?? f('digunakan_untuk'))],
+    ['Tanggal Diperiksa', v(/tanggal/i, (() => {
+      const rawDate = gd.inspection_date ?? data.inspection_date ?? data.inspected_at;
+      if (!rawDate) return '-';
+      const formatted = formatIndoDate(rawDate);
+      return formatted === '-' ? String(rawDate).trim() : formatted;
+    })())],
+    ['Jenis Pemeriksaan', v(/jenis pemeriksaan/i, gd.inspection_type ?? data.inspection_type_override ?? data.inspection_type_name ?? data.inspection_type_code ?? '-')],
+    ['Nomor Ijin Pemakai', v(/nomor ijin|izin/i, gd.previous_permit_no ?? data.previous_permit_no ?? '-')],
+    ['Diperiksa Oleh', v(/diperiksa oleh/i, gd.inspected_by ?? data.inspected_by ?? data.inspector_name ?? '-')]
   ];
 
   drawKeyValueTable(c, bab1Rows, {
@@ -2442,16 +2437,14 @@ function renderForklift(c, report, data, ctx) {
     drawFindings(c, report);
   }
 
-  // ---- IV/V. KESIMPULAN & SYARAT K3 ---------------------------------------
-  drawConclusionSection(c, report, data, { no: 'IV', rulesNo: 'V', qrBuffer: ctx.qrBuffer });
+  // ---- VI/VII. KESIMPULAN & SYARAT ---------------------------------------
+  drawConclusionSection(c, report, data, { no: 'VI', rulesNo: 'VII', qrBuffer: ctx.qrBuffer });
 
-  // ---- VI. DOKUMENTASI FOTO -----------------------------------------------
+  // ---- VIII. DOKUMENTASI --------------------------------------------------
   c.newPage();
-  c.txt('VI. DOKUMENTASI FOTO', c.left, c.y + 2.0, { size: 14, bold: true });
+  c.txt('VIII. DOKUMENTASI', c.left, c.y + 2.0, { size: 14, bold: true });
   c.y += 25.5;
-  // Tanpa foto terunggah, dokumen menyatakan apa adanya. Slot foto khusus forklift
-  // tidak lagi dicetak sebagai seolah-olah bagian baku dokumen.
-  drawPhotoGrid(c, sortPhotosForForkliftSection(report.photos), {
+  drawPhotoGrid(c, report.photos, {
     grid: LHPP_PROFILES.PAA.grid,
     captionPosition: ctx.captionPosition
   });
@@ -3488,82 +3481,481 @@ export async function generateLhppPdfBuffer(data, options = {}) {
   });
 }
 
+const ST_SERVICE_TYPE_LABELS = {
+  PEMERIKSAAN_PERTAMA: 'Riksa Uji Pertama (Baru)',
+  PEMERIKSAAN_BERKALA: 'Riksa Uji Berkala',
+  PEMERIKSAAN_KHUSUS: 'Pemeriksaan Khusus',
+  PEMERIKSAAN_ULANG: 'Pemeriksaan Ulang / Verifikasi',
+  BERKALA: 'Riksa Uji Berkala',
+  PERTAMA: 'Riksa Uji Pertama (Baru)',
+  KHUSUS: 'Pemeriksaan Khusus',
+  ULANG: 'Pemeriksaan Ulang'
+};
+
+function formatScheduleWindowIndo(startRaw, endRaw) {
+  if (!startRaw) return 'Belum dijadwalkan (Menunggu penetapan jadwal)';
+  const start = new Date(startRaw);
+  if (Number.isNaN(start.getTime())) return dashText(startRaw);
+
+  const dayStart = INDONESIAN_DAYS[start.getDay()];
+  const dateStart = `${dayStart}, ${start.getDate()} ${INDONESIAN_MONTHS[start.getMonth()]} ${start.getFullYear()}`;
+  const timeStart = `${String(start.getHours()).padStart(2, '0')}.${String(start.getMinutes()).padStart(2, '0')}`;
+
+  if (!endRaw) {
+    return `${dateStart} (${timeStart} WIB)`;
+  }
+  const end = new Date(endRaw);
+  if (Number.isNaN(end.getTime())) {
+    return `${dateStart} (${timeStart} WIB)`;
+  }
+  const sameDay =
+    start.getFullYear() === end.getFullYear() &&
+    start.getMonth() === end.getMonth() &&
+    start.getDate() === end.getDate();
+  const timeEnd = `${String(end.getHours()).padStart(2, '0')}.${String(end.getMinutes()).padStart(2, '0')}`;
+
+  if (sameDay) {
+    return `${dateStart} (${timeStart} – ${timeEnd} WIB)`;
+  }
+  const dayEnd = INDONESIAN_DAYS[end.getDay()];
+  const dateEnd = `${dayEnd}, ${end.getDate()} ${INDONESIAN_MONTHS[end.getMonth()]} ${end.getFullYear()}`;
+  return `${dateStart} ${timeStart} WIB s/d ${dateEnd} ${timeEnd} WIB`;
+}
+
 export async function generateAssignmentLetterPdfBuffer(data) {
-  const companyProfile = await getCompanyProfile().catch(() => null);
+  const [companyProfile, allSettings] = await Promise.all([
+    getCompanyProfile().catch(() => null),
+    data.template_config ? Promise.resolve(null) : getAllSystemSettings().catch(() => null)
+  ]);
+
+  const stTemplate =
+    data.template_config ||
+    allSettings?.document_templates?.surat_tugas || {
+      legal_basis: 'UU No. 1 Tahun 1970 & Permenaker RI No. Per.04/MEN/1995 tentang Perusahaan Jasa K3',
+      signatory_title: 'Direktur Operasional PJK3',
+      footer_note: 'Dokumen resmi PT Upaya Riksa Daya - Wajib dibawa saat pelaksanaan riksa uji lapangan.'
+    };
+
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 45 });
-    const chunks = [];
-    doc.on('data', (c) => chunks.push(c));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
+    try {
+      const doc = new PDFDocument({ size: 'A4', margin: 52, bufferPages: true });
+      const chunks = [];
+      doc.on('data', (c) => chunks.push(c));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
 
-    drawCompanyHeader(doc, 'SURAT TUGAS PEMERIKSAAN DAN PENGUJIAN K3', companyProfile);
+      const LEFT = 52;
+      const RIGHT = 543;
+      const CONTENT_WIDTH = RIGHT - LEFT; // 491 pt
+      const BOTTOM_LIMIT = 744;
 
-    doc
-      .font('Helvetica')
-      .fontSize(10)
-      .fillColor('#1D1414')
-      .text(`Nomor Order : ${data.order_no}`, 45, 138)
-      .text(`Nomor PO : ${data.po_number || '-'}`)
-      .text(`Jenis Layanan : ${data.service_type}`)
-      .moveDown(0.6)
-      .text(
-        'Manajemen PT Upaya Riksa Daya dengan ini menugaskan Ahli K3 berikut untuk melaksanakan pemeriksaan dan pengujian K3 pada lokasi klien:'
-      )
-      .moveDown(0.5);
+      const companyName = companyProfile?.company_name || 'PT UPAYA RIKSA DAYA';
+      const tagline = companyProfile?.tagline || 'Perusahaan Jasa Keselamatan dan Kesehatan Kerja (PJK3)';
+      const pjk3License = companyProfile?.pjk3_license_no || '';
+      const compAddress =
+        companyProfile?.address || 'Jl. Pondasi No. 50B Kampung Ambon, Jakarta Timur 13210';
+      const compPhone = companyProfile?.phone || '(021) 489 1409';
+      const compEmail = companyProfile?.email || 'urd@upayariksadaya.com';
+      const compWeb = companyProfile?.website
+        ? companyProfile.website.replace(/^https?:\/\//, '')
+        : 'upayariksadaya.com';
 
-    const assignmentLocation = String(data.location_name || '').trim();
-    const assignmentLocationAddress = String(data.location_address || '').trim();
-    doc
-      .font('Helvetica-Bold')
-      .text('Klien : ', { continued: true })
-      .font('Helvetica')
-      .text(data.client_name)
-      .font('Helvetica-Bold')
-      .text('Lokasi : ', { continued: true })
-      .font('Helvetica')
-      .text(
-        assignmentLocation
-          ? `${assignmentLocation}${assignmentLocationAddress ? ` (${assignmentLocationAddress})` : ''}`
-          : dashText(data.client_address)
-      )
-      .font('Helvetica-Bold')
-      .text('Kontak PIC : ', { continued: true })
-      .font('Helvetica')
-      .text(data.contact_name ? `${data.contact_name} (${data.contact_phone || '-'})` : '-')
-      .font('Helvetica-Bold')
-      .text('Jadwal Pelaksanaan : ', { continued: true })
-      .font('Helvetica')
-      .text(
-        data.start_at
-          ? `${new Date(data.start_at).toLocaleString('id-ID')} s/d ${new Date(
-              data.end_at
-            ).toLocaleString('id-ID')}`
-          : 'Belum dijadwalkan'
+      const drawKopSurat = () => {
+        if (officialLogoPath && fs.existsSync(officialLogoPath)) {
+          doc.image(officialLogoPath, LEFT, 36, { width: 56 });
+        }
+        const textX = LEFT + 66;
+        const textW = CONTENT_WIDTH - 66;
+        doc
+          .fillColor('#111827')
+          .font('Helvetica-Bold')
+          .fontSize(13)
+          .text(companyName.toUpperCase(), textX, 36, { width: textW })
+          .font('Helvetica')
+          .fontSize(8.5)
+          .fillColor('#374151')
+          .text(pjk3License ? `${tagline}  |  SKP PJK3: ${pjk3License}` : tagline, textX, 52, { width: textW })
+          .fontSize(8)
+          .fillColor('#4B5563')
+          .text(compAddress, textX, 64, { width: textW })
+          .text(`Telp: ${compPhone}  |  Email: ${compEmail}  |  Web: ${compWeb}`, textX, 75, { width: textW });
+
+        doc.moveTo(LEFT, 93).lineTo(RIGHT, 93).lineWidth(1.5).strokeColor('#C81E1E').stroke();
+        doc.moveTo(LEFT, 96).lineTo(RIGHT, 96).lineWidth(0.5).strokeColor('#111827').stroke();
+        doc.y = 112;
+      };
+
+      const ensureSpace = (neededHeight) => {
+        if (doc.y + neededHeight > BOTTOM_LIMIT) {
+          doc.addPage({ size: 'A4', margin: 52 });
+          drawKopSurat();
+          return true;
+        }
+        return false;
+      };
+
+      const drawTableHeader = (cols, yPos) => {
+        const headerH = 20;
+        doc.rect(LEFT, yPos, CONTENT_WIDTH, headerH).fill('#F3F4F6');
+        doc.moveTo(LEFT, yPos).lineTo(RIGHT, yPos).lineWidth(0.7).strokeColor('#9CA3AF').stroke();
+        doc.moveTo(LEFT, yPos + headerH).lineTo(RIGHT, yPos + headerH).lineWidth(0.7).strokeColor('#9CA3AF').stroke();
+
+        doc.font('Helvetica-Bold').fontSize(8).fillColor('#111827');
+        let xCursor = LEFT;
+        for (const col of cols) {
+          doc.text(col.label, xCursor + 5, yPos + 6, {
+            width: col.width - 10,
+            align: col.align || 'left',
+            lineBreak: false
+          });
+          xCursor += col.width;
+        }
+        return yPos + headerH;
+      };
+
+      // Kop & Judul Resmi Surat Tugas
+      drawKopSurat();
+
+      const letterNo =
+        data.assignment_letter_no ||
+        (data.order_no ? `ST-${data.order_no}` : 'ST-URD/DRAFT');
+
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(12.5)
+        .fillColor('#111827')
+        .text('SURAT TUGAS', LEFT, doc.y, { align: 'center', width: CONTENT_WIDTH, underline: true })
+        .font('Helvetica')
+        .fontSize(9.5)
+        .fillColor('#374151')
+        .text(`Nomor : ${letterNo}`, { align: 'center', width: CONTENT_WIDTH });
+
+      doc.moveDown(1.0);
+
+      // Pengantar resmi
+      doc
+        .font('Helvetica')
+        .fontSize(9.2)
+        .fillColor('#111827')
+        .text(
+          `Yang bertanda tangan di bawah ini, Manajemen ${companyName}, menugaskan kepada:`,
+          LEFT,
+          doc.y,
+          { width: CONTENT_WIDTH }
+        );
+
+      doc.moveDown(0.5);
+
+      // Tabel Petugas / Tim Ahli K3 (bersih dengan hairline divider horizontal)
+      const teamCols = [
+        { label: 'No', width: 28, align: 'center' },
+        { label: 'Nama Lengkap', width: 185 },
+        { label: 'No. SKP / Kompetensi', width: 188 },
+        { label: 'Kontak', width: 90 }
+      ];
+
+      let teamRows = Array.isArray(data.assignments) ? [...data.assignments] : [];
+      if (teamRows.length === 0 && hasReportValue(data.inspector_name)) {
+        teamRows = [
+          {
+            full_name: data.inspector_name,
+            skp_no: data.inspector_nip || data.skp_no || '-',
+            email: data.inspector_email || '-',
+            phone: data.inspector_phone || '',
+            competencies: []
+          }
+        ];
+      }
+
+      const orderCatCodes = new Set(
+        (Array.isArray(data.objects) ? data.objects : [])
+          .map((o) => String(o.category_code || '').trim().toUpperCase())
+          .filter(Boolean)
       );
 
-    doc.moveDown(0.7).font('Helvetica-Bold').text('Tim Ahli K3 yang Ditugaskan:');
-    doc.font('Helvetica');
-    for (const a of data.assignments || []) {
-      doc.text(`• ${a.full_name} (${a.email}) | Status Konfirmasi: ${a.status}`);
+      doc.y = drawTableHeader(teamCols, doc.y);
+
+      if (teamRows.length === 0) {
+        const emptyY = doc.y;
+        doc
+          .font('Helvetica-Oblique')
+          .fontSize(8.5)
+          .fillColor('#6B7280')
+          .text('Tim Ahli K3 belum ditetapkan.', LEFT + 5, emptyY + 7, { width: CONTENT_WIDTH - 10 });
+        doc.moveTo(LEFT, emptyY + 24).lineTo(RIGHT, emptyY + 24).lineWidth(0.5).strokeColor('#E5E7EB').stroke();
+        doc.y = emptyY + 24;
+      } else {
+        teamRows.forEach((a, idx) => {
+          const rawCompList = Array.isArray(a.competencies) ? a.competencies : [];
+          const matchingComps = orderCatCodes.size > 0
+            ? rawCompList.filter((c) => orderCatCodes.has(String(c.category_code || '').trim().toUpperCase()))
+            : [];
+          const compList = matchingComps.length > 0 ? matchingComps : rawCompList.slice(0, 3);
+          const skpLines = [];
+          if (hasReportValue(a.skp_no)) skpLines.push(a.skp_no);
+          if (compList.length > 0) {
+            skpLines.push(
+              compList
+                .map((c) => `${c.category_code}${c.certificate_no ? `: ${c.certificate_no}` : ''}`)
+                .join(', ')
+            );
+          }
+          const skpText = skpLines.length > 0 ? skpLines.join('\n') : '-';
+          const contactText = dashText(a.phone, a.email);
+          const nameText = `${dashText(a.full_name)}${hasReportValue(a.signer_title) ? `\n${a.signer_title}` : ''}`;
+
+          doc.font('Helvetica').fontSize(8.3);
+          const hName = doc.heightOfString(nameText, { width: teamCols[1].width - 10 });
+          const hSkp = doc.heightOfString(skpText, { width: teamCols[2].width - 10 });
+          const hContact = doc.heightOfString(contactText, { width: teamCols[3].width - 10 });
+          const rowH = Math.max(22, Math.ceil(Math.max(hName, hSkp, hContact)) + 10);
+
+          if (ensureSpace(rowH)) {
+            doc.y = drawTableHeader(teamCols, doc.y);
+          }
+
+          const ry = doc.y;
+          let x = LEFT;
+          const cellValues = [String(idx + 1), nameText, skpText, contactText];
+          teamCols.forEach((col, cIdx) => {
+            doc
+              .font(cIdx === 1 ? 'Helvetica-Bold' : 'Helvetica')
+              .fontSize(8.3)
+              .fillColor(cIdx === 1 ? '#111827' : '#374151')
+              .text(cellValues[cIdx], x + 5, ry + 5, {
+                width: col.width - 10,
+                align: col.align || 'left'
+              });
+            x += col.width;
+          });
+          doc.moveTo(LEFT, ry + rowH).lineTo(RIGHT, ry + rowH).lineWidth(0.5).strokeColor('#E5E7EB').stroke();
+          doc.y = ry + rowH;
+        });
+      }
+
+      doc.y += 14;
+
+      // Rincian Penugasan (daftar key-value bersih tanpa kotak abu-abu)
+      const locName = String(data.location_name || '').trim();
+      const locAddr = String(data.location_address || '').trim();
+      const locationDisplay = locName
+        ? `${locName}${locAddr ? `, ${locAddr}` : ''}`
+        : dashText(locAddr, data.client_address);
+      const serviceRaw = String(data.service_type || '').trim();
+      const serviceDisplay =
+        ST_SERVICE_TYPE_LABELS[serviceRaw] ||
+        ST_SERVICE_TYPE_LABELS[serviceRaw.toUpperCase()] ||
+        dashText(serviceRaw);
+      const picDisplay = data.contact_name
+        ? `${data.contact_name}${data.contact_position ? ` (${data.contact_position})` : ''}${data.contact_phone ? ` — ${data.contact_phone}` : ''}`
+        : '-';
+      const poOrderRef = data.po_number
+        ? `${data.po_number} (Order: ${dashText(data.order_no)})`
+        : dashText(data.order_no);
+      const scheduleDisplay = formatScheduleWindowIndo(data.start_at, data.end_at);
+      const legalBasis =
+        stTemplate.legal_basis ||
+        'UU No. 1 Tahun 1970 & Permenaker RI No. Per.04/MEN/1995';
+
+      doc
+        .font('Helvetica')
+        .fontSize(9.2)
+        .fillColor('#111827')
+        .text(
+          `Untuk melaksanakan pemeriksaan dan pengujian K3 (${legalBasis}) dengan rincian sebagai berikut:`,
+          LEFT,
+          doc.y,
+          { width: CONTENT_WIDTH, lineGap: 1.5 }
+        );
+
+      doc.y += 8;
+
+      const kvItems = [
+        ['Perusahaan / Klien', dashText(data.client_name)],
+        ['Lokasi Pelaksanaan', locationDisplay],
+        ['Kontak PIC', picDisplay],
+        ['Nomor PO / Order', poOrderRef],
+        ['Jenis Layanan', serviceDisplay],
+        ['Jadwal Pelaksanaan', scheduleDisplay]
+      ];
+
+      kvItems.forEach(([kLabel, kValue]) => {
+        doc.font('Helvetica').fontSize(8.8);
+        const valH = doc.heightOfString(kValue, { width: CONTENT_WIDTH - 134 });
+        const lineH = Math.max(15, Math.ceil(valH) + 3);
+        ensureSpace(lineH);
+        const ky = doc.y;
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(8.8)
+          .fillColor('#374151')
+          .text(kLabel, LEFT + 8, ky, { width: 114 })
+          .text(':', LEFT + 122, ky, { width: 8 })
+          .font('Helvetica')
+          .fillColor('#111827')
+          .text(kValue, LEFT + 132, ky, { width: CONTENT_WIDTH - 134 });
+        doc.y = ky + lineH;
+      });
+
+      doc.y += 12;
+
+      // Daftar Unit / Objek Pemeriksaan (polos, rapi, tanpa aksen dekoratif)
+      ensureSpace(48);
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(9.2)
+        .fillColor('#111827')
+        .text('Daftar Unit / Objek Pemeriksaan:', LEFT, doc.y, { width: CONTENT_WIDTH });
+      doc.y += 6;
+
+      const unitCols = [
+        { label: 'No', width: 24, align: 'center' },
+        { label: 'Bidang', width: 44, align: 'center' },
+        { label: 'Nama Peralatan', width: 145 },
+        { label: 'Merk / Tipe', width: 102 },
+        { label: 'No. Seri', width: 84 },
+        { label: 'Kapasitas / Lokasi', width: 92 }
+      ];
+
+      doc.y = drawTableHeader(unitCols, doc.y);
+
+      const unitRows = Array.isArray(data.objects) ? data.objects : [];
+      if (unitRows.length === 0) {
+        const emptyY = doc.y;
+        doc
+          .font('Helvetica-Oblique')
+          .fontSize(8.5)
+          .fillColor('#6B7280')
+          .text('Belum ada unit objek K3 terdaftar pada order ini.', LEFT + 5, emptyY + 7, {
+            width: CONTENT_WIDTH - 10
+          });
+        doc.moveTo(LEFT, emptyY + 24).lineTo(RIGHT, emptyY + 24).lineWidth(0.5).strokeColor('#E5E7EB').stroke();
+        doc.y = emptyY + 24;
+      } else {
+        unitRows.forEach((o, idx) => {
+          const catCode = dashText(o.category_code, o.category_name, 'K3');
+          const baseName = o.name || o.object_name || '-';
+          const typeSub = o.equipment_subtype_name || o.equipment_type_name;
+          const equipDesc =
+            hasReportValue(typeSub) && typeSub !== baseName ? `${baseName}\n${typeSub}` : baseName;
+
+          const brandModel =
+            [o.brand || o.manufacturer, o.model].filter((v) => hasReportValue(v)).join(' ') || '-';
+          const serialStr = dashText(o.serial_number);
+          const rawCap = hasReportValue(o.capacity)
+            ? `${o.capacity}${hasReportValue(o.capacity_unit) && !/[a-zA-Z]/.test(String(o.capacity)) ? ` ${o.capacity_unit}` : ''}`
+            : '-';
+          const capLocCol = [
+            hasReportValue(o.manufacture_year) ? `${rawCap} (${o.manufacture_year})` : rawCap,
+            hasReportValue(o.install_location) ? o.install_location : null
+          ]
+            .filter(Boolean)
+            .join('\n');
+
+          doc.font('Helvetica').fontSize(8.1);
+          const heights = [
+            doc.heightOfString(equipDesc, { width: unitCols[2].width - 10 }),
+            doc.heightOfString(brandModel, { width: unitCols[3].width - 10 }),
+            doc.heightOfString(serialStr, { width: unitCols[4].width - 10 }),
+            doc.heightOfString(capLocCol, { width: unitCols[5].width - 10 })
+          ];
+          const rowH = Math.max(22, Math.ceil(Math.max(...heights)) + 10);
+
+          if (ensureSpace(rowH)) {
+            doc.y = drawTableHeader(unitCols, doc.y);
+          }
+
+          const ry = doc.y;
+          let x = LEFT;
+          const vals = [String(idx + 1), catCode, equipDesc, brandModel, serialStr, capLocCol];
+          unitCols.forEach((col, cIdx) => {
+            doc
+              .font(cIdx === 2 ? 'Helvetica-Bold' : 'Helvetica')
+              .fontSize(8.1)
+              .fillColor(cIdx === 2 ? '#111827' : '#374151')
+              .text(vals[cIdx], x + 5, ry + 5, {
+                width: col.width - 10,
+                align: col.align || 'left'
+              });
+            x += col.width;
+          });
+          doc.moveTo(LEFT, ry + rowH).lineTo(RIGHT, ry + rowH).lineWidth(0.5).strokeColor('#E5E7EB').stroke();
+          doc.y = ry + rowH;
+        });
+      }
+
+      doc.y += 14;
+
+      // Penutup formal ringkas + Blok Tanda Tangan
+      const closingText =
+        'Demikian surat tugas ini diterbitkan untuk dilaksanakan dengan penuh tanggung jawab sesuai ketentuan K3 yang berlaku.';
+      doc.font('Helvetica').fontSize(9.2);
+      const closingH = doc.heightOfString(closingText, { width: CONTENT_WIDTH });
+      const sigBlockH = 110;
+      ensureSpace(closingH + sigBlockH + 18);
+
+      doc
+        .font('Helvetica')
+        .fontSize(9.2)
+        .fillColor('#111827')
+        .text(closingText, LEFT, doc.y, { width: CONTENT_WIDTH, lineGap: 1.5 });
+
+      doc.y += 18;
+
+      const issuedDateStr = formatIndoDate(data.issued_at || data.start_at || new Date());
+      const signatoryTitle = stTemplate.signatory_title || 'Direktur Operasional PJK3';
+      const directorName = companyProfile?.director_name || 'Direktur PT Upaya Riksa Daya';
+
+      const sigY = doc.y;
+      const sigX = RIGHT - 210;
+      doc
+        .font('Helvetica')
+        .fontSize(8.8)
+        .fillColor('#111827')
+        .text(`Jakarta, ${issuedDateStr}`, sigX, sigY, { width: 210, align: 'center' })
+        .font('Helvetica-Bold')
+        .fontSize(9)
+        .text(companyName.toUpperCase(), sigX, sigY + 13, { width: 210, align: 'center' })
+        .font('Helvetica')
+        .fontSize(8.4)
+        .fillColor('#374151')
+        .text(signatoryTitle, sigX, sigY + 25, { width: 210, align: 'center' });
+
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(9)
+        .fillColor('#111827')
+        .text(directorName, sigX, sigY + 76, { width: 210, align: 'center', underline: true });
+
+      // Footer bersih di setiap halaman; nomor halaman hanya tampil jika > 1 halaman
+      const range = doc.bufferedPageRange();
+      for (let i = 0; i < range.count; i += 1) {
+        doc.switchToPage(range.start + i);
+        doc.moveTo(LEFT, 768).lineTo(RIGHT, 768).lineWidth(0.5).strokeColor('#CBD5E1').stroke();
+        doc
+          .font('Helvetica')
+          .fontSize(7.5)
+          .fillColor('#6B7280')
+          .text(`${companyName} | ${compEmail} | ${compPhone}`, LEFT, 774, {
+            width: CONTENT_WIDTH,
+            align: range.count > 1 ? 'left' : 'center'
+          });
+        if (range.count > 1) {
+          doc
+            .font('Helvetica')
+            .fontSize(7.5)
+            .fillColor('#6B7280')
+            .text(`Halaman ${i + 1} dari ${range.count}`, LEFT, 774, {
+              width: CONTENT_WIDTH,
+              align: 'right'
+            });
+        }
+      }
+
+      doc.end();
+    } catch (error) {
+      reject(error);
     }
-
-    doc.moveDown(0.7).font('Helvetica-Bold').text('Daftar Unit / Objek Uji K3 dalam PO:');
-    doc.font('Helvetica');
-    for (const o of data.objects || []) {
-      doc.text(
-        `• [${o.category_code}] ${o.name} | S/N: ${o.serial_number} (${o.brand || '-'}) | Status Unit: ${o.unit_status || 'TERJADWAL'}`
-      );
-    }
-
-    doc
-      .moveDown(1.5)
-      .text(
-        'Demikian surat tugas ini diterbitkan untuk dilaksanakan dengan penuh tanggung jawab sesuai standar K3 yang berlaku.'
-      );
-
-    drawCompanyFooter(doc, 768);
-    doc.end();
   });
 }
 

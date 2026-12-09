@@ -2,10 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   AlignmentType,
-  BorderStyle,
   Document,
-  Footer,
-  HeadingLevel,
   ImageRun,
   Packer,
   PageBreak,
@@ -13,6 +10,7 @@ import {
   ShadingType,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   TextRun,
   VerticalAlign,
@@ -21,6 +19,18 @@ import {
 import { buildLhppReportContent, getOfficialLogoPath } from './pdf-generator.js';
 import { getCompanyProfile } from './system-settings-service.js';
 import { resolveAttachmentPath } from '../storage/file-storage.js';
+import {
+  F4_PAGE_PROPERTIES,
+  TABLE_BORDERS_BLACK,
+  TABLE_BORDERS_NONE,
+  buildBab8DynamicDocumentation,
+  createFixedCell,
+  createRunningFooter,
+  fitImageDimensions,
+  multilineParagraphs
+} from './docx-helpers.js';
+import { buildEquipmentDocxDocument } from './lhpp-equipment-docx-builder.js';
+import { fillDocxTemplateBuffer } from './docx-template-filler.js';
 
 export function resolveAttachmentBuffer(attachment) {
   if (!attachment) return null;
@@ -62,190 +72,54 @@ export function resolveAttachmentBuffer(attachment) {
   return null;
 }
 
-// Ukuran Halaman Resmi F4 / Folio Indonesia (215.9 mm x 330.2 mm / 8.5 x 13.0 inch)
-// Satuan dalam DXA (1/20 of a point, 1 inch = 1440 DXA)
-export const F4_PAGE_PROPERTIES = {
-  page: {
-    size: {
-      width: 12240, // 8.5 in (215.9 mm)
-      height: 18720 // 13.0 in (330.2 mm) - Standar F4 / Folio Kemnaker RI
-    },
-    margin: {
-      top: 1080,    // ~19 mm
-      right: 1080,  // ~19 mm
-      bottom: 1080, // ~19 mm
-      left: 1080    // ~19 mm
-    }
-  }
-};
-
-const BORDER_BLACK_SOLID = {
-  style: BorderStyle.SINGLE,
-  size: 4,
-  color: '000000'
-};
-
-const TABLE_BORDERS_BLACK = {
-  top: BORDER_BLACK_SOLID,
-  bottom: BORDER_BLACK_SOLID,
-  left: BORDER_BLACK_SOLID,
-  right: BORDER_BLACK_SOLID,
-  insideHorizontal: BORDER_BLACK_SOLID,
-  insideVertical: BORDER_BLACK_SOLID
-};
-
-const TABLE_BORDERS_NONE = {
-  top: { style: BorderStyle.NONE },
-  bottom: { style: BorderStyle.NONE },
-  left: { style: BorderStyle.NONE },
-  right: { style: BorderStyle.NONE },
-  insideHorizontal: { style: BorderStyle.NONE },
-  insideVertical: { style: BorderStyle.NONE }
-};
-
-function createCell(children, options = {}) {
-  const {
-    widthDxa = null,
-    widthPercent = null,
-    isHeader = false,
-    shadingColor = null,
-    bold = false,
-    italics = false,
-    align = AlignmentType.LEFT,
-    size = 20, // 10 pt
-    font = 'Times New Roman',
-    color = '000000',
-    columnSpan = 1,
-    rowSpan = 1,
-    borders = null,
-    margins = { top: 80, bottom: 80, left: 120, right: 120 },
-    verticalAlign = VerticalAlign.CENTER
-  } = options;
-
-  let widthObj = undefined;
-  if (widthDxa !== null && widthDxa !== undefined) {
-    widthObj = { size: widthDxa, type: WidthType.DXA };
-  } else if (widthPercent !== null && widthPercent !== undefined) {
-    widthObj = { size: widthPercent, type: WidthType.PERCENTAGE };
-  }
-
-  const paras = Array.isArray(children)
-    ? children.map((c) =>
-        c instanceof Paragraph
-          ? c
-          : new Paragraph({
-              alignment: align,
-              children: [
-                new TextRun({
-                  text: String(c ?? ''),
-                  bold: bold || isHeader,
-                  italics,
-                  size,
-                  font,
-                  color
-                })
-              ]
-            })
-      )
-    : [
-        children instanceof Paragraph
-          ? children
-          : new Paragraph({
-              alignment: align,
-              children: [
-                new TextRun({
-                  text: String(children ?? ''),
-                  bold: bold || isHeader,
-                  italics,
-                  size,
-                  font,
-                  color
-                })
-              ]
-            })
-      ];
-
-  return new TableCell({
-    width: widthObj,
-    columnSpan,
-    rowSpan,
-    verticalAlign,
-    borders: borders || undefined,
-    margins: margins || undefined,
-    shading: shadingColor
-      ? { fill: shadingColor, type: ShadingType.CLEAR }
-      : isHeader
-      ? { fill: 'F8FAFC', type: ShadingType.CLEAR }
-      : undefined,
-    children: paras
-  });
+function formatDateIndo(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return String(dateStr);
+  const months = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
+  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-function formatDateIndo(dateStr) {
-  if (!dateStr) return null;
-  try {
-    const d = new Date(dateStr);
-    if (Number.isNaN(d.getTime())) return String(dateStr);
-    const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-    ];
-    return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-  } catch {
-    return String(dateStr);
-  }
+function formatDateSlash(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return String(dateStr);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}/${d.getFullYear()}`;
 }
 
 function addYear(dateStr, yearsToAdd = 1) {
-  if (!dateStr) return null;
-  try {
-    const d = new Date(dateStr);
-    if (Number.isNaN(d.getTime())) return null;
-    d.setFullYear(d.getFullYear() + yearsToAdd);
-    return formatDateIndo(d);
-  } catch {
-    return null;
-  }
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return '';
+  d.setFullYear(d.getFullYear() + yearsToAdd);
+  return formatDateIndo(d);
 }
 
 function getTemplateAsset(filename) {
-  const p = path.resolve(process.cwd(), 'src/assets/forklift-template', filename);
-  if (fs.existsSync(p)) return p;
-  const p2 = path.resolve(process.cwd(), 'backend/src/assets/forklift-template', filename);
-  if (fs.existsSync(p2)) return p2;
-  return null;
+  const candidates = [
+    path.resolve(process.cwd(), 'src/assets/forklift-template', filename),
+    path.resolve(process.cwd(), 'backend/src/assets/forklift-template', filename)
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || null;
 }
 
-function createRunningFooter() {
-  return new Footer({
-    children: [
-      new Paragraph({
-        children: [
-          new TextRun({
-            text: 'PT. UPAYA RIKSA DAYA\n',
-            bold: true,
-            size: 18,
-            font: 'Times New Roman',
-            color: 'FF0000'
-          }),
-          new TextRun({
-            text: 'Jl. Pondasi No. 50B Kampung Ambon, Jakarta Timur. 13210',
-            size: 18,
-            font: 'Times New Roman',
-            color: '000000'
-          })
-        ],
-        spacing: { before: 120 }
-      })
-    ]
-  });
+function dashText(...values) {
+  for (const value of values) {
+    const text = value === null || value === undefined ? '' : String(value).trim();
+    if (text) return text;
+  }
+  return '-';
 }
 
-
 // =============================================================================
-// FORKLIFT OFFICIAL TEMPLATE (Persis 100% Sesuai PDF Resmi Kemnaker / URD)
+// BUILDER FORKLIFT 8 BAB SESUAI REFERENSI Checklist unit forklift(2).pdf (HAL 1-15)
 // =============================================================================
-function buildForkliftDocxDocument(data, report, _companyProfile) {
+function buildForkliftDocxDocument(data, report, companyProfile) {
   const results = Array.isArray(data.results) ? data.results : [];
   const photos = Array.isArray(data.photos) ? data.photos : [];
   const hasResults = results.length > 0;
@@ -253,8 +127,8 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
 
   const td = data.technical_data && typeof data.technical_data === 'object' ? data.technical_data : {};
   const objAttrs = data.object_attributes && typeof data.object_attributes === 'object' ? data.object_attributes : {};
+  const gd = data.general_data && typeof data.general_data === 'object' ? data.general_data : {};
 
-  // 1. Result resolver helpers:
   const findResult = (patterns) => {
     const list = Array.isArray(patterns) ? patterns : [patterns];
     return results.find((r) => {
@@ -291,9 +165,6 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
     return fallback;
   };
 
-  // Nilai opsi checklist disimpan dengan garis bawah (SESUAI / TIDAK_SESUAI),
-  // sedangkan sebagian sumber memakai spasi. Normalisasi pemisah agar keduanya
-  // dikenali; tanpa ini baris "Tidak Memenuhi" tercetak sebagai kotak kosong.
   const normalizeCondition = (raw) =>
     String(raw || '')
       .trim()
@@ -309,7 +180,7 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
       return { ok: '☐', nok: '☐', ket: '' };
     }
     const val = normalizeCondition(match.choice_value);
-    const ket = match.notes || match.keterangan || '';
+    const ket = match.notes || match.note || match.keterangan || '';
     if (val === 'MEMENUHI' || val === 'SESUAI' || val === 'BAIK' || val === 'PASS' || val === 'OK') {
       return { ok: '√', nok: '-', ket };
     }
@@ -329,7 +200,6 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
     return { ok: '☐', nok: '☐', ket };
   };
 
-  // 2. Photo resolver helpers:
   const findPhotoBuffer = (captionPatterns, indexFallback) => {
     const list = Array.isArray(captionPatterns) ? captionPatterns : [captionPatterns];
     const match = photos.find((p) => {
@@ -337,126 +207,65 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
       return list.some((pat) => (typeof pat === 'string' ? cap.includes(pat.toLowerCase()) : pat.test(cap)));
     });
     if (match) {
-      if (match.buffer && Buffer.isBuffer(match.buffer)) return match.buffer;
-      if (match.path && fs.existsSync(match.path)) return fs.readFileSync(match.path);
-      const sk = match.storage_key || match.storageKey;
-      if (sk) {
-        try {
-          const p = resolveAttachmentPath(sk);
-          if (p && fs.existsSync(p)) return fs.readFileSync(p);
-        } catch { /* berkas tidak dapat dibaca, lanjutkan tanpa gambar */ }
-      }
+      const b = resolveAttachmentBuffer(match);
+      if (b) return b;
     }
     if (indexFallback !== undefined && photos[indexFallback]) {
-      const p = photos[indexFallback];
-      if (p.buffer && Buffer.isBuffer(p.buffer)) return p.buffer;
-      if (p.path && fs.existsSync(p.path)) return fs.readFileSync(p.path);
-      const sk = p.storage_key || p.storageKey;
-      if (sk) {
-        try {
-          const fp = resolveAttachmentPath(sk);
-          if (fp && fs.existsSync(fp)) return fs.readFileSync(fp);
-        } catch { /* berkas tidak dapat dibaca, lanjutkan tanpa gambar */ }
-      }
+      return resolveAttachmentBuffer(photos[indexFallback]);
     }
     return null;
   };
 
-  const createPhotoPlaceholderCell = (caption, widthDxa = 5040, _heightDxa = 2400) => {
-    return new TableCell({
-      width: { size: widthDxa, type: WidthType.DXA },
-      borders: TABLE_BORDERS_BLACK,
-      shading: { fill: 'FFFFFF', type: ShadingType.CLEAR },
-      margins: { top: 100, bottom: 100, left: 100, right: 100 },
-      children: [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new TextRun({
-              text: caption,
-              bold: true,
-              size: 20,
-              font: 'Times New Roman'
-            })
-          ],
-          spacing: { after: 80 }
-        }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new TextRun({
-              text: '\n\n\n\n\n',
-              size: 20
-            })
-          ],
-          spacing: { after: 60 }
-        })
-      ]
-    });
-  };
-
-  const createPhotoCell = (imgBuf, caption, widthDxa = 5040) => {
-    return new TableCell({
-      width: { size: widthDxa, type: WidthType.DXA },
-      borders: TABLE_BORDERS_BLACK,
-      margins: { top: 100, bottom: 100, left: 100, right: 100 },
-      children: [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new TextRun({
-              text: caption,
-              bold: true,
-              size: 20,
-              font: 'Times New Roman'
-            })
-          ],
-          spacing: { after: 80 }
-        }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new ImageRun({
-              data: imgBuf,
-              transformation: { width: 235, height: 165 }
-            })
-          ],
-          spacing: { after: 60 }
-        })
-      ]
-    });
-  };
-
-  // General field values
-  // Nilai berisi spasi saja harus dianggap kosong agar placeholder/klausa tidak
-  // mencetak teks kosong yang terlihat seperti data terisi.
-  const clientName = String(data.client_name || data.customer_name || data.company_name || '').trim();
-  const clientAddress = data.client_address || data.company_address || '';
-  const picName = data.pic_name || data.user_name || data.pic || '';
-  const location = String(data.install_location || data.location || '').trim();
-  const serialNo = data.serial_number || data.no_seri || '';
-  const brandModel = data.brand_model || (data.brand && data.model ? `${data.brand} / ${data.model}` : (data.brand || data.model || ''));
-  const yearStr = data.manufacture_year || data.manufacturing_year || data.year || '';
-  const rawCapacity = String(data.capacity || '').trim();
+  // Data Umum BAB I: overlay general_data dokumen di atas PO / master unit
+  const clientName = String(gd.owner_name ?? data.client_name ?? data.customer_name ?? data.company_name ?? '').trim();
+  const clientAddress = String(gd.owner_address ?? data.client_address ?? data.company_address ?? '').trim();
+  const userName = String(gd.user_name ?? data.user_name ?? data.location_name ?? clientName ?? '').trim();
+  const userAddress = String(gd.user_address ?? data.user_address ?? data.location_address ?? clientAddress ?? '').trim();
+  const picName = String(gd.pic_name ?? data.pic_name ?? data.contact_name ?? '').trim();
+  const location = String(gd.install_location ?? data.install_location ?? data.location ?? '').trim();
+  const equipmentTitle = String(
+    gd.equipment_type ?? data.equipment_type_override ?? data.equipment_subtype_name ?? data.equipment_type_name ?? data.object_name ?? 'Forklift'
+  ).trim();
+  const serialNo = String(gd.serial_number ?? data.serial_number ?? data.no_seri ?? '').trim();
+  const brand = String(gd.brand ?? data.brand ?? '').trim();
+  const model = String(gd.model ?? data.model ?? '').trim();
+  const brandModel = String(
+    gd.brand_model ?? data.brand_model ?? ([brand, model].filter(Boolean).join(' / ') || '')
+  ).trim();
+  const yearStr = String(gd.manufacture_year ?? data.manufacture_year ?? data.manufacturing_year ?? data.year ?? '').trim();
+  const rawCapacity = String(gd.capacity ?? data.capacity ?? '').trim();
+  const capUnit = String(gd.capacity_unit ?? data.capacity_unit ?? 'kg').trim();
   const capacityStr = rawCapacity
     ? /[a-zA-Z]/.test(rawCapacity)
       ? rawCapacity
-      : `${rawCapacity} ${data.capacity_unit || 'kg'}`
+      : `${rawCapacity} ${capUnit}`.trim()
     : '';
-  const inspDateStr = formatDateIndo(data.inspected_at || data.inspection_date) || '';
-  const reInspDateStr = addYear(data.inspected_at || data.inspection_date, 1) || '';
-  const permitNo = data.previous_permit_no || data.permit_number || data.license_no || '';
-  const lhppNo = report.lhppNo || data.lhpp_no || '';
-  const inspectorName = data.inspector_name || '';
-  const inspectorSkpNo = data.inspector_skp_no || '';
-  const reportDateStr = formatDateIndo(data.report_date || data.submitted_at) || formatDateIndo(new Date());
+  const standardUsed = String(gd.standard_used ?? data.standard_used ?? 'Permenaker No. 8 Tahun 2020').trim();
+  const usagePurpose = String(gd.usage_purpose ?? data.usage_purpose ?? '').trim();
+  const inspDateRaw = gd.inspection_date ?? data.inspection_date ?? data.inspected_at ?? '';
+  const inspDateStr = formatDateIndo(inspDateRaw) || '';
+  const inspDateSlash = formatDateSlash(inspDateRaw) || '....................';
+  const reInspDateStr = addYear(inspDateRaw, 1) || '';
+  const inspTypeLabel = String(
+    gd.inspection_type ?? data.inspection_type_override ?? data.inspection_type_name ?? data.inspection_type_code ?? data.inspection_type ?? data.service_type ?? ''
+  ).trim();
+  const permitNo = String(gd.previous_permit_no ?? data.previous_permit_no ?? data.permit_number ?? data.license_no ?? '').trim();
+  const inspectedBy = String(gd.inspected_by ?? data.inspected_by ?? 'PT UPAYA RIKSA DAYA').trim();
+  const poNoRef = String(data.po_number || '').trim();
+  const rawLhppNo = String(report.lhppNo || data.lhpp_no || '').trim();
+  const lhppNo = rawLhppNo ? (poNoRef ? `${rawLhppNo} (PO: ${poNoRef})` : rawLhppNo) : poNoRef;
+  const inspectorName = String(data.inspector_signer_name || data.inspector_name || '').trim();
+  const inspectorSkpNo = String(data.inspector_skp_no || data.skp_no || '').trim();
+  const reportDateStr = formatDateIndo(data.report_date || data.submitted_at || inspDateRaw || new Date());
+  const coverYear = String((inspDateRaw ? new Date(inspDateRaw).getFullYear() : null) || new Date().getFullYear());
 
   // ---------------------------------------------------------------------------
-  // SECTION 1: COVER PAGE
+  // HALAMAN 1: COVER PAGE (Checklist unit forklift(2).pdf Hal 1)
   // ---------------------------------------------------------------------------
   const redBannerTop = new Table({
     width: { size: 10080, type: WidthType.DXA },
     columnWidths: [10080],
+    layout: TableLayoutType.FIXED,
     borders: TABLE_BORDERS_NONE,
     rows: [
       new TableRow({
@@ -464,7 +273,8 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
           new TableCell({
             width: { size: 10080, type: WidthType.DXA },
             shading: { fill: 'CC0000', type: ShadingType.CLEAR },
-            children: [new Paragraph({ text: '', spacing: { before: 200, after: 200 } })]
+            margins: { top: 140, bottom: 140, left: 100, right: 100 },
+            children: [new Paragraph({ text: '' })]
           })
         ]
       })
@@ -472,124 +282,116 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   });
 
   const yearParagraph = new Paragraph({
+    spacing: { before: 280, after: 180 },
     children: [
       new TextRun({
-        text: String(yearStr || new Date().getFullYear()),
+        text: coverYear,
         bold: true,
         underline: {},
         size: 48,
         font: 'Times New Roman'
       })
-    ],
-    spacing: { before: 240, after: 180 }
+    ]
   });
 
   const titleParagraph = new Paragraph({
     alignment: AlignmentType.CENTER,
+    spacing: { before: 120, after: 40 },
     children: [
       new TextRun({
-        text: 'LAPORAN HASIL PEMERIKSAAN DAN PENGUJIAN\n',
+        text: 'LAPORAN HASIL PEMERIKSAAN DAN PENGUJIAN',
         bold: true,
         size: 30,
         font: 'Times New Roman'
-      }),
+      })
+    ]
+  });
+  const titleCertParagraph = new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { before: 0, after: 40 },
+    children: [
       new TextRun({
-        text: 'SERTIFIKASI\n',
+        text: 'SERTIFIKASI',
         bold: true,
         size: 28,
         font: 'Times New Roman'
-      }),
+      })
+    ]
+  });
+  const titleDomainParagraph = new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { before: 0, after: 280 },
+    children: [
       new TextRun({
         text: 'PESAWAT ANGKAT DAN PESAWAT ANGKUT',
         bold: true,
         size: 30,
         font: 'Times New Roman'
       })
-    ],
-    spacing: { before: 180, after: 240 }
-  });
-
-  const coverInfoTable = new Table({
-    width: { size: 9000, type: WidthType.DXA },
-    columnWidths: [3000, 6000],
-    borders: TABLE_BORDERS_NONE,
-    rows: [
-      new TableRow({
-        children: [
-          createCell('Perusahaan', { widthDxa: 3000, bold: true, size: 24, font: 'Times New Roman' }),
-          createCell(`: ${clientName || '............................................................'}`, { widthDxa: 6000, bold: true, size: 24, font: 'Times New Roman' })
-        ]
-      }),
-      new TableRow({
-        children: [
-          createCell('Jenis', { widthDxa: 3000, bold: true, size: 24, font: 'Times New Roman' }),
-          createCell(': PAA / Forklift', { widthDxa: 6000, bold: true, size: 24, font: 'Times New Roman' })
-        ]
-      }),
-      new TableRow({
-        children: [
-          createCell('SN', { widthDxa: 3000, bold: true, size: 24, font: 'Times New Roman' }),
-          createCell(`: ${[serialNo, capacityStr, yearStr].filter(Boolean).join(' / ') || '............................................................'}`, { widthDxa: 6000, bold: true, size: 24, font: 'Times New Roman' })
-        ]
-      }),
-      new TableRow({
-        children: [
-          createCell('Lokasi', { widthDxa: 3000, bold: true, size: 24, font: 'Times New Roman' }),
-          createCell(`: ${location || '............................................................'}`, { widthDxa: 6000, bold: true, size: 24, font: 'Times New Roman' })
-        ]
-      }),
-      new TableRow({
-        children: [
-          createCell('Inspected', { widthDxa: 3000, bold: true, size: 24, font: 'Times New Roman' }),
-          createCell(`: ${inspDateStr || '............................................................'}`, { widthDxa: 6000, bold: true, size: 24, font: 'Times New Roman' })
-        ]
-      }),
-      new TableRow({
-        children: [
-          createCell('Re – Inspection', { widthDxa: 3000, bold: true, size: 24, font: 'Times New Roman' }),
-          createCell(`: ${reInspDateStr || '............................................................'}`, { widthDxa: 6000, bold: true, size: 24, font: 'Times New Roman' })
-        ]
-      })
     ]
   });
 
-  // Cover photo slot: only use if uploaded by user; otherwise render clean bordered box!
-  const coverPhotoBuf = findPhotoBuffer(['cover', 'unit', 'depan'], 0);
+  const coverInfoTable = new Table({
+    width: { size: 10080, type: WidthType.DXA },
+    columnWidths: [3200, 6880],
+    layout: TableLayoutType.FIXED,
+    borders: TABLE_BORDERS_NONE,
+    rows: [
+      ['Perusahaan', clientName || '............................................................'],
+      ['Jenis', `PAA / ${equipmentTitle || 'Forklift'}`],
+      ['SN', [serialNo, capacityStr, yearStr].filter(Boolean).join(' / ') || '............................................................'],
+      ['Lokasi', location || '............................................................'],
+      ['Inspected', inspDateStr || '............................................................'],
+      ['Re – Inspection', reInspDateStr || '............................................................']
+    ].map(
+      ([lbl, val]) =>
+        new TableRow({
+          cantSplit: true,
+          children: [
+            createFixedCell(lbl, { widthDxa: 3200, bold: true, size: 24, margins: { top: 45, bottom: 45, left: 60, right: 60 } }),
+            createFixedCell(`: ${val}`, { widthDxa: 6880, bold: true, size: 24, margins: { top: 45, bottom: 45, left: 60, right: 60 } })
+          ]
+        })
+    )
+  });
+
+  const coverPhotoBuf = findPhotoBuffer(['cover', 'tampak depan', 'unit'], 0);
   const coverHeroElement = coverPhotoBuf
     ? new Paragraph({
         alignment: AlignmentType.CENTER,
+        spacing: { before: 260, after: 220 },
         children: [
           new ImageRun({
             data: coverPhotoBuf,
-            transformation: { width: 330, height: 248 }
+            transformation: fitImageDimensions(coverPhotoBuf, 340, 240)
           })
-        ],
-        spacing: { before: 200, after: 180 }
+        ]
       })
     : new Table({
-        width: { size: 6000, type: WidthType.DXA },
-        columnWidths: [6000],
+        width: { size: 6400, type: WidthType.DXA },
+        columnWidths: [6400],
+        layout: TableLayoutType.FIXED,
         borders: TABLE_BORDERS_BLACK,
         rows: [
           new TableRow({
+            cantSplit: true,
             children: [
               new TableCell({
-                width: { size: 6000, type: WidthType.DXA },
+                width: { size: 6400, type: WidthType.DXA },
                 shading: { fill: 'FAFAFA', type: ShadingType.CLEAR },
-                margins: { top: 200, bottom: 200, left: 200, right: 200 },
+                margins: { top: 700, bottom: 700, left: 200, right: 200 },
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
                     children: [
                       new TextRun({
-                        text: '\n\n\n[ Tempelkan Foto Unit Forklift di Sini ]\n\n\n',
+                        text: '[ Foto Utama Unit Forklift ]',
                         size: 20,
                         italics: true,
                         font: 'Times New Roman',
                         color: '888888'
                       })
-                    ],
-                    spacing: { before: 200, after: 200 }
+                    ]
                   })
                 ]
               })
@@ -598,40 +400,36 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
         ]
       });
 
-  const coverFooterParagraph = new Paragraph({
-    alignment: AlignmentType.CENTER,
-    children: [
-      new TextRun({
-        text: 'PT. UPAYA RIKSA DAYA\n',
-        bold: true,
-        size: 22,
-        font: 'Times New Roman',
-        color: 'FF0000'
-      }),
-      new TextRun({
-        text: 'Jl. Pondasi No. 50B Kampung Ambon, Jakarta Timur. 13210\n',
-        size: 20,
-        font: 'Times New Roman'
-      }),
-      new TextRun({
-        text: 'Ph. 021 4891409, 021 4715699, 021 47861912\n',
-        size: 20,
-        font: 'Times New Roman'
-      }),
-      new TextRun({
-        text: 'Email: urd@upayariksadaya.com   Web. upayariksa.com',
-        size: 20,
-        font: 'Times New Roman',
-        color: '0000EE',
-        underline: {}
-      })
-    ],
-    spacing: { before: 180, after: 220 }
-  });
+  const coverFooterLines = [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 220, after: 20 },
+      children: [new TextRun({ text: 'PT. UPAYA RIKSA DAYA', bold: true, size: 22, font: 'Times New Roman', color: 'CC0000' })]
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 20 },
+      children: [new TextRun({ text: companyProfile?.address || 'Jl. Pondasi No. 50B Kampung Ambon, Jakarta Timur. 13210', bold: true, size: 20, font: 'Times New Roman' })]
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 20 },
+      children: [new TextRun({ text: `Ph. ${companyProfile?.phone || '021 4891409, 021 4715699, 021 47861912'}`, bold: true, size: 20, font: 'Times New Roman' })]
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 220 },
+      children: [
+        new TextRun({ text: `Email: ${companyProfile?.email || 'urd@upayariksadaya.com'}  Web. `, bold: true, size: 20, font: 'Times New Roman' }),
+        new TextRun({ text: 'upayariksa.com', bold: true, size: 20, font: 'Times New Roman', color: '0000EE', underline: {} })
+      ]
+    })
+  ];
 
   const redBannerBottom = new Table({
     width: { size: 10080, type: WidthType.DXA },
     columnWidths: [10080],
+    layout: TableLayoutType.FIXED,
     borders: TABLE_BORDERS_NONE,
     rows: [
       new TableRow({
@@ -639,7 +437,8 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
           new TableCell({
             width: { size: 10080, type: WidthType.DXA },
             shading: { fill: 'CC0000', type: ShadingType.CLEAR },
-            children: [new Paragraph({ text: '', spacing: { before: 200, after: 200 } })]
+            margins: { top: 140, bottom: 140, left: 100, right: 100 },
+            children: [new Paragraph({ text: '' })]
           })
         ]
       })
@@ -647,34 +446,33 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   });
 
   // ---------------------------------------------------------------------------
-  // SECTION 2: CONTENT PAGES (BAB I s/d LAMPIRAN)
+  // HALAMAN 2..18: CONTENT PAGES (BAB I s/d BAB VIII & LAMPIRAN)
   // ---------------------------------------------------------------------------
   const contentChildren = [];
 
   // ===========================================================================
-  // PAGE 2: BAB I. DATA UMUM (Single Table with Title inside Header)
+  // HALAMAN 2: BAB I. DATA UMUM (17 Baris sesuai Referensi Hal 2)
   // ===========================================================================
   const bab1Rows = [
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell(
+        createFixedCell(
           [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: 'LAPORAN HASIL PEMERIKSAAN DAN PENGUJIAN\nPESAWAT ANGKAT DAN PESAWAT ANGKUT\n',
-                  bold: true,
-                  size: 22,
-                  font: 'Times New Roman'
-                }),
-                new TextRun({
-                  text: `NO. ${lhppNo || '........................................'}`,
-                  bold: true,
-                  size: 22,
-                  font: 'Times New Roman'
-                })
-              ]
+              spacing: { before: 40, after: 20 },
+              children: [new TextRun({ text: 'LAPORAN HASIL PEMERIKSAAN DAN PENGUJIAN', bold: true, size: 22, font: 'Times New Roman' })]
+            }),
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 20 },
+              children: [new TextRun({ text: 'PESAWAT ANGKAT DAN PESAWAT ANGKUT', bold: true, size: 22, font: 'Times New Roman' })]
+            }),
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 0, after: 40 },
+              children: [new TextRun({ text: `NO. ${lhppNo || '........................................'}`, bold: true, size: 22, font: 'Times New Roman' })]
             })
           ],
           { widthDxa: 10080, columnSpan: 2 }
@@ -682,34 +480,40 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('I. DATA UMUM', { widthDxa: 10080, columnSpan: 2, bold: true, size: 22, font: 'Times New Roman' })
+        createFixedCell('I. DATA UMUM', { widthDxa: 10080, columnSpan: 2, bold: true, size: 22 })
       ]
     }),
     ...[
       ['Pemilik', clientName],
       ['Alamat', clientAddress],
-      ['Pemakai', getResultVal([/pemakai/i], clientName)],
-      ['Alamat', getResultVal([/alamat.*pemakai/i], clientAddress)],
+      ['Pemakai', getResultVal([/pemakai/i], userName)],
+      ['Alamat', getResultVal([/alamat.*pemakai/i], userAddress)],
       ['Pengurus / Penanggung jawab', picName || getResultVal([/pengurus|penanggung/i], '')],
       ['Lokasi Unit', location],
-      ['Jenis Pesawat', 'Forklift'],
+      ['Jenis Pesawat', equipmentTitle],
       ['Nomor Seri Unit', serialNo],
       ['Merk / Model', brandModel],
       ['Tahun', yearStr],
       ['Kapasitas Angkat', capacityStr],
-      ['Standard yang dipakai', 'Permenaker No. 8 Tahun 2020'],
-      ['Digunakan untuk', getResultVal([/digunakan untuk/i], 'Mengangkat dan Memindahkan Material')],
+      ['Standard yang dipakai', standardUsed],
+      ['Digunakan untuk', getResultVal([/digunakan untuk/i], usagePurpose)],
       ['Tanggal diperiksa', inspDateStr],
-      ['Jenis Pemeriksaan', data.inspection_type_code || data.inspection_type || 'Berkala'],
+      ['Jenis Pemeriksaan', inspTypeLabel],
       ['Nomor Ijin Pemakai', permitNo],
-      ['Diperiksa Oleh', 'PT UPAYA RIKSA DAYA']
+      ['Diperiksa Oleh', inspectedBy]
     ].map(
       ([lbl, val]) =>
         new TableRow({
+          cantSplit: true,
           children: [
-            createCell(lbl, { widthDxa: 3600, size: 20, font: 'Times New Roman' }),
-            createCell(`: ${val || '............................................................'}`, { widthDxa: 6480, size: 20, font: 'Times New Roman' })
+            createFixedCell(lbl, { widthDxa: 3600, size: 20, margins: { top: 80, bottom: 80, left: 120, right: 120 } }),
+            createFixedCell(`: ${val || '............................................................'}`, {
+              widthDxa: 6480,
+              size: 20,
+              margins: { top: 80, bottom: 80, left: 120, right: 120 }
+            })
           ]
         })
     )
@@ -719,6 +523,7 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
     new Table({
       width: { size: 10080, type: WidthType.DXA },
       columnWidths: [3600, 6480],
+      layout: TableLayoutType.FIXED,
       borders: TABLE_BORDERS_BLACK,
       rows: bab1Rows
     }),
@@ -726,186 +531,167 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   );
 
   // ===========================================================================
-  // PAGE 3: BAB II. DATA TEKNIS (Single Master Table with Merged Cells)
-  // Grid: [2400, 1800, 1800, 4080] = 10080 DXA
+  // HALAMAN 3: BAB II. DATA TEKNIS (Single Master Table dengan Merged Cells)
+  // Grid: [2200, 1800, 1800, 4280] = 10080 DXA
   // ===========================================================================
   const bab2Rows = [
-    // Header Row
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('II. DATA TEKNIS', { widthDxa: 10080, columnSpan: 4, bold: true, size: 22, font: 'Times New Roman' })
+        createFixedCell('II. DATA TEKNIS', { widthDxa: 10080, columnSpan: 4, bold: true, size: 22 })
       ]
     }),
-    // 1. SPESIFIKASI PESAWAT (4 rows)
+    // 1. SPESIFIKASI PESAWAT (4 baris)
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('SPESIFIKASI\nPESAWAT', { widthDxa: 2400, rowSpan: 4, bold: true, align: AlignmentType.CENTER }),
-        createCell('Perlengkapan / Attachment', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/perlengkapan|attachment/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Kecepatan\n/Speed', { widthDxa: 1800, rowSpan: 3 }),
-        createCell('Lifting', { widthDxa: 1800 }),
-        createCell(getResultVal([/kecepatan angkat|lifting speed/i], ': ....................'), { widthDxa: 4080 })
+        createFixedCell('SPESIFIKASI\nPESAWAT', { widthDxa: 2200, rowSpan: 4, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Perlengkapan / Attachment', { widthDxa: 3600, columnSpan: 2 }),
+        createFixedCell(getResultVal([/perlengkapan|attachment/i], ''), { widthDxa: 4280 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Lowering', { widthDxa: 1800 }),
-        createCell(getResultVal([/kecepatan turun|lowering speed/i], ': ....................'), { widthDxa: 4080 })
+        createFixedCell('Kecepatan\n/Speed', { widthDxa: 1800, rowSpan: 3 }),
+        createFixedCell('Lifting', { widthDxa: 1800 }),
+        createFixedCell(getResultVal([/kecepatan angkat|lifting speed/i], ''), { widthDxa: 4280 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Travelling', { widthDxa: 1800 }),
-        createCell(getResultVal([/kecepatan jalan|travelling speed/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-
-    // 2. PENGGERAK UTAMA (12 rows)
-    new TableRow({
-      children: [
-        createCell('PENGGERAK\nUTAMA', { widthDxa: 2400, rowSpan: 12, bold: true, align: AlignmentType.CENTER }),
-        createCell('Jenis penggerak motor bakar', { widthDxa: 7680, columnSpan: 3, bold: true })
+        createFixedCell('Lowering', { widthDxa: 1800 }),
+        createFixedCell(getResultVal([/kecepatan turun|lowering speed/i], ''), { widthDxa: 4280 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Putaran (rpm)', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/putaran.*rpm|rpm/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Merk / Tipe', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/merk.*mesin|tipe.*mesin|penggerak utama/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Nomor Seri', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/nomor seri.*mesin/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Tahun Pembuatan', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/tahun.*mesin/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Daya', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/daya.*mesin|daya/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Jumlah Silinder', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/jumlah silinder/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Jenis penggerak DC Motor', { widthDxa: 7680, columnSpan: 3, bold: true })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Type', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/type dc motor/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Power of hydraulic motor', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/power.*hydraulic/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Power of drive motor', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/power.*drive/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Battery Capacity', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/battery/i], ': ....................'), { widthDxa: 4080 })
+        createFixedCell('Travelling', { widthDxa: 1800 }),
+        createFixedCell(getResultVal([/kecepatan jalan|travelling speed/i], ''), { widthDxa: 4280 })
       ]
     }),
 
-    // 3. DIMENSI (4 rows)
+    // 2. PENGGERAK UTAMA (12 baris)
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('DIMENSI', { widthDxa: 2400, rowSpan: 4, bold: true, align: AlignmentType.CENTER }),
-        createCell('Panjang', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/dimensi panjang|panjang unit/i], ': ....................'), { widthDxa: 4080 })
+        createFixedCell('PENGGERAK\nUTAMA', { widthDxa: 2200, rowSpan: 12, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Jenis penggerak motor bakar', { widthDxa: 7880, columnSpan: 3, bold: true })
+      ]
+    }),
+    ...[
+      ['Putaran (rpm)', /putaran.*rpm|rpm/i],
+      ['Merk / Tipe', /merk.*mesin|tipe.*mesin|penggerak utama/i],
+      ['Nomor Seri', /nomor seri.*mesin/i],
+      ['Tahun Pembuatan', /tahun.*mesin/i],
+      ['Daya', /daya.*mesin|daya/i],
+      ['Jumlah Silinder', /jumlah silinder/i]
+    ].map(
+      ([lbl, rx]) =>
+        new TableRow({
+          cantSplit: true,
+          children: [
+            createFixedCell(lbl, { widthDxa: 3600, columnSpan: 2 }),
+            createFixedCell(getResultVal([rx], ''), { widthDxa: 4280 })
+          ]
+        })
+    ),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        createFixedCell('Jenis penggerak DC Motor', { widthDxa: 7880, columnSpan: 3, bold: true })
+      ]
+    }),
+    ...[
+      ['Type', /type dc motor/i],
+      ['Power of hydraulic motor', /power.*hydraulic/i],
+      ['Power of drive motor', /power.*drive/i],
+      ['Battery Capacity', /battery/i]
+    ].map(
+      ([lbl, rx]) =>
+        new TableRow({
+          cantSplit: true,
+          children: [
+            createFixedCell(lbl, { widthDxa: 3600, columnSpan: 2 }),
+            createFixedCell(getResultVal([rx], ''), { widthDxa: 4280 })
+          ]
+        })
+    ),
+
+    // 3. DIMENSI (4 baris)
+    new TableRow({
+      cantSplit: true,
+      children: [
+        createFixedCell('DIMENSI', { widthDxa: 2200, rowSpan: 4, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Panjang', { widthDxa: 3600, columnSpan: 2 }),
+        createFixedCell(getResultVal([/dimensi panjang|panjang unit/i], ''), { widthDxa: 4280 })
+      ]
+    }),
+    ...[
+      ['Lebar', /dimensi lebar|lebar unit/i],
+      ['Tinggi', /dimensi tinggi|tinggi unit/i],
+      ['Tinggi angkat garpu / attachment', /tinggi angkat/i]
+    ].map(
+      ([lbl, rx]) =>
+        new TableRow({
+          cantSplit: true,
+          children: [
+            createFixedCell(lbl, { widthDxa: 3600, columnSpan: 2 }),
+            createFixedCell(getResultVal([rx], ''), { widthDxa: 4280 })
+          ]
+        })
+    ),
+
+    // 4. TEKANAN RODA (2 baris)
+    new TableRow({
+      cantSplit: true,
+      children: [
+        createFixedCell('TEKANAN RODA', { widthDxa: 2200, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Roda depan', { widthDxa: 3600, columnSpan: 2 }),
+        createFixedCell(getResultVal([/tekanan roda depan/i], ''), { widthDxa: 4280 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Lebar', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/dimensi lebar|lebar unit/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Tinggi', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/dimensi tinggi|tinggi unit/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Tinggi angkat garpu / attachment', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/tinggi angkat/i], ': ....................'), { widthDxa: 4080 })
+        createFixedCell('Roda belakang', { widthDxa: 3600, columnSpan: 2 }),
+        createFixedCell(getResultVal([/tekanan roda belakang/i], ''), { widthDxa: 4280 })
       ]
     }),
 
-    // 4. TEKANAN RODA (2 rows)
+    // 5. RODA DEPAN (2 baris)
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('TEKANAN RODA', { widthDxa: 2400, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createCell('Roda depan', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/tekanan roda depan/i], ': ....................'), { widthDxa: 4080 })
+        createFixedCell('RODA DEPAN', { widthDxa: 2200, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Ukuran', { widthDxa: 3600, columnSpan: 2 }),
+        createFixedCell(getResultVal([/ukuran roda depan/i], ''), { widthDxa: 4280 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Roda belakang', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/tekanan roda belakang/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-
-    // 5. RODA DEPAN (2 rows)
-    new TableRow({
-      children: [
-        createCell('RODA DEPAN', { widthDxa: 2400, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createCell('Ukuran', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/ukuran roda depan/i], ': ....................'), { widthDxa: 4080 })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('Type', { widthDxa: 3600, columnSpan: 2, italics: true }),
-        createCell(getResultVal([/tipe roda depan/i], ': ....................'), { widthDxa: 4080 })
+        createFixedCell('Type', { widthDxa: 3600, columnSpan: 2, italics: true }),
+        createFixedCell(getResultVal([/tipe roda depan/i], ''), { widthDxa: 4280 })
       ]
     }),
 
-    // 6. RODA BELAKANG (2 rows)
+    // 6. RODA BELAKANG (2 baris)
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('RODA BELAKANG', { widthDxa: 2400, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createCell('Ukuran', { widthDxa: 3600, columnSpan: 2 }),
-        createCell(getResultVal([/ukuran roda belakang/i], ': ....................'), { widthDxa: 4080 })
+        createFixedCell('RODA BELAKANG', { widthDxa: 2200, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Ukuran', { widthDxa: 3600, columnSpan: 2 }),
+        createFixedCell(getResultVal([/ukuran roda belakang/i], ''), { widthDxa: 4280 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Type', { widthDxa: 3600, columnSpan: 2, italics: true }),
-        createCell(getResultVal([/tipe roda belakang/i], ': ....................'), { widthDxa: 4080 })
+        createFixedCell('Type', { widthDxa: 3600, columnSpan: 2, italics: true }),
+        createFixedCell(getResultVal([/tipe roda belakang/i], ''), { widthDxa: 4280 })
       ]
     })
   ];
@@ -913,7 +699,8 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   contentChildren.push(
     new Table({
       width: { size: 10080, type: WidthType.DXA },
-      columnWidths: [2400, 1800, 1800, 4080],
+      columnWidths: [2200, 1800, 1800, 4280],
+      layout: TableLayoutType.FIXED,
       borders: TABLE_BORDERS_BLACK,
       rows: bab2Rows
     }),
@@ -921,73 +708,80 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   );
 
   // ===========================================================================
-  // PAGES 4 TO 7: BAB III. PEMERIKSAAN VISUAL & FUNGSI (5 KOLOM LENGKAP)
-  // Grid: [1800, 2000, 3480, 950, 950, 900] = 10080 DXA
+  // HALAMAN 4-7: BAB III. PEMERIKSAAN VISUAL & FUNGSI (6 KOLOM LENGKAP)
+  // Grid: [1680, 1850, 3250, 1050, 1150, 1100] = 10080 DXA
   // ===========================================================================
-  // Kondisi Memenuhi/Tidak Memenuhi selalu diturunkan dari hasil inspeksi nyata
-  // (choice_value), atau ☐ pada blanko kosong. Tidak ada jalur yang memaksa NOK,
-  // karena menandai temuan gagal tanpa data akan memfabrikasi hasil dokumen resmi.
-  const makeVisualRow = (col1, col2, col3, searchRegex) => {
+  const makeVisualRow = (col1, col2, col3, searchRegex, col3Italics = false) => {
     const cond = getConditionChoice([searchRegex, col3]);
     const cells = [];
     if (col1) cells.push(col1);
     if (col2) cells.push(col2);
     cells.push(
-      createCell(col3, { widthDxa: 3480 }),
-      createCell(cond.ok, { widthDxa: 950, align: AlignmentType.CENTER }),
-      createCell(cond.nok, { widthDxa: 950, align: AlignmentType.CENTER }),
-      createCell(cond.ket || (isBlank ? '' : '-'), { widthDxa: 900, align: AlignmentType.CENTER })
+      createFixedCell(col3, { widthDxa: 3250, italics: col3Italics, margins: { top: 45, bottom: 45, left: 90, right: 90 } }),
+      createFixedCell(cond.ok, { widthDxa: 1050, align: AlignmentType.CENTER, margins: { top: 45, bottom: 45, left: 50, right: 50 } }),
+      createFixedCell(cond.nok, { widthDxa: 1150, align: AlignmentType.CENTER, margins: { top: 45, bottom: 45, left: 50, right: 50 } }),
+      createFixedCell(cond.ket || (isBlank ? '' : '-'), { widthDxa: 1100, align: AlignmentType.CENTER, margins: { top: 45, bottom: 45, left: 60, right: 60 } })
     );
-    return new TableRow({ children: cells });
+    return new TableRow({ cantSplit: true, children: cells });
   };
 
-  const bab3Rows = [
-    // Header 1: Title
+  const bab3HeaderRows = (includeChapterTitle = false) => [
+    ...(includeChapterTitle
+      ? [
+          new TableRow({
+            tableHeader: true,
+            cantSplit: true,
+            children: [
+              createFixedCell('III. PEMERIKSAAN VISUAL & FUNGSI', { widthDxa: 10080, columnSpan: 6, bold: true, size: 22 })
+            ]
+          })
+        ]
+      : []),
     new TableRow({
+      tableHeader: true,
+      cantSplit: true,
       children: [
-        createCell('III. PEMERIKSAAN VISUAL & FUNGSI', { widthDxa: 10080, columnSpan: 6, bold: true, size: 22 })
+        createFixedCell('Lokasi', { widthDxa: 1680, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Komponen', { widthDxa: 1850, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Pemeriksaan\nKomponen', { widthDxa: 3250, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Kondisi', { widthDxa: 2200, columnSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Keterangan', { widthDxa: 1100, rowSpan: 2, bold: true, align: AlignmentType.CENTER })
       ]
     }),
-    // Header 2: Main Column Titles
     new TableRow({
+      tableHeader: true,
+      cantSplit: true,
       children: [
-        createCell('Lokasi', { widthDxa: 1800, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createCell('Komponen', { widthDxa: 2000, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createCell('Pemeriksaan\nKomponen', { widthDxa: 3480, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createCell('Kondisi', { widthDxa: 1900, columnSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createCell('Keterangan', { widthDxa: 900, rowSpan: 2, bold: true, align: AlignmentType.CENTER })
+        createFixedCell('Memenuhi', { widthDxa: 1050, bold: true, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell('Tidak\nMemenuhi', { widthDxa: 1150, bold: true, align: AlignmentType.CENTER, size: 18 })
       ]
-    }),
-    // Header 3: Sub-Kondisi
-    new TableRow({
-      children: [
-        createCell('Memenuhi', { widthDxa: 950, bold: true, align: AlignmentType.CENTER, size: 18 }),
-        createCell('Tidak\nMemenuhi', { widthDxa: 950, bold: true, align: AlignmentType.CENTER, size: 18 })
-      ]
-    }),
+    })
+  ];
 
-    // --- PAGE 4: Kerangka Utama / Chasis & Penggerak Utama ---
-    makeVisualRow(createCell('Kerangka\nUtama /\nChasis', { widthDxa: 1800, rowSpan: 9, bold: true }), createCell('Rangka\nPenguat', { widthDxa: 2000, rowSpan: 3 }), 'Korosi', /korosi.*rangka/i),
+  const bab3Rows = [
+    ...bab3HeaderRows(true),
+    // HAL 4: Kerangka Utama / Chasis & Penggerak Utama
+    makeVisualRow(createFixedCell('Kerangka\nUtama /\nChasis', { widthDxa: 1680, rowSpan: 9, bold: true, align: AlignmentType.CENTER }), createFixedCell('Rangka\nPenguat', { widthDxa: 1850, rowSpan: 3, align: AlignmentType.CENTER }), 'Korosi', /korosi.*rangka/i),
     makeVisualRow(null, null, 'Keretakan', /keretakan.*rangka/i),
     makeVisualRow(null, null, 'Perubahan Bentuk', /perubahan bentuk.*rangka/i),
-    makeVisualRow(null, createCell('Pemberat\n(C/W)', { widthDxa: 2000, rowSpan: 2 }), 'Korosi', /korosi.*pemberat/i),
+    makeVisualRow(null, createFixedCell('Pemberat\n(C/W)', { widthDxa: 1850, rowSpan: 2, align: AlignmentType.CENTER }), 'Korosi', /korosi.*pemberat/i),
     makeVisualRow(null, null, 'Kondisi', /kondisi.*pemberat/i),
-    makeVisualRow(null, createCell('Perlengkapan\nLain', { widthDxa: 2000, rowSpan: 4 }), 'Lantai/Dek', /lantai|dek/i),
+    makeVisualRow(null, createFixedCell('Perlengkapan\nLain', { widthDxa: 1850, rowSpan: 4, align: AlignmentType.CENTER }), 'Lantai/Dek', /lantai|dek/i),
     makeVisualRow(null, null, 'Tangga / pijakan', /tangga|pijakan/i),
     makeVisualRow(null, null, 'Baut-baut Pengikat', /baut pengikat/i),
     makeVisualRow(null, null, 'Dudukan Operator\n(Jok)', /jok|operator seat/i),
 
-    makeVisualRow(createCell('Penggerak\nUtama', { widthDxa: 1800, rowSpan: 17, bold: true }), createCell('Sistem', { widthDxa: 2000, rowSpan: 7 }), 'Pendinginan', /pendingin/i),
+    makeVisualRow(createFixedCell('Penggerak\nUtama', { widthDxa: 1680, rowSpan: 17, bold: true, align: AlignmentType.CENTER }), createFixedCell('Sistem', { widthDxa: 1850, rowSpan: 7, align: AlignmentType.CENTER }), 'Pendinginan', /pendingin/i),
     makeVisualRow(null, null, 'Pelumas', /pelumas.*mesin/i),
     makeVisualRow(null, null, 'Bahan bakar', /bahan bakar/i),
     makeVisualRow(null, null, 'Pemasukan udara', /pemasukan udara|air intake/i),
     makeVisualRow(null, null, 'Gas buang', /gas buang|exhaust/i),
-    makeVisualRow(null, null, 'Starter', /starter/i),
+    makeVisualRow(null, null, 'Starter', /starter/i, true),
     makeVisualRow(null, null, 'Motor elektrik', /motor elektrik/i),
-    makeVisualRow(null, createCell('Kelistrikan', { widthDxa: 2000, rowSpan: 10 }), 'Accu / Battery', /accu|battery/i),
-    makeVisualRow(null, null, 'Dinamo starting', /dinamo start/i),
+    makeVisualRow(null, createFixedCell('Kelistrikan', { widthDxa: 1850, rowSpan: 10, align: AlignmentType.CENTER }), 'Accu / Battery', /accu|battery/i, true),
+    makeVisualRow(null, null, 'Dinamo starting', /dinamo start/i, true),
     makeVisualRow(null, null, 'Alternator', /alternator/i),
-    makeVisualRow(null, null, 'Kabel Accu', /kabel accu/i),
+    makeVisualRow(null, null, 'Kabel Accu', /kabel accu/i, true),
     makeVisualRow(null, null, 'Kabel instalasi', /kabel instalasi/i),
     makeVisualRow(null, null, 'Lampu penerangan', /lampu penerangan/i),
     makeVisualRow(null, null, 'Lampu pengaman\n/Sign', /lampu sign|lampu pengaman/i),
@@ -995,84 +789,84 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
     makeVisualRow(null, null, 'Penghapus kaca\n/Wiper', /wiper/i),
     makeVisualRow(null, null, 'Pengaman lebur /\nSekring', /sekring|fuse/i),
 
-    // --- PAGE 5: Dash Board & Komponen Bagian Bawah ---
-    makeVisualRow(createCell('Penggerak\nUtama', { widthDxa: 1800, rowSpan: 9, bold: true }), createCell('Dash Board', { widthDxa: 2000, rowSpan: 9, italics: true }), 'Indikator\ntemperature', /indikator temperature/i),
+    // HAL 5: Dash Board & Komponen Bagian Bawah (Kemudi & Roda)
+    makeVisualRow(createFixedCell('Penggerak\nUtama', { widthDxa: 1680, rowSpan: 9, bold: true, align: AlignmentType.CENTER }), createFixedCell('Dash Board', { widthDxa: 1850, rowSpan: 9, italics: true, align: AlignmentType.CENTER }), 'Indikator\ntemperature', /indikator temperature/i),
     makeVisualRow(null, null, 'Tekanan oli mesin', /tekanan oli/i),
     makeVisualRow(null, null, 'Tekanan hidrolik', /tekanan hidrolik/i),
-    makeVisualRow(null, null, 'Hour Meter', /hour meter/i),
+    makeVisualRow(null, null, 'Hour Meter', /hour meter/i, true),
     makeVisualRow(null, null, 'Pemanas awal /\nGlow Plug', /glow plug|pemanas awal/i),
     makeVisualRow(null, null, 'Indikator bahan\nbakar', /indikator bahan bakar/i),
     makeVisualRow(null, null, 'Indikator beban', /indikator beban/i),
-    makeVisualRow(null, null, 'Load\nChart/NamePlate', /load chart|nameplate/i),
+    makeVisualRow(null, null, 'Load\nChart/NamePlate', /load chart|nameplate/i, true),
     makeVisualRow(null, null, 'Pengisian accu /\nAmpere', /pengisian accu|ampere/i),
 
-    makeVisualRow(createCell('Komponen\nBagian\nBawah', { widthDxa: 1800, rowSpan: 13, bold: true }), createCell('Sistem\nKemudi', { widthDxa: 2000, rowSpan: 7 }), 'Kemudi roda', /kemudi roda/i),
+    makeVisualRow(createFixedCell('Komponen\nBagian\nBawah', { widthDxa: 1680, rowSpan: 13, bold: true, align: AlignmentType.CENTER }), createFixedCell('Sistem\nKemudi', { widthDxa: 1850, rowSpan: 7, align: AlignmentType.CENTER }), 'Kemudi roda', /kemudi roda/i),
     makeVisualRow(null, null, 'Batang kemudi', /batang kemudi/i),
     makeVisualRow(null, null, 'Kotak gigi / Gear\nBox', /gear box|kotak gigi/i),
     makeVisualRow(null, null, 'Pengubah gerak /\nPitman', /pitman/i),
     makeVisualRow(null, null, 'Batang tarik /Drag\nlink', /drag link/i),
-    makeVisualRow(null, null, 'Tie rod', /tie rod/i),
+    makeVisualRow(null, null, 'Tie rod', /tie rod/i, true),
     makeVisualRow(null, null, 'Pelumasan', /pelumasan kemudi/i),
-    makeVisualRow(null, createCell('Roda', { widthDxa: 2000, rowSpan: 6 }), 'Front', /roda front|roda depan/i),
-    makeVisualRow(null, null, 'Rear', /roda rear|roda belakang/i),
+    makeVisualRow(null, createFixedCell('Roda', { widthDxa: 1850, rowSpan: 6, align: AlignmentType.CENTER }), 'Front', /roda front|roda depan/i, true),
+    makeVisualRow(null, null, 'Rear', /roda rear|roda belakang/i, true),
     makeVisualRow(null, null, 'Baut pengikat', /baut pengikat roda/i),
     makeVisualRow(null, null, 'Tromol / Hub', /tromol|hub/i),
     makeVisualRow(null, null, 'Pelumasan', /pelumasan roda/i),
     makeVisualRow(null, null, 'Perlengkapan\nmekanis', /perlengkapan mekanis roda/i),
 
-    // --- PAGE 6: Kopling, Gardan, Rem, Transmisi ---
-    makeVisualRow(createCell('Komponen\nBagian\nBawah', { widthDxa: 1800, rowSpan: 11, bold: true }), createCell('Kopling', { widthDxa: 2000, rowSpan: 6 }), 'Rumah kopling', /rumah kopling/i),
+    // HAL 6: Kopling, Gardan, Rem, Transmisi
+    makeVisualRow(createFixedCell('Komponen\nBagian\nBawah', { widthDxa: 1680, rowSpan: 11, bold: true, align: AlignmentType.CENTER }), createFixedCell('Kopling', { widthDxa: 1850, rowSpan: 6, align: AlignmentType.CENTER }), 'Rumah kopling', /rumah kopling/i),
     makeVisualRow(null, null, 'Kondisi Kopling', /kondisi kopling/i),
     makeVisualRow(null, null, 'Pelumas/oli\ntransmisi', /oli transmisi/i),
     makeVisualRow(null, null, 'Kebocoran\ntransmisi', /kebocoran transmisi/i),
     makeVisualRow(null, null, 'Poros penghubung', /poros penghubung/i),
     makeVisualRow(null, null, 'Perlengkapan\nmekanis', /mekanis kopling/i),
-    makeVisualRow(null, createCell('Gardan\n(Differential)', { widthDxa: 2000, rowSpan: 5 }), 'Rumah gardan', /rumah gardan/i),
+    makeVisualRow(null, createFixedCell('Gardan\n(Differential)', { widthDxa: 1850, rowSpan: 5, align: AlignmentType.CENTER }), 'Rumah gardan', /rumah gardan/i),
     makeVisualRow(null, null, 'Kondisi gardan', /kondisi gardan/i),
     makeVisualRow(null, null, 'Pelumasan/oli\ngardan', /oli gardan/i),
     makeVisualRow(null, null, 'Kebocoran gardan', /kebocoran gardan/i),
     makeVisualRow(null, null, 'Poros penghubung', /poros gardan/i),
 
-    makeVisualRow(createCell('Komponen\nBagian\nBawah', { widthDxa: 1800, rowSpan: 9, bold: true }), createCell('Rem (Brake)', { widthDxa: 2000, rowSpan: 5 }), 'Kondisi rem utama', /rem utama/i),
+    makeVisualRow(createFixedCell('Komponen\nBagian\nBawah', { widthDxa: 1680, rowSpan: 9, bold: true, align: AlignmentType.CENTER }), createFixedCell('Rem (Brake)', { widthDxa: 1850, rowSpan: 5, align: AlignmentType.CENTER }), 'Kondisi rem utama', /rem utama/i),
     makeVisualRow(null, null, 'Kondisi rem tangan', /rem tangan|rem parkir/i),
     makeVisualRow(null, null, 'Kondisi rem darurat', /rem darurat/i),
     makeVisualRow(null, null, 'Kebocoran', /kebocoran rem/i),
     makeVisualRow(null, null, 'Komponen mekanis', /komponen mekanis rem/i),
-    makeVisualRow(null, createCell('Transmisi', { widthDxa: 2000, rowSpan: 4 }), 'Rumah transmisi', /rumah transmisi/i),
+    makeVisualRow(null, createFixedCell('Transmisi', { widthDxa: 1850, rowSpan: 4, align: AlignmentType.CENTER }), 'Rumah transmisi', /rumah transmisi/i),
     makeVisualRow(null, null, 'Pelumas/oli\ntransmisi', /oli transmisi/i),
     makeVisualRow(null, null, 'Kebocoran transmisi', /kebocoran transmisi/i),
     makeVisualRow(null, null, 'Perlengkapan\nmekanis', /mekanis transmisi/i),
 
-    // --- PAGE 7: Attachment, Hidrolik, Charging ---
-    makeVisualRow(createCell('Attachment /\nPerlengkapan', { widthDxa: 1800, rowSpan: 8, bold: true, italics: true }), createCell('Tiang\nPenyangga\n(Mast)', { widthDxa: 2000, rowSpan: 5 }), 'Keausan', /keausan mast/i),
+    // HAL 7: Attachment, Hidrolik, Charging
+    makeVisualRow(createFixedCell('Attachment /\nPerlengkapan', { widthDxa: 1680, rowSpan: 8, bold: true, italics: true, align: AlignmentType.CENTER }), createFixedCell('Tiang\nPenyangga\n(Mast)', { widthDxa: 1850, rowSpan: 5, align: AlignmentType.CENTER }), 'Keausan', /keausan mast/i),
     makeVisualRow(null, null, 'Keretakan', /keretakan mast/i),
     makeVisualRow(null, null, 'Perubahan bentuk', /perubahan bentuk mast/i),
     makeVisualRow(null, null, 'Pelumasan', /pelumasan mast/i),
     makeVisualRow(null, null, 'Poros dan bantalan', /poros.*bantalan/i),
-    makeVisualRow(null, createCell('Rantai\nPengangkat\n(Lift Chain)', { widthDxa: 2000, rowSpan: 3 }), 'Kondisi rantai', /kondisi rantai/i),
+    makeVisualRow(null, createFixedCell('Rantai\nPengangkat\n(Lift Chain)', { widthDxa: 1850, rowSpan: 3, align: AlignmentType.CENTER }), 'Kondisi rantai', /kondisi rantai/i),
     makeVisualRow(null, null, 'Perubahan bentuk', /perubahan bentuk rantai/i),
     makeVisualRow(null, null, 'Pelumasan rantai', /pelumasan rantai/i),
 
-    makeVisualRow(createCell('Komponen\nHidrolik', { widthDxa: 1800, rowSpan: 18, bold: true }), createCell('Tangki', { widthDxa: 2000, rowSpan: 5 }), 'Kebocoran', /kebocoran tangki hidrolik/i),
+    makeVisualRow(createFixedCell('Komponen\nHidrolik', { widthDxa: 1680, rowSpan: 18, bold: true, align: AlignmentType.CENTER }), createFixedCell('Tangki', { widthDxa: 1850, rowSpan: 5, align: AlignmentType.CENTER }), 'Kebocoran', /kebocoran tangki hidrolik/i),
     makeVisualRow(null, null, 'Level oli hidrolik', /level oli hidrolik/i),
     makeVisualRow(null, null, 'Kondisi oli hidrolik', /kondisi oli hidrolik/i),
     makeVisualRow(null, null, 'Kondisi saluran isap', /saluran isap hidrolik/i),
     makeVisualRow(null, null, 'Kondisi saluran\nbalik', /saluran balik hidrolik/i),
-    makeVisualRow(null, createCell('Pompa', { widthDxa: 2000, rowSpan: 5 }), 'Kebocoran', /kebocoran pompa/i),
+    makeVisualRow(null, createFixedCell('Pompa', { widthDxa: 1850, rowSpan: 5, align: AlignmentType.CENTER }), 'Kebocoran', /kebocoran pompa/i),
     makeVisualRow(null, null, 'Kondisi saluran isap', /saluran isap pompa/i),
     makeVisualRow(null, null, 'Kondisi saluran\ntekan', /saluran tekan pompa/i),
     makeVisualRow(null, null, 'Fungsi', /fungsi pompa/i),
     makeVisualRow(null, null, 'Kelainan suara', /kelainan suara pompa/i),
-    makeVisualRow(null, createCell('Katup\nPengontrol /\nControl\nValve', { widthDxa: 2000, rowSpan: 6 }), 'Kebocoran', /kebocoran valve/i),
+    makeVisualRow(null, createFixedCell('Katup\nPengontrol /\nControl\nValve', { widthDxa: 1850, rowSpan: 6, align: AlignmentType.CENTER }), 'Kebocoran', /kebocoran valve/i),
     makeVisualRow(null, null, 'Kondisi saluran', /saluran valve/i),
     makeVisualRow(null, null, 'Fungsi relief valve', /relief valve/i),
     makeVisualRow(null, null, 'Fungsi Katup\nSilinder Angkat', /katup silinder angkat/i),
     makeVisualRow(null, null, 'Fungsi katup\nsilinder ungkit', /katup silinder ungkit/i),
     makeVisualRow(null, null, 'Fungsi katup\nsilinder kemudi', /katup silinder kemudi/i),
-    makeVisualRow(null, createCell('Aktuator', { widthDxa: 2000, rowSpan: 2 }), 'Kebocoran', /kebocoran aktuator/i),
+    makeVisualRow(null, createFixedCell('Aktuator', { widthDxa: 1850, rowSpan: 2, align: AlignmentType.CENTER }), 'Kebocoran', /kebocoran aktuator/i),
     makeVisualRow(null, null, 'Kondisi saluran', /saluran aktuator/i),
 
-    makeVisualRow(createCell('Charging', { widthDxa: 1800, rowSpan: 3, bold: true }), createCell('Sistem\nPengisian\nBattery', { widthDxa: 2000, rowSpan: 3 }), 'Socket / Fitting', /socket|fitting/i),
+    makeVisualRow(createFixedCell('Charging', { widthDxa: 1680, rowSpan: 3, bold: true, align: AlignmentType.CENTER }), createFixedCell('Sistem\nPengisian\nBattery', { widthDxa: 1850, rowSpan: 3, align: AlignmentType.CENTER }), 'Socket / Fitting', /socket|fitting/i, true),
     makeVisualRow(null, null, 'Kabel', /kabel charging/i),
     makeVisualRow(null, null, 'Ruangan', /ruangan charging/i)
   ];
@@ -1080,7 +874,8 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   contentChildren.push(
     new Table({
       width: { size: 10080, type: WidthType.DXA },
-      columnWidths: [1800, 2000, 3480, 950, 950, 900],
+      columnWidths: [1680, 1850, 3250, 1050, 1150, 1100],
+      layout: TableLayoutType.FIXED,
       borders: TABLE_BORDERS_BLACK,
       rows: bab3Rows
     }),
@@ -1088,41 +883,48 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   );
 
   // ===========================================================================
-  // PAGE 8: BAB IV. PEMERIKSAAN DENGAN MESIN HIDUP (4 KOLOM)
-  // Grid: [4880, 1800, 1800, 1600] = 10080 DXA
+  // HALAMAN 8: BAB IV. PEMERIKSAAN DENGAN MESIN HIDUP (26 Baris Referensi Hal 8)
+  // Grid: [5080, 1600, 1600, 1800] = 10080 DXA
   // ===========================================================================
-  const makeEngineRow = (param, searchRegex) => {
+  const makeEngineRow = (param, searchRegex, italics = false) => {
     const cond = getConditionChoice([searchRegex, param]);
     return new TableRow({
+      cantSplit: true,
       children: [
-        createCell(param, { widthDxa: 4880 }),
-        createCell(cond.ok, { widthDxa: 1800, align: AlignmentType.CENTER }),
-        createCell(cond.nok, { widthDxa: 1800, align: AlignmentType.CENTER }),
-        createCell(cond.ket || (isBlank ? '' : '-'), { widthDxa: 1600, align: AlignmentType.CENTER })
+        createFixedCell(param, { widthDxa: 5080, italics, margins: { top: 55, bottom: 55, left: 100, right: 100 } }),
+        createFixedCell(cond.ok, { widthDxa: 1600, align: AlignmentType.CENTER, margins: { top: 55, bottom: 55, left: 60, right: 60 } }),
+        createFixedCell(cond.nok, { widthDxa: 1600, align: AlignmentType.CENTER, margins: { top: 55, bottom: 55, left: 60, right: 60 } }),
+        createFixedCell(cond.ket || (isBlank ? '' : '-'), { widthDxa: 1800, align: AlignmentType.CENTER, margins: { top: 55, bottom: 55, left: 60, right: 60 } })
       ]
     });
   };
 
   const bab4Rows = [
     new TableRow({
+      tableHeader: true,
+      cantSplit: true,
       children: [
-        createCell('IV. PEMERIKSAAN DENGAN MESIN HIDUP', { widthDxa: 10080, columnSpan: 4, bold: true, size: 22 })
+        createFixedCell('IV. PEMERIKSAAN DENGAN MESIN HIDUP', { widthDxa: 10080, columnSpan: 4, bold: true, size: 22 })
       ]
     }),
     new TableRow({
+      tableHeader: true,
+      cantSplit: true,
       children: [
-        createCell('Pemeriksaan\nKomponen', { widthDxa: 4880, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createCell('Kondisi', { widthDxa: 3600, columnSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createCell('Keterangan', { widthDxa: 1600, rowSpan: 2, bold: true, align: AlignmentType.CENTER })
+        createFixedCell('Pemeriksaan\nKomponen', { widthDxa: 5080, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Kondisi', { widthDxa: 3200, columnSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Keterangan', { widthDxa: 1800, rowSpan: 2, bold: true, align: AlignmentType.CENTER })
       ]
     }),
     new TableRow({
+      tableHeader: true,
+      cantSplit: true,
       children: [
-        createCell('Memenuhi\nSyarat K3', { widthDxa: 1800, bold: true, align: AlignmentType.CENTER, size: 18 }),
-        createCell('Tidak\nMemenuhi\nSyarat K3', { widthDxa: 1800, bold: true, align: AlignmentType.CENTER, size: 18 })
+        createFixedCell('Memenuhi\nSyarat K3', { widthDxa: 1600, bold: true, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell('Tidak\nMemenuhi\nSyarat K3', { widthDxa: 1600, bold: true, align: AlignmentType.CENTER, size: 18 })
       ]
     }),
-    makeEngineRow('Dinamo starter', /dinamo starter/i),
+    makeEngineRow('Dinamo starter', /dinamo starter/i, true),
     makeEngineRow('Kerja instrument/ Indikator', /kerja instrument|indikator/i),
     makeEngineRow('Kerja perlengkapan listrik (busi, rotor, dll.\nPada bensin)', /perlengkapan listrik/i),
     makeEngineRow('Kebocoran-kebocoran :', /kebocoran/i),
@@ -1132,30 +934,30 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
     makeEngineRow('- oli hidrolik', /kebocoran.*oli hidrolik/i),
     makeEngineRow('- oli transmisi', /kebocoran.*oli transmisi/i),
     makeEngineRow('- oli final drive', /kebocoran.*oli final drive/i),
+    makeEngineRow('- minyak rem', /kebocoran.*minyak rem|minyak rem/i),
+    makeEngineRow('Kerja kopling', /kerja kopling/i),
+    makeEngineRow('Kerja persnelling (maju mundur)', /persnelling/i),
+    makeEngineRow('Kerja rem tangan dan kaki', /rem tangan dan kaki/i),
+    makeEngineRow('Kerja klakson signal alarm', /klakson/i),
+    makeEngineRow('Kerja lampu-lampu (rem, dim, sein, dll)', /lampu/i),
+    makeEngineRow('Motor hidrolik / sistem hidrolik', /motor hidrolik/i),
+    makeEngineRow('Kerja silinder stir/ power stering', /power stering|silinder stir/i),
+    makeEngineRow('Kerja silinder pengangkat dan perlengkapan', /silinder pengangkat/i),
+    makeEngineRow('Kerja silinder ungkit dan perlengkapan', /silinder ungkit/i),
     makeEngineRow('Kondisi gas buang', /gas buang/i),
-    makeEngineRow('Kondisi getaran dan suara', /getaran.*suara/i),
-    makeEngineRow('Kondisi kelengkapan lainnya :', /kelengkapan lainnya/i),
-    makeEngineRow('- Lampu-lampu', /lampu/i),
-    makeEngineRow('- Klakson', /klakson/i),
-    makeEngineRow('- Spion', /spion/i),
-    makeEngineRow('- Alarm mundur', /alarm mundur/i),
-    makeEngineRow('- Rotary lamp', /rotary/i),
-    makeEngineRow('- Safety belt', /safety belt/i),
-    makeEngineRow('- APAR', /apar/i),
-    makeEngineRow('- Rem parkir / tangan', /rem parkir|rem tangan/i),
-    makeEngineRow('- Rem pelayanan / kaki', /rem kaki|rem pelayanan/i),
-    makeEngineRow('- Kemudi', /kemudi/i),
-    makeEngineRow('- Mast silinder angkat (angkat & turun)', /mast.*angkat/i),
-    makeEngineRow('- Mast silinder ungkit (maju & mundur)', /mast.*ungkit/i),
-    makeEngineRow('- Attachment kerja silinder', /attachment.*silinder/i),
-    makeEngineRow('- Kelainan suara hidrolik', /suara hidrolik/i),
-    makeEngineRow('- Tuas-tuas kendali', /tuas kendali/i)
+    makeEngineRow('Kerja semua tuas-tuas kontrol', /tuas-tuas kontrol|tuas kendali/i),
+    makeEngineRow('Suara berisik dari engine', /suara berisik.*engine/i),
+    makeEngineRow('Suara berisik dari turbocharger', /turbocharger/i),
+    makeEngineRow('Suara berisik dari transmisi', /suara berisik.*transmisi/i),
+    makeEngineRow('Suara berisik dari pompa hidrolik', /suara berisik.*pompa hidrolik/i),
+    makeEngineRow('Suara berisik pada tutup pelindung', /tutup pelindung/i)
   ];
 
   contentChildren.push(
     new Table({
       width: { size: 10080, type: WidthType.DXA },
-      columnWidths: [4880, 1800, 1800, 1600],
+      columnWidths: [5080, 1600, 1600, 1800],
+      layout: TableLayoutType.FIXED,
       borders: TABLE_BORDERS_BLACK,
       rows: bab4Rows
     }),
@@ -1163,23 +965,39 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   );
 
   // ===========================================================================
-  // PAGE 9: LAPORAN HASIL PENGUJIAN NON DESTRUCTIVE TEST (NDT) - MPI
-  // Grid: [2000, 900, 900, 2500, 1500, 2280] = 10080 DXA
+  // HALAMAN 9: NDT MAGNETIC PARTICLE INSPECTION TEST REPORT (Referensi Hal 9)
+  // Grid 6 kolom: [1800, 1300, 1200, 1800, 1300, 2680] = 10080 DXA
   // ===========================================================================
+  const logoPath = getOfficialLogoPath();
+  const logoBuf = logoPath && fs.existsSync(logoPath) ? fs.readFileSync(logoPath) : null;
   const ndtForkKananBuf = findPhotoBuffer(['ndt fork kanan', 'fork kanan', 'ndt kanan']);
   const ndtForkKiriBuf = findPhotoBuffer(['ndt fork kiri', 'fork kiri', 'ndt kiri']);
 
+  const ndtHeaderLeftChildren = [
+    ...(logoBuf
+      ? [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 20, after: 40 },
+            children: [new ImageRun({ data: logoBuf, transformation: fitImageDimensions(logoBuf, 95, 55) })]
+          })
+        ]
+      : []),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 20 },
+      children: [new TextRun({ text: 'PT. UPAYA RIKSA DAYA', bold: true, size: 18, font: 'Times New Roman' })]
+    })
+  ];
+
   const ndtRows = [
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('PT UPAYA RIKSA DAYA', { widthDxa: 10080, columnSpan: 6, bold: true, size: 24, align: AlignmentType.CENTER })
-      ]
-    }),
-    new TableRow({
-      children: [
-        createCell('LAPORAN HASIL PENGUJIAN NON DESTRUCTIVE TEST ( NDT )\nMAGNETIC PARTICLES INSPECTION ( MPI )', {
-          widthDxa: 10080,
-          columnSpan: 6,
+        createFixedCell(ndtHeaderLeftChildren, { widthDxa: 3100, columnSpan: 2, align: AlignmentType.CENTER }),
+        createFixedCell('NDT\nMAGNETIC PARTICLE INSPECTION TEST REPORT', {
+          widthDxa: 6980,
+          columnSpan: 4,
           bold: true,
           size: 20,
           align: AlignmentType.CENTER
@@ -1187,131 +1005,224 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Customer', { widthDxa: 2000 }),
-        createCell(`: ${clientName || '............................................................'}`, { widthDxa: 4300, columnSpan: 3 }),
-        createCell('Date of Inspection', { widthDxa: 1500 }),
-        createCell(`: ${inspDateStr || '....................'}`, { widthDxa: 2280 })
+        createFixedCell('Client', { widthDxa: 1800, size: 18 }),
+        createFixedCell(`: ${clientName || '........................................'}`, { widthDxa: 4300, columnSpan: 3, size: 18 }),
+        createFixedCell(`Date : ${inspDateSlash}`, { widthDxa: 3980, columnSpan: 2, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Location', { widthDxa: 2000 }),
-        createCell(`: ${location || '............................................................'}`, { widthDxa: 4300, columnSpan: 3 }),
-        createCell('Report No.', { widthDxa: 1500 }),
-        createCell(`: ${lhppNo || '....................'}`, { widthDxa: 2280 })
+        createFixedCell('Location', { widthDxa: 1800, size: 18 }),
+        createFixedCell(`: ${location || '........................................'}`, { widthDxa: 8280, columnSpan: 5, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Item Inspected', { widthDxa: 2000 }),
-        createCell(': Fork / Garpu', { widthDxa: 4300, columnSpan: 3 }),
-        createCell('Reference Standard', { widthDxa: 1500 }),
-        createCell(': ASME BPVC Sec. V Art. 7', { widthDxa: 2280 })
+        createFixedCell('Subject', { widthDxa: 1800, size: 18 }),
+        createFixedCell(`: ${equipmentTitle || 'Forklift'}`, { widthDxa: 1300, size: 18 }),
+        createFixedCell('Material', { widthDxa: 1200, size: 18 }),
+        createFixedCell(': C/S', { widthDxa: 1800, size: 18 }),
+        createFixedCell('Procedure', { widthDxa: 1300, size: 18 }),
+        createFixedCell(': ASME BPVC.V\narticle 7', { widthDxa: 2680, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Unit / Serial No.', { widthDxa: 2000 }),
-        createCell(`: ${serialNo || '............................................................'}`, { widthDxa: 4300, columnSpan: 3 }),
-        createCell('Acceptance Criteria', { widthDxa: 1500 }),
-        createCell(': ASME BPVC Sec. VIII Div 1', { widthDxa: 2280 })
+        createFixedCell('Serial No', { widthDxa: 1800, size: 18 }),
+        createFixedCell(`: ${serialNo || '....................'}`, { widthDxa: 1300, size: 18 }),
+        createFixedCell('Temp.', { widthDxa: 1200, size: 18 }),
+        createFixedCell(': Ambient', { widthDxa: 1800, size: 18 }),
+        createFixedCell('Acc. Criteria', { widthDxa: 1300, size: 18 }),
+        createFixedCell(': ASME BPVC.VIII\nMandatory\nAppendix 6', { widthDxa: 2680, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Equipment / Material Data', { widthDxa: 10080, columnSpan: 6, bold: true, size: 20 })
+        createFixedCell('Surface Preparation', { widthDxa: 1800, size: 18 }),
+        createFixedCell(
+          '☐ As-Welded     ☐ As-Rolled     ☐ As-Forged     ☐ Grinding\n☐ Machining     ☐ Blasting      ☐ Wire Brush',
+          { widthDxa: 8280, columnSpan: 5, size: 18 }
+        )
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Equipment', { widthDxa: 2000, rowSpan: 2 }),
-        createCell('Merk', { widthDxa: 1800, columnSpan: 2 }),
-        createCell(': Magnaflux', { widthDxa: 6280, columnSpan: 3 })
+        createFixedCell('Surface Preparation', { widthDxa: 1800, size: 18 }),
+        createFixedCell(
+          '☐ Before/After Pwht     ☐ Before/After Load Test\n☐ Other',
+          { widthDxa: 8280, columnSpan: 5, size: 18 }
+        )
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Type', { widthDxa: 1800, columnSpan: 2 }),
-        createCell(': Y-7 AC Yoke', { widthDxa: 6280, columnSpan: 3 })
+        createFixedCell('Magnetization Techniques', { widthDxa: 1800, size: 18 }),
+        createFixedCell('☐ Prod          ☐ Yoke', { widthDxa: 8280, columnSpan: 5, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Cleaner', { widthDxa: 2000, rowSpan: 2 }),
-        createCell('Merk', { widthDxa: 1800, columnSpan: 2 }),
-        createCell(': Magnaflux SKC-S', { widthDxa: 6280, columnSpan: 3 })
+        createFixedCell('Magnetization Currents', { widthDxa: 1800, size: 18 }),
+        createFixedCell('☐ AC          ☐ DC          ☐ Permanent', { widthDxa: 8280, columnSpan: 5, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Application', { widthDxa: 1800, columnSpan: 2 }),
-        createCell(': Spraying', { widthDxa: 6280, columnSpan: 3 })
+        createFixedCell('Calibration Block', { widthDxa: 1800, size: 18 }),
+        createFixedCell('Weight : 40 Lb', { widthDxa: 8280, columnSpan: 5, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Contrast', { widthDxa: 2000, rowSpan: 2 }),
-        createCell('Merk', { widthDxa: 1800, columnSpan: 2 }),
-        createCell(': Magnaflux WCP-2', { widthDxa: 6280, columnSpan: 3 })
+        createFixedCell('Examination Medium', { widthDxa: 1800, size: 18 }),
+        createFixedCell('☐ Dry Visible     ☐ Wet Visible     ☐ Wet Fluorescent', { widthDxa: 8280, columnSpan: 5, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Application', { widthDxa: 1800, columnSpan: 2 }),
-        createCell(': Spraying', { widthDxa: 6280, columnSpan: 3 })
+        createFixedCell('Cleaner', { widthDxa: 1800, rowSpan: 2, size: 18 }),
+        createFixedCell('Merk', { widthDxa: 1300, size: 18 }),
+        createFixedCell(': Magnaflux SKC-S', { widthDxa: 6980, columnSpan: 4, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Magnetic Particle', { widthDxa: 2000, rowSpan: 2 }),
-        createCell('Merk', { widthDxa: 1800, columnSpan: 2 }),
-        createCell(': Magnaflux 7HF', { widthDxa: 6280, columnSpan: 3 })
+        createFixedCell('Application', { widthDxa: 1300, size: 18 }),
+        createFixedCell(': Spraying', { widthDxa: 6980, columnSpan: 4, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('Application', { widthDxa: 1800, columnSpan: 2 }),
-        createCell(': Spraying', { widthDxa: 6280, columnSpan: 3 })
-      ]
-    }),
-    // Results Table Subheaders
-    new TableRow({
-      children: [
-        createCell('No', { widthDxa: 800, bold: true, align: AlignmentType.CENTER }),
-        createCell('Description', { widthDxa: 3000, columnSpan: 2, bold: true }),
-        createCell('Indication', { widthDxa: 2500, bold: true, align: AlignmentType.CENTER }),
-        createCell('Result', { widthDxa: 1500, bold: true, align: AlignmentType.CENTER }),
-        createCell('Remark', { widthDxa: 2280, bold: true, align: AlignmentType.CENTER })
+        createFixedCell('Contrast', { widthDxa: 1800, rowSpan: 2, size: 18 }),
+        createFixedCell('Merk', { widthDxa: 1300, size: 18 }),
+        createFixedCell(': Magnaflux WCP-2', { widthDxa: 6980, columnSpan: 4, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('1', { widthDxa: 800, align: AlignmentType.CENTER }),
-        createCell('Fork kanan', { widthDxa: 3000, columnSpan: 2 }),
-        createCell(isBlank ? '....................' : 'No Indication', { widthDxa: 2500, align: AlignmentType.CENTER }),
-        createCell(isBlank ? '......' : 'ACC', { widthDxa: 1500, align: AlignmentType.CENTER }),
-        createCell('-', { widthDxa: 2280, align: AlignmentType.CENTER })
+        createFixedCell('Application', { widthDxa: 1300, size: 18 }),
+        createFixedCell(': Spraying', { widthDxa: 6980, columnSpan: 4, size: 18 })
       ]
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        createCell('2', { widthDxa: 800, align: AlignmentType.CENTER }),
-        createCell('Fork kiri', { widthDxa: 3000, columnSpan: 2 }),
-        createCell(isBlank ? '....................' : 'No Indication', { widthDxa: 2500, align: AlignmentType.CENTER }),
-        createCell(isBlank ? '......' : 'ACC', { widthDxa: 1500, align: AlignmentType.CENTER }),
-        createCell('-', { widthDxa: 2280, align: AlignmentType.CENTER })
+        createFixedCell('Magnetic Particle', { widthDxa: 1800, rowSpan: 2, size: 18 }),
+        createFixedCell('Merk', { widthDxa: 1300, size: 18 }),
+        createFixedCell(': Magnaflux 7HF', { widthDxa: 6980, columnSpan: 4, size: 18 })
       ]
     }),
-    // Photos of Forks: clean placeholders if no photo uploaded!
     new TableRow({
+      cantSplit: true,
       children: [
-        ndtForkKananBuf
-          ? createPhotoCell(ndtForkKananBuf, 'Fork kanan', 5040)
-          : createPhotoPlaceholderCell('Foto NDT MPI Fork Kanan', 5040),
-        ndtForkKiriBuf
-          ? createPhotoCell(ndtForkKiriBuf, 'Fork kiri', 5040)
-          : createPhotoPlaceholderCell('Foto NDT MPI Fork Kiri', 5040)
+        createFixedCell('Application', { widthDxa: 1300, size: 18 }),
+        createFixedCell(': Spraying', { widthDxa: 6980, columnSpan: 4, size: 18 })
+      ]
+    }),
+    // Results Subheaders
+    new TableRow({
+      cantSplit: true,
+      children: [
+        createFixedCell('No', { widthDxa: 1800, bold: true, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell('Description', { widthDxa: 2500, columnSpan: 2, bold: true, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell('Indication', { widthDxa: 1800, bold: true, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell('Result', { widthDxa: 1300, bold: true, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell('Remark', { widthDxa: 2680, bold: true, align: AlignmentType.CENTER, size: 18 })
+      ]
+    }),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        createFixedCell('1', { widthDxa: 1800, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell('Fork kanan', { widthDxa: 2500, columnSpan: 2, size: 18 }),
+        createFixedCell(getResultVal([/ndt.*kanan|indikasi.*kanan/i], '....................'), { widthDxa: 1800, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell(getResultVal([/hasil.*ndt.*kanan/i], '......'), { widthDxa: 1300, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell(getResultVal([/keterangan.*ndt.*kanan/i], ''), { widthDxa: 2680, align: AlignmentType.CENTER, size: 18 })
+      ]
+    }),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        createFixedCell('2', { widthDxa: 1800, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell('Fork kiri', { widthDxa: 2500, columnSpan: 2, size: 18 }),
+        createFixedCell(getResultVal([/ndt.*kiri|indikasi.*kiri/i], '....................'), { widthDxa: 1800, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell(getResultVal([/hasil.*ndt.*kiri/i], '......'), { widthDxa: 1300, align: AlignmentType.CENTER, size: 18 }),
+        createFixedCell(getResultVal([/keterangan.*ndt.*kiri/i], ''), { widthDxa: 2680, align: AlignmentType.CENTER, size: 18 })
+      ]
+    }),
+    // Photo row: MUST span 3 + 3 = 6 columns!
+    new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          width: { size: 4300, type: WidthType.DXA },
+          columnSpan: 3,
+          borders: TABLE_BORDERS_BLACK,
+          margins: { top: 90, bottom: 90, left: 90, right: 90 },
+          children: [
+            ...(ndtForkKananBuf
+              ? [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 60 },
+                    children: [new ImageRun({ data: ndtForkKananBuf, transformation: fitImageDimensions(ndtForkKananBuf, 190, 150) })]
+                  })
+                ]
+              : [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 400, after: 400 },
+                    children: [new TextRun({ text: ' ', size: 18 })]
+                  })
+                ]),
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [new TextRun({ text: 'Fork kanan', bold: true, size: 18, font: 'Times New Roman' })]
+            })
+          ]
+        }),
+        new TableCell({
+          width: { size: 5780, type: WidthType.DXA },
+          columnSpan: 3,
+          borders: TABLE_BORDERS_BLACK,
+          margins: { top: 90, bottom: 90, left: 90, right: 90 },
+          children: [
+            ...(ndtForkKiriBuf
+              ? [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 60 },
+                    children: [new ImageRun({ data: ndtForkKiriBuf, transformation: fitImageDimensions(ndtForkKiriBuf, 190, 150) })]
+                  })
+                ]
+              : [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 400, after: 400 },
+                    children: [new TextRun({ text: ' ', size: 18 })]
+                  })
+                ]),
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [new TextRun({ text: 'Fork kiri', bold: true, size: 18, font: 'Times New Roman' })]
+            })
+          ]
+        })
       ]
     })
   ];
@@ -1319,7 +1230,8 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   contentChildren.push(
     new Table({
       width: { size: 10080, type: WidthType.DXA },
-      columnWidths: [2000, 900, 900, 2500, 1500, 2280],
+      columnWidths: [1800, 1300, 1200, 1800, 1300, 2680],
+      layout: TableLayoutType.FIXED,
       borders: TABLE_BORDERS_BLACK,
       rows: ndtRows
     }),
@@ -1327,72 +1239,10 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   );
 
   // ===========================================================================
-  // PAGE 10: BAB V. PENGUJIAN & DEFLEKSI GARPU (PERMENAKER 8/2020)
+  // HALAMAN 10: BAB V. PENGUJIAN & DEFLEKSI GARPU (Referensi Hal 10)
   // ===========================================================================
   const diagramPath = getTemplateAsset('diagram_defleksi.png');
-
-  contentChildren.push(
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: 'V.   PENGUJIAN',
-          bold: true,
-          size: 26,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { before: 180, after: 140 }
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({ text: 'Pengujian Tanpa Beban   :   ', bold: true, size: 22, font: 'Times New Roman' }),
-        new TextRun({
-          text: 'Forklift dilakukan pengujian Tanpa Beban dengan menyalakan mesin, berbelok kanan dan kiri, mengangkat fork dengan ketinggian maksimal dengan keadaan Normal dan Baik.',
-          size: 22,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { after: 180 }
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({ text: 'Pengujian dengan Beban   :   ', bold: true, size: 22, font: 'Times New Roman' }),
-        new TextRun({
-          text: `Forklift dilakukan pengujian beban kerja aman (SWL) ${capacityStr || '....................'} dengan mengangkat beban pada ketinggian efektif, menahan beban selama pengujian, dan melakukan pengukuran defleksi kelenturan garpu.`,
-          size: 22,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { after: 180 }
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: 'PENGUKURAN DEFLEKSI KELENTURAN GARPU (FORK)\n(SESUAI DENGAN STANDAR PERMENAKER NO. 8 TAHUN 2020 PASAL 77)',
-          bold: true,
-          size: 20,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { before: 100, after: 140 }
-    })
-  );
-
-  if (diagramPath && fs.existsSync(diagramPath)) {
-    contentChildren.push(
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        children: [
-          new ImageRun({
-            data: fs.readFileSync(diagramPath),
-            transformation: { width: 440, height: 160 }
-          })
-        ],
-        spacing: { after: 140 }
-      })
-    );
-  }
+  const diagramBuf = diagramPath && fs.existsSync(diagramPath) ? fs.readFileSync(diagramPath) : null;
 
   const deflL = getResultVal([/panjang garpu|L garpu|fork_length/i], '');
   const deflH = getResultVal([/tinggi garpu|H garpu|fork_height/i], '');
@@ -1402,16 +1252,97 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
   const maxPermittedDefl = !Number.isNaN(parsedL) && parsedL > 0 ? (parsedL / 33).toFixed(1) : null;
   const loadTestChoice = getResultVal([/uji beban|defleksi garpu/i], '');
 
-  const deflVerdictText = isBlank
-    ? '    [   ] MEMENUHI PERSYARATAN K3 (X aktual ≤ X ijin)\n    [   ] TIDAK MEMENUHI PERSYARATAN K3'
-    : !Number.isNaN(parsedDefl) && maxPermittedDefl
-    ? parsedDefl <= Number(maxPermittedDefl)
-      ? `    Berdasarkan hasil pengukuran, defleksi garpu (${parsedDefl} mm) ≤ batas izin (${maxPermittedDefl} mm) dinyatakan MEMENUHI PERSYARATAN K3.`
-      : `    Berdasarkan hasil pengukuran, defleksi garpu (${parsedDefl} mm) > batas izin (${maxPermittedDefl} mm) dinyatakan TIDAK MEMENUHI PERSYARATAN K3.`
-    : loadTestChoice
-    ? `    Status Pengujian Beban & Defleksi Garpu: ${loadTestChoice}.`
-    : '    Pengukuran defleksi garpu belum tercatat.';
+  const noLoadText =
+    getResultVal([/pengujian tanpa beban|uji tanpa beban/i], '') ||
+    'Forklift dilakukan pengujian Tanpa Beban dengan menyalakan mesin, berbelok kanan dan kiri, mengangkat fork dengan ketinggian maksimal dengan keadaan ............................................................';
+  const loadText =
+    getResultVal([/pengujian dengan beban/i], '') ||
+    `Forklift dilakukan pengujian dengan beban ${capacityStr || '....................'}, beban diangkat ±70 cm dari atas lantai dan tahan selama ±10 Menit posisi stabil, pengujian dengan beban hasil ............................`;
 
+  contentChildren.push(
+    new Paragraph({
+      spacing: { before: 120, after: 180 },
+      children: [new TextRun({ text: 'V.   PENGUJIAN', bold: true, size: 24, font: 'Times New Roman' })]
+    }),
+    new Table({
+      width: { size: 10080, type: WidthType.DXA },
+      columnWidths: [3200, 6880],
+      layout: TableLayoutType.FIXED,
+      borders: TABLE_BORDERS_NONE,
+      rows: [
+        new TableRow({
+          cantSplit: true,
+          children: [
+            createFixedCell('Pengujian Tanpa Beban', { widthDxa: 3200, bold: true, size: 22, verticalAlign: VerticalAlign.TOP }),
+            createFixedCell(`: ${noLoadText}`, { widthDxa: 6880, size: 22, verticalAlign: VerticalAlign.TOP })
+          ]
+        }),
+        new TableRow({
+          cantSplit: true,
+          children: [
+            createFixedCell('Pengujian dengan Beban', { widthDxa: 3200, bold: true, size: 22, verticalAlign: VerticalAlign.TOP }),
+            createFixedCell(`: ${loadText}`, { widthDxa: 6880, size: 22, verticalAlign: VerticalAlign.TOP })
+          ]
+        })
+      ]
+    }),
+    new Paragraph({
+      spacing: { before: 220, after: 40 },
+      children: [new TextRun({ text: 'PENGUKURAN DEFLEKSI PADA FORK', size: 22, font: 'Times New Roman' })]
+    }),
+    new Paragraph({
+      spacing: { before: 0, after: 140 },
+      children: [new TextRun({ text: 'Mengingat          : Pasal 77 (1) b. Permenaker No. 08 Tahun 2020', size: 22, font: 'Times New Roman' })]
+    })
+  );
+
+  if (diagramBuf) {
+    contentChildren.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 160 },
+        children: [
+          new ImageRun({
+            data: diagramBuf,
+            transformation: fitImageDimensions(diagramBuf, 360, 150)
+          })
+        ]
+      })
+    );
+  }
+
+  const deflVerdictText =
+    !Number.isNaN(parsedDefl) && maxPermittedDefl
+      ? parsedDefl <= Number(maxPermittedDefl)
+        ? `Jadi, defleksi ${parsedDefl} mm ≤ ${maxPermittedDefl} mm ( MEMENUHI )`
+        : `Jadi, defleksi ${parsedDefl} mm > ${maxPermittedDefl} mm ( TIDAK MEMENUHI )`
+      : loadTestChoice
+      ? `Status Pengujian Beban & Defleksi Garpu: ${loadTestChoice}.`
+      : 'Jadi, defleksi ............ mm < ............ mm ( ........................................ )';
+
+  contentChildren.push(
+    ...multilineParagraphs(
+      `Diketahui\n` +
+        `H          = ${deflH || '.................... mm'}\n` +
+        `L          = ${deflL || '.................... mm'}\n` +
+        `X Aktual   = ${deflX || '.................... mm'}\n` +
+        `Defleksi Maksimal yang diperbolehkan = 1/33 L = ${maxPermittedDefl ? `${maxPermittedDefl} mm` : '.................... mm'}\n\n` +
+        `•   X Perhitungan   = √(H² + L²) = .................... mm\n` +
+        `•   Defleksi aktual = X Aktual - X Perhitungan = .................... mm\n\n` +
+        deflVerdictText,
+      { size: 21, font: 'Times New Roman' },
+      { spacing: { after: 60 } }
+    ),
+    new Paragraph({ children: [new PageBreak()] })
+  );
+
+  // ===========================================================================
+  // HALAMAN 11: BAB VI. KESIMPULAN, BAB VII. SYARAT - SYARAT & TTD INSPECTOR
+  // ===========================================================================
+  const hasExplicitConclusion = Boolean(
+    data.conclusion &&
+      ['MEMENUHI_SYARAT', 'MEMENUHI_SYARAT_DENGAN_CATATAN', 'TIDAK_MEMENUHI_SYARAT'].includes(data.conclusion)
+  );
   const verdictPhrase =
     data.conclusion === 'TIDAK_MEMENUHI_SYARAT'
       ? 'TIDAK MEMENUHI PERSYARATAN K3'
@@ -1419,421 +1350,167 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
       ? 'MEMENUHI PERSYARATAN K3 DENGAN CATATAN'
       : data.conclusion === 'MEMENUHI_SYARAT'
       ? 'MEMENUHI PERSYARATAN K3'
-      : 'BELUM DITETAPKAN (MENUNGGU EVALUASI AKHIR)';
+      : '.........................................';
 
-  const recText =
-    report.recommendations && report.recommendations !== '-' && report.recommendations !== 'Belum diisi.'
-      ? `\n4.   ${report.recommendations}`
-      : '';
-
-  contentChildren.push(
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: 'Rumus Perhitungan Defleksi Garpu Forklift Permenaker No. 8 Tahun 2020:\n',
-          bold: true,
-          size: 22,
-          font: 'Times New Roman'
-        }),
-        new TextRun({
-          text: '    • Panjang Garpu (L)           : ' + (deflL ? `${deflL}` : '.................... mm') + '\n' +
-                '    • Tinggi Garpu (H)            : ' + (deflH ? `${deflH}` : '.................... mm') + '\n' +
-                '    • Defleksi Maksimum Ijin (X)  : 1/33 × L = ' + (maxPermittedDefl ? `${maxPermittedDefl} mm` : '.................... mm') + '\n' +
-                '    • Defleksi Aktual Hasil Uji   : ' + (deflX ? `${deflX}` : '.................... mm') + '\n\n' +
-                'Kesimpulan Pengujian Beban & Defleksi:\n' +
-                deflVerdictText,
-          size: 21,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { after: 200 }
-    }),
-    new Paragraph({ children: [new PageBreak()] })
-  );
-
-  // Lokasi pemasangan berasal dari data objek. Bila kosong, jangan cetak
-  // "lokasi -, -": tanda hubung itu terbaca sebagai nama lokasi sungguhan.
-  // Klausa lokasi disembunyikan, bukan diganti alamat karangan.
   const locationClause =
     location && clientName
-      ? `. Unit berada pada lokasi ${location} ${clientName}`
+      ? `. Unit berada pada lokasi ${location}, ${clientName}`
       : location
       ? `. Unit berada pada lokasi ${location}`
       : clientName
       ? `. Unit berada pada ${clientName}`
       : '';
 
-  // ===========================================================================
-  // PAGE 11: BAB VI. KESIMPULAN & BAB VII. SYARAT-SYARAT & TTD
-  // ===========================================================================
-  contentChildren.push(
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: 'VI.   KESIMPULAN',
-          bold: true,
-          size: 24,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { before: 180, after: 120 }
-    }),
-    new Paragraph({
-      alignment: AlignmentType.JUSTIFIED,
-      children: [
-        new TextRun({
-          text: isBlank
-            ? '        Atas dasar hasil pemeriksaan dan pengujian tersebut di atas, maka dapat disimpulkan bahwa Forklift, dengan Nomor Seri : ...................., Tahun : ...................., Kapasitas : ...................., dinyatakan ......................................... Unit dapat digunakan dengan mengikuti rekomendasi dan syarat-syarat keselamatan kerja yang berlaku.'
-            : `        Atas dasar hasil pemeriksaan dan pengujian tersebut di atas, maka dapat disimpulkan bahwa ${data.object_name || 'Forklift'}, dengan Nomor Seri : ${serialNo || '-'}, Tahun : ${yearStr || '-'}, Kapasitas : ${capacityStr || '-'}, dinyatakan ${verdictPhrase}${locationClause} dengan wajib mengikuti rekomendasi dan syarat-syarat keselamatan kerja berikut:`,
-          size: 22,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { after: 220 }
-    }),
-    ...(report.findings && report.findings.length > 0
-      ? [
-          new Paragraph({
-            children: [
-              new TextRun({
-                text: 'TEMUAN LAPANGAN:\n',
-                bold: true,
-                size: 22,
-                font: 'Times New Roman'
-              }),
-              ...report.findings.map(
-                (fd, idx) =>
-                  new TextRun({
-                    text: `${idx + 1}. [${fd.severity || 'TEMUAN'}] ${fd.description || '-'} — Rekomendasi: ${fd.recommendation || '-'}\n`,
-                    size: 20,
-                    font: 'Times New Roman'
-                  })
-              )
-            ],
-            spacing: { after: 180 }
-          })
-        ]
-      : []),
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: 'VII.   SYARAT - SYARAT',
-          bold: true,
-          size: 24,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { after: 120 }
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: '1.   Operator yang mengoperasikan unit harus memiliki Lisensi Operator dari Kemnaker RI\n2.   Lakukan perawatan dan pembersihan rutin secara berkala pada unit.\n3.   Lakukan pemeriksaan dan pengujian berkala pada unit paling lambat tanggal ' +
-            (reInspDateStr || '........................................') +
-            ' sesuai dengan PER.08/MEN/2020 Tentang Keselamatan Dan Kesehatan Kerja Pesawat Angkat dan Pesawat Angkut' +
-            recText,
-          size: 22,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { after: 400 }
-    }),
-    // Signature block right aligned
-    (() => {
-      const inspectorSigBuf = resolveAttachmentBuffer(
-        data.inspector_signature_path || data.inspector_signature || data.signature_data_url || data.signature_file_id || data.inspector_signature_file_id || data.inspector_sig_file_id
-      );
-      const inspectorSigParagraphs = [
-        new Paragraph({
+  const recText =
+    report.recommendations && report.recommendations !== '-' && report.recommendations !== 'Belum diisi.'
+      ? report.recommendations
+      : null;
+
+  const inspectorSigBuf = resolveAttachmentBuffer(
+    data.inspector_signature_path ||
+      data.inspector_signature ||
+      data.signature_data_url ||
+      data.signature_file_id ||
+      data.inspector_signature_file_id ||
+      data.inspector_sig_file_id
+  );
+
+  const inspectorSigParagraphs = [
+    ...multilineParagraphs(
+      `Jakarta, ${reportDateStr}\nYang Memeriksa/ Menguji\nAhli K3 Pesawat Angkat dan Angkut`,
+      { size: 22, font: 'Times New Roman', bold: true },
+      { alignment: AlignmentType.CENTER, spacing: { after: 60 } }
+    ),
+    inspectorSigBuf
+      ? new Paragraph({
           alignment: AlignmentType.CENTER,
+          spacing: { before: 80, after: 80 },
           children: [
-            new TextRun({
-              text: `Jakarta, ${reportDateStr}\nYang Memeriksa/ Menguji\nAhli K3 Pesawat Angkat dan Angkut\n`,
-              size: 22,
-              font: 'Times New Roman',
-              bold: true
-            })
-          ],
-          spacing: { after: 60 }
-        }),
-        inspectorSigBuf
-          ? new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new ImageRun({
-                  data: inspectorSigBuf,
-                  transformation: { width: 130, height: 65 }
-                })
-              ],
-              spacing: { before: 60, after: 60 }
-            })
-          : new Paragraph({
-              alignment: AlignmentType.CENTER,
-              children: [
-                new TextRun({
-                  text: '\n\n\n\n\n',
-                  size: 22
-                })
-              ]
-            }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new TextRun({
-              text: (inspectorName || '............................................................') + '\n',
-              bold: true,
-              underline: {},
-              size: 22,
-              font: 'Times New Roman'
-            }),
-            new TextRun({
-              text: inspectorSkpNo ? `No. Reg: ${inspectorSkpNo}` : 'No. Reg: ............................................................',
-              bold: true,
-              size: 22,
-              font: 'Times New Roman'
+            new ImageRun({
+              data: inspectorSigBuf,
+              transformation: fitImageDimensions(inspectorSigBuf, 140, 68)
             })
           ]
         })
-      ];
+      : new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 380, after: 380 },
+          children: [new TextRun({ text: ' ', size: 22 })]
+        }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 20 },
+      children: [
+        new TextRun({
+          text: data.inspector_signer_name || inspectorName || '............................................................',
+          bold: true,
+          underline: {},
+          size: 22,
+          font: 'Times New Roman'
+        })
+      ]
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 0 },
+      children: [
+        new TextRun({
+          text: inspectorSkpNo ? `${inspectorSkpNo}` : 'No. Reg: ............................................................',
+          bold: true,
+          size: 22,
+          font: 'Times New Roman'
+        })
+      ]
+    })
+  ];
 
-      return new Table({
-        width: { size: 10080, type: WidthType.DXA },
-        columnWidths: [5040, 5040],
-        borders: TABLE_BORDERS_NONE,
-        rows: [
-          new TableRow({
-            children: [
-              createCell('', { widthDxa: 5040 }),
-              createCell(inspectorSigParagraphs, { widthDxa: 5040 })
-            ]
-          })
-        ]
-      });
-    })(),
+  contentChildren.push(
+    new Paragraph({
+      spacing: { before: 140, after: 120 },
+      children: [new TextRun({ text: 'VI.   KESIMPULAN', bold: true, size: 24, font: 'Times New Roman' })]
+    }),
+    new Paragraph({
+      alignment: AlignmentType.JUSTIFIED,
+      spacing: { after: 240 },
+      children: [
+        new TextRun({
+          text: !hasExplicitConclusion
+            ? `        Atas dasar hasil pemeriksaan dan pengujian tersebut di atas, maka dapat disimpulkan bahwa ${equipmentTitle}, dengan Nomor Seri : ${serialNo || '....................'}, Tahun : ${yearStr || '....................'}, Kapasitas : ${capacityStr || '....................'}, dinyatakan .........................................${locationClause} dengan mengikuti rekomendasi dan syarat-syarat keselamatan kerja yang berlaku.`
+            : `        Atas dasar hasil pemeriksaan dan pengujian tersebut di atas, maka dapat disimpulkan bahwa ${equipmentTitle}, dengan Nomor Seri : ${serialNo || '-'}, Tahun : ${yearStr || '-'}, Kapasitas : ${capacityStr || '-'}, dinyatakan ${verdictPhrase}${locationClause} dengan wajib mengikuti rekomendasi dan syarat-syarat keselamatan kerja berikut:`,
+          size: 22,
+          font: 'Times New Roman'
+        })
+      ]
+    }),
+    new Paragraph({
+      spacing: { before: 60, after: 120 },
+      children: [new TextRun({ text: 'VII.   SYARAT - SYARAT', bold: true, size: 24, font: 'Times New Roman' })]
+    }),
+    ...[
+      '1.   Operator yang mengoperasikan unit harus memiliki Lisensi Operator dari Kemnaker RI',
+      '2.   Lakukan perawatan dan pembersihan rutin secara berkala pada unit.',
+      `3.   Lakukan pemeriksaan dan pengujian berkala pada unit paling lambat tanggal ${reInspDateStr || '........................................'} sesuai dengan PER.08/MEN/2020 Tentang Keselamatan Dan Kesehatan Kerja Pesawat Angkat dan Pesawat Angkut`,
+      ...(recText ? [`4.   ${recText}`] : [])
+    ].map(
+      (line) =>
+        new Paragraph({
+          spacing: { before: 0, after: 60 },
+          indent: { left: 360, hanging: 360 },
+          children: [new TextRun({ text: line, size: 22, font: 'Times New Roman' })]
+        })
+    ),
+    new Paragraph({ spacing: { before: 240, after: 0 }, children: [new TextRun({ text: '', size: 12 })] }),
+    new Table({
+      width: { size: 10080, type: WidthType.DXA },
+      columnWidths: [5040, 5040],
+      layout: TableLayoutType.FIXED,
+      borders: TABLE_BORDERS_NONE,
+      rows: [
+        new TableRow({
+          cantSplit: true,
+          children: [
+            createFixedCell('', { widthDxa: 5040 }),
+            createFixedCell(inspectorSigParagraphs, { widthDxa: 5040 })
+          ]
+        })
+      ]
+    }),
     new Paragraph({ children: [new PageBreak()] })
   );
 
   // ===========================================================================
-  // PAGES 12 TO 15: BAB VIII. DOKUMENTASI (FOTO RESMI 2 KOLOM)
-  // Grid: [5040, 5040] = 10080 DXA
-  // NO SAMPLE PHOTOS FROM SUKABUMI! Real photos or clean fillable placeholders!
+  // HALAMAN 12+: BAB VIII. DOKUMENTASI (Dinamis sesuai Tab Dokumentasi Inspector)
   // ===========================================================================
-  contentChildren.push(
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: 'VIII.   DOKUMENTASI',
-          bold: true,
-          size: 24,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { before: 180, after: 140 }
-    })
-  );
+  const bab8Children = buildBab8DynamicDocumentation(data, { resolveAttachmentBuffer });
+  contentChildren.push(...bab8Children);
 
-
-  const CATEGORY_DOC_TITLES = {
-    TAMPAK_DEPAN: 'Tampak depan unit forklift',
-    TAMPAK_SAMPING: 'Tampak samping unit forklift',
-    TAMPAK_BELAKANG: 'Tampak belakang unit forklift',
-    NAMEPLATE: 'Kondisi nameplate unit',
-    FORK_MAST: 'Kondisi fork dan rantai pengangkat',
-    BAN_RODA: 'Kondisi ban dan roda',
-    HIDROLIK_MESIN: 'Sistem hidrolik dan mesin',
-    UJI_FUNGSI: 'Pemeriksaan uji fungsi peralatan',
-    UJI_BEBAN: 'Pengujian beban kerja aman',
-    STIKER_K3: 'Stiker hasil riksa uji K3',
-    NDT: 'Pemeriksaan NDT MPI',
-    LAINNYA: 'Dokumentasi teknis'
-  };
-
-  const categorizeDocPhoto = (p) => {
-    const rawCat = String(p.doc_category || p.docCategory || p.category || '').toUpperCase();
-    const cap = String(p.caption || '').toLowerCase();
-    if (rawCat === 'FOTO_UNIT' || rawCat.includes('UNIT') || /8\.1|foto unit|tampak depan|tampak samping|tampak belakang|keseluruhan/i.test(cap)) {
-      return '8.1 Foto Unit';
-    }
-    if (rawCat === 'FOTO_VISUAL' || rawCat.includes('VISUAL') || /8\.2|visual|komponen|chasis|mast|garpu|fork|rangka|ban|mesin/i.test(cap)) {
-      return '8.2 Foto Pemeriksaan Visual';
-    }
-    if (rawCat === 'FOTO_FUNGSI' || rawCat.includes('FUNGSI') || /8\.3|uji fungsi|fungsi|operasional|indikator|lampu|klakson/i.test(cap)) {
-      return '8.3 Foto Uji Fungsi';
-    }
-    if (rawCat === 'FOTO_BEBAN' || rawCat.includes('BEBAN') || /8\.4|uji beban|beban|defleksi|load test/i.test(cap)) {
-      return '8.4 Foto Uji Beban';
-    }
-    if (rawCat === 'FOTO_STIKER' || rawCat.includes('STIKER') || /8\.5|stiker|sticker|nameplate|plat nama/i.test(cap)) {
-      return '8.5 Foto Stiker';
-    }
-    return '8.1 Foto Unit';
-  };
-
-  const validInspectionPhotos = [];
-  for (const p of photos) {
-    const buf = resolveAttachmentBuffer(p);
-    if (buf) {
-      const rawCat = String(p.doc_category || p.docCategory || p.category || '').toUpperCase();
-      const catLabel = CATEGORY_DOC_TITLES[rawCat] || '';
-      let caption = p.caption;
-      if (!caption || !caption.trim()) {
-        const matchedItem = results.find(
-          (r) => r.item_id === (p.item_id || p.itemId) || r.itemId === (p.item_id || p.itemId)
-        );
-        caption = matchedItem?.label ? `[${matchedItem.section || 'Pemeriksaan'}] ${matchedItem.label}` : (catLabel || 'Dokumentasi Riksa Uji Lapangan');
-      }
-      validInspectionPhotos.push({ ...p, buffer: buf, caption });
-    }
-  }
-
+  // ===========================================================================
+  // LAMPIRAN SKP KEMNAKER RI
+  // ===========================================================================
   const existingCertPaths = ['cert_skp_pjk3_1.jpg', 'cert_skp_pjk3_2.jpg']
     .map((cf) => getTemplateAsset(cf))
     .filter((cp) => cp && fs.existsSync(cp));
 
-  const DOC_CATEGORY_GROUPS = [
-    { key: '8.1 Foto Unit', label: '8.1 Foto Unit (Tampak Depan / Samping / Keseluruhan)', defaultSlots: ['Tampak depan unit', 'Tampak samping unit'] },
-    { key: '8.2 Foto Pemeriksaan Visual', label: '8.2 Foto Pemeriksaan Visual (Komponen Fisik & Mast)', defaultSlots: ['Kondisi garpu & mast', 'Kondisi sasis & roda'] },
-    { key: '8.3 Foto Uji Fungsi', label: '8.3 Foto Uji Fungsi (Pengujian Operasional & Indikator)', defaultSlots: ['Uji fungsi kemudi & tuas', 'Uji fungsi instrumen & lampu'] },
-    { key: '8.4 Foto Uji Beban', label: '8.4 Foto Uji Beban (Beban Kerja Aman & Defleksi)', defaultSlots: ['Uji beban efektif', 'Pengukuran defleksi garpu'] },
-    { key: '8.5 Foto Stiker', label: '8.5 Foto Stiker (Nameplate & Stiker Riksa Uji K3)', defaultSlots: ['Nameplate spesifikasi', 'Stiker riksa uji K3'] }
-  ];
-
-  if (validInspectionPhotos.length > 0) {
-    let globalPhotoIndex = 1;
-    DOC_CATEGORY_GROUPS.forEach((group, groupIdx) => {
-      const groupPhotos = validInspectionPhotos.filter((p) => categorizeDocPhoto(p) === group.key);
-
+  if (existingCertPaths.length > 0) {
+    contentChildren.push(new Paragraph({ children: [new PageBreak()] }));
+    existingCertPaths.forEach((cp, idx) => {
+      const certBuf = fs.readFileSync(cp);
       contentChildren.push(
         new Paragraph({
+          alignment: AlignmentType.CENTER,
           children: [
-            new TextRun({
-              text: group.label,
-              bold: true,
-              size: 21,
-              font: 'Times New Roman'
-            })
-          ],
-          spacing: { before: 160, after: 100 }
-        })
-      );
-
-      if (groupPhotos.length > 0) {
-        for (let i = 0; i < groupPhotos.length; i += 2) {
-          const leftP = groupPhotos[i];
-          const rightP = groupPhotos[i + 1] || null;
-
-          const leftCell = createPhotoCell(leftP.buffer, `Foto ${globalPhotoIndex++}. ${leftP.caption}`, 5040);
-          const rightCell = rightP
-            ? createPhotoCell(rightP.buffer, `Foto ${globalPhotoIndex++}. ${rightP.caption}`, 5040)
-            : new TableCell({
-                width: { size: 5040, type: WidthType.DXA },
-                borders: TABLE_BORDERS_BLACK,
-                children: [new Paragraph({ text: '' })]
-              });
-
-          contentChildren.push(
-            new Table({
-              width: { size: 10080, type: WidthType.DXA },
-              columnWidths: [5040, 5040],
-              borders: TABLE_BORDERS_BLACK,
-              rows: [
-                new TableRow({
-                  cantSplit: true,
-                  children: [leftCell, rightCell]
-                })
-              ]
-            })
-          );
-        }
-      } else {
-        const leftCell = createPhotoPlaceholderCell(group.defaultSlots[0] || 'Foto Lapangan', 5040);
-        const rightCell = createPhotoPlaceholderCell(group.defaultSlots[1] || 'Foto Lapangan', 5040);
-
-        contentChildren.push(
-          new Table({
-            width: { size: 10080, type: WidthType.DXA },
-            columnWidths: [5040, 5040],
-            borders: TABLE_BORDERS_BLACK,
-            rows: [
-              new TableRow({
-                cantSplit: true,
-                children: [leftCell, rightCell]
-              })
-            ]
-          })
-        );
-      }
-
-      if (groupIdx < DOC_CATEGORY_GROUPS.length - 1 && (groupIdx === 1 || groupIdx === 3)) {
-        contentChildren.push(new Paragraph({ children: [new PageBreak()] }));
-      }
-    });
-
-    if (existingCertPaths.length > 0) {
-      contentChildren.push(new Paragraph({ children: [new PageBreak()] }));
-    }
-  } else {
-    // Mode Blangko Kosong: sediakan slot kotak rapi untuk penempelan foto manual per kategori
-    DOC_CATEGORY_GROUPS.forEach((group, groupIdx) => {
-      contentChildren.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: group.label,
-              bold: true,
-              size: 21,
-              font: 'Times New Roman'
-            })
-          ],
-          spacing: { before: 160, after: 100 }
-        })
-      );
-
-      const leftCell = createPhotoPlaceholderCell(group.defaultSlots[0] || 'Foto Lapangan 1', 5040);
-      const rightCell = createPhotoPlaceholderCell(group.defaultSlots[1] || 'Foto Lapangan 2', 5040);
-
-      contentChildren.push(
-        new Table({
-          width: { size: 10080, type: WidthType.DXA },
-          columnWidths: [5040, 5040],
-          borders: TABLE_BORDERS_BLACK,
-          rows: [
-            new TableRow({
-              cantSplit: true,
-              children: [leftCell, rightCell]
+            new ImageRun({
+              data: certBuf,
+              transformation: fitImageDimensions(certBuf, 500, 740)
             })
           ]
         })
       );
-
-      if (groupIdx < DOC_CATEGORY_GROUPS.length - 1 && (groupIdx === 1 || groupIdx === 3)) {
+      if (idx < existingCertPaths.length - 1) {
         contentChildren.push(new Paragraph({ children: [new PageBreak()] }));
       }
     });
-    if (existingCertPaths.length > 0) {
-      contentChildren.push(new Paragraph({ children: [new PageBreak()] }));
-    }
   }
-
-  // ===========================================================================
-  // PAGES 16 TO 18: LAMPIRAN SKP KEMNAKER RI (FULL PAGE CERTIFICATE SCANS)
-  // ===========================================================================
-  existingCertPaths.forEach((cp, idx) => {
-    contentChildren.push(
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        children: [
-          new ImageRun({
-            data: fs.readFileSync(cp),
-            transformation: { width: 500, height: 750 }
-          })
-        ]
-      })
-    );
-    if (idx < existingCertPaths.length - 1) {
-      contentChildren.push(new Paragraph({ children: [new PageBreak()] }));
-    }
-  });
 
   return new Document({
     styles: {
@@ -1848,589 +1525,29 @@ function buildForkliftDocxDocument(data, report, _companyProfile) {
       }
     },
     sections: [
-      // Cover Section (no running footer)
       {
         properties: F4_PAGE_PROPERTIES,
         children: [
           redBannerTop,
           yearParagraph,
           titleParagraph,
+          titleCertParagraph,
+          titleDomainParagraph,
           coverInfoTable,
           coverHeroElement,
-          coverFooterParagraph,
+          ...coverFooterLines,
           redBannerBottom
         ]
       },
-      // Content Section with Running Footer at bottom left
       {
         properties: F4_PAGE_PROPERTIES,
         footers: {
-          default: createRunningFooter()
+          default: createRunningFooter(companyProfile)
         },
         children: contentChildren
       }
     ]
   });
-}
-
-function buildGenericDocxDocument(data, report, companyProfile) {
-  const companyName = companyProfile?.company_name || 'PT UPAYA RIKSA DAYA';
-  const tagline = companyProfile?.tagline || 'JASA PEMERIKSAAN & PENGUJIAN KESELAMATAN DAN KESEHATAN KERJA (PJK3)';
-  const address = companyProfile?.address || 'Jl. Raya Cakung Cilincing Kav. 33, Jakarta Timur';
-  const email = companyProfile?.email || 'urd@upayariksadaya.com';
-  const phone = companyProfile?.phone || '(021) 489 1409';
-
-  const logoPath = getOfficialLogoPath();
-  const logoParagraph =
-    logoPath && fs.existsSync(logoPath)
-      ? new Paragraph({
-          children: [
-            new ImageRun({
-              data: fs.readFileSync(logoPath),
-              transformation: { width: 92, height: 65 }
-            })
-          ],
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 120 }
-        })
-      : null;
-
-  const companyHeader = new Paragraph({
-    children: [
-      new TextRun({
-        text: companyName,
-        bold: true,
-        size: 26,
-        color: 'C81E1E'
-      })
-    ],
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 40 }
-  });
-
-  const subHeader = new Paragraph({
-    children: [
-      new TextRun({
-        text: `${tagline}\nSKP KEMNAKER RI: No. 5/121/AS.02.04/I/2021 | Bidang: ${report.categoryName || 'PAA'}\n${address} | Telp: ${phone} | Email: ${email}`,
-        size: 15,
-        color: '64748B'
-      })
-    ],
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 180 }
-  });
-
-  const divider = new Paragraph({
-    children: [
-      new TextRun({
-        text: '_________________________________________________________________________________',
-        bold: true,
-        size: 14,
-        color: 'C81E1E'
-      })
-    ],
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 200 }
-  });
-
-  const titleParagraph = new Paragraph({
-    text: report.title || `LAPORAN HASIL PEMERIKSAAN DAN PENGUJIAN (LHPP) - ${report.categoryName || 'PAA'}`,
-    heading: HeadingLevel.HEADING_1,
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 120 }
-  });
-
-  const subtitleParagraph = new Paragraph({
-    children: [
-      new TextRun({
-        text: `Nomor: ${report.lhppNo || data.lhpp_no || 'DRAF'}   |   No. BAP: ${report.bapNo || data.bap_no || '-'}   |   No. PO: ${data.po_number || data.order_no || '-'}`,
-        bold: true,
-        size: 19,
-        color: '1E293B'
-      })
-    ],
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 260 }
-  });
-
-  const section1Title = new Paragraph({
-    children: [new TextRun({ text: 'I. DATA UMUM & IDENTITAS UNIT', bold: true, size: 22, color: 'C81E1E' })],
-    spacing: { before: 240, after: 120 }
-  });
-
-  const identityRows = (report.identityRows || []).map(
-    ([label, val], idx) =>
-      new TableRow({
-        children: [
-          createCell(`${idx + 1}. ${label}`, { widthPercent: 40, bold: true, size: 17 }),
-          createCell(val || '-', { widthPercent: 60, size: 17 })
-        ]
-      })
-  );
-
-  const identityTable = new Table({
-    width: { size: 10080, type: WidthType.DXA },
-    columnWidths: [4032, 6048],
-    borders: TABLE_BORDERS_BLACK,
-    rows: [
-      new TableRow({
-        tableHeader: true,
-        children: [
-          createCell('Parameter Identitas', { widthDxa: 4032, isHeader: true, size: 17 }),
-          createCell('Keterangan', { widthDxa: 6048, isHeader: true, size: 17 })
-        ]
-      }),
-      ...identityRows
-    ]
-  });
-
-  const section2Title = new Paragraph({
-    children: [new TextRun({ text: 'II. DATA TEKNIS PERALATAN', bold: true, size: 22, color: 'C81E1E' })],
-    spacing: { before: 300, after: 120 }
-  });
-
-  const technicalRows = (report.technicalRows || []).map(
-    (row) =>
-      new TableRow({
-        children: [
-          createCell(row.label, { widthPercent: 40, bold: true, size: 17 }),
-          createCell(row.value || '-', { widthPercent: 60, size: 17 })
-        ]
-      })
-  );
-
-  const technicalTable = new Table({
-    width: { size: 10080, type: WidthType.DXA },
-    columnWidths: [4032, 6048],
-    borders: TABLE_BORDERS_BLACK,
-    rows: [
-      new TableRow({
-        tableHeader: true,
-        children: [
-          createCell('Spesifikasi Teknis', { widthDxa: 4032, isHeader: true, size: 17 }),
-          createCell('Nilai / Keterangan', { widthDxa: 6048, isHeader: true, size: 17 })
-        ]
-      }),
-      ...(technicalRows.length > 0
-        ? technicalRows
-        : [
-            new TableRow({
-              children: [
-                createCell('Data teknis terverifikasi sesuai spesifikasi nameplate pabrikan.', {
-                  widthDxa: 10080,
-                  columnSpan: 2,
-                  size: 17
-                })
-              ]
-            })
-          ])
-    ]
-  });
-
-  const section3Title = new Paragraph({
-    children: [new TextRun({ text: 'III. PEMERIKSAAN VISUAL & PENGUJIAN', bold: true, size: 22, color: 'C81E1E' })],
-    spacing: { before: 300, after: 120 }
-  });
-
-  const resultRows = (report.resultRows || []).map(
-    (row) =>
-      new TableRow({
-        children: [
-          createCell(row.label, { widthPercent: 50, size: 17 }),
-          createCell(row.value || '-', { widthPercent: 50, size: 17 })
-        ]
-      })
-  );
-
-  const resultTable = new Table({
-    width: { size: 10080, type: WidthType.DXA },
-    columnWidths: [5040, 5040],
-    borders: TABLE_BORDERS_BLACK,
-    rows: [
-      new TableRow({
-        tableHeader: true,
-        children: [
-          createCell('Butir Pemeriksaan & Pengujian', { widthDxa: 5040, isHeader: true, size: 17 }),
-          createCell('Hasil & Catatan', { widthDxa: 5040, isHeader: true, size: 17 })
-        ]
-      }),
-      ...(resultRows.length > 0
-        ? resultRows
-        : [
-            new TableRow({
-              children: [
-                createCell('Hasil checklist riksa uji tercatat lengkap pada formulir pengujian.', {
-                  widthDxa: 10080,
-                  columnSpan: 2,
-                  size: 17
-                })
-              ]
-            })
-          ])
-    ]
-  });
-
-  const section4Title = new Paragraph({
-    children: [new TextRun({ text: 'IV. KESIMPULAN & SYARAT-SYARAT K3', bold: true, size: 22, color: 'C81E1E' })],
-    spacing: { before: 300, after: 120 }
-  });
-
-  const isPassing = !/tidak/i.test(report.conclusion || '');
-  const conclusionColor = isPassing ? '15803D' : 'B91C1C';
-  const hasConclusion =
-    report.conclusion &&
-    report.conclusion !== '-' &&
-    report.conclusion !== 'Belum ditetapkan' &&
-    report.conclusion !== 'BELUM DIISI';
-
-  const conclusionParagraph = new Paragraph({
-    children: [
-      new TextRun({ text: 'Kesimpulan Teknis: ', bold: true, size: 20 }),
-      new TextRun({
-        text: hasConclusion
-          ? (report.conclusion || 'MEMENUHI PERSYARATAN KESELAMATAN DAN KESEHATAN KERJA').toUpperCase()
-          : '[   ] MEMENUHI PERSYARATAN K3      [   ] MEMENUHI DENGAN CATATAN      [   ] TIDAK MEMENUHI SYARAT K3',
-        bold: true,
-        size: 20,
-        color: hasConclusion ? conclusionColor : '0F172A'
-      })
-    ],
-    spacing: { after: 120 }
-  });
-
-  const notesParagraph = new Paragraph({
-    children: [
-      new TextRun({ text: 'Catatan Pengujian: ', bold: true, size: 18 }),
-      new TextRun({
-        text:
-          report.conclusionNotes && report.conclusionNotes !== '-' && report.conclusionNotes !== 'Belum diisi.'
-            ? report.conclusionNotes
-            : 'Belum diisi oleh inspector.',
-        size: 18
-      })
-    ],
-    spacing: { after: 160 }
-  });
-
-  const recommendationsParagraph = new Paragraph({
-    children: [
-      new TextRun({ text: 'Syarat-Syarat K3 & Rekomendasi: ', bold: true, size: 18 }),
-      new TextRun({
-        text:
-          report.recommendations && report.recommendations !== '-' && report.recommendations !== 'Belum diisi.'
-            ? report.recommendations
-            : 'Belum diisi oleh inspector.',
-        size: 18
-      })
-    ],
-    spacing: { after: 260 }
-  });
-
-  const section5Title = new Paragraph({
-    children: [new TextRun({ text: 'V. DOKUMENTASI FOTO RIKSA UJI', bold: true, size: 22, color: 'C81E1E' })],
-    spacing: { before: 300, after: 120 }
-  });
-
-  // Slot dokumentasi mengikuti persyaratan foto template bila tersedia; jika tidak,
-  // gunakan slot generik (tanpa istilah teknis khusus satu jenis alat) agar dokumen
-  // tidak memuat butir dokumentasi yang tidak relevan dengan unit yang diperiksa.
-  const photoLabels =
-    Array.isArray(data.photoRequirements) && data.photoRequirements.length > 0
-      ? data.photoRequirements.map((req, idx) =>
-          typeof req === 'string' ? req : req?.label || req?.name || `Foto ${idx + 1}`
-        )
-      : [
-          'Foto Tampak Unit Keseluruhan',
-          'Foto Nameplate / Identitas Alat',
-          'Foto Pelaksanaan Pemeriksaan Visual',
-          'Foto Pengujian / Pengukuran',
-          'Foto Stiker Uji Riksa K3'
-        ];
-
-  const photoTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: TABLE_BORDERS_BLACK,
-    rows: [
-      new TableRow({
-        children: [
-          createCell('No', { widthPercent: 8, isHeader: true, align: AlignmentType.CENTER, size: 17 }),
-          createCell('Posisi / Butir Dokumentasi', { widthPercent: 47, isHeader: true, size: 17 }),
-          createCell('Status Foto Terlampir', { widthPercent: 45, isHeader: true, size: 17 })
-        ]
-      }),
-      ...photoLabels.map(
-        (label, idx) =>
-          new TableRow({
-            children: [
-              createCell(String(idx + 1), { widthPercent: 8, align: AlignmentType.CENTER, size: 16 }),
-              createCell(label, { widthPercent: 47, bold: true, size: 16 }),
-              createCell('[ Tempelkan Foto / Lampiran Dokumentasi di Sini ]', {
-                widthPercent: 45,
-                size: 16,
-                shadingColor: 'F8FAFC'
-              })
-            ]
-          })
-      )
-    ]
-  });
-
-  const validGenericPhotos = [];
-  const genericPhotos = Array.isArray(data.photos) ? data.photos : [];
-  const genericResults = Array.isArray(data.results) ? data.results : [];
-  for (const p of genericPhotos) {
-    const buf = resolveAttachmentBuffer(p);
-    if (buf) {
-      let caption = p.caption;
-      if (!caption || !caption.trim()) {
-        const matchedItem = genericResults.find(
-          (r) => r.item_id === (p.item_id || p.itemId) || r.itemId === (p.item_id || p.itemId)
-        );
-        caption = matchedItem?.label ? `[${matchedItem.section || 'Pemeriksaan'}] ${matchedItem.label}` : (p.doc_category || 'Dokumentasi Riksa Uji');
-      }
-      validGenericPhotos.push({
-        ...p,
-        buffer: buf,
-        caption
-      });
-    }
-  }
-
-  const photoTablesList = [];
-  if (validGenericPhotos.length > 0) {
-    for (let i = 0; i < validGenericPhotos.length; i += 2) {
-      const p1 = validGenericPhotos[i];
-      const p2 = validGenericPhotos[i + 1] || null;
-
-      const c1 = new TableCell({
-        width: { size: 50, type: WidthType.PERCENTAGE },
-        borders: TABLE_BORDERS_BLACK,
-        margins: { top: 80, bottom: 80, left: 80, right: 80 },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [new TextRun({ text: `Foto ${i + 1}. ${p1.caption}`, bold: true, size: 16, font: 'Times New Roman' })],
-            spacing: { after: 60 }
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [new ImageRun({ data: p1.buffer, transformation: { width: 220, height: 150 } })]
-          })
-        ]
-      });
-
-      const c2 = p2
-        ? new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
-            borders: TABLE_BORDERS_BLACK,
-            margins: { top: 80, bottom: 80, left: 80, right: 80 },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [new TextRun({ text: `Foto ${i + 2}. ${p2.caption}`, bold: true, size: 16, font: 'Times New Roman' })],
-                spacing: { after: 60 }
-              }),
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [new ImageRun({ data: p2.buffer, transformation: { width: 220, height: 150 } })]
-              })
-            ]
-          })
-        : new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
-            borders: TABLE_BORDERS_BLACK,
-            children: [new Paragraph({ text: '' })]
-          });
-
-      photoTablesList.push(
-        new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
-          borders: TABLE_BORDERS_BLACK,
-          rows: [new TableRow({ children: [c1, c2] })]
-        })
-      );
-    }
-  } else {
-    photoTablesList.push(photoTable);
-  }
-
-  const signTitle = new Paragraph({
-    children: [new TextRun({ text: 'LEMBAR PENGESAHAN DOKUMEN LHPP', bold: true, size: 20, color: '1E293B' })],
-    alignment: AlignmentType.CENTER,
-    spacing: { before: 340, after: 140 }
-  });
-
-  const inspectorSigBuf = resolveAttachmentBuffer(
-    data.inspector_signature_path || data.inspector_signature || data.signature_data_url || data.signature_file_id || data.inspector_signature_file_id || data.inspector_sig_file_id
-  );
-
-  const inspectorSigParas = [
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: 'Diperiksa Oleh,\nAhli K3 Spesialis / Inspector',
-          bold: true,
-          size: 16,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { after: 60 }
-    }),
-    inspectorSigBuf
-      ? new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new ImageRun({
-              data: inspectorSigBuf,
-              transformation: { width: 110, height: 55 }
-            })
-          ],
-          spacing: { before: 40, after: 40 }
-        })
-      : new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: '\n\n\n\n', size: 16 })]
-        }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: `( ${data.inspector_name || 'Ahli K3 Spesialis'} )\n`,
-          bold: true,
-          size: 16,
-          font: 'Times New Roman'
-        }),
-        new TextRun({
-          text: data.inspector_skp_no || data.skp_no ? `No. Reg: ${data.inspector_skp_no || data.skp_no}` : 'Ahli K3 Spesialis Kemnaker RI',
-          size: 14,
-          font: 'Times New Roman',
-          color: '555555'
-        })
-      ]
-    })
-  ];
-
-  const signatureTable = new Table({
-    width: { size: 10080, type: WidthType.DXA },
-    columnWidths: [3360, 3360, 3360],
-    borders: TABLE_BORDERS_BLACK,
-    rows: [
-      new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            width: { size: 3360, type: WidthType.DXA },
-            borders: TABLE_BORDERS_BLACK,
-            margins: { top: 100, bottom: 100, left: 80, right: 80 },
-            children: inspectorSigParas
-          }),
-          new TableCell({
-            width: { size: 3360, type: WidthType.DXA },
-            borders: TABLE_BORDERS_BLACK,
-            margins: { top: 100, bottom: 100, left: 80, right: 80 },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: 'Diverifikasi Oleh,\nReviewer Teknis QC\n\n\n\n\n',
-                    bold: true,
-                    size: 16,
-                    font: 'Times New Roman'
-                  }),
-                  new TextRun({
-                    text: `( ${data.reviewer_name || 'Tim Kendali Mutu QC'} )\n`,
-                    bold: true,
-                    size: 16,
-                    font: 'Times New Roman'
-                  }),
-                  new TextRun({
-                    text: 'Quality Control URD',
-                    size: 14,
-                    font: 'Times New Roman',
-                    color: '555555'
-                  })
-                ]
-              })
-            ]
-          }),
-          new TableCell({
-            width: { size: 3360, type: WidthType.DXA },
-            borders: TABLE_BORDERS_BLACK,
-            margins: { top: 100, bottom: 100, left: 80, right: 80 },
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new TextRun({
-                    text: 'Disahkan Oleh,\nPenanggung Jawab PJK3\n\n\n\n\n',
-                    bold: true,
-                    size: 16,
-                    font: 'Times New Roman'
-                  }),
-                  new TextRun({
-                    text: `( ${data.approver_name || 'Direktur / Pimpinan URD'} )\n`,
-                    bold: true,
-                    size: 16,
-                    font: 'Times New Roman'
-                  }),
-                  new TextRun({
-                    text: 'Penanggung Jawab PJK3',
-                    size: 14,
-                    font: 'Times New Roman',
-                    color: '555555'
-                  })
-                ]
-              })
-            ]
-          })
-        ]
-      })
-    ]
-  });
-
-  return new Document({
-    sections: [
-      {
-        properties: F4_PAGE_PROPERTIES,
-        children: [
-          ...(logoParagraph ? [logoParagraph] : []),
-          companyHeader,
-          subHeader,
-          divider,
-          titleParagraph,
-          subtitleParagraph,
-          section1Title,
-          identityTable,
-          section2Title,
-          technicalTable,
-          section3Title,
-          resultTable,
-          section4Title,
-          conclusionParagraph,
-          notesParagraph,
-          recommendationsParagraph,
-          section5Title,
-          ...photoTablesList,
-          signTitle,
-          signatureTable
-        ]
-      }
-    ]
-  });
-}
-
-/**
- * Nilai teks pertama yang benar-benar terisi (spasi saja dianggap kosong),
- * atau '-' bila semuanya kosong.
- */
-function dashText(...values) {
-  for (const value of values) {
-    const text = value === null || value === undefined ? '' : String(value).trim();
-    if (text) return text;
-  }
-  return '-';
 }
 
 /**
@@ -2442,13 +1559,40 @@ export async function generateLhppDocxBuffer(data) {
     getCompanyProfile().catch(() => null)
   ]);
 
+  // Prioritas 1: Jika jenis alat/bidang memiliki file template Word (.docx) kustom dari Super Admin
+  let customTemplateBuf = Buffer.isBuffer(data.template_docx_buffer) ? data.template_docx_buffer : null;
+  if (!customTemplateBuf && data.template_docx_storage_key) {
+    try {
+      const tplPath = resolveAttachmentPath(data.template_docx_storage_key);
+      if (tplPath && fs.existsSync(tplPath)) {
+        customTemplateBuf = fs.readFileSync(tplPath);
+      }
+    } catch {
+      customTemplateBuf = null;
+    }
+  }
+  if (customTemplateBuf) {
+    return await fillDocxTemplateBuffer(customTemplateBuf, data, report, companyProfile, {
+      formatDateIndo,
+      addYear,
+      resolveAttachmentBuffer
+    });
+  }
+
   const isForklift = /forklift/i.test(
     `${data.object_name || ''} ${data.equipment_type_name || ''} ${data.category_name || ''} ${report.categoryName || ''}`
   );
 
   const doc = isForklift
     ? buildForkliftDocxDocument(data, report, companyProfile)
-    : buildGenericDocxDocument(data, report, companyProfile);
+    : buildEquipmentDocxDocument(data, report, companyProfile, {
+        F4_PAGE_PROPERTIES,
+        createRunningFooter: () => createRunningFooter(companyProfile),
+        formatDateIndo,
+        addYear,
+        resolveAttachmentBuffer,
+        getOfficialLogoPath
+      });
 
   return await Packer.toBuffer(doc);
 }
@@ -2473,19 +1617,19 @@ export async function generateBapDocxBuffer(bap) {
     .toUpperCase();
 
   const logoPath = getOfficialLogoPath();
-  const logoParagraph =
-    logoPath && fs.existsSync(logoPath)
-      ? new Paragraph({
-          children: [
-            new ImageRun({
-              data: fs.readFileSync(logoPath),
-              transformation: { width: 92, height: 64 }
-            })
-          ],
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 100 }
-        })
-      : null;
+  const logoBuf = logoPath && fs.existsSync(logoPath) ? fs.readFileSync(logoPath) : null;
+  const logoParagraph = logoBuf
+    ? new Paragraph({
+        children: [
+          new ImageRun({
+            data: logoBuf,
+            transformation: fitImageDimensions(logoBuf, 92, 64)
+          })
+        ],
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 100 }
+      })
+    : null;
 
   const hasConclusion = Boolean(bap.conclusion);
   const isNotCompliant = bap.conclusion === 'TIDAK_MEMENUHI_SYARAT';
@@ -2499,64 +1643,31 @@ export async function generateBapDocxBuffer(bap) {
     : 'MEMENUHI PERSYARATAN KESELAMATAN DAN KESEHATAN KERJA';
 
   const companyHeader = new Paragraph({
-    children: [
-      new TextRun({
-        text: companyName,
-        bold: true,
-        size: 26,
-        color: 'C81E1E'
-      })
-    ],
+    children: [new TextRun({ text: companyName, bold: true, size: 26, color: 'C81E1E' })],
     alignment: AlignmentType.CENTER,
     spacing: { after: 40 }
   });
 
   const subHeader = new Paragraph({
-    children: [
-      new TextRun({
-        text: tagline,
-        size: 16,
-        color: '64748B'
-      })
-    ],
+    children: [new TextRun({ text: tagline, size: 16, color: '64748B' })],
     alignment: AlignmentType.CENTER,
     spacing: { after: 160 }
   });
 
   const titleParagraph = new Paragraph({
-    children: [
-      new TextRun({
-        text: 'BERITA ACARA RIKSA UJI',
-        bold: true,
-        size: 28,
-        color: '0F172A'
-      })
-    ],
+    children: [new TextRun({ text: 'BERITA ACARA RIKSA UJI', bold: true, size: 28, color: '0F172A' })],
     alignment: AlignmentType.CENTER,
     spacing: { after: 40 }
   });
 
   const equipmentTitleParagraph = new Paragraph({
-    children: [
-      new TextRun({
-        text: equipmentTitle,
-        bold: true,
-        size: 24,
-        color: 'C81E1E'
-      })
-    ],
+    children: [new TextRun({ text: equipmentTitle, bold: true, size: 24, color: 'C81E1E' })],
     alignment: AlignmentType.CENTER,
     spacing: { after: 60 }
   });
 
   const docNoParagraph = new Paragraph({
-    children: [
-      new TextRun({
-        text: `No: ${bap.bap_no || 'DRAF'}`,
-        bold: true,
-        size: 20
-      })
-    ],
+    children: [new TextRun({ text: `No: ${bap.bap_no || 'DRAF'}`, bold: true, size: 20 })],
     alignment: AlignmentType.CENTER,
     spacing: { after: 200 }
   });
@@ -2589,15 +1700,18 @@ export async function generateBapDocxBuffer(bap) {
   ].map(
     ([label, val]) =>
       new TableRow({
+        cantSplit: true,
         children: [
-          createCell(label, { widthPercent: 38, bold: true, size: 17 }),
-          createCell(String(val || '-'), { widthPercent: 62, size: 17 })
+          createFixedCell(label, { widthDxa: 3830, bold: true, size: 17 }),
+          createFixedCell(String(val || '-'), { widthDxa: 6250, size: 17 })
         ]
       })
   );
 
   const identityTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    width: { size: 10080, type: WidthType.DXA },
+    columnWidths: [3830, 6250],
+    layout: TableLayoutType.FIXED,
     borders: TABLE_BORDERS_BLACK,
     rows: identityRows
   });
@@ -2639,10 +1753,7 @@ export async function generateBapDocxBuffer(bap) {
   const notesParagraph = new Paragraph({
     children: [
       new TextRun({ text: 'Catatan: ', bold: true, size: 17 }),
-      new TextRun({
-        text: bap.notes || bap.conclusion_notes || defaultHonestNote,
-        size: 17
-      })
+      new TextRun({ text: bap.notes || bap.conclusion_notes || defaultHonestNote, size: 17 })
     ],
     spacing: { after: 220 }
   });
@@ -2668,133 +1779,70 @@ export async function generateBapDocxBuffer(bap) {
   const clientSignedTime = fmtSigTimestamp(bap.client_signed_at);
 
   const inspectorSigCellParas = [
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: 'Inspector / Penguji\nPT UPAYA RIKSA DAYA',
-          bold: true,
-          size: 17,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { after: 60 }
-    }),
+    ...multilineParagraphs(
+      'Inspector / Penguji\nPT UPAYA RIKSA DAYA',
+      { bold: true, size: 17, font: 'Times New Roman' },
+      { alignment: AlignmentType.CENTER, spacing: { after: 60 } }
+    ),
     inspectorSigBuf
       ? new Paragraph({
           alignment: AlignmentType.CENTER,
-          children: [
-            new ImageRun({
-              data: inspectorSigBuf,
-              transformation: { width: 120, height: 60 }
-            })
-          ],
-          spacing: { before: 40, after: 40 }
+          spacing: { before: 40, after: 40 },
+          children: [new ImageRun({ data: inspectorSigBuf, transformation: fitImageDimensions(inspectorSigBuf, 120, 60) })]
         })
       : new Paragraph({
           alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: '\n\n\n\n', size: 16 })]
+          spacing: { before: 240, after: 240 },
+          children: [new TextRun({ text: ' ', size: 16 })]
         }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: `( ${bap.inspector_signer_name || bap.inspector_name || 'Ahli K3 Spesialis'} )\n`,
-          bold: true,
-          size: 17,
-          font: 'Times New Roman'
-        }),
-        new TextRun({
-          text: bap.inspector_signer_title || 'Ahli K3 Pemeriksa',
-          size: 15,
-          font: 'Times New Roman',
-          color: '555555'
-        }),
-        ...(inspSignedTime
-          ? [
-              new TextRun({
-                text: `\n${inspSignedTime}`,
-                size: 13,
-                font: 'Times New Roman',
-                color: '64748B'
-              })
-            ]
-          : [])
-      ]
-    })
+    ...multilineParagraphs(
+      `( ${bap.inspector_signer_name || bap.inspector_name || 'Ahli K3 Spesialis'} )\n${bap.inspector_signer_title || 'Ahli K3 Pemeriksa'}${inspSignedTime ? `\n${inspSignedTime}` : ''}`,
+      { size: 15, font: 'Times New Roman', color: '555555' },
+      { alignment: AlignmentType.CENTER }
+    )
   ];
 
   const clientSigCellParas = [
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: `Pemilik Alat / Unit\n${bap.client_name || 'Perusahaan Klien'}`,
-          bold: true,
-          size: 17,
-          font: 'Times New Roman'
-        })
-      ],
-      spacing: { after: 60 }
-    }),
+    ...multilineParagraphs(
+      `Pemilik Alat / Unit\n${bap.client_name || 'Perusahaan Klien'}`,
+      { bold: true, size: 17, font: 'Times New Roman' },
+      { alignment: AlignmentType.CENTER, spacing: { after: 60 } }
+    ),
     clientSigBuf
       ? new Paragraph({
           alignment: AlignmentType.CENTER,
-          children: [
-            new ImageRun({
-              data: clientSigBuf,
-              transformation: { width: 120, height: 60 }
-            })
-          ],
-          spacing: { before: 40, after: 40 }
+          spacing: { before: 40, after: 40 },
+          children: [new ImageRun({ data: clientSigBuf, transformation: fitImageDimensions(clientSigBuf, 120, 60) })]
         })
       : new Paragraph({
           alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: '\n\n\n\n', size: 16 })]
+          spacing: { before: 240, after: 240 },
+          children: [new TextRun({ text: ' ', size: 16 })]
         }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: `( ${bap.client_signer_name || '........................................'} )\n`,
-          bold: true,
-          size: 17,
-          font: 'Times New Roman'
-        }),
-        new TextRun({
-          text: bap.client_signer_title || 'Pemilik Alat / Perwakilan Klien',
-          size: 15,
-          font: 'Times New Roman',
-          color: '555555'
-        }),
-        ...(clientSignedTime
-          ? [
-              new TextRun({
-                text: `\n${clientSignedTime}`,
-                size: 13,
-                font: 'Times New Roman',
-                color: '64748B'
-              })
-            ]
-          : [])
-      ]
-    })
+    ...multilineParagraphs(
+      `( ${bap.client_signer_name || '........................................'} )\n${bap.client_signer_title || 'Pemilik Alat / Perwakilan Klien'}${clientSignedTime ? `\n${clientSignedTime}` : ''}`,
+      { size: 15, font: 'Times New Roman', color: '555555' },
+      { alignment: AlignmentType.CENTER }
+    )
   ];
 
   const sigTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    width: { size: 10080, type: WidthType.DXA },
+    columnWidths: [5040, 5040],
+    layout: TableLayoutType.FIXED,
     borders: TABLE_BORDERS_BLACK,
     rows: [
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
+            width: { size: 5040, type: WidthType.DXA },
             borders: TABLE_BORDERS_BLACK,
             margins: { top: 120, bottom: 120, left: 120, right: 120 },
             children: inspectorSigCellParas
           }),
           new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
+            width: { size: 5040, type: WidthType.DXA },
             borders: TABLE_BORDERS_BLACK,
             margins: { top: 120, bottom: 120, left: 120, right: 120 },
             children: clientSigCellParas

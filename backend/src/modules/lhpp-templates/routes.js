@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { Router } from 'express';
 import Joi from 'joi';
 import { query, withTransaction } from '../../database/pool.js';
@@ -7,6 +8,12 @@ import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
 import { resolveLhppTemplate } from '../../services/lhpp-template-service.js';
 import { generateLhppPdfBuffer } from '../../services/pdf-generator.js';
+import { generateLhppDocxBuffer } from '../../services/docx-generator.js';
+import {
+  LHPP_TEMPLATE_PLACEHOLDERS,
+  inspectDocxTemplatePlaceholders
+} from '../../services/docx-template-filler.js';
+import { resolveAttachmentPath, saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
 import { AppError } from '../../utils/http.js';
 
 const router = Router();
@@ -77,6 +84,14 @@ const createVersionSchema = Joi.object({
 });
 
 /**
+ * GET /api/v1/lhpp-templates/placeholders
+ * Katalog placeholder resmi untuk template Word (.docx) kustom URD
+ */
+router.get('/placeholders', (_req, res) => {
+  return res.json({ placeholders: LHPP_TEMPLATE_PLACEHOLDERS });
+});
+
+/**
  * GET /api/v1/lhpp-templates
  * List all LHPP templates with active version & domain details
  */
@@ -119,6 +134,9 @@ router.get('/', async (req, res, next) => {
               v.title AS active_version_title,
               v.regulation_reference AS active_regulation_reference,
               v.effective_date AS active_effective_date,
+              v.docx_template_file_id AS active_docx_file_id,
+              v.detected_placeholders AS active_detected_placeholders,
+              tpl_fa.original_name AS active_docx_file_name,
               (SELECT COUNT(*) FROM lhpp_template_versions WHERE template_id = t.id) AS total_versions,
               (SELECT COUNT(*) FROM lhpp_documents WHERE template_version_id IN (SELECT id FROM lhpp_template_versions WHERE template_id = t.id)) AS usage_count
        FROM lhpp_templates t
@@ -127,6 +145,7 @@ router.get('/', async (req, res, next) => {
        LEFT JOIN equipment_types sub ON sub.id = t.equipment_subtype_id
        LEFT JOIN inspection_types it ON it.code = t.inspection_type_code
        LEFT JOIN lhpp_template_versions v ON v.id = t.active_version_id
+       LEFT JOIN file_attachments tpl_fa ON tpl_fa.id = v.docx_template_file_id AND tpl_fa.deleted_at IS NULL
        WHERE ${conditions.join(' AND ')}
        ORDER BY d.display_order ASC, t.name ASC`,
       values
@@ -185,9 +204,12 @@ router.get('/:id', async (req, res, next) => {
     }
 
     const versionsRes = await query(
-      `SELECT v.*, u.full_name AS created_by_name
+      `SELECT v.*, u.full_name AS created_by_name,
+              tpl_fa.original_name AS docx_file_name,
+              tpl_fa.created_at AS docx_uploaded_at
        FROM lhpp_template_versions v
        LEFT JOIN users u ON u.id = v.created_by
+       LEFT JOIN file_attachments tpl_fa ON tpl_fa.id = v.docx_template_file_id AND tpl_fa.deleted_at IS NULL
        WHERE v.template_id = $1
        ORDER BY v.version_number DESC`,
       [id]
@@ -558,6 +580,237 @@ router.post('/:id/preview', async (req, res, next) => {
     return res.send(pdfBuffer);
   } catch (err) {
     next(err);
+  }
+});
+
+/**
+ * POST /api/v1/lhpp-templates/:id/upload-docx
+ * Unggah file template Word (.docx) kustom ke versi aktif template LHPP (Super Admin)
+ */
+router.post(
+  '/:id/upload-docx',
+  authorize('ADMIN_SISTEM'),
+  uploadMiddleware.single('file'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      if (!req.file) {
+        throw new AppError(400, 'NO_FILE', 'Berkas template Word (.docx) wajib dipilih.');
+      }
+      const isDocx =
+        req.file.originalname.toLowerCase().endsWith('.docx') ||
+        req.file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      if (!isDocx) {
+        throw new AppError(400, 'INVALID_FILE_TYPE', 'Hanya berkas Microsoft Word format .docx yang didukung sebagai template.');
+      }
+
+      let inspection;
+      try {
+        inspection = await inspectDocxTemplatePlaceholders(req.file.buffer);
+      } catch (parseErr) {
+        throw new AppError(400, 'INVALID_DOCX', parseErr.message || 'Berkas .docx rusak atau tidak dapat dibaca.');
+      }
+
+      const result = await withTransaction(async (db) => {
+        const tplRes = await db.query(
+          `SELECT t.id, t.code, t.name, t.active_version_id, v.version_code
+           FROM lhpp_templates t
+           LEFT JOIN lhpp_template_versions v ON v.id = t.active_version_id
+           WHERE t.id = $1`,
+          [id]
+        );
+        if (!tplRes.rows[0]) {
+          throw new AppError(404, 'NOT_FOUND', 'Template LHPP tidak ditemukan.');
+        }
+        const tpl = tplRes.rows[0];
+        if (!tpl.active_version_id) {
+          throw new AppError(400, 'NO_ACTIVE_VERSION', 'Template belum memiliki versi aktif.');
+        }
+
+        const savedFile = await saveUploadedFile(
+          {
+            buffer: req.file.buffer,
+            originalName: req.file.originalname,
+            mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            ownerType: 'LHPP_TEMPLATE_DOCX',
+            ownerId: tpl.active_version_id,
+            caption: `Template Word LHPP ${tpl.code} (${tpl.version_code || 'v1'})`,
+            uploadedBy: req.user.id
+          },
+          db
+        );
+
+        await db.query(
+          `UPDATE lhpp_template_versions
+           SET docx_template_file_id = $1,
+               detected_placeholders = $2::jsonb
+           WHERE id = $3`,
+          [savedFile.id, JSON.stringify(inspection), tpl.active_version_id]
+        );
+
+        await db.query('UPDATE lhpp_templates SET updated_at = now() WHERE id = $1', [id]);
+
+        await recordAudit(
+          {
+            userId: req.user.id,
+            action: 'LHPP_TEMPLATE_DOCX_UPLOAD',
+            entity: 'lhpp_templates',
+            entityId: id,
+            summary: {
+              code: tpl.code,
+              versionId: tpl.active_version_id,
+              fileId: savedFile.id,
+              fileName: req.file.originalname,
+              recognizedPlaceholders: inspection.recognized,
+              unknownPlaceholders: inspection.unknown
+            },
+            ip: req.ip
+          },
+          db
+        );
+
+        return { file: savedFile, detectedPlaceholders: inspection };
+      });
+
+      return res.status(201).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+/**
+ * DELETE /api/v1/lhpp-templates/:id/docx
+ * Lepaskan file template Word (.docx) kustom (kembali ke generator bawaan sistem)
+ */
+router.delete('/:id/docx', authorize('ADMIN_SISTEM'), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    await withTransaction(async (db) => {
+      const tplRes = await db.query(
+        'SELECT id, code, active_version_id FROM lhpp_templates WHERE id = $1',
+        [id]
+      );
+      if (!tplRes.rows[0]) {
+        throw new AppError(404, 'NOT_FOUND', 'Template LHPP tidak ditemukan.');
+      }
+      const tpl = tplRes.rows[0];
+      if (tpl.active_version_id) {
+        await db.query(
+          `UPDATE lhpp_template_versions
+           SET docx_template_file_id = NULL, detected_placeholders = '[]'::jsonb
+           WHERE id = $1`,
+          [tpl.active_version_id]
+        );
+      }
+      await db.query('UPDATE lhpp_templates SET updated_at = now() WHERE id = $1', [id]);
+      await recordAudit(
+        {
+          userId: req.user.id,
+          action: 'LHPP_TEMPLATE_DOCX_REMOVE',
+          entity: 'lhpp_templates',
+          entityId: id,
+          summary: { code: tpl.code },
+          ip: req.ip
+        },
+        db
+      );
+    });
+    return res.json({ message: 'Template Word kustom berhasil dilepaskan.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/v1/lhpp-templates/:id/docx-download
+ * Unduh file mentah template Word (.docx) kustom yang sedang aktif
+ */
+router.get('/:id/docx-download', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { rows } = await query(
+      `SELECT t.code, fa.storage_key, fa.original_name
+       FROM lhpp_templates t
+       JOIN lhpp_template_versions v ON v.id = t.active_version_id
+       JOIN file_attachments fa ON fa.id = v.docx_template_file_id AND fa.deleted_at IS NULL
+       WHERE t.id = $1`,
+      [id]
+    );
+    if (!rows[0]) {
+      throw new AppError(404, 'TEMPLATE_DOCX_NOT_FOUND', 'Template ini belum memiliki berkas Word (.docx) kustom.');
+    }
+    const buf = await readFile(resolveAttachmentPath(rows[0].storage_key));
+    const safeName = (rows[0].original_name || `${rows[0].code}.docx`).replace(/["\r\n]/g, '');
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    return res.send(buf);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/v1/lhpp-templates/:id/preview-docx
+ * Uji pratinjau hasil pengisian template Word (.docx) dengan data contoh realistis
+ */
+router.post('/:id/preview-docx', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'), async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { rows } = await query(
+      `SELECT t.code, t.name, t.domain_code,
+              v.title AS template_version_title,
+              v.regulation_reference AS template_regulation_reference,
+              fa.storage_key AS template_docx_storage_key,
+              fa.original_name AS template_docx_file_name
+       FROM lhpp_templates t
+       JOIN lhpp_template_versions v ON v.id = t.active_version_id
+       LEFT JOIN file_attachments fa ON fa.id = v.docx_template_file_id AND fa.deleted_at IS NULL
+       WHERE t.id = $1`,
+      [id]
+    );
+    if (!rows[0]) {
+      throw new AppError(404, 'NOT_FOUND', 'Template LHPP tidak ditemukan.');
+    }
+    const tpl = rows[0];
+    const sampleData = {
+      lhpp_no: 'LHPP-PREVIEW/2026/001',
+      po_number: 'PO-CONTOH-2026-001',
+      category_code: tpl.domain_code,
+      domain_code: tpl.domain_code,
+      template_regulation_reference: tpl.template_regulation_reference,
+      template_docx_storage_key: tpl.template_docx_storage_key || null,
+      client_name: 'PT Contoh Industri Nusantara',
+      client_address: 'Kawasan Industri Jababeka Blok A1, Cikarang, Bekasi',
+      user_name: 'PT Contoh Industri Nusantara — Plant 2',
+      user_address: 'Kawasan Industri Jababeka Blok A1, Cikarang, Bekasi',
+      pic_name: 'Bapak Hendra Wijaya',
+      install_location: 'Gedung Workshop Produksi A',
+      object_name: tpl.name,
+      serial_number: 'SN-SAMPLE-2026-01',
+      brand: 'Konecranes',
+      model: 'CXT-404',
+      capacity: '10 Ton',
+      manufacture_year: '2022',
+      standard_used: tpl.template_regulation_reference || 'Permenaker RI Berlaku',
+      usage_purpose: 'Operasional Industri & Pengujian K3',
+      inspection_date: new Date().toISOString().slice(0, 10),
+      inspection_type: 'Pemeriksaan Berkala',
+      previous_permit_no: 'SKP-566/2025/001',
+      inspected_by: 'PT UPAYA RIKSA DAYA',
+      inspector_name: req.user.fullName || 'Ir. Budi Santoso',
+      inspector_signer_title: 'Ahli K3 Spesialis',
+      inspector_skp_no: 'SKP-K3-2026-001',
+      photos: []
+    };
+
+    const docxBuffer = await generateLhppDocxBuffer(sampleData);
+    const filename = `Preview-${tpl.code.replace(/[^A-Za-z0-9_-]/g, '_')}.docx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    return res.send(docxBuffer);
+  } catch (err) {
+    return next(err);
   }
 });
 

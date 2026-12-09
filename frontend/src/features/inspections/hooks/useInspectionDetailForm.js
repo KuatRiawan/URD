@@ -35,6 +35,8 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
   const [lastSavedAt, setLastSavedAt] = useState(null);
 
   // Foto & Temuan
+  const [docCategories, setDocCategories] = useState([]);
+  const [uploadQueue, setUploadQueue] = useState([]);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoCaption, setPhotoCaption] = useState('');
   const [uploadingItemId, setUploadingItemId] = useState('');
@@ -45,6 +47,8 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     description: '',
     recommendation: ''
   });
+  const uploadQueueRef = useRef([]);
+  uploadQueueRef.current = uploadQueue;
 
   // Sinkronisasi status & ref untuk persistensi draf instan
   const isInitializedRef = useRef(false);
@@ -88,6 +92,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     try {
       const { data } = await api.get(`/inspections/${id}`);
       setActiveDetail(data);
+      setDocCategories(Array.isArray(data.docCategories) ? data.docCategories : []);
 
       const isDraftStatus = data.inspection?.status === 'DRAF';
 
@@ -95,8 +100,8 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       const serverConclusion = data.inspection?.conclusion || '';
       const serverConclusionNotes = data.inspection?.conclusion_notes || '';
       const serverAttributes =
-        typeof data.inspection?.object_attributes === 'object' && data.inspection?.object_attributes !== null
-          ? data.inspection.object_attributes
+        typeof data.inspection?.general_data === 'object' && data.inspection?.general_data !== null
+          ? data.inspection.general_data
           : {};
       const initialScopes =
         Array.isArray(data.inspection?.bap_scope_items) && data.inspection.bap_scope_items.length
@@ -192,9 +197,9 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
           ? local.scopeItems
           : initialScopes;
 
-      // Langkah tab form
+      // Langkah tab form (2 tab lapangan: DATA UMUM & DOKUMENTASI)
       const mergedStep =
-        Number.isInteger(local?.formStep) && local.formStep >= 1 && local.formStep <= 5
+        Number.isInteger(local?.formStep) && local.formStep >= 1 && local.formStep <= 2
           ? local.formStep
           : 1;
       if (local?.formStep && local.formStep > 1) {
@@ -357,8 +362,8 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
           conclusionNotes: draftConclusionNotes,
           results: payloadResults,
           scopeItems: draftScopes,
-          objectAttributes: draftObjectAttributes,
-          workPhase
+          generalData: draftObjectAttributes,
+          workPhase: 'FIELD'
         });
         setLastSavedAt(new Date());
       } catch {
@@ -402,8 +407,8 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
           conclusionNotes: draftConclusionNotes,
           results: payloadResults,
           scopeItems: draftScopes,
-          objectAttributes: draftObjectAttributes,
-          workPhase
+          generalData: draftObjectAttributes,
+          workPhase: 'FIELD'
         });
         setFeedback('Tersimpan di perangkat (offline mode).');
         setLastSavedAt(new Date());
@@ -411,15 +416,15 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       }
 
       await api.put(`/inspections/${activeDetail.inspection.id}/draft`, {
-        conclusion: draftConclusion,
+        conclusion: draftConclusion || null,
         conclusionNotes: draftConclusionNotes,
         results: payloadResults,
         scopeItems: draftScopes,
-        objectAttributes: draftObjectAttributes,
-        workPhase
+        generalData: draftObjectAttributes,
+        workPhase: 'FIELD'
       });
 
-      setFeedback('Draf riksa uji dan lingkup pemeriksaan berhasil disimpan.');
+      setFeedback('Draf dokumentasi lapangan berhasil disimpan.');
       setLastSavedAt(new Date());
       await openDetail(activeDetail.inspection.id);
       if (onSaved) onSaved();
@@ -602,6 +607,264 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     }
   };
 
+  const refreshDocData = useCallback(async (id) => {
+    if (!id) return;
+    const { data } = await api.get(`/inspections/${id}`);
+    setActiveDetail((prev) => ({
+      ...(prev || {}),
+      ...data
+    }));
+    setDocCategories(Array.isArray(data.docCategories) ? data.docCategories : []);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      for (const q of uploadQueueRef.current || []) {
+        if (q.previewUrl) URL.revokeObjectURL(q.previewUrl);
+      }
+    };
+  }, []);
+
+  const handleCreateCategory = async (title) => {
+    if (!activeDetail?.inspection?.id || !title?.trim()) return false;
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.post(`/inspections/${activeDetail.inspection.id}/doc-categories`, {
+        title: title.trim()
+      });
+      await refreshDocData(activeDetail.inspection.id);
+      setFeedback(`Kategori "${title.trim()}" berhasil dibuat.`);
+      if (onSaved) onSaved();
+      return true;
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal membuat kategori dokumentasi.'
+      );
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRenameCategory = async (categoryId, title) => {
+    if (!activeDetail?.inspection?.id || !categoryId || !title?.trim()) return false;
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.patch(
+        `/inspections/${activeDetail.inspection.id}/doc-categories/${categoryId}`,
+        { title: title.trim() }
+      );
+      await refreshDocData(activeDetail.inspection.id);
+      setFeedback('Nama kategori dokumentasi diperbarui.');
+      if (onSaved) onSaved();
+      return true;
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal mengubah nama kategori dokumentasi.'
+      );
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteCategory = async (category) => {
+    if (!activeDetail?.inspection?.id || !category?.id) return;
+    const relatedPhotos = (activeDetail.photos || []).filter(
+      (p) => (p.docCategoryId || p.doc_category_id) === category.id
+    ).length;
+    const ok = await confirm({
+      title: 'Hapus Kategori Dokumentasi',
+      message:
+        relatedPhotos > 0
+          ? `Hapus kategori "${category.title}" beserta ${relatedPhotos} foto di dalamnya?`
+          : `Apakah Anda yakin ingin menghapus kategori "${category.title}"?`,
+      confirmText: 'Ya, Hapus Kategori',
+      tone: 'danger'
+    });
+    if (!ok) return;
+
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.delete(
+        `/inspections/${activeDetail.inspection.id}/doc-categories/${category.id}`
+      );
+      await refreshDocData(activeDetail.inspection.id);
+      setFeedback(`Kategori "${category.title}" berhasil dihapus.`);
+      if (onSaved) onSaved();
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal menghapus kategori dokumentasi.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleReorderCategories = async (orderedIds) => {
+    if (!activeDetail?.inspection?.id || !Array.isArray(orderedIds) || !orderedIds.length) return;
+    setError('');
+    try {
+      await api.patch(`/inspections/${activeDetail.inspection.id}/doc-categories/reorder`, {
+        orderedIds
+      });
+      await refreshDocData(activeDetail.inspection.id);
+      if (onSaved) onSaved();
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal mengubah urutan kategori.'
+      );
+    }
+  };
+
+  const uploadSingleQueuedPhoto = async (inspectionId, item) => {
+    setUploadQueue((prev) =>
+      prev.map((q) => (q.tempId === item.tempId ? { ...q, status: 'uploading', error: '' } : q))
+    );
+    try {
+      const prepared = await compressImage(item.file);
+      const fd = new FormData();
+      fd.append('photo', prepared);
+      if (item.categoryId) fd.append('docCategoryId', String(item.categoryId));
+
+      await api.post(`/inspections/${inspectionId}/photos`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      setUploadQueue((prev) => prev.filter((q) => q.tempId !== item.tempId));
+      return true;
+    } catch (err) {
+      const msg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        'Gagal mengunggah foto.';
+      setUploadQueue((prev) =>
+        prev.map((q) => (q.tempId === item.tempId ? { ...q, status: 'failed', error: msg } : q))
+      );
+      return false;
+    }
+  };
+
+  const handleUploadPhotosBatch = async (filesOrCategoryId, maybeFiles) => {
+    const isDirectFiles =
+      Array.isArray(filesOrCategoryId) ||
+      (typeof FileList !== 'undefined' && filesOrCategoryId instanceof FileList);
+    const categoryId = isDirectFiles ? null : filesOrCategoryId || null;
+    const files = isDirectFiles ? filesOrCategoryId : maybeFiles;
+    if (!activeDetail?.inspection?.id || !files?.length) return;
+    const inspectionId = activeDetail.inspection.id;
+    setError('');
+
+    const items = Array.from(files).map((file, idx) => ({
+      tempId: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 8)}`,
+      categoryId,
+      file,
+      previewUrl: URL.createObjectURL(file),
+      fileName: file.name || `foto-${idx + 1}.jpg`,
+      status: 'queued',
+      error: ''
+    }));
+
+    setUploadQueue((prev) => [...prev, ...items]);
+
+    // Proses paralel bertahap (maks 3 unggahan serentak agar browser mobile tetap responsif)
+    const CONCURRENCY = 3;
+    let cursor = 0;
+    let successCount = 0;
+    const workers = Array.from({ length: Math.min(CONCURRENCY, items.length) }, async () => {
+      while (cursor < items.length) {
+        const current = items[cursor];
+        cursor += 1;
+        const ok = await uploadSingleQueuedPhoto(inspectionId, current);
+        if (ok) successCount += 1;
+      }
+    });
+    await Promise.all(workers);
+
+    if (successCount > 0) {
+      await refreshDocData(inspectionId);
+      setFeedback(`${successCount} foto berhasil diunggah.`);
+      if (onSaved) onSaved();
+    }
+  };
+
+  const handleRetryUploadItem = async (tempId) => {
+    if (!activeDetail?.inspection?.id || !tempId) return;
+    const item = uploadQueueRef.current.find((q) => q.tempId === tempId);
+    if (!item) return;
+    const ok = await uploadSingleQueuedPhoto(activeDetail.inspection.id, item);
+    if (ok) {
+      await refreshDocData(activeDetail.inspection.id);
+      setFeedback('Foto berhasil diunggah ulang.');
+      if (onSaved) onSaved();
+    }
+  };
+
+  const handleDismissUploadItem = (tempId) => {
+    const item = uploadQueueRef.current.find((q) => q.tempId === tempId);
+    if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    setUploadQueue((prev) => prev.filter((q) => q.tempId !== tempId));
+  };
+
+  const handleReorderPhotos = async (orderedIdsOrCategoryId, maybeOrderedIds) => {
+    const orderedIds = Array.isArray(orderedIdsOrCategoryId)
+      ? orderedIdsOrCategoryId
+      : maybeOrderedIds;
+    if (!activeDetail?.inspection?.id || !Array.isArray(orderedIds) || !orderedIds.length) return;
+    setError('');
+    try {
+      await api.patch(`/inspections/${activeDetail.inspection.id}/photos/reorder`, {
+        orderedIds
+      });
+      await refreshDocData(activeDetail.inspection.id);
+      if (onSaved) onSaved();
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal mengubah urutan foto.'
+      );
+    }
+  };
+
+  const handleReplacePhoto = async (photoId, newFile) => {
+    if (!activeDetail?.inspection || !newFile || !photoId) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      const prepared = await compressImage(newFile);
+      const fd = new FormData();
+      fd.append('photo', prepared);
+
+      await api.put(`/inspections/${activeDetail.inspection.id}/photos/${photoId}/replace`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      setFeedback('Foto dokumentasi berhasil diganti.');
+      await refreshDocData(activeDetail.inspection.id);
+      if (onSaved) onSaved();
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal mengganti foto dokumentasi.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleDeletePhoto = async (photoId) => {
     if (!activeDetail?.inspection) return;
     const ok = await confirm({
@@ -617,7 +880,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     try {
       await api.delete(`/inspections/${activeDetail.inspection.id}/photos/${photoId}`);
       setFeedback('Foto dokumentasi berhasil dihapus.');
-      await openDetail(activeDetail.inspection.id);
+      await refreshDocData(activeDetail.inspection.id);
       if (onSaved) onSaved();
     } catch (err) {
       setError(
@@ -632,14 +895,22 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
 
   const handleUpdatePhotoCaption = async (photoId, caption) => {
     if (!activeDetail?.inspection?.id || !photoId) return;
-    setSubmitting(true);
     setError('');
     try {
+      const nextCap = String(caption || '').trim();
       await api.patch(`/inspections/${activeDetail.inspection.id}/photos/${photoId}`, {
-        caption: String(caption || '').trim()
+        caption: nextCap
       });
-      setFeedback('Keterangan foto dokumentasi berhasil diperbarui.');
-      await openDetail(activeDetail.inspection.id);
+      setActiveDetail((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          photos: (prev.photos || []).map((p) =>
+            p.id === photoId ? { ...p, caption: nextCap } : p
+          )
+        };
+      });
+      setFeedback('Keterangan foto berhasil disimpan.');
       if (onSaved) onSaved();
     } catch (err) {
       setError(
@@ -647,8 +918,6 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
           err.response?.data?.message ||
           'Gagal memperbarui keterangan foto.'
       );
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -783,26 +1052,23 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     setSubmitting(true);
     setError('');
     try {
-      const payloadResults = buildInspectionResultPayload(activeDetail.items || [], draftResults);
-
       const res = await api.post(`/inspections/${activeDetail.inspection.id}/submit`, {
-        conclusion: draftConclusion || 'MEMENUHI_SYARAT',
-        conclusionNotes: draftConclusionNotes,
-        results: payloadResults,
+        conclusion: null,
+        conclusionNotes: null,
         scopeItems: draftScopes,
-        objectAttributes: draftObjectAttributes,
-        // Serah-terima Word hanya untuk penyelesaian lapangan; pada mode kantor
-        // backend wajib memvalidasi seluruh butir wajib template.
-        handoffToWord: workPhase === 'FIELD',
-        workPhase
+        generalData: draftObjectAttributes,
+        handoffToWord: true,
+        fieldOnly: true,
+        useSavedSignature: true,
+        workPhase: 'FIELD'
       });
 
       clearLocalDraft(activeDetail.inspection.id);
 
-      const msg = res.data?.message || 'Pemeriksaan riksa uji berhasil diselesaikan.';
-      const bapInfo = res.data?.bap?.bapNo ? ` Dokumen BAP (${res.data.bap.bapNo}) telah diterbitkan.` : '';
-      const lhppInfo = res.data?.lhpp?.lhppNo ? ` Dokumen LHPP (${res.data.lhpp.lhppNo}) telah dibuat.` : '';
-      setFeedback(`${msg}${bapInfo}${lhppInfo}`);
+      const msg =
+        res.data?.message ||
+        'Dokumentasi lapangan selesai. Silakan unduh dokumen LHPP (.docx) untuk melengkapi BAB II-VII di kantor.';
+      setFeedback(msg);
 
       await openDetail(activeDetail.inspection.id);
       if (onSaved) onSaved();
@@ -810,7 +1076,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal mengirimkan laporan riksa uji final.'
+          'Gagal menyelesaikan dokumentasi lapangan.'
       );
     } finally {
       setSubmitting(false);
@@ -870,13 +1136,19 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     (item) => !isChecklistItemFilled(item, draftResults[item.id], activeDetail?.photos || [])
   );
 
-  const canSubmit =
-    Boolean(inspectorSig) &&
-    (workPhase === 'FIELD' || missingRequiredItems.length === 0) &&
-    !submitting;
+  const hasSavedSignature = Boolean(
+    user?.signatureFileId ||
+      user?.signatureUrl ||
+      activeDetail?.inspection?.inspector_saved_sig_file_id ||
+      activeDetail?.inspection?.inspector_saved_sig_url ||
+      inspectorSig
+  );
+  const canSubmit = hasSavedSignature && !submitting;
 
   return {
     activeDetail,
+    docCategories,
+    uploadQueue,
     loading,
     error,
     setError,
@@ -914,8 +1186,17 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     handleAddFinding,
     handleChecklistResultChange,
     handleConclusionSelect,
+    handleCreateCategory,
+    handleRenameCategory,
+    handleDeleteCategory,
+    handleReorderCategories,
+    handleUploadPhotosBatch,
+    handleRetryUploadItem,
+    handleDismissUploadItem,
+    handleReorderPhotos,
     handleUploadPhoto,
     handleUploadPhotoDirect,
+    handleReplacePhoto,
     handleUpdatePhotoCaption,
     handleDeletePhoto,
     handleUploadItemInlinePhoto,
@@ -929,6 +1210,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     photosCount,
     inspectorSig,
     clientSig,
+    hasSavedSignature,
     uploadingItemId,
     missingRequiredItems,
     canSubmit

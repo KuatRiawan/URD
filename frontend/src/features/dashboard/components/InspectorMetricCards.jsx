@@ -79,7 +79,7 @@ export function InspectorMetricCards({
               {categorizedUnits.pending.length}
             </div>
             <div className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] mt-0.5 sm:mt-1 leading-tight">
-              Draf &amp; revisi form
+              Draf lapangan &amp; revisi QC
             </div>
           </div>
         </div>

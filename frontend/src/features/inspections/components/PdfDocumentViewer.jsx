@@ -123,7 +123,10 @@ export function PdfDocumentViewer({
   pdfUrl,
   onDownload,
   onPrint,
-  onShare
+  onShare,
+  downloadLabel = 'Unduh',
+  downloadTitle = 'Unduh Berkas PDF Resmi',
+  downloading = false
 }) {
   const [pdfDoc, setPdfDoc] = useState(null);
   const [numPages, setNumPages] = useState(0);
@@ -226,7 +229,7 @@ export function PdfDocumentViewer({
   return (
     <div className="flex flex-col h-full w-full bg-slate-900 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-inner">
       {/* Toolbar Tunggal Terpadu (Page Count, Zoom Controls, Pas Layar, Cetak, Unduh) */}
-      <div className="flex items-center justify-between gap-1.5 px-2.5 sm:px-4 py-2 bg-slate-800 border-b border-slate-700/80 text-white shrink-0 select-none">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 sm:px-4 py-2 bg-slate-800 border-b border-slate-700/80 text-white shrink-0 select-none">
         {/* Sisi Kiri: Jumlah Halaman */}
         <div className="flex items-center gap-1.5 shrink-0">
           {numPages > 0 ? (
@@ -245,7 +248,7 @@ export function PdfDocumentViewer({
             onClick={handleZoomOut}
             title="Perkecil Tampilan"
             aria-label="Perkecil"
-            className="inline-flex items-center justify-center min-h-9 min-w-9 p-1 sm:p-1.5 rounded-md hover:bg-slate-700 active:bg-slate-600 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center min-h-8 min-w-8 sm:min-h-9 sm:min-w-9 p-1 sm:p-1.5 rounded-md hover:bg-slate-700 active:bg-slate-600 text-slate-300 hover:text-white transition-colors cursor-pointer"
           >
             <MagnifyingGlassMinus size={15} weight="bold" />
           </button>
@@ -254,7 +257,7 @@ export function PdfDocumentViewer({
             type="button"
             onClick={() => (scale < 0.95 ? setScale(1.0) : handleFitWidth())}
             title={scale < 0.95 ? 'Klik untuk zoom 100% (Ukuran Nyata)' : 'Klik untuk Pas Layar'}
-            className="inline-flex items-center justify-center min-h-9 min-w-9 px-1 py-0.5 text-[11px] font-mono font-bold rounded hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center min-h-8 min-w-8 sm:min-h-9 sm:min-w-9 px-1 py-0.5 text-[11px] font-mono font-bold rounded hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
           >
             {Math.round(scale * 100)}%
           </button>
@@ -264,7 +267,7 @@ export function PdfDocumentViewer({
             onClick={handleZoomIn}
             title="Perbesar Tampilan"
             aria-label="Perbesar"
-            className="inline-flex items-center justify-center min-h-9 min-w-9 p-1 sm:p-1.5 rounded-md hover:bg-slate-700 active:bg-slate-600 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center min-h-8 min-w-8 sm:min-h-9 sm:min-w-9 p-1 sm:p-1.5 rounded-md hover:bg-slate-700 active:bg-slate-600 text-slate-300 hover:text-white transition-colors cursor-pointer"
           >
             <MagnifyingGlassPlus size={15} weight="bold" />
           </button>
@@ -274,7 +277,7 @@ export function PdfDocumentViewer({
             onClick={handleFitWidth}
             title="Sesuaikan Lebar Layar (Pas Layar)"
             aria-label="Pas Layar"
-            className="ml-0.5 min-h-9 min-w-9 justify-center px-1.5 py-1 text-[11px] font-bold rounded-md bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-slate-200 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1"
+            className="ml-0.5 min-h-8 min-w-8 sm:min-h-9 sm:min-w-9 justify-center px-1.5 py-1 text-[11px] font-bold rounded-md bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-slate-200 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1"
           >
             <ArrowsIn size={13} weight="bold" />
             <span className="hidden sm:inline">Pas Layar</span>
@@ -313,12 +316,17 @@ export function PdfDocumentViewer({
             <button
               type="button"
               onClick={onDownload}
-              title="Unduh Berkas PDF Resmi"
-              aria-label="Unduh PDF"
-              className="inline-flex items-center gap-1 min-h-9 px-2 py-1 sm:px-2.5 rounded-md bg-[#C81E1E] hover:bg-[#a61717] active:bg-[#8e1414] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+              disabled={downloading}
+              title={downloadTitle}
+              aria-label={downloadLabel}
+              className="inline-flex items-center gap-1 min-h-9 px-2.5 py-1 sm:px-3 rounded-md bg-[#C81E1E] hover:bg-[#a61717] active:bg-[#8e1414] disabled:opacity-60 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
             >
-              <DownloadSimple size={14} weight="bold" />
-              <span>Unduh</span>
+              {downloading ? (
+                <CircleNotch size={14} weight="bold" className="animate-spin" />
+              ) : (
+                <DownloadSimple size={14} weight="bold" />
+              )}
+              <span>{downloading ? 'Mengunduh...' : downloadLabel}</span>
             </button>
           )}
         </div>

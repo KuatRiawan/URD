@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
 import Joi from 'joi';
 import { query, withTransaction } from '../../database/pool.js';
@@ -96,7 +98,8 @@ const saveDraftSchema = Joi.object({
       })
     )
     .default([]),
-  objectAttributes: Joi.object().unknown(true).optional()
+  objectAttributes: Joi.object().unknown(true).optional(),
+  generalData: Joi.object().unknown(true).optional()
 });
 
 const PHOTO_INPUT_TYPES = new Set(['PHOTO', 'FILE']);
@@ -1195,6 +1198,12 @@ router.get('/:id', async (req, res, next) => {
               oc.default_bap_scopes,
               oo.scope_items AS unit_scope_items, oo.unit_status,
               u.full_name AS inspector_name,
+              u.signature_file_id AS inspector_saved_sig_file_id,
+              u.signature_url AS inspector_saved_sig_url,
+              u.signer_title AS inspector_saved_signer_title,
+              (SELECT ic.certificate_no FROM inspector_competencies ic
+                WHERE ic.inspector_id = i.inspector_id
+                ORDER BY ic.valid_until DESC NULLS LAST LIMIT 1) AS inspector_skp_no,
               tv.version AS template_version, tv.is_validated AS template_is_validated,
               it.name AS template_name,
               b.id AS bap_id, b.bap_no, b.status AS bap_status, b.finalized_at AS bap_finalized_at,
@@ -1246,7 +1255,7 @@ router.get('/:id', async (req, res, next) => {
       }
     }
 
-    const [items, results, findings, photos, signatures, revisions] = await Promise.all([
+    const [items, results, findings, docCategories, photos, signatures, revisions] = await Promise.all([
       query(
         'SELECT * FROM inspection_template_items WHERE version_id = $1 ORDER BY seq ASC',
         [insp.template_version_id]
@@ -1271,10 +1280,23 @@ router.get('/:id', async (req, res, next) => {
         [id]
       ),
       query(
-        `SELECT id, original_name AS "originalName", caption, doc_category AS "docCategory", mime_type AS "mimeType", created_at AS "createdAt"
+        `SELECT id, inspection_id AS "inspectionId", order_id AS "orderId", object_id AS "objectId",
+                activity_id AS "activityId", title, display_order AS "displayOrder",
+                created_by AS "createdBy", created_at AS "createdAt", updated_at AS "updatedAt"
+         FROM inspection_doc_categories
+         WHERE inspection_id = $1 AND deleted_at IS NULL
+         ORDER BY display_order ASC, created_at ASC`,
+        [id]
+      ),
+      query(
+        `SELECT id, original_name AS "originalName", caption, doc_category AS "docCategory",
+                doc_category, doc_category_id AS "docCategoryId", doc_category_id,
+                order_id AS "orderId", object_id AS "objectId", activity_id AS "activityId",
+                display_order AS "displayOrder", mime_type AS "mimeType",
+                storage_key AS "storageKey", created_at AS "createdAt"
          FROM file_attachments
          WHERE owner_type = 'INSPECTION_FINDING' AND owner_id = $1 AND deleted_at IS NULL
-         ORDER BY created_at DESC`,
+         ORDER BY COALESCE(display_order, 0) ASC, created_at ASC`,
         [id]
       ),
       query('SELECT * FROM inspection_signatures WHERE inspection_id = $1', [id]),
@@ -1286,6 +1308,7 @@ router.get('/:id', async (req, res, next) => {
       items: items.rows,
       results: results.rows,
       findings: findings.rows,
+      docCategories: docCategories.rows,
       photos: photos.rows,
       signatures: signatures.rows,
       revisions: revisions.rows,
@@ -1496,34 +1519,21 @@ router.put('/:id/draft', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), vali
         );
       }
 
-      if (req.body?.objectAttributes && typeof req.body.objectAttributes === 'object') {
-        const oa = req.body.objectAttributes;
-        const yearVal = oa.manufacture_year || oa.year ? parseInt(oa.manufacture_year || oa.year, 10) : null;
+      // Simpan penyesuaian Data Umum (BAB I) hanya pada record inspeksi ini
+      // agar data master alat / PO asli tidak tertimpa secara tidak sengaja.
+      const incomingGeneralData =
+        req.body?.generalData && typeof req.body.generalData === 'object'
+          ? req.body.generalData
+          : req.body?.objectAttributes && typeof req.body.objectAttributes === 'object'
+          ? req.body.objectAttributes
+          : null;
+      if (incomingGeneralData) {
         await db.query(
-          `UPDATE test_objects
-           SET attributes = COALESCE(attributes, '{}'::jsonb) || $1::jsonb,
-               serial_number = COALESCE(NULLIF($2, ''), serial_number),
-               brand = COALESCE(NULLIF($3, ''), brand),
-               model = COALESCE(NULLIF($4, ''), model),
-               manufacture_year = COALESCE($5, manufacture_year),
-               capacity = COALESCE(NULLIF($6, ''), capacity),
-               capacity_unit = COALESCE(NULLIF($7, ''), capacity_unit),
-               install_location = COALESCE(NULLIF($8, ''), install_location),
-               previous_permit_no = COALESCE(NULLIF($9, ''), previous_permit_no),
+          `UPDATE inspections
+           SET general_data = COALESCE(general_data, '{}'::jsonb) || $1::jsonb,
                updated_at = now()
-           WHERE id = $10`,
-          [
-            JSON.stringify(oa),
-            oa.serial_number || oa.serialNumber || null,
-            oa.brand || null,
-            oa.model || null,
-            yearVal && !Number.isNaN(yearVal) ? yearVal : null,
-            oa.capacity ? String(oa.capacity) : null,
-            oa.capacity_unit || oa.capacityUnit || null,
-            oa.install_location || oa.location || null,
-            oa.previous_permit_no || oa.permit_number || null,
-            insp.object_id
-          ]
+           WHERE id = $2`,
+          [JSON.stringify(incomingGeneralData), id]
         );
       }
 
@@ -1738,6 +1748,194 @@ router.post(
   }
 );
 
+// Pastikan inspeksi belum memiliki LHPP berstatus FINAL/TERBIT sebelum mengubah kategori/foto.
+async function assertInspectionNotFinalized(db, inspectionId) {
+  const { rows } = await db.query(
+    `SELECT status FROM lhpp_documents WHERE inspection_id = $1 ORDER BY created_at DESC LIMIT 1`,
+    [inspectionId]
+  );
+  if (rows[0] && ['FINAL', 'TERBIT'].includes(rows[0].status)) {
+    throw new AppError(
+      409,
+      'LHPP_FINALIZED',
+      'Dokumentasi tidak dapat diubah karena LHPP sudah berstatus final/terbit.'
+    );
+  }
+}
+
+// CRUD Kategori Dokumentasi Dinamis (Tab Dokumentasi Inspector)
+router.post(
+  '/:id/doc-categories',
+  authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const title = String(req.body?.title || '').trim();
+      if (!title || title.length > 160) {
+        throw new AppError(400, 'INVALID_CATEGORY_TITLE', 'Judul kategori dokumentasi wajib diisi (maks. 160 karakter).');
+      }
+
+      const category = await withTransaction(async (db) => {
+        const { rows: inspRows } = await db.query('SELECT * FROM inspections WHERE id = $1', [id]);
+        if (!inspRows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+        if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+          await assertEditableInspection(db, id, req.user);
+        }
+        await assertInspectionNotFinalized(db, id);
+
+        const insp = inspRows[0];
+        const { rows: maxOrderRows } = await db.query(
+          `SELECT COALESCE(MAX(display_order), -1) + 1 AS next_order
+           FROM inspection_doc_categories
+           WHERE inspection_id = $1 AND deleted_at IS NULL`,
+          [id]
+        );
+        const nextOrder = Number(maxOrderRows[0]?.next_order || 0);
+
+        const { rows } = await db.query(
+          `INSERT INTO inspection_doc_categories
+             (inspection_id, order_id, object_id, activity_id, title, display_order, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id, inspection_id AS "inspectionId", order_id AS "orderId", object_id AS "objectId",
+                     activity_id AS "activityId", title, display_order AS "displayOrder",
+                     created_by AS "createdBy", created_at AS "createdAt", updated_at AS "updatedAt"`,
+          [id, insp.order_id, insp.object_id, insp.activity_id || null, title, nextOrder, req.user.id]
+        );
+        return rows[0];
+      });
+
+      return res.status(201).json({ category });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.patch(
+  '/:id/doc-categories/reorder',
+  authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : [];
+      if (orderedIds.length === 0) {
+        throw new AppError(400, 'INVALID_REORDER', 'Daftar urutan kategori wajib disertakan.');
+      }
+
+      const categories = await withTransaction(async (db) => {
+        const { rows: inspRows } = await db.query('SELECT * FROM inspections WHERE id = $1', [id]);
+        if (!inspRows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+        if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+          await assertEditableInspection(db, id, req.user);
+        }
+        await assertInspectionNotFinalized(db, id);
+
+        for (let idx = 0; idx < orderedIds.length; idx += 1) {
+          await db.query(
+            `UPDATE inspection_doc_categories
+             SET display_order = $1, updated_at = now()
+             WHERE id = $2 AND inspection_id = $3 AND deleted_at IS NULL`,
+            [idx, orderedIds[idx], id]
+          );
+        }
+        const { rows } = await db.query(
+          `SELECT id, inspection_id AS "inspectionId", order_id AS "orderId", object_id AS "objectId",
+                  activity_id AS "activityId", title, display_order AS "displayOrder",
+                  created_by AS "createdBy", created_at AS "createdAt", updated_at AS "updatedAt"
+           FROM inspection_doc_categories
+           WHERE inspection_id = $1 AND deleted_at IS NULL
+           ORDER BY display_order ASC, created_at ASC`,
+          [id]
+        );
+        return rows;
+      });
+
+      return res.json({ categories });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.patch(
+  '/:id/doc-categories/:categoryId',
+  authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  async (req, res, next) => {
+    try {
+      const { id, categoryId } = req.params;
+      const title = String(req.body?.title || '').trim();
+      if (!title || title.length > 160) {
+        throw new AppError(400, 'INVALID_CATEGORY_TITLE', 'Judul kategori dokumentasi wajib diisi (maks. 160 karakter).');
+      }
+
+      const category = await withTransaction(async (db) => {
+        const { rows: inspRows } = await db.query('SELECT * FROM inspections WHERE id = $1', [id]);
+        if (!inspRows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+        if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+          await assertEditableInspection(db, id, req.user);
+        }
+        await assertInspectionNotFinalized(db, id);
+
+        const { rows } = await db.query(
+          `UPDATE inspection_doc_categories
+           SET title = $1, updated_at = now()
+           WHERE id = $2 AND inspection_id = $3 AND deleted_at IS NULL
+           RETURNING id, inspection_id AS "inspectionId", order_id AS "orderId", object_id AS "objectId",
+                     activity_id AS "activityId", title, display_order AS "displayOrder",
+                     created_by AS "createdBy", created_at AS "createdAt", updated_at AS "updatedAt"`,
+          [title, categoryId, id]
+        );
+        if (!rows[0]) throw new AppError(404, 'CATEGORY_NOT_FOUND', 'Kategori dokumentasi tidak ditemukan.');
+        return rows[0];
+      });
+
+      return res.json({ category });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.delete(
+  '/:id/doc-categories/:categoryId',
+  authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  async (req, res, next) => {
+    try {
+      const { id, categoryId } = req.params;
+      await withTransaction(async (db) => {
+        const { rows: inspRows } = await db.query('SELECT * FROM inspections WHERE id = $1', [id]);
+        if (!inspRows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+        if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+          await assertEditableInspection(db, id, req.user);
+        }
+        await assertInspectionNotFinalized(db, id);
+
+        const { rowCount } = await db.query(
+          `UPDATE inspection_doc_categories
+           SET deleted_at = now(), updated_at = now()
+           WHERE id = $1 AND inspection_id = $2 AND deleted_at IS NULL`,
+          [categoryId, id]
+        );
+        if (!rowCount) throw new AppError(404, 'CATEGORY_NOT_FOUND', 'Kategori dokumentasi tidak ditemukan.');
+
+        await db.query(
+          `UPDATE file_attachments
+           SET deleted_at = now()
+           WHERE owner_type = 'INSPECTION_FINDING'
+             AND owner_id = $1
+             AND doc_category_id = $2
+             AND deleted_at IS NULL`,
+          [id, categoryId]
+        );
+      });
+
+      return res.json({ success: true, message: 'Kategori dokumentasi beserta fotonya berhasil dihapus.' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
 // M3-05b: Unggah foto dokumentasi hasil riksa uji langsung pada lembar kerja inspeksi
 router.post(
   '/:id/photos',
@@ -1749,43 +1947,49 @@ router.post(
       if (!req.file) throw new AppError(400, 'NO_FILE', 'Foto hasil riksa uji wajib dipilih.');
       const { rows } = await query('SELECT * FROM inspections WHERE id = $1', [id]);
       if (!rows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+      const insp = rows[0];
       if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
         await assertEditableInspection({ query }, id, req.user);
       }
+      await assertInspectionNotFinalized({ query }, id);
 
       const itemId = req.body?.itemId || null;
-      let resolvedCaption = (req.body?.caption || '').trim();
+      const docCategoryIdRaw = (req.body?.docCategoryId || '').trim();
+      let docCategoryId = null;
+      if (docCategoryIdRaw) {
+        const { rows: catRows } = await query(
+          `SELECT id FROM inspection_doc_categories
+           WHERE id = $1 AND inspection_id = $2 AND deleted_at IS NULL`,
+          [docCategoryIdRaw, id]
+        );
+        if (!catRows[0]) {
+          throw new AppError(404, 'CATEGORY_NOT_FOUND', 'Kategori dokumentasi tidak ditemukan pada inspeksi ini.');
+        }
+        docCategoryId = catRows[0].id;
+      }
+
+      // Keterangan foto hanya diambil dari input manual Inspector; jangan pernah membuat keterangan otomatis.
+      let resolvedCaption = req.body?.caption !== undefined ? String(req.body.caption).trim() : '';
       let matchedItem = null;
       if (itemId && /^[0-9a-f-]{36}$/i.test(itemId)) {
         const { rows: itemRows } = await query(
           'SELECT * FROM inspection_template_items WHERE id = $1 AND version_id = $2',
-          [itemId, rows[0].template_version_id]
+          [itemId, insp.template_version_id]
         );
         matchedItem = itemRows[0] || null;
       }
 
-      if (!resolvedCaption && matchedItem) {
-        resolvedCaption = `[${matchedItem.section || 'Dokumentasi'}] ${matchedItem.label}`;
-      } else if (!resolvedCaption) {
-        const sec = (req.body?.section || '').trim();
-        resolvedCaption = sec ? `[${sec}] Foto Dokumentasi Riksa Uji` : 'Foto Dokumentasi Riksa Uji';
-      }
-
       const rawCat = (req.body?.docCategory || req.body?.category || '').trim().toUpperCase();
-      let docCategory = rawCat;
-      if (!docCategory) {
-        if (/8\.1|foto unit|tampak depan|tampak samping|tampak belakang/i.test(resolvedCaption)) {
-          docCategory = 'FOTO_UNIT';
-        } else if (/8\.2|visual|komponen|chasis|mast|garpu|temuan/i.test(resolvedCaption)) {
-          docCategory = 'FOTO_VISUAL';
-        } else if (/8\.3|uji fungsi|fungsi|operasional|indikator|lampu|klakson/i.test(resolvedCaption)) {
-          docCategory = 'FOTO_FUNGSI';
-        } else if (/8\.4|uji beban|beban|defleksi|load test/i.test(resolvedCaption)) {
-          docCategory = 'FOTO_BEBAN';
-        } else if (/8\.5|stiker|sticker|nameplate|plat nama/i.test(resolvedCaption)) {
-          docCategory = 'FOTO_STIKER';
-        }
-      }
+      const { rows: maxOrderRows } = await query(
+        `SELECT COALESCE(MAX(display_order), -1) + 1 AS next_order
+         FROM file_attachments
+         WHERE owner_type = 'INSPECTION_FINDING'
+           AND owner_id = $1
+           AND ($2::uuid IS NULL OR doc_category_id = $2::uuid)
+           AND deleted_at IS NULL`,
+        [id, docCategoryId]
+      );
+      const nextDisplayOrder = Number(maxOrderRows[0]?.next_order || 0);
 
       const saved = await saveUploadedFile({
         buffer: req.file.buffer,
@@ -1795,7 +1999,12 @@ router.post(
         ownerId: id,
         caption: resolvedCaption,
         uploadedBy: req.user.id,
-        docCategory: docCategory || null
+        docCategory: rawCat || null,
+        docCategoryId,
+        orderId: insp.order_id,
+        objectId: insp.object_id,
+        activityId: insp.activity_id || null,
+        displayOrder: nextDisplayOrder
       });
 
       if (matchedItem && PHOTO_INPUT_TYPES.has(String(matchedItem.input_type || '').toUpperCase())) {
@@ -1816,6 +2025,105 @@ router.post(
   }
 );
 
+// M3-05e: Atur ulang urutan foto dalam kategori dokumentasi
+router.patch(
+  '/:id/photos/reorder',
+  authorize('INSPECTOR', 'AHLI_K3', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : [];
+      if (orderedIds.length === 0) {
+        throw new AppError(400, 'INVALID_REORDER', 'Daftar urutan foto wajib disertakan.');
+      }
+
+      await withTransaction(async (db) => {
+        const { rows: inspRows } = await db.query('SELECT * FROM inspections WHERE id = $1', [id]);
+        if (!inspRows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+        if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+          await assertEditableInspection(db, id, req.user);
+        }
+        await assertInspectionNotFinalized(db, id);
+
+        for (let idx = 0; idx < orderedIds.length; idx += 1) {
+          await db.query(
+            `UPDATE file_attachments
+             SET display_order = $1
+             WHERE id = $2 AND owner_type = 'INSPECTION_FINDING' AND owner_id = $3 AND deleted_at IS NULL`,
+            [idx, orderedIds[idx], id]
+          );
+        }
+      });
+
+      return res.json({ success: true });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// M3-05f: Ganti berkas foto secara in-place (mempertahankan keterangan, kategori, dan urutan)
+router.put(
+  '/:id/photos/:photoId/replace',
+  authorize('INSPECTOR', 'AHLI_K3', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  uploadMiddleware.single('photo'),
+  async (req, res, next) => {
+    try {
+      const { id, photoId } = req.params;
+      if (!req.file) throw new AppError(400, 'NO_FILE', 'Foto pengganti wajib dipilih.');
+
+      const updatedPhoto = await withTransaction(async (db) => {
+        const { rows: inspRows } = await db.query('SELECT * FROM inspections WHERE id = $1', [id]);
+        if (!inspRows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+        if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+          await assertEditableInspection(db, id, req.user);
+        }
+        await assertInspectionNotFinalized(db, id);
+
+        const { rows: curRows } = await db.query(
+          `SELECT * FROM file_attachments
+           WHERE id = $1 AND owner_id = $2 AND owner_type = 'INSPECTION_FINDING' AND deleted_at IS NULL`,
+          [photoId, id]
+        );
+        if (!curRows[0]) throw new AppError(404, 'PHOTO_NOT_FOUND', 'Foto tidak ditemukan.');
+
+        const extMap = {
+          'image/jpeg': '.jpg',
+          'image/png': '.png',
+          'image/webp': '.webp',
+          'application/pdf': '.pdf'
+        };
+        const ext = extMap[req.file.mimetype] || '.jpg';
+        const storageKey = `${Date.now()}-${crypto.randomUUID()}${ext}`;
+        const fullPath = resolveAttachmentPath(storageKey);
+        fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+        fs.writeFileSync(fullPath, req.file.buffer);
+        const safeName = path.basename(req.file.originalname || `foto${ext}`).slice(0, 180);
+
+        const { rows: upd } = await db.query(
+          `UPDATE file_attachments
+           SET original_name = $1,
+               mime_type = $2,
+               size_bytes = $3,
+               storage_key = $4
+           WHERE id = $5 AND owner_id = $6 AND owner_type = 'INSPECTION_FINDING' AND deleted_at IS NULL
+           RETURNING id, original_name AS "originalName", caption, doc_category AS "docCategory",
+                     doc_category, doc_category_id AS "docCategoryId", doc_category_id,
+                     order_id AS "orderId", object_id AS "objectId", activity_id AS "activityId",
+                     display_order AS "displayOrder", mime_type AS "mimeType",
+                     storage_key AS "storageKey", created_at AS "createdAt"`,
+          [safeName, req.file.mimetype, req.file.buffer.length, storageKey, photoId, id]
+        );
+        return upd[0];
+      });
+
+      return res.json({ photo: updatedPhoto });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
 // M3-05d: Perbarui keterangan/bagian foto dokumentasi hasil riksa uji
 router.patch(
   '/:id/photos/:photoId',
@@ -1823,33 +2131,34 @@ router.patch(
   async (req, res, next) => {
     try {
       const { id, photoId } = req.params;
+      if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+        await assertEditableInspection({ query }, id, req.user);
+      }
+      await assertInspectionNotFinalized({ query }, id);
       const caption = req.body?.caption !== undefined ? String(req.body.caption).trim() : null;
       const rawCategory = (req.body?.docCategory || req.body?.category || '').trim().toUpperCase();
-      let docCategory = rawCategory || null;
-      if (caption && (caption.length < 2 || caption.length > 300)) {
-        throw new AppError(400, 'INVALID_CAPTION', 'Keterangan foto harus antara 2 sampai 300 karakter.');
-      }
-      if (!docCategory && caption) {
-        if (/8\.1|foto unit|tampak depan|tampak samping|tampak belakang/i.test(caption)) {
-          docCategory = 'FOTO_UNIT';
-        } else if (/8\.2|visual|komponen|chasis|mast|garpu|temuan/i.test(caption)) {
-          docCategory = 'FOTO_VISUAL';
-        } else if (/8\.3|uji fungsi|fungsi|operasional|indikator|lampu|klakson/i.test(caption)) {
-          docCategory = 'FOTO_FUNGSI';
-        } else if (/8\.4|uji beban|beban|defleksi|load test/i.test(caption)) {
-          docCategory = 'FOTO_BEBAN';
-        } else if (/8\.5|stiker|sticker|nameplate|plat nama/i.test(caption)) {
-          docCategory = 'FOTO_STIKER';
-        }
+      const docCategoryId = req.body?.docCategoryId || null;
+      const displayOrder =
+        req.body?.displayOrder !== undefined && req.body?.displayOrder !== null && !Number.isNaN(Number(req.body.displayOrder))
+          ? Number(req.body.displayOrder)
+          : null;
+      const docCategory = rawCategory || null;
+      if (caption !== null && caption.length > 300) {
+        throw new AppError(400, 'INVALID_CAPTION', 'Keterangan foto maksimal 300 karakter.');
       }
 
       const { rows: updated } = await query(
         `UPDATE file_attachments
          SET caption = COALESCE($1, caption),
-             doc_category = COALESCE($2, doc_category)
-         WHERE id = $3 AND owner_id = $4 AND owner_type = 'INSPECTION_FINDING' AND deleted_at IS NULL
-         RETURNING id, original_name AS "originalName", caption, doc_category AS "docCategory", mime_type AS "mimeType", created_at AS "createdAt"`,
-        [caption, docCategory, photoId, id]
+             doc_category = COALESCE($2, doc_category),
+             doc_category_id = COALESCE($3, doc_category_id),
+             display_order = COALESCE($4, display_order)
+         WHERE id = $5 AND owner_id = $6 AND owner_type = 'INSPECTION_FINDING' AND deleted_at IS NULL
+         RETURNING id, original_name AS "originalName", caption, doc_category AS "docCategory",
+                   doc_category, doc_category_id AS "docCategoryId", doc_category_id,
+                   order_id AS "orderId", object_id AS "objectId", activity_id AS "activityId",
+                   display_order AS "displayOrder", mime_type AS "mimeType", created_at AS "createdAt"`,
+        [caption, docCategory, docCategoryId, displayOrder, photoId, id]
       );
       if (!updated[0]) {
         throw new AppError(404, 'PHOTO_NOT_FOUND', 'Foto tidak ditemukan.');
@@ -1873,6 +2182,7 @@ router.delete(
       if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
         await assertEditableInspection({ query }, id, req.user);
       }
+      await assertInspectionNotFinalized({ query }, id);
 
       const { rowCount } = await query(
         `UPDATE file_attachments
@@ -2036,34 +2346,21 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
       }
 
       // Simpan pembaruan parameter spesifikasi teknis objek uji (Bab II LHPP)
-      if (req.body?.objectAttributes && typeof req.body.objectAttributes === 'object') {
-        const oa = req.body.objectAttributes;
-        const yearVal = oa.manufacture_year || oa.year ? parseInt(oa.manufacture_year || oa.year, 10) : null;
+      // Simpan penyesuaian Data Umum (BAB I) hanya pada record inspeksi ini
+      // agar data master alat / PO asli tidak tertimpa secara tidak sengaja.
+      const incomingGeneralData =
+        req.body?.generalData && typeof req.body.generalData === 'object'
+          ? req.body.generalData
+          : req.body?.objectAttributes && typeof req.body.objectAttributes === 'object'
+          ? req.body.objectAttributes
+          : null;
+      if (incomingGeneralData) {
         await db.query(
-          `UPDATE test_objects
-           SET attributes = COALESCE(attributes, '{}'::jsonb) || $1::jsonb,
-               serial_number = COALESCE(NULLIF($2, ''), serial_number),
-               brand = COALESCE(NULLIF($3, ''), brand),
-               model = COALESCE(NULLIF($4, ''), model),
-               manufacture_year = COALESCE($5, manufacture_year),
-               capacity = COALESCE(NULLIF($6, ''), capacity),
-               capacity_unit = COALESCE(NULLIF($7, ''), capacity_unit),
-               install_location = COALESCE(NULLIF($8, ''), install_location),
-               previous_permit_no = COALESCE(NULLIF($9, ''), previous_permit_no),
+          `UPDATE inspections
+           SET general_data = COALESCE(general_data, '{}'::jsonb) || $1::jsonb,
                updated_at = now()
-           WHERE id = $10`,
-          [
-            JSON.stringify(oa),
-            oa.serial_number || oa.serialNumber || null,
-            oa.brand || null,
-            oa.model || null,
-            yearVal && !Number.isNaN(yearVal) ? yearVal : null,
-            oa.capacity ? String(oa.capacity) : null,
-            oa.capacity_unit || oa.capacityUnit || null,
-            oa.install_location || oa.location || null,
-            oa.previous_permit_no || oa.permit_number || null,
-            insp.object_id
-          ]
+           WHERE id = $2`,
+          [JSON.stringify(incomingGeneralData), id]
         );
       }
 
@@ -2113,7 +2410,15 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
         }
       }
 
-      if (!insp.conclusion) {
+      // Alur kerja lapangan baru: Inspector hanya menyelesaikan Data Umum, Dokumentasi (BAB VIII),
+      // dan Tanda Tangan Inspector di aplikasi, lalu melengkapi BAB II-VII di dokumen Word (kantor).
+      const explicitFieldHandoff =
+        (Boolean(req.body?.fieldOnly) || Boolean(req.body?.handoffToWord)) &&
+        effectivePhase === 'FIELD';
+      const isWordHandoff =
+        explicitFieldHandoff || (effectivePhase === 'FIELD' && !insp.conclusion);
+
+      if (!isWordHandoff && !insp.conclusion) {
         throw new AppError(
           400,
           'CONCLUSION_REQUIRED',
@@ -2124,17 +2429,13 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
       const [{ rows: curResults }, { rows: curPhotos }] = await Promise.all([
         db.query('SELECT * FROM inspection_results WHERE inspection_id = $1', [id]),
         db.query(
-          `SELECT id, caption, original_name FROM file_attachments
+          `SELECT id, caption, doc_category, original_name FROM file_attachments
            WHERE owner_type = 'INSPECTION_FINDING' AND owner_id = $1 AND deleted_at IS NULL`,
           [id]
         )
       ]);
       const resMap = new Map(curResults.map((r) => [r.item_id, r]));
 
-      // Validasi butir wajib hanya boleh dilewati ketika inspector secara eksplisit
-      // menyerahkan penyusunan tabel ke Word pada fase lapangan. Mode kantor wajib
-      // memenuhi seluruh butir wajib template sebelum form dikirim.
-      const isWordHandoff = Boolean(req.body?.handoffToWord) && effectivePhase === 'FIELD';
       if (!isWordHandoff) {
         for (const reqItem of tplItems.filter((it) => it.is_required)) {
           if (!isConditionalItemActive(reqItem, itemsBySeq, resMap)) continue;
@@ -2158,13 +2459,65 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
         }
       }
 
-      const { rows: sigRows } = await db.query(
+      let { rows: sigRows } = await db.query(
         'SELECT * FROM inspection_signatures WHERE inspection_id = $1',
         [id]
       );
-      const hasInspectorSignature = sigRows.some((s) => ['INSPECTOR', 'AHLI_K3'].includes(s.signer_role));
+      let hasInspectorSignature = sigRows.some((s) => ['INSPECTOR', 'AHLI_K3'].includes(s.signer_role));
+
+      // Jika Inspector belum menyimpan TTD pada inspeksi ini, otomatis ambil tanda tangan tersimpan dari profilnya
+      // (tanpa memaksa tab TTD tambahan dan tanpa memfabrikasi TTD jika belum diatur di Profil).
+      if (!hasInspectorSignature && (req.body?.useSavedSignature || isWordHandoff)) {
+        const { rows: userSigRows } = await db.query(
+          `SELECT u.full_name, u.signer_title, u.signature_file_id, fa.storage_key, fa.mime_type
+           FROM users u
+           LEFT JOIN file_attachments fa ON fa.id = u.signature_file_id AND fa.deleted_at IS NULL
+           WHERE u.id = $1`,
+          [insp.inspector_id || req.user.id]
+        );
+        const uSig = userSigRows[0];
+        if (uSig?.signature_file_id && uSig?.storage_key) {
+          const fullPath = resolveAttachmentPath(uSig.storage_key);
+          if (fs.existsSync(fullPath)) {
+            const buffer = fs.readFileSync(fullPath);
+            const copiedFile = await saveUploadedFile(
+              {
+                buffer,
+                originalName: 'ttd-ahli_k3.png',
+                mimeType: uSig.mime_type || 'image/png',
+                ownerType: 'INSPECTION_SIGNATURE',
+                ownerId: id,
+                uploadedBy: req.user.id
+              },
+              db
+            );
+            await db.query(
+              `INSERT INTO inspection_signatures (inspection_id, signer_role, signer_name, signer_title, file_id)
+               VALUES ($1, 'AHLI_K3', $2, $3, $4)
+               ON CONFLICT (inspection_id, signer_role) DO UPDATE SET
+                 signer_name = EXCLUDED.signer_name,
+                 signer_title = EXCLUDED.signer_title,
+                 file_id = EXCLUDED.file_id,
+                 signed_at = now()`,
+              [id, uSig.full_name || req.user.fullName, uSig.signer_title || 'Ahli K3 Spesialis', copiedFile.id]
+            );
+            const refreshed = await db.query('SELECT * FROM inspection_signatures WHERE inspection_id = $1', [id]);
+            sigRows = refreshed.rows;
+            hasInspectorSignature = true;
+          }
+        }
+      }
+
       const hasClientSignature = sigRows.some((s) => ['PERWAKILAN_KLIEN', 'PIC_KLIEN'].includes(s.signer_role));
-      if (!hasInspectorSignature || !hasClientSignature) {
+      if (isWordHandoff) {
+        if (!hasInspectorSignature) {
+          throw new AppError(
+            400,
+            'SIGNATURES_REQUIRED',
+            'Tanda tangan tersimpan Inspector belum diatur di Pengaturan Profil. Silakan atur tanda tangan di menu Pengaturan > Profil sebelum menyelesaikan dokumentasi lapangan.'
+          );
+        }
+      } else if (!hasInspectorSignature || !hasClientSignature) {
         throw new AppError(
           400,
           'SIGNATURES_REQUIRED',
@@ -2176,6 +2529,7 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
         `UPDATE inspections
          SET status = 'TERKIRIM',
              submitted_at = now(),
+             field_completed_at = COALESCE(field_completed_at, now()),
              work_phase = $2,
              word_handoff_at = CASE WHEN $3 THEN now() ELSE word_handoff_at END,
              updated_at = now()
@@ -2227,25 +2581,26 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
       const inspSig = sigRows.find((s) => ['INSPECTOR', 'AHLI_K3'].includes(s.signer_role));
       const clientSig = sigRows.find((s) => ['PERWAKILAN_KLIEN', 'PIC_KLIEN'].includes(s.signer_role));
 
-      // M4-01 TERBARU: Sesuai alur bisnis PT Upaya Riksa Daya terbaru,
-      // LHPP dibuat TERLEBIH DAHULU setelah pemeriksaan dan tanda tangan digital selesai.
-      // Setelah LHPP selesai/difinalisasi, barulah BAP diterbitkan.
+      // M4-01: Pada alur kerja lapangan baru (isWordHandoff), LHPP dibuat sebagai DRAF
+      // (belum SIAP_PREVIEW / selesai teknis) agar Inspector dapat mengunduh dokumen Word 8 bab,
+      // melengkapi BAB II-VII di kantor, lalu mengunggah dan mengajukan ke Admin Kantor.
       const autoRecommendations = findings.length
         ? findings.map((f, idx) => `${idx + 1}. [${f.severity}] ${f.recommendation}`).join('\n')
-        : checklistRecNotes.join('\n') || 'Pertahankan pemeliharaan berkala sesuai standar K3 yang berlaku.';
+        : checklistRecNotes.join('\n') || null;
       const autoTechnicalNotes =
         lockedRows[0].conclusion_notes ||
         checklistFindingNotes.join('\n') ||
-        'Hasil pemeriksaan telah dicatat sesuai form lapangan dan standar K3.';
+        null;
       const oneYearLater = new Date(Date.now() + 365 * 86400 * 1000).toISOString().slice(0, 10);
       const validUntilDate = req.body?.recommendedValidUntil || oneYearLater;
+      const initialLhppStatus = isWordHandoff ? 'DRAF' : 'SIAP_PREVIEW';
 
       const { rows: lhppRows } = await db.query(
         `INSERT INTO lhpp_documents
            (inspection_id, status, method_summary, technical_notes, recommendations, recommended_valid_until, prepared_by)
-         VALUES ($1, 'SIAP_PREVIEW', $2, $3, $4, $5, $6)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (inspection_id) DO UPDATE SET
-           status = CASE WHEN lhpp_documents.status IN ('FINAL', 'TERBIT') THEN lhpp_documents.status ELSE 'SIAP_PREVIEW' END,
+           status = CASE WHEN lhpp_documents.status IN ('FINAL', 'TERBIT') THEN lhpp_documents.status ELSE EXCLUDED.status END,
            technical_notes = COALESCE(NULLIF(lhpp_documents.technical_notes, ''), EXCLUDED.technical_notes),
            recommendations = COALESCE(NULLIF(lhpp_documents.recommendations, ''), EXCLUDED.recommendations),
            recommended_valid_until = COALESCE(lhpp_documents.recommended_valid_until, EXCLUDED.recommended_valid_until),
@@ -2253,6 +2608,7 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
          RETURNING *`,
         [
           id,
+          initialLhppStatus,
           `Ruang lingkup pemeriksaan: ${unitScopes.join(', ')}.`,
           autoTechnicalNotes,
           autoRecommendations,
@@ -2347,7 +2703,7 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
       await syncOrderUnitStatus(db, {
         orderId: insp.order_id,
         objectId: insp.object_id,
-        unitStatus: shouldAutoFinalize ? 'BAP_FINAL' : 'LHPP_SIAP_PREVIEW',
+        unitStatus: shouldAutoFinalize ? 'BAP_FINAL' : isWordHandoff ? 'LHPP_DRAF' : 'LHPP_SIAP_PREVIEW',
         inspectorId: req.user.id,
         actorId: req.user.id
       });
@@ -2600,8 +2956,14 @@ router.get('/:id/bap/docx', async (req, res, next) => {
 });
 
 // Konteks data LHPP dari dokumen LHPP tersimpan, atau fallback ke data inspeksi
-// terstruktur (inspection_results + lampiran) selama dokumen resmi belum dibuat.
-async function resolveInspectionLhppContext(inspectionId) {
+// terstruktur (general_data + inspection_results + lampiran + tanda tangan) selama dokumen resmi belum dibuat.
+async function resolveInspectionLhppContext(inspectionId, user = null) {
+  const { rows: inspCheck } = await query('SELECT * FROM inspections WHERE id = $1', [inspectionId]);
+  if (!inspCheck[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Inspeksi tidak ditemukan.');
+  if (user && ['AHLI_K3', 'INSPECTOR'].includes(user.role)) {
+    await assertInspectionOwnership({ query }, inspCheck[0], user);
+  }
+
   const { rows: lhppRows } = await query(
     'SELECT id FROM lhpp_documents WHERE inspection_id = $1 ORDER BY created_at DESC LIMIT 1',
     [inspectionId]
@@ -2611,14 +2973,23 @@ async function resolveInspectionLhppContext(inspectionId) {
   }
 
   const detailRes = await query(
-    `SELECT i.*, o.order_no, o.po_number, o.service_type,
+    `SELECT i.*, o.order_no, o.po_number, o.po_date, o.service_type,
             c.name AS client_name, c.address AS client_address,
             cl.name AS location_name, cl.address AS location_address,
-            t.name AS object_name, t.brand, t.model, t.serial_number,
+            cc.name AS contact_name,
+            act.inspection_type_code, itype.name AS inspection_type_name,
+            t.name AS object_name, t.brand, t.manufacturer, t.model, t.serial_number,
             t.manufacture_year, t.capacity, t.capacity_unit, t.install_location,
             t.previous_permit_no, t.attributes AS object_attributes,
+            COALESCE(eq.domain_code, oc.code) AS domain_code,
+            dm.name AS domain_name,
+            eq.name AS equipment_type_name, eq.code AS equipment_type_code,
+            sub.name AS equipment_subtype_name, sub.code AS equipment_subtype_code,
             oc.name AS category_name, oc.code AS category_code,
             u.full_name AS inspector_name,
+            u.signature_file_id AS inspector_saved_sig_file_id,
+            u.signer_title AS inspector_saved_signer_title,
+            u_fa.storage_key AS inspector_saved_sig_storage_key,
             (SELECT ic.certificate_no FROM inspector_competencies ic
               WHERE ic.inspector_id = i.inspector_id
               ORDER BY ic.valid_until DESC NULLS LAST LIMIT 1) AS inspector_skp_no
@@ -2626,15 +2997,22 @@ async function resolveInspectionLhppContext(inspectionId) {
      JOIN orders o ON o.id = i.order_id
      JOIN clients c ON c.id = o.client_id
      LEFT JOIN client_locations cl ON cl.id = o.location_id
+     LEFT JOIN client_contacts cc ON cc.id = o.contact_id
+     LEFT JOIN inspection_activities act ON act.id = i.activity_id
+     LEFT JOIN inspection_types itype ON itype.code = act.inspection_type_code
      JOIN test_objects t ON t.id = i.object_id
      JOIN object_categories oc ON oc.id = t.category_id
+     LEFT JOIN equipment_types eq ON eq.id = COALESCE(t.equipment_name_id, t.equipment_type_id)
+     LEFT JOIN equipment_types sub ON sub.id = t.equipment_subtype_id
+     LEFT JOIN inspection_domains dm ON dm.code = COALESCE(eq.domain_code, oc.code)
      LEFT JOIN users u ON u.id = i.inspector_id
+     LEFT JOIN file_attachments u_fa ON u_fa.id = u.signature_file_id AND u_fa.deleted_at IS NULL
      WHERE i.id = $1`,
     [inspectionId]
   );
   if (!detailRes.rows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Inspeksi tidak ditemukan.');
   const insp = detailRes.rows[0];
-  const [{ rows: resRows }, { rows: photoRows }] = await Promise.all([
+  const [{ rows: resRows }, { rows: docCatRows }, { rows: photoRows }, { rows: sigRows }] = await Promise.all([
     query(
       `SELECT r.*, it.seq, it.label, it.section, it.input_type, it.unit
        FROM inspection_results r
@@ -2644,17 +3022,78 @@ async function resolveInspectionLhppContext(inspectionId) {
       [inspectionId]
     ),
     query(
-      `SELECT * FROM file_attachments
+      `SELECT id, inspection_id AS "inspectionId", order_id AS "orderId", object_id AS "objectId",
+              activity_id AS "activityId", title, display_order AS "displayOrder",
+              created_by AS "createdBy", created_at AS "createdAt"
+       FROM inspection_doc_categories
+       WHERE inspection_id = $1 AND deleted_at IS NULL
+       ORDER BY display_order ASC, created_at ASC`,
+      [inspectionId]
+    ),
+    query(
+      `SELECT id, original_name AS "originalName", caption, doc_category, doc_category AS "docCategory",
+              doc_category_id, doc_category_id AS "docCategoryId",
+              order_id AS "orderId", object_id AS "objectId", activity_id AS "activityId",
+              display_order, display_order AS "displayOrder", mime_type AS "mimeType",
+              size_bytes AS "sizeBytes", storage_key, storage_key AS "storageKey", created_at AS "createdAt"
+       FROM file_attachments
        WHERE owner_type = 'INSPECTION_FINDING' AND owner_id = $1 AND deleted_at IS NULL
-       ORDER BY created_at ASC`,
+       ORDER BY COALESCE(display_order, 0) ASC, created_at ASC`,
+      [inspectionId]
+    ),
+    query(
+      `SELECT s.*, fa.storage_key AS sig_storage_key
+       FROM inspection_signatures s
+       LEFT JOIN file_attachments fa ON fa.id = s.file_id AND fa.deleted_at IS NULL
+       WHERE s.inspection_id = $1`,
       [inspectionId]
     )
   ]);
+
+  const gd = insp.general_data && typeof insp.general_data === 'object' ? insp.general_data : {};
+  const mergedAttributes = {
+    ...(insp.object_attributes && typeof insp.object_attributes === 'object' ? insp.object_attributes : {}),
+    ...gd
+  };
+
+  const inspSigRow = sigRows.find((s) => ['INSPECTOR', 'AHLI_K3'].includes(s.signer_role));
+  const effectiveInspSigFileId = inspSigRow?.file_id || insp.inspector_saved_sig_file_id || null;
+  const effectiveInspSigStorageKey =
+    inspSigRow?.sig_storage_key || (!inspSigRow?.file_id ? insp.inspector_saved_sig_storage_key : null) || null;
+
   return {
     ...insp,
+    client_name: gd.owner_name !== undefined ? gd.owner_name : insp.client_name,
+    client_address: gd.owner_address !== undefined ? gd.owner_address : insp.client_address,
+    user_name: gd.user_name !== undefined ? gd.user_name : (insp.location_name || insp.client_name),
+    user_address: gd.user_address !== undefined ? gd.user_address : (insp.location_address || insp.client_address),
+    pic_name: gd.pic_name !== undefined ? gd.pic_name : (insp.contact_name || null),
+    install_location: gd.install_location !== undefined ? gd.install_location : insp.install_location,
+    equipment_type_override: gd.equipment_type !== undefined ? gd.equipment_type : null,
+    serial_number: gd.serial_number !== undefined ? gd.serial_number : insp.serial_number,
+    brand: gd.brand !== undefined ? gd.brand : insp.brand,
+    model: gd.model !== undefined ? gd.model : insp.model,
+    brand_model: gd.brand_model !== undefined ? gd.brand_model : null,
+    manufacture_year: gd.manufacture_year !== undefined ? gd.manufacture_year : insp.manufacture_year,
+    capacity: gd.capacity !== undefined ? gd.capacity : insp.capacity,
+    capacity_unit: gd.capacity_unit !== undefined ? gd.capacity_unit : insp.capacity_unit,
+    previous_permit_no: gd.previous_permit_no !== undefined ? gd.previous_permit_no : insp.previous_permit_no,
+    standard_used: gd.standard_used !== undefined ? gd.standard_used : null,
+    usage_purpose: gd.usage_purpose !== undefined ? gd.usage_purpose : null,
+    inspection_date: gd.inspection_date !== undefined ? gd.inspection_date : (insp.inspected_at || null),
+    inspection_type_override: gd.inspection_type !== undefined ? gd.inspection_type : null,
+    inspected_by: gd.inspected_by !== undefined ? gd.inspected_by : 'PT UPAYA RIKSA DAYA',
+    object_attributes: mergedAttributes,
+    general_data: gd,
+    inspector_signer_name: inspSigRow?.signer_name || insp.inspector_name,
+    inspector_signer_title: inspSigRow?.signer_title || insp.inspector_saved_signer_title || 'Ahli K3 Spesialis',
+    inspector_signature_file_id: effectiveInspSigFileId,
+    inspector_sig_file_id: effectiveInspSigFileId,
+    inspector_signature_path: effectiveInspSigStorageKey ? resolveAttachmentPath(effectiveInspSigStorageKey) : null,
     results: resRows,
+    docCategories: docCatRows,
     photos: photoRows,
-    technical_data: insp.object_attributes || {},
+    technical_data: mergedAttributes,
     conclusion: insp.conclusion || null,
     report_date: new Date()
   };
@@ -2663,10 +3102,10 @@ async function resolveInspectionLhppContext(inspectionId) {
 // M3-17: Unduh Blangko Tabel Kerja LHPP DOCX untuk penyusunan teknis di kantor
 router.get('/:id/lhpp/docx', async (req, res, next) => {
   try {
-    const lhppContext = await resolveInspectionLhppContext(req.params.id);
+    const lhppContext = await resolveInspectionLhppContext(req.params.id, req.user);
 
     const docxBuf = await generateLhppDocxBuffer(lhppContext);
-    const filename = `Template-LHPP-${(lhppContext.object_name || 'Alat').replace(/\s+/g, '-')}-${(lhppContext.serial_number || 'Unit').replace(/\//g, '-')}.docx`;
+    const filename = `LHPP-${(lhppContext.object_name || 'Alat').replace(/\s+/g, '-')}-${(lhppContext.serial_number || 'Unit').replace(/\//g, '-')}.docx`;
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -2681,7 +3120,7 @@ router.get('/:id/lhpp/docx', async (req, res, next) => {
 // M3-18: Pratinjau LHPP PDF memakai konteks data terstruktur yang sama dengan DOCX
 router.get('/:id/lhpp/pdf', async (req, res, next) => {
   try {
-    const lhppContext = await resolveInspectionLhppContext(req.params.id);
+    const lhppContext = await resolveInspectionLhppContext(req.params.id, req.user);
     const pdfBuf = await generateLhppPdfBuffer(lhppContext);
     const filename = `LHPP-${(lhppContext.object_name || 'Alat').replace(/\s+/g, '-')}-${(lhppContext.serial_number || 'Unit').replace(/\//g, '-')}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');

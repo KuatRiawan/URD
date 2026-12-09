@@ -6,6 +6,7 @@ import { api } from '../../lib/api/axios.js';
 import { HistoryFilterBar } from './components/HistoryFilterBar.jsx';
 import { HistoryTable } from './components/HistoryTable.jsx';
 import { HistoryDetailModal } from './components/HistoryDetailModal.jsx';
+import { PdfPreviewModal } from '../inspections/components/PdfPreviewModal.jsx';
 
 export function HistoryPage() {
   const [items, setItems] = useState([]);
@@ -22,6 +23,12 @@ export function HistoryPage() {
   const [clientFilter, setClientFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [selectedRecord, setSelectedRecord] = useState(null);
+  const [pdfPreview, setPdfPreview] = useState({
+    open: false,
+    url: null,
+    title: '',
+    filename: ''
+  });
 
   const fetchHistory = useCallback(async () => {
     setLoading(true);
@@ -61,15 +68,25 @@ export function HistoryPage() {
     try {
       const res = await api.get(endpoint, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', filename);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      setPdfPreview((prev) => {
+        if (prev.url) window.URL.revokeObjectURL(prev.url);
+        return {
+          open: true,
+          url,
+          title: `Pratinjau Dokumen: ${filename.replace(/\.pdf$/i, '')}`,
+          filename
+        };
+      });
     } catch {
-      // Abaikan jika gagal unduh
+      // Abaikan jika gagal memuat pratinjau
     }
+  };
+
+  const closePdfPreview = () => {
+    setPdfPreview((prev) => {
+      if (prev.url) window.URL.revokeObjectURL(prev.url);
+      return { open: false, url: null, title: '', filename: '' };
+    });
   };
 
   const { user } = useAuth();
@@ -173,6 +190,14 @@ export function HistoryPage() {
       <HistoryDetailModal
         selectedRecord={selectedRecord}
         onClose={() => setSelectedRecord(null)}
+      />
+
+      <PdfPreviewModal
+        open={pdfPreview.open}
+        onClose={closePdfPreview}
+        title={pdfPreview.title}
+        pdfUrl={pdfPreview.url}
+        filename={pdfPreview.filename}
       />
     </div>
   );

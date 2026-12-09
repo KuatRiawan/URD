@@ -1,14 +1,14 @@
+import { useState } from 'react';
 import {
-  ArrowLeft,
   CheckCircle,
   CircleNotch,
-  FloppyDisk,
-  PaperPlaneTilt,
+  FileDoc,
+  GearSix,
   PenNib,
-  SealCheck,
-  Signature
+  Signature,
+  WarningCircle
 } from '@phosphor-icons/react';
-import { CONCLUSION_LABELS } from '../../../lib/utils/format.js';
+import { Button } from '../../../components/ui/Button.jsx';
 
 function formatSigTime(ts) {
   if (!ts) return '';
@@ -25,6 +25,7 @@ function formatSigTime(ts) {
 
 export function StepSignatures({
   user,
+  inspection = {},
   inspectorSig,
   inspectorSigName,
   setInspectorSigName,
@@ -35,7 +36,7 @@ export function StepSignatures({
   onInspectorPointerMove,
   onInspectorPointerUp,
   onClearInspectorCanvas,
-  onApplySavedSignature,
+  onConfirmSavedSignature,
   onSaveInspectorSignature,
   reSigningInspector,
   setReSigningInspector,
@@ -47,42 +48,49 @@ export function StepSignatures({
   submitting,
   canSubmit,
   photosCount = 0,
-  onSubmitFinal,
-  onBack,
-  onSaveDraft,
-  onCloseModal,
-  hideInlineActions = false
+  onDownloadDocx,
+  downloadingDocx = false,
+  onOpenLhppMenu
 }) {
+  const [showManualCanvas, setShowManualCanvas] = useState(false);
   const inspectorTime = formatSigTime(inspectorSig?.signed_at);
+  const savedSigUrl = user?.signatureUrl || inspection?.inspector_saved_sig_url || null;
+  const isDraft = status === 'DRAF';
 
   return (
     <div className="space-y-5">
-      {/* Kolom Tanda Tangan Ahli K3 / Inspector */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xs">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div>
-            <h4 className="text-sm font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-              <Signature size={18} weight="bold" className="text-[#C81E1E]" />
-              <span>Pengesahan Ahli K3 Pemeriksa (Wajib)</span>
-            </h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Tanda tangan digital Ahli K3 yang melaksanakan riksa uji untuk pengajuan draf dokumen ke Admin Kantor.
-            </p>
+      {/* BAGIAN III: TANDA TANGAN INSPECTOR */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/60 text-[#C81E1E] dark:text-red-400 flex items-center justify-center font-bold text-base shrink-0">
+              III
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span>TANDA TANGAN INSPECTOR</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Mengambil tanda tangan tersimpan dari Pengaturan Profil untuk disematkan ke dokumen LHPP (.docx).
+              </p>
+            </div>
           </div>
+
           {inspectorSig ? (
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1">
-              <CheckCircle size={14} weight="fill" /> Sudah Ditandatangani
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 inline-flex items-center gap-1 self-start sm:self-center shrink-0">
+              <CheckCircle size={14} weight="fill" /> Terkonfirmasi
             </span>
           ) : (
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-              Wajib Ditandatangani
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 self-start sm:self-center shrink-0">
+              Perlu Konfirmasi TTD
             </span>
           )}
         </div>
 
+        {/* 1. Sudah terkonfirmasi pada inspeksi ini */}
         {inspectorSig && !reSigningInspector ? (
-          <div className="space-y-3 pt-2 animate-fade-in max-w-md">
-            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-center space-y-2">
+          <div className="space-y-3 max-w-md">
+            <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 text-center space-y-2">
               <div className="h-28 flex items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 p-2">
                 <img
                   src={`/api/v1/dashboard/files/${inspectorSig.file_id}`}
@@ -98,30 +106,37 @@ export function StepSignatures({
               </div>
               {inspectorTime && (
                 <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                  Ditandatangani: {inspectorTime}
+                  Dikonfirmasi: {inspectorTime}
                 </div>
               )}
             </div>
-            {isInspector && status === 'DRAF' && (
-              <button
-                type="button"
-                onClick={() => setReSigningInspector(true)}
-                className="py-1.5 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-              >
-                Ganti Tanda Tangan
-              </button>
+            {isInspector && isDraft && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setReSigningInspector(true);
+                    setShowManualCanvas(false);
+                  }}
+                >
+                  Ubah Tanda Tangan
+                </Button>
+              </div>
             )}
           </div>
         ) : (
-          <div className="space-y-3 pt-1 max-w-lg animate-fade-in">
+          <div className="space-y-4 max-w-lg">
+            {/* Identitas Penandatangan */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Nama Ahli K3 *
+                  Nama Inspector / Ahli K3 *
                 </label>
                 <input
                   type="text"
-                  disabled={!isInspector || status !== 'DRAF'}
+                  disabled={!isInspector || !isDraft}
                   value={inspectorSigName}
                   onChange={(e) => setInspectorSigName(e.target.value)}
                   placeholder="Nama lengkap Ahli K3..."
@@ -130,11 +145,11 @@ export function StepSignatures({
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Jabatan / SKP
+                  Jabatan / Bidang K3
                 </label>
                 <input
                   type="text"
-                  disabled={!isInspector || status !== 'DRAF'}
+                  disabled={!isInspector || !isDraft}
                   value={inspectorSigTitle}
                   onChange={(e) => setInspectorSigTitle(e.target.value)}
                   placeholder="Ahli K3 Spesialis..."
@@ -143,222 +158,259 @@ export function StepSignatures({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Goreskan Tanda Tangan di Kotak Berikut:
-                </span>
-                {user?.signatureUrl ? (
-                  <button
-                    type="button"
-                    onClick={onApplySavedSignature}
-                    disabled={savingInspector || submitting}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-bold text-[#C81E1E] dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 cursor-pointer transition-colors shadow-2xs"
-                  >
-                    <PenNib size={13} weight="bold" />
-                    <span>Terapkan TTD Tersimpan Saya</span>
-                  </button>
-                ) : (
+            {/* 2. Tanda Tangan Tersimpan dari Profil */}
+            {savedSigUrl && !showManualCanvas ? (
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <Signature size={15} className="text-[#C81E1E]" weight="bold" />
+                    Pratinjau TTD Tersimpan dari Profil
+                  </span>
                   <a
                     href="/app/settings?tab=profile"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[11px] font-semibold text-slate-500 hover:text-[#C81E1E] dark:text-slate-400 dark:hover:text-rose-400 underline inline-flex items-center gap-1"
+                    className="text-[11px] font-semibold text-slate-500 hover:text-[#C81E1E] underline"
                   >
-                    <PenNib size={12} />
-                    <span>Simpan TTD di Profil</span>
+                    Ubah di Profil
                   </a>
+                </div>
+                <div className="h-28 flex items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-2">
+                  <img
+                    src={savedSigUrl}
+                    alt="Pratinjau Tanda Tangan Tersimpan"
+                    className="h-full max-h-24 object-contain mx-auto"
+                  />
+                </div>
+                {isInspector && isDraft && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowManualCanvas(true)}
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 underline cursor-pointer"
+                    >
+                      Goreskan TTD Manual
+                    </button>
+                    <div className="flex items-center gap-2">
+                      {reSigningInspector && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setReSigningInspector(false)}
+                        >
+                          Batal
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        icon={PenNib}
+                        loading={savingInspector}
+                        disabled={savingInspector || submitting}
+                        onClick={onConfirmSavedSignature}
+                      >
+                        {savingInspector ? 'Menyimpan...' : 'Gunakan TTD Tersimpan'}
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </div>
-              <div
-                style={{ touchAction: 'none' }}
-                className="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white overflow-hidden p-1 flex justify-center shadow-inner"
-              >
-                <canvas
-                  ref={inspectorCanvasRef}
-                  width={340}
-                  height={120}
-                  onPointerDown={onInspectorPointerDown}
-                  onPointerMove={onInspectorPointerMove}
-                  onPointerUp={onInspectorPointerUp}
-                  onPointerLeave={onInspectorPointerUp}
-                  className="cursor-crosshair touch-none w-full max-w-[340px] h-[120px]"
-                />
+            ) : !savedSigUrl && !showManualCanvas ? (
+              <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <WarningCircle size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" weight="bold" />
+                  <div className="space-y-1 text-xs">
+                    <p className="font-bold text-amber-950 dark:text-amber-100">
+                      Tanda tangan tersimpan belum diatur di Pengaturan Profil.
+                    </p>
+                    <p className="text-amber-800 dark:text-amber-300">
+                      Atur tanda tangan digital Anda sekali di Pengaturan Profil agar otomatis tersedia pada setiap inspeksi tanpa menggambar ulang.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="/app/settings?tab=profile"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a61717] transition-colors"
+                  >
+                    <GearSix size={14} weight="bold" />
+                    <span>Atur TTD di Pengaturan Profil</span>
+                  </a>
+                  {isInspector && isDraft && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowManualCanvas(true)}
+                    >
+                      Atau Goreskan Manual Sekarang
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
+            ) : (
+              /* 3. Kanvas Manual (hanya jika dipilih eksplisit) */
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Goreskan Tanda Tangan Manual:
+                  </span>
+                  {savedSigUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setShowManualCanvas(false)}
+                      className="text-xs font-semibold text-[#C81E1E] hover:underline cursor-pointer"
+                    >
+                      Kembali ke TTD Tersimpan
+                    </button>
+                  )}
+                </div>
+                <div
+                  style={{ touchAction: 'none' }}
+                  className="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white overflow-hidden p-1 flex justify-center shadow-inner"
+                >
+                  <canvas
+                    ref={inspectorCanvasRef}
+                    width={340}
+                    height={120}
+                    onPointerDown={onInspectorPointerDown}
+                    onPointerMove={onInspectorPointerMove}
+                    onPointerUp={onInspectorPointerUp}
+                    onPointerLeave={onInspectorPointerUp}
+                    className="cursor-crosshair touch-none w-full max-w-[340px] h-[120px]"
+                  />
+                </div>
+                {isInspector && isDraft && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-1.5">
+                      <Button type="button" variant="outline" size="sm" onClick={onClearInspectorCanvas}>
+                        Bersihkan
+                      </Button>
+                      {reSigningInspector && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setReSigningInspector(false);
+                            setShowManualCanvas(false);
+                          }}
+                        >
+                          Batal
+                        </Button>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      loading={savingInspector}
+                      disabled={savingInspector || submitting}
+                      onClick={onSaveInspectorSignature}
+                    >
+                      {savingInspector ? 'Menyimpan...' : 'Simpan TTD Inspector'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
 
-            {/* Inline Error & Feedback Ahli K3 */}
             {sigErrorInspector && (
-              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-semibold animate-fade-in">
+              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-semibold">
                 {sigErrorInspector}
               </div>
             )}
             {sigFeedbackInspector && (
-              <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1.5 animate-fade-in">
+              <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1.5">
                 <CheckCircle size={14} weight="bold" />
                 <span>{sigFeedbackInspector}</span>
-              </div>
-            )}
-
-            {isInspector && status === 'DRAF' && (
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={onClearInspectorCanvas}
-                    disabled={savingInspector || submitting}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
-                  >
-                    Bersihkan
-                  </button>
-                  {reSigningInspector && (
-                    <button
-                      type="button"
-                      onClick={() => setReSigningInspector(false)}
-                      disabled={savingInspector || submitting}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
-                    >
-                      Batal
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  disabled={savingInspector || submitting}
-                  onClick={onSaveInspectorSignature}
-                  className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs hover:opacity-90 cursor-pointer shadow-xs flex items-center gap-1.5 disabled:opacity-60"
-                >
-                  {savingInspector && <CircleNotch size={14} weight="bold" className="animate-spin" />}
-                  <span>{savingInspector ? 'Menyimpan...' : 'Simpan TTD Ahli K3'}</span>
-                </button>
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* Ringkasan Kesiapan Pengajuan Draf LHPP ke Admin Kantor */}
-      {status !== 'TERKIRIM' && (
-        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 space-y-3">
-          <div className="flex items-center justify-between">
+      {/* RINGKASAN KELENGKAPAN LAPANGAN & LANGKAH BERIKUTNYA */}
+      {status === 'TERKIRIM' ? (
+        <div className="p-4 sm:p-5 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 space-y-3">
+          <div className="flex items-start gap-3">
+            <CheckCircle size={22} weight="fill" className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div className="space-y-1 text-xs">
+              <h4 className="font-bold text-sm text-emerald-950 dark:text-emerald-100">
+                Dokumentasi Lapangan Selesai — Draf LHPP Siap Diunduh
+              </h4>
+              <p className="text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                Langkah berikutnya di kantor: unduh dokumen LHPP (.docx) 8 bab lengkap, isi BAB II hingga BAB VII secara manual di Microsoft Word, lalu unggah dan ajukan ke Admin Kantor melalui menu <strong>LHPP</strong>.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {onDownloadDocx && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={FileDoc}
+                loading={downloadingDocx}
+                disabled={downloadingDocx}
+                onClick={() => onDownloadDocx()}
+              >
+                {downloadingDocx ? 'Menyiapkan Word...' : 'Unduh LHPP Word (.docx)'}
+              </Button>
+            )}
+            {onOpenLhppMenu && (
+              <Button type="button" variant="outline" size="sm" onClick={onOpenLhppMenu}>
+                Buka Menu LHPP
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <span className="font-extrabold text-xs uppercase tracking-wider text-slate-800 dark:text-slate-200">
-              Kesiapan Pengajuan Draf LHPP ke Admin Kantor
+              Ringkasan Kesiapan Dokumentasi Lapangan
             </span>
             <span
               className={`text-xs font-bold ${
-                canSubmit
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-amber-600 dark:text-amber-400'
+                canSubmit ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
               }`}
             >
-              {canSubmit ? '✓ Siap Diajukan' : 'Memerlukan TTD Ahli K3'}
+              {canSubmit ? 'Siap Diselesaikan' : 'Konfirmasi TTD Inspector'}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium">1. Data Umum</span>
-              <span className="font-bold text-emerald-600 block mt-0.5">Terverifikasi</span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">1. Data Umum (BAB I)</span>
+              <span className="font-bold text-emerald-600 block mt-0.5">Terisi dari PO</span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium">2–7. Tabel Teknis</span>
-              <span className="font-bold text-blue-600 block mt-0.5">Siap di Word (.docx)</span>
-            </div>
-            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium">8. Foto Dokumentasi</span>
+            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">2. Dokumentasi (BAB VIII)</span>
               <span
                 className={`font-bold block mt-0.5 ${
-                  photosCount >= 2 ? 'text-emerald-600' : 'text-rose-600'
+                  photosCount >= 1 ? 'text-emerald-600' : 'text-amber-600'
                 }`}
               >
-                {photosCount} Foto Terlampir
+                {photosCount} Foto Terunggah
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium">TTD Ahli K3</span>
+            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">3. TTD Inspector</span>
               <span
                 className={`font-bold block mt-0.5 ${
                   inspectorSig ? 'text-emerald-600' : 'text-rose-600'
                 }`}
               >
-                {inspectorSig ? 'Sudah TTD' : 'Belum TTD (Wajib)'}
+                {inspectorSig ? 'Sudah Dikonfirmasi' : 'Belum Dikonfirmasi'}
               </span>
             </div>
           </div>
+
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Catatan: BAB II sampai BAB VII (Data Teknis, Pemeriksaan Visual, Mesin Hidup, Pengujian, Kesimpulan, dan Syarat-Syarat) tidak perlu diisi di aplikasi dan akan disiapkan otomatis dalam dokumen Word (.docx) untuk dilengkapi di kantor.
+          </p>
         </div>
-      )}
-
-      {/* Tombol Aksi Akhir (jika tidak disembunyikan oleh modal footer) */}
-      {!hideInlineActions && (
-        status === 'TERKIRIM' ? (
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onBack}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 cursor-pointer shadow-2xs"
-            >
-              <ArrowLeft size={16} weight="bold" />
-              <span>Kembali ke Dokumentasi Foto</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onCloseModal}
-              className="min-h-11 px-6 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs hover:bg-slate-800 dark:hover:bg-slate-200 active:scale-[0.98] transition-all cursor-pointer shadow-xs"
-            >
-              Tutup Formulir
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onBack}
-              className="min-h-11 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 cursor-pointer shadow-2xs active:scale-[0.98] transition-all"
-            >
-              <ArrowLeft size={16} weight="bold" />
-              <span>Kembali ke Dokumentasi Foto</span>
-            </button>
-
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-              {isInspector && (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={onSaveDraft}
-                  className="min-h-11 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer shadow-2xs active:scale-[0.98] transition-all"
-                >
-                  <FloppyDisk size={16} />
-                  <span>Simpan Draf</span>
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={!canSubmit || submitting}
-                onClick={onSubmitFinal}
-                title={
-                  !inspectorSig
-                    ? 'Bubuhkan tanda tangan Ahli K3 terlebih dahulu'
-                    : 'Selesaikan pemeriksaan dan ajukan draf LHPP ke Admin Kantor'
-                }
-                className="min-h-11 flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-[#C81E1E] text-white font-bold text-xs hover:bg-[#a61717] transition-all shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98]"
-              >
-                {submitting ? (
-                  <CircleNotch size={16} weight="bold" className="animate-spin" />
-                ) : (
-                  <PaperPlaneTilt size={16} weight="bold" />
-                )}
-                <span>
-                  {submitting
-                    ? 'Mengajukan Draf LHPP...'
-                    : !inspectorSig
-                    ? 'Tanda Tangan Ahli K3 Diperlukan'
-                    : 'Selesaikan & Ajukan Draf LHPP ke Admin Kantor'}
-                </span>
-              </button>
-            </div>
-          </div>
-        )
       )}
     </div>
   );

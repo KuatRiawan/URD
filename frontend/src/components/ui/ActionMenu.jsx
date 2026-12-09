@@ -141,13 +141,13 @@ export function ActionMenu({
 
   if (visibleItems.length === 0) return null;
 
-  // Resolusi ukuran tombol pemicu agar simetris dan nyaman disentuh di mobile
+  // Resolusi ukuran tombol pemicu agar simetris dan nyaman disentuh di mobile (min 44px)
   const sizeClasses = {
-    xs: 'h-9 w-9 sm:h-8 sm:w-8 rounded-[8px]',
-    sm: 'h-9 w-9 sm:h-8.5 sm:w-8.5 min-w-[36px] sm:min-w-[34px] rounded-[9px]',
-    md: 'h-10 w-10 sm:h-9.5 sm:w-9.5 min-w-[40px] sm:min-w-[38px] rounded-[10px]',
+    xs: 'h-11 w-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-[8px]',
+    sm: 'h-11 w-11 sm:h-8.5 sm:w-8.5 min-w-[44px] sm:min-w-[34px] rounded-xl sm:rounded-[9px]',
+    md: 'h-11 w-11 sm:h-9.5 sm:w-9.5 min-w-[44px] sm:min-w-[38px] rounded-xl sm:rounded-[10px]',
     touch: 'min-h-[44px] min-w-[44px] rounded-xl'
-  }[size] || 'h-9 w-9 sm:h-8 sm:w-8 rounded-[8px]';
+  }[size] || 'h-11 w-11 sm:h-8 sm:w-8 rounded-xl sm:rounded-[8px]';
 
   const iconSize = {
     xs: 18,

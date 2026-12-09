@@ -1,0 +1,25 @@
+URD Production-Mode Boot, Security Headers, Non-Simulation & Graceful Shutdown Drill Evidence
+Timestamp: 2026-12-09T09:26:15Z
+Environment: Local Node v22.20.0 + PostgreSQL 16 (port 5433, temporary probe role cleaned on exit)
+
+[1] Weak Production Startup Rejection (`NODE_ENV=production` with weak JWT_SECRET, empty DATABASE_URL, wildcard CORS_ORIGIN=*):
+  - Process Exit Code: 1 (blocked safely)
+  - Validation Message Present ("Konfigurasi production tidak valid"): true
+
+[2] Valid Production Boot & HTTP Header Probe (NODE_ENV=production, PORT=4099, TRUST_PROXY=1, ENABLE_HSTS=true):
+  - GET /api/v1/health: HTTP 200
+  - GET /api/v1/ready: HTTP 200 (status=ready)
+  - Strict-Transport-Security: max-age=31536000; includeSubDomains
+  - X-Content-Type-Options: nosniff
+  - X-Frame-Options: SAMEORIGIN
+  - Referrer-Policy: strict-origin-when-cross-origin
+  - X-Request-Id Present: true
+  - X-Powered-By: null (stripped)
+
+[3] Notification Gateway Non-Simulation Guard in Production (ALLOW_SIMULATION_IN_PROD=false):
+  - channelStatus(): {"enabled":true,"email":"TIDAK_TERKONFIGURASI","whatsapp":"TIDAK_TERKONFIGURASI"}
+
+[4] Graceful Shutdown Drill (SIGTERM):
+  - Exit Result: {"code":0,"sig":null}
+  - Structured Log Event "server.shutdown_completed": true
+  - Stderr Empty: true

@@ -11,6 +11,10 @@ import {
   generateAssignmentLetterPdfBuffer,
   generateBastPdfBuffer
 } from '../../services/pdf-generator.js';
+import {
+  formatDocumentNumber,
+  getAllSystemSettings
+} from '../../services/system-settings-service.js';
 import { computePoUnitProgress, syncOrderUnitStatus } from '../../services/workflow.js';
 import {
   assertScheduleWithinPoValidity,
@@ -2100,6 +2104,7 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
       const { rows: own } = await query(
         `SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2
          UNION SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2
+         UNION SELECT 1 FROM order_objects WHERE order_id = $1 AND inspector_id = $2
          LIMIT 1`,
         [id, req.user.id]
       );
@@ -2108,9 +2113,9 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
 
     const { rows } = await query(
       `SELECT o.*, c.name AS client_name, c.address AS client_address,
-              cl.name AS location_name, cl.address AS location_address,
-              cc.name AS contact_name, cc.phone AS contact_phone,
-              s.start_at, s.end_at
+              cl.name AS location_name, cl.address AS location_address, cl.city AS location_city,
+              cc.name AS contact_name, cc.phone AS contact_phone, cc.position AS contact_position,
+              s.start_at, s.end_at, s.notes AS schedule_notes
        FROM orders o
        JOIN clients c ON c.id = o.client_id
        LEFT JOIN client_locations cl ON cl.id = o.location_id
@@ -2120,34 +2125,104 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
       [id]
     );
     if (!rows[0]) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order tidak ditemukan.');
+    const order = rows[0];
 
-    const [assignments, objects] = await Promise.all([
+    const [assignmentsRes, objectsRes, schedWindowRes, settings] = await Promise.all([
       query(
-        `SELECT a.status, u.full_name, u.email
-         FROM assignments a JOIN users u ON u.id = a.inspector_id
-         WHERE a.order_id = $1 AND a.status IN ('MENUNGGU', 'DITERIMA')`,
+        `WITH order_inspectors AS (
+           SELECT a.inspector_id, a.status::text AS assign_status, a.created_at
+           FROM assignments a
+           WHERE a.order_id = $1 AND a.status IN ('MENUNGGU', 'DITERIMA')
+           UNION ALL
+           SELECT act.inspector_id, 'DITUGASKAN'::text AS assign_status, act.created_at
+           FROM inspection_activities act
+           WHERE act.order_id = $1 AND act.inspector_id IS NOT NULL AND act.status <> 'DIBATALKAN'
+           UNION ALL
+           SELECT oo.inspector_id, 'DITUGASKAN'::text AS assign_status, oo.updated_at AS created_at
+           FROM order_objects oo
+           WHERE oo.order_id = $1 AND oo.inspector_id IS NOT NULL
+         ),
+         dedup AS (
+           SELECT DISTINCT ON (inspector_id) inspector_id, assign_status
+           FROM order_inspectors
+           ORDER BY inspector_id,
+                    CASE assign_status WHEN 'DITERIMA' THEN 1 WHEN 'MENUNGGU' THEN 2 ELSE 3 END,
+                    created_at ASC
+         )
+         SELECT d.inspector_id, d.assign_status AS status,
+                u.full_name, u.email, u.phone, u.skp_no, u.signer_title,
+                COALESCE(
+                  (SELECT json_agg(json_build_object(
+                     'category_code', oc.code,
+                     'certificate_no', ic.certificate_no,
+                     'valid_until', ic.valid_until
+                   ) ORDER BY oc.code ASC)
+                   FROM inspector_competencies ic
+                   JOIN object_categories oc ON oc.id = ic.category_id
+                   WHERE ic.inspector_id = u.id
+                     AND (ic.valid_until IS NULL OR ic.valid_until >= CURRENT_DATE)),
+                  '[]'::json
+                ) AS competencies
+         FROM dedup d
+         JOIN users u ON u.id = d.inspector_id
+         ORDER BY u.full_name ASC`,
         [id]
       ),
       query(
-        `SELECT t.name, t.serial_number, t.brand, t.manufacturer, oc.code AS category_code
+        `SELECT DISTINCT ON (oo.id)
+                oo.id AS order_object_id, oo.unit_status, oo.proposed_date, oo.unit_notes,
+                t.name, t.serial_number, t.brand, t.model, t.manufacturer,
+                t.manufacture_year, t.capacity, t.capacity_unit, t.install_location,
+                oc.code AS category_code, oc.name AS category_name,
+                eq.name AS equipment_type_name, sub.name AS equipment_subtype_name,
+                COALESCE(itype.name, act.inspection_type_code, oo.inspection_type_code) AS inspection_type_name,
+                act.planned_start_at, act.planned_end_at,
+                u_unit.full_name AS unit_inspector_name
          FROM order_objects oo
          JOIN test_objects t ON t.id = oo.object_id
          JOIN object_categories oc ON oc.id = t.category_id
-         WHERE oo.order_id = $1`,
+         LEFT JOIN equipment_types eq ON eq.id = COALESCE(t.equipment_name_id, t.equipment_type_id)
+         LEFT JOIN equipment_types sub ON sub.id = t.equipment_subtype_id
+         LEFT JOIN inspection_activities act ON act.order_object_id = oo.id AND act.status <> 'DIBATALKAN'
+         LEFT JOIN inspection_types itype ON itype.code = COALESCE(act.inspection_type_code, oo.inspection_type_code)
+         LEFT JOIN users u_unit ON u_unit.id = COALESCE(act.inspector_id, oo.inspector_id)
+         WHERE oo.order_id = $1 AND oo.unit_status <> 'DIBATALKAN'
+         ORDER BY oo.id, act.sequence_no ASC NULLS LAST`,
         [id]
-      )
+      ),
+      query(
+        `SELECT MIN(planned_start_at) AS min_start, MAX(planned_end_at) AS max_end
+         FROM inspection_activities
+         WHERE order_id = $1 AND status <> 'DIBATALKAN' AND planned_start_at IS NOT NULL`,
+        [id]
+      ),
+      getAllSystemSettings().catch(() => ({}))
     ]);
 
+    const effectiveStart = order.start_at || schedWindowRes.rows[0]?.min_start || order.requested_date;
+    const effectiveEnd = order.end_at || schedWindowRes.rows[0]?.max_end || null;
+    const counterMatch = String(order.order_no || '').match(/(\d+)\s*$/);
+    const seqCounter = counterMatch ? Number(counterMatch[1]) : 1;
+    const refDate = effectiveStart || order.po_date || order.created_at || new Date();
+    const assignmentLetterNo = await formatDocumentNumber('assignment', {
+      counter: seqCounter,
+      date: refDate
+    }).catch(() => `ST-${order.order_no}`);
+
     const pdfBuffer = await generateAssignmentLetterPdfBuffer({
-      ...rows[0],
-      assignments: assignments.rows,
-      objects: objects.rows
+      ...order,
+      start_at: effectiveStart,
+      end_at: effectiveEnd,
+      assignment_letter_no: assignmentLetterNo,
+      template_config: settings?.document_templates?.surat_tugas || null,
+      assignments: assignmentsRes.rows,
+      objects: objectsRes.rows
     });
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="Surat-Tugas-${rows[0].order_no.replace(/\//g, '-')}.pdf"`
+      `inline; filename="Surat-Tugas-${order.order_no.replace(/\//g, '-')}.pdf"`
     );
     return res.send(pdfBuffer);
   } catch (err) {

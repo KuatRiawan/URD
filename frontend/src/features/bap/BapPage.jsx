@@ -427,7 +427,7 @@ export function BapPage() {
         subtitle={
           isPimpinan
             ? 'Pengawasan Berita Acara riksa uji, penandatanganan pihak terkait, dan status pengesahan dokumen per unit alat.'
-            : 'Dokumen Berita Acara Riksa Uji otomatis (1 Unit = 1 BAP). Penandatanganan digital perwakilan klien, pratinjau dokumen, dan penerbitan resmi.'
+            : 'Berita Acara Riksa Uji per unit alat untuk penandatanganan digital klien & Inspector, pratinjau, dan penerbitan resmi.'
         }
       />
 
@@ -509,15 +509,16 @@ export function BapPage() {
             />
             <input
               type="search"
+              aria-label="Cari Nomor BAP, PO, Klien, Objek Alat, atau Nomor Seri"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari No. BAP, PO, Klien, Objek Alat, No. Seri..."
-              className="w-full h-10 pl-10 pr-3.5 text-xs border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] rounded-xl focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
+              className="w-full h-11 sm:h-10 pl-10 pr-3.5 text-xs border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] rounded-xl focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
             />
           </div>
           <button
             type="submit"
-            className="h-10 px-4 text-xs font-semibold bg-[#C81E1E] hover:bg-[#AD1919] text-white rounded-xl shadow-[0_1px_2px_rgba(200,30,30,0.2)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+            className="h-11 sm:h-10 px-4 text-xs font-semibold bg-[#C81E1E] hover:bg-[#AD1919] text-white rounded-xl shadow-[0_1px_2px_rgba(200,30,30,0.2)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
           >
             <MagnifyingGlass size={14} weight="bold" />
             <span>Cari</span>

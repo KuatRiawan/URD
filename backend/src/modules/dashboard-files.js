@@ -56,6 +56,16 @@ async function inspectorCanAccessAttachment(file, inspectorId) {
       JOIN inspections i ON i.id = l.inspection_id
       WHERE l.id = $1 AND i.inspector_id = $2
     ) AS allowed`,
+    LHPP_SOURCE: `SELECT EXISTS (
+      SELECT 1 FROM lhpp_documents l
+      JOIN inspections i ON i.id = l.inspection_id
+      WHERE l.id = $1 AND i.inspector_id = $2
+    ) AS allowed`,
+    LHPP_DOCX: `SELECT EXISTS (
+      SELECT 1 FROM lhpp_documents l
+      JOIN inspections i ON i.id = l.inspection_id
+      WHERE l.id = $1 AND i.inspector_id = $2
+    ) AS allowed`,
     OPERATIONAL_ISSUE: `SELECT EXISTS (
       SELECT 1 FROM operational_issues oi
       LEFT JOIN assignments a ON a.order_id = oi.order_id AND a.inspector_id = $2 AND a.status IN ('MENUNGGU', 'DITERIMA')
@@ -66,6 +76,58 @@ async function inspectorCanAccessAttachment(file, inspectorId) {
   if (!sql) return false;
   const { rows } = await query(sql, [file.owner_id, inspectorId]);
   return rows[0].allowed;
+}
+
+const MARKETING_ALLOWED_ATTACHMENT_TYPES = new Set([
+  'USER_AVATAR',
+  'PO_ATTACHMENT',
+  'ORDER_PO',
+  'OBJECT',
+  'LHPP_PDF',
+  'BAP_PDF',
+  'SUKET',
+  'DISTRIBUTION_PROOF'
+]);
+
+const OFFICE_AND_EXEC_ALLOWED_ATTACHMENT_TYPES = new Set([
+  'USER_AVATAR',
+  'PO_ATTACHMENT',
+  'ORDER_PO',
+  'OBJECT',
+  'INSPECTION_FINDING',
+  'INSPECTION_SIGNATURE',
+  'BAP_SIGNATURE',
+  'BAP_PDF',
+  'LHPP_PDF',
+  'LHPP_DOCX',
+  'LHPP_PHOTO',
+  'LHPP_SOURCE',
+  'SUKET',
+  'DISTRIBUTION_PROOF',
+  'OPERATIONAL_ISSUE'
+]);
+
+async function canRoleAccessAttachment(file, user) {
+  const role = user?.role;
+  if (role === 'ADMIN_SISTEM') return true;
+  if (file.owner_type === 'USER_AVATAR') return true;
+  if (file.owner_type === 'USER_SIGNATURE') {
+    return file.owner_id === user.id || file.uploaded_by === user.id;
+  }
+  if (['AHLI_K3', 'INSPECTOR'].includes(role)) {
+    return inspectorCanAccessAttachment(file, user.id);
+  }
+  if (role === 'MARKETING') {
+    return MARKETING_ALLOWED_ATTACHMENT_TYPES.has(file.owner_type);
+  }
+  if (role === 'ADMIN_KANTOR') {
+    if (file.owner_type === 'LHPP_TEMPLATE_DOCX') return true;
+    return OFFICE_AND_EXEC_ALLOWED_ATTACHMENT_TYPES.has(file.owner_type);
+  }
+  if (['PIMPINAN', 'MANAGER'].includes(role)) {
+    return OFFICE_AND_EXEC_ALLOWED_ATTACHMENT_TYPES.has(file.owner_type);
+  }
+  return false;
 }
 
 function getTrendSql(periodParam) {
@@ -1186,7 +1248,7 @@ router.get('/files/:fileId', async (req, res, next) => {
     const file = rows[0];
     if (!file) throw new AppError(404, 'FILE_NOT_FOUND', 'Berkas tidak ditemukan.');
 
-    if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role) && !(await inspectorCanAccessAttachment(file, req.user.id))) {
+    if (!(await canRoleAccessAttachment(file, req.user))) {
       throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses pada berkas ini.');
     }
 
@@ -1195,11 +1257,10 @@ router.get('/files/:fileId', async (req, res, next) => {
       throw new AppError(404, 'FILE_MISSING', 'Berkas fisik tidak ditemukan di penyimpanan.');
     }
 
+    const safeFilename = String(file.original_name || 'berkas').replace(/["\r\n]/g, '');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', file.mime_type);
-    res.setHeader(
-      'Content-Disposition',
-      `inline; filename="${file.original_name.replace(/"/g, '')}"`
-    );
+    res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
     return fs.createReadStream(fullPath).pipe(res);
   } catch (err) {
     return next(err);

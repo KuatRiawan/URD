@@ -1,83 +1,74 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle,
+  Eye,
+  FloppyDisk,
+  PaperPlaneTilt,
+  Signature,
+  WarningCircle
+} from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
+import { Button } from '../../../components/ui/Button.jsx';
 import { useConfirm, useToast } from '../../../components/ui/FeedbackProvider.jsx';
+import { api } from '../../../lib/api/axios.js';
 import { useInspectionDetailForm } from '../hooks/useInspectionDetailForm.js';
 import { InspectionHeaderSection } from './InspectionHeaderSection.jsx';
 import { InspectionStepNav } from './InspectionStepNav.jsx';
-import { StepChecklist } from './StepChecklist.jsx';
-import { StepChecklistItems } from './StepChecklistItems.jsx';
-import { StepPhotosFindings } from './StepPhotosFindings.jsx';
-import { StepSignatures } from './StepSignatures.jsx';
-import { useNavigate } from 'react-router';
-import { ArrowLeft, ArrowRight, FloppyDisk, PaperPlaneTilt, WarningCircle } from '@phosphor-icons/react';
-import { Button } from '../../../components/ui/Button.jsx';
-import { api } from '../../../lib/api/axios.js';
-
-const INSPECTION_STEP_LABELS = {
-  1: 'Data Umum',
-  2: 'Checklist Pemeriksaan',
-  3: 'Kesimpulan K3',
-  4: 'Syarat & Rekomendasi',
-  5: 'Foto & Tanda Tangan'
-};
+import { StepDataUmum } from './StepDataUmum.jsx';
+import { StepDocumentation } from './StepDocumentation.jsx';
+import { DocxPreviewModal } from './DocxPreviewModal.jsx';
 
 export function InspectionDetailModal({
   inspectionId,
   onClose,
   isInspector: propIsInspector,
   user,
-  onSaved,
-  onPreviewPdf
+  onSaved
 }) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const toast = useToast();
+  const [downloadingDocx, setDownloadingDocx] = useState(false);
+  const [lhppPreview, setLhppPreview] = useState({
+    open: false,
+    blob: null,
+    title: '',
+    filename: '',
+    loading: false
+  });
+
   const isInspector = Boolean(
     propIsInspector || ['AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'].includes(user?.role)
   );
 
   const {
     activeDetail,
+    uploadQueue,
     error,
     setError,
     feedback,
     setFeedback,
     submitting,
-    draftResults,
-    draftConclusion,
-    draftConclusionNotes,
-    setDraftConclusionNotes,
     draftObjectAttributes,
     setDraftObjectAttributes,
-    workPhase,
-    setWorkPhase,
     formStep,
     setFormStep,
     lastSavedAt,
-    online,
-    queuedPhotoCount,
-    findingForm,
-    setFindingForm,
-    signatures,
     handleSaveDraft,
-    handleDiscardDraft,
-    handleAddFinding,
-    handleChecklistResultChange,
-    handleUploadItemInlinePhoto,
-    uploadingItemId,
-    missingRequiredItems,
-    handleConclusionSelect,
-    handleUploadPhoto,
-    handleUploadPhotoDirect,
+    handleUploadPhotosBatch,
+    handleRetryUploadItem,
+    handleDismissUploadItem,
+    handleReorderPhotos,
+    handleReplacePhoto,
     handleUpdatePhotoCaption,
     handleDeletePhoto,
     handleSubmitFinal,
     handleReopenInspection,
-    totalItems,
-    evaluatedItems,
-    missingItems,
     photosCount,
-    inspectorSig,
+    hasSavedSignature,
     canSubmit
   } = useInspectionDetailForm({ inspectionId, user, onSaved, confirm });
 
@@ -90,46 +81,99 @@ export function InspectionDetailModal({
 
   if (!inspectionId || !activeDetail?.inspection) return null;
 
-  const handleDownloadDocx = async (endpointPath, filename) => {
+  const inspection = activeDetail.inspection;
+  const isDraftStatus = inspection.status === 'DRAF';
+  const currentStep = formStep === 2 ? 2 : 1;
+
+  const handleCloseLhppPreview = () => {
+    setLhppPreview({ open: false, blob: null, title: '', filename: '', loading: false });
+  };
+
+  const handlePreviewLhppDocx = async () => {
+    const safeName = (inspection.object_name || 'Alat').replace(/\s+/g, '-');
+    const safeSerial = (inspection.serial_number || 'Unit').replace(/\//g, '-');
+    const filename = `LHPP-${safeName}-${safeSerial}.docx`;
+    setLhppPreview({
+      open: false,
+      blob: null,
+      title: `Pratinjau Dokumen LHPP (8 Bab): ${inspection.object_name} (${inspection.serial_number || inspection.order_no})`,
+      filename,
+      loading: true
+    });
+    setError('');
     try {
-      const response = await api.get(endpointPath, { responseType: 'blob' });
-      const blob = new Blob([response.data]);
+      const response = await api.get(`/inspections/${inspection.id}/lhpp/docx`, {
+        responseType: 'blob'
+      });
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      });
+      setLhppPreview({
+        open: true,
+        blob,
+        title: `Pratinjau Dokumen LHPP (8 Bab): ${inspection.object_name} (${inspection.serial_number || inspection.order_no})`,
+        filename,
+        loading: false
+      });
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal memuat pratinjau dokumen LHPP (.docx).';
+      setLhppPreview({ open: false, blob: null, title: '', filename: '', loading: false });
+      setError(msg);
+      toast(msg, 'error');
+    }
+  };
+
+  const handleDownloadLhppDocx = async () => {
+    setDownloadingDocx(true);
+    setError('');
+    try {
+      let blob = lhppPreview.blob;
+      if (!blob) {
+        const response = await api.get(`/inspections/${inspection.id}/lhpp/docx`, {
+          responseType: 'blob'
+        });
+        blob = new Blob([response.data], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        });
+      }
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
+      const safeName = (inspection.object_name || 'Alat').replace(/\s+/g, '-');
+      const safeSerial = (inspection.serial_number || 'Unit').replace(/\//g, '-');
       link.href = url;
-      link.download = filename;
+      link.download = lhppPreview.filename || `LHPP-${safeName}-${safeSerial}.docx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+      toast('Dokumen LHPP (.docx) 8 bab berhasil diunduh.', 'success');
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal mengunduh file DOCX.');
+      const msg = err.response?.data?.message || 'Gagal mengunduh file LHPP Word (.docx).';
+      setError(msg);
+      toast(msg, 'error');
+    } finally {
+      setDownloadingDocx(false);
     }
   };
 
-  const isDraftStatus = activeDetail.inspection.status === 'DRAF';
-  const lastStepId = 5;
-  const requiredMissingCount = (missingRequiredItems || []).length;
   const submitLabel = submitting
-    ? 'Mengajukan Draf LHPP...'
-    : !inspectorSig
-    ? 'Tanda Tangan Ahli K3 Diperlukan'
-    : requiredMissingCount > 0 && workPhase !== 'FIELD'
-    ? `${requiredMissingCount} Butir Wajib Belum Diisi`
-    : 'Selesaikan & Ajukan Draf LHPP ke Admin Kantor';
+    ? 'Menyelesaikan...'
+    : !hasSavedSignature
+    ? 'Lengkapi TTD di Profil Dahulu'
+    : 'Selesaikan Dokumentasi Lapangan';
 
   const modalFooter = (
     <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 w-full">
       <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
-        {formStep > 1 && (
+        {currentStep === 2 && (
           <Button
             type="button"
             variant="secondary"
             size="md"
             icon={ArrowLeft}
-            onClick={() => setFormStep(formStep - 1)}
+            onClick={() => setFormStep(1)}
           >
-            Sebelumnya: {INSPECTION_STEP_LABELS[formStep - 1] || 'Bagian Sebelumnya'}
+            Sebelumnya: DATA UMUM
           </Button>
         )}
         {isInspector && isDraftStatus && (
@@ -153,19 +197,19 @@ export function InspectionDetailModal({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
-        {formStep < lastStepId && (
+        {currentStep === 1 && (
           <Button
             type="button"
             variant="primary"
             size="md"
             icon={ArrowRight}
             className="w-full sm:w-auto"
-            onClick={() => setFormStep(formStep + 1)}
+            onClick={() => setFormStep(2)}
           >
-            Selanjutnya: {INSPECTION_STEP_LABELS[formStep + 1] || 'Bagian Berikutnya'}
+            Selanjutnya: DOKUMENTASI
           </Button>
         )}
-        {formStep === lastStepId && (
+        {currentStep === 2 && (
           <>
             {isInspector && isDraftStatus ? (
               <Button
@@ -173,7 +217,7 @@ export function InspectionDetailModal({
                 variant="primary"
                 size="md"
                 icon={PaperPlaneTilt}
-                disabled={submitting || !canSubmit}
+                disabled={!canSubmit}
                 loading={submitting}
                 className="w-full sm:w-auto"
                 onClick={handleSubmitFinal}
@@ -181,15 +225,28 @@ export function InspectionDetailModal({
                 {submitLabel}
               </Button>
             ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                className="w-full sm:w-auto"
-                onClick={onClose}
-              >
-                Tutup Formulir
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  icon={Eye}
+                  loading={lhppPreview.loading || downloadingDocx}
+                  className="w-full sm:w-auto"
+                  onClick={handlePreviewLhppDocx}
+                >
+                  Pratinjau &amp; Unduh LHPP (.docx)
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="w-full sm:w-auto"
+                  onClick={onClose}
+                >
+                  Tutup Formulir
+                </Button>
+              </>
             )}
           </>
         )}
@@ -198,195 +255,186 @@ export function InspectionDetailModal({
   );
 
   return (
+    <>
     <Modal
       open={Boolean(inspectionId)}
       onClose={onClose}
-      title={`Form Inspeksi: ${activeDetail.inspection.object_name} (${activeDetail.inspection.order_no})`}
+      title={`Form Lapangan: ${inspection.object_name} (${inspection.order_no})`}
       size="xl"
       closeOnBackdrop={false}
       closeOnEscape={false}
       fullScreenMobile={true}
       footer={modalFooter}
     >
-      <div className="space-y-5 text-sm">
+      <div className="space-y-4 text-sm">
+        {error && (
+          <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between gap-2">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setError('')}
+              className="text-rose-500 hover:text-rose-700 font-bold cursor-pointer"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
         {isInspector && (
-          <div className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-amber-950 dark:text-amber-100">Ada kondisi di lapangan yang menghambat pemeriksaan?</p>
+          <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs sm:text-sm text-amber-950 dark:text-amber-100">
+              Ada kendala di lapangan yang menghambat pemeriksaan?
+            </p>
             <Button
+              type="button"
               variant="outline"
+              size="sm"
               icon={WarningCircle}
               onClick={() => {
-                const issueUrl = `/app/issues?orderId=${encodeURIComponent(activeDetail.inspection.order_id)}&objectId=${encodeURIComponent(activeDetail.inspection.object_id)}&inspectionId=${encodeURIComponent(activeDetail.inspection.id)}`;
+                const issueUrl = `/app/issues?orderId=${encodeURIComponent(
+                  inspection.order_id
+                )}&objectId=${encodeURIComponent(inspection.object_id)}&inspectionId=${encodeURIComponent(
+                  inspection.id
+                )}`;
                 onClose();
                 navigate(issueUrl);
               }}
             >
-              Laporkan kendala
+              Laporkan Kendala
             </Button>
           </div>
         )}
+
         <InspectionHeaderSection
           activeDetail={activeDetail}
           lastSavedAt={lastSavedAt}
-          error={error}
-          setError={setError}
-          feedback={feedback}
-          setFeedback={setFeedback}
-          isInspector={isInspector}
           user={user}
-          online={online}
-          queuedPhotoCount={queuedPhotoCount}
-          workPhase={workPhase}
-          setWorkPhase={setWorkPhase}
-          onPreviewPdf={onPreviewPdf}
-          onDownloadDocx={handleDownloadDocx}
-          onDiscardDraft={handleDiscardDraft}
+          onDownloadDocx={handlePreviewLhppDocx}
+          downloadingDocx={lhppPreview.loading || downloadingDocx}
           onReopenInspection={handleReopenInspection}
-          totalItems={totalItems}
-          evaluatedItems={evaluatedItems}
-          missingItems={missingItems}
-          photosCount={photosCount}
-          inspectorSig={inspectorSig}
-          draftResults={draftResults}
-          draftObjectAttributes={draftObjectAttributes}
-          draftConclusion={draftConclusion}
-          setFormStep={setFormStep}
         />
+
+        {/* Strip status tanda tangan profil Inspector (tidak memakai tab terpisah) */}
+        {isInspector && (
+          <div
+            className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+              hasSavedSignature
+                ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200'
+                : 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {hasSavedSignature ? (
+                <CheckCircle size={16} weight="bold" className="text-emerald-600 shrink-0" />
+              ) : (
+                <Signature size={16} weight="bold" className="text-amber-600 shrink-0" />
+              )}
+              <span>
+                {hasSavedSignature
+                  ? 'Tanda tangan tersimpan pada profil Inspector siap dilampirkan otomatis saat penyelesaian lapangan.'
+                  : 'Anda belum menyimpan tanda tangan di Profil. Lengkapi tanda tangan sebelum menyelesaikan dokumentasi lapangan.'}
+              </span>
+            </div>
+            {!hasSavedSignature && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  onClose();
+                  navigate('/app/settings?tab=profile');
+                }}
+                className="shrink-0"
+              >
+                Atur TTD di Profil
+              </Button>
+            )}
+          </div>
+        )}
+
+        {/* Banner tindak lanjut setelah dokumentasi lapangan selesai */}
+        {inspection.status === 'TERKIRIM' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/80 dark:border-blue-900/60 dark:bg-blue-950/30 px-4 py-3 text-xs text-blue-950 dark:text-blue-100">
+            <div className="space-y-0.5">
+              <p className="font-bold text-sm">Dokumentasi Lapangan Selesai</p>
+              <p>
+                Unduh file Word LHPP (.docx) berisi 8 bab lengkap, isi BAB II–VII di Microsoft Word di kantor, lalu unggah kembali melalui Menu LHPP.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={Eye}
+                loading={lhppPreview.loading || downloadingDocx}
+                onClick={handlePreviewLhppDocx}
+              >
+                Pratinjau &amp; Unduh LHPP (.docx)
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onClose();
+                  navigate('/app/lhpp');
+                }}
+              >
+                Buka Menu LHPP
+              </Button>
+            </div>
+          </div>
+        )}
 
         <InspectionStepNav
-          formStep={formStep}
+          formStep={currentStep}
           setFormStep={setFormStep}
           photosCount={photosCount}
-          inspectorSig={inspectorSig}
-          totalItems={totalItems}
-          filledItems={evaluatedItems}
-          conclusion={draftConclusion}
         />
 
-        {formStep === 1 && (
-          <div key="section-1" className="space-y-6 animate-section-in">
-            <StepChecklist
-              inspection={activeDetail.inspection}
-              draftObjectAttributes={draftObjectAttributes}
-              setDraftObjectAttributes={setDraftObjectAttributes}
-              readOnly={!isInspector || activeDetail.inspection.status !== 'DRAF'}
-              formStep={1}
-              draftConclusion={draftConclusion}
-              setDraftConclusion={handleConclusionSelect}
-              draftConclusionNotes={draftConclusionNotes}
-              setDraftConclusionNotes={setDraftConclusionNotes}
-              hideFooterNote
+        {currentStep === 1 && (
+          <div key="section-1" className="animate-section-in">
+            <StepDataUmum
+              inspection={inspection}
+              draftGeneralData={draftObjectAttributes}
+              setDraftGeneralData={setDraftObjectAttributes}
+              readOnly={!isInspector || !isDraftStatus}
             />
           </div>
         )}
 
-        {formStep === 2 && (
-          <div key="section-2" className="space-y-6 animate-section-in">
-            <StepChecklistItems
-              items={activeDetail.items || []}
-              draftResults={draftResults}
+        {currentStep === 2 && (
+          <div key="section-2" className="animate-section-in">
+            <StepDocumentation
               photos={activeDetail.photos || []}
-              readOnly={!isInspector || activeDetail.inspection.status !== 'DRAF'}
-              workPhase={workPhase}
-              onPhaseChange={setWorkPhase}
-              onResultChange={handleChecklistResultChange}
-              onUploadItemPhoto={handleUploadItemInlinePhoto}
-              uploadingItemId={uploadingItemId}
-            />
-          </div>
-        )}
-
-        {formStep === 3 && (
-          <div key="section-3" className="space-y-6 animate-section-in">
-            <StepChecklist
-              inspection={activeDetail.inspection}
-              draftObjectAttributes={draftObjectAttributes}
-              setDraftObjectAttributes={setDraftObjectAttributes}
-              readOnly={!isInspector || activeDetail.inspection.status !== 'DRAF'}
-              formStep={6}
-              draftConclusion={draftConclusion}
-              setDraftConclusion={handleConclusionSelect}
-              draftConclusionNotes={draftConclusionNotes}
-              setDraftConclusionNotes={setDraftConclusionNotes}
-              hideFooterNote
-            />
-          </div>
-        )}
-
-        {formStep === 4 && (
-          <div key="section-4" className="space-y-6 animate-section-in">
-            <StepChecklist
-              inspection={activeDetail.inspection}
-              draftObjectAttributes={draftObjectAttributes}
-              setDraftObjectAttributes={setDraftObjectAttributes}
-              readOnly={!isInspector || activeDetail.inspection.status !== 'DRAF'}
-              formStep={7}
-              draftConclusion={draftConclusion}
-              setDraftConclusion={handleConclusionSelect}
-              draftConclusionNotes={draftConclusionNotes}
-              setDraftConclusionNotes={setDraftConclusionNotes}
-              hideFooterNote
-            />
-          </div>
-        )}
-
-        {formStep === 5 && (
-          <div key="section-8" className="space-y-6 animate-section-in">
-            <StepPhotosFindings
-              photos={activeDetail.photos || []}
-              findings={activeDetail.findings || []}
-              findingForm={findingForm}
-              setFindingForm={setFindingForm}
-              workPhase={workPhase}
-              isInspector={isInspector}
-              status={activeDetail.inspection.status}
-              readOnly={!isInspector || activeDetail.inspection.status !== 'DRAF'}
+              uploadQueue={uploadQueue}
+              readOnly={!isInspector || !isDraftStatus}
               submitting={submitting}
-              onUploadPhoto={handleUploadPhoto}
-              onUploadPhotoDirect={handleUploadPhotoDirect}
+              onUploadPhotosBatch={handleUploadPhotosBatch}
+              onRetryUploadItem={handleRetryUploadItem}
+              onDismissUploadItem={handleDismissUploadItem}
+              onReplacePhoto={handleReplacePhoto}
               onUpdatePhotoCaption={handleUpdatePhotoCaption}
               onDeletePhoto={handleDeletePhoto}
-              onAddFinding={handleAddFinding}
-              onSaveDraft={handleSaveDraft}
-              onBack={() => setFormStep(7)}
-              onNext={() => {}}
-              hideInlineActions={true}
-            />
-
-            <StepSignatures
-              user={user}
-              inspectorSig={inspectorSig}
-              inspectorSigName={signatures.inspectorSigName}
-              setInspectorSigName={signatures.setInspectorSigName}
-              inspectorSigTitle={signatures.inspectorSigTitle}
-              setInspectorSigTitle={signatures.setInspectorSigTitle}
-              inspectorCanvasRef={signatures.inspectorCanvasRef}
-              onInspectorPointerDown={signatures.handleInspectorPointerDown}
-              onInspectorPointerMove={signatures.handleInspectorPointerMove}
-              onInspectorPointerUp={signatures.handleInspectorPointerUp}
-              onClearInspectorCanvas={signatures.clearInspectorCanvas}
-              onApplySavedSignature={signatures.handleApplySavedSignature}
-              onSaveInspectorSignature={signatures.handleSaveInspectorSignature}
-              reSigningInspector={signatures.reSigningInspector}
-              setReSigningInspector={signatures.setReSigningInspector}
-              savingInspector={signatures.savingInspector}
-              sigErrorInspector={signatures.sigErrorInspector}
-              sigFeedbackInspector={signatures.sigFeedbackInspector}
-              isInspector={isInspector}
-              status={activeDetail.inspection.status}
-              submitting={submitting}
-              canSubmit={canSubmit}
-              photosCount={photosCount}
-              draftConclusion={draftConclusion}
-              onSubmitFinal={handleSubmitFinal}
-              onBack={() => setFormStep(7)}
-              onSaveDraft={handleSaveDraft}
-              onCloseModal={onClose}
-              hideInlineActions={true}
+              onReorderPhotos={handleReorderPhotos}
             />
           </div>
         )}
       </div>
     </Modal>
+
+    <DocxPreviewModal
+      open={lhppPreview.open}
+      onClose={handleCloseLhppPreview}
+      title={lhppPreview.title}
+      docxBlob={lhppPreview.blob}
+      filename={lhppPreview.filename}
+      onDownload={handleDownloadLhppDocx}
+      downloadLabel="Unduh Word (.docx)"
+      downloadTitle="Unduh Dokumen LHPP Microsoft Word (.docx) 8 Bab lengkap"
+      downloading={downloadingDocx}
+    />
+    </>
   );
 }

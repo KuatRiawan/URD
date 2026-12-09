@@ -1,6 +1,6 @@
 # PT Upaya Riksa Daya (URD) — ERP Sistem Operasional Terpadu Riksa Uji K3
 
-> Sistem ERP operasional terpadu berbasis web untuk Perusahaan Jasa Keselamatan dan Kesehatan Kerja (PJK3) PT Upaya Riksa Daya yang mengotomatisasi seluruh siklus bisnis riksa uji teknik: mulai dari Purchase Order (PO) multi-unit, penjadwalan inspektur, checklist lapangan offline-first, kendali mutu teknis, penerbitan dokumen resmi ber-QR verifikasi (LHPP, BAP, Suket K3, BAST), hingga pengingat masa berlaku alat.
+> Sistem ERP operasional terpadu berbasis web untuk Perusahaan Jasa Keselamatan dan Kesehatan Kerja (PJK3) PT Upaya Riksa Daya yang mengotomatisasi siklus bisnis riksa uji teknik: mulai dari Purchase Order (PO) multi-unit, penjadwalan inspektur, form lapangan ringkas (*Data Umum & Dokumentasi*) serta generator Word 8 bab berbasis template kustom, kendali mutu dokumen Admin Kantor, penerbitan dokumen resmi ber-QR verifikasi (LHPP, BAP, Suket K3, BAST), hingga pengingat masa berlaku alat.
 
 ---
 
@@ -21,26 +21,27 @@
 
 ## 🏢 Tentang Proyek & Modul
 
-*   **Status Proyek:** `Produksi / Staging Siap Rilis (Production Ready)`
-*   **Versi Saat Ini:** `v1.0.0`
+*   **Status Proyek:** `Staging Ready (Hardened Local Verified) — Production Go-Live: NO-GO menunggu server HTTPS, kredensial SMTP/WA, monitoring eksternal, uji HP fisik, legal UU PDP, dan UAT 5 peran`
+*   **Versi Saat Ini:** `v1.0.0` (Branch hardening: `release/production-hardening`)
 *   **Daftar Modul Inti:**
     *   *Modul Komersial & Klien (Marketing):* Pengelolaan database klien, multi-PIC per lokasi cabang, registrasi Purchase Order (PO) dengan multi-unit alat K3 mandiri, unggah berkas kontrak, dan pelacakan riwayat pemeriksaan.
-    *   *Modul Penjadwalan & Penugasan (Admin Kantor):* Alokasi tanggal riksa uji, pemilihan Ahli K3/Inspector berbasis kesesuaian lisensi SKP Disnaker, deteksi otomatis bentrok jam kerja (*schedule conflict detection*), serta penerbitan PDF Surat Tugas.
-    *   *Modul Inspeksi Digital Lapangan (Inspector / Ahli K3):* Verifikasi fisik pelat pabrik (*nameplate*), pengisian *dynamic checklist* per parameter teknis tanpa auto-centang, input pengukuran numerik bersyarat standar, unggah foto bukti lapangan, pencatatan temuan kelaikan K3 (Minor/Mayor/Kritis), pembubuhan tanda tangan digital ganda (Inspector & PIC Klien), serta dukungan penuh *offline-first* via IndexedDB.
-    *   *Modul Kendali Mutu & Dokumen Resmi (Admin Kantor):* Verifikasi QC teknis, revisi/pengembalian formulir (*return*), finalisasi LHPP (Laporan Hasil Pemeriksaan dan Pengujian) yang otomatis menerbitkan draf BAP (Berita Acara Pemeriksaan), registri Suket K3 Disnaker, pembuatan stiker QR kelaikan alat, dan penerbitan BAST (Berita Acara Serah Terima).
+    *   *Modul Penjadwalan & Penugasan (Admin Kantor):* Alokasi tanggal riksa uji, pemilihan Ahli K3/Inspector berbasis kesesuaian lisensi SKP Disnaker, deteksi otomatis bentrok jam kerja (*schedule conflict detection*), serta penerbitan PDF Surat Tugas (dengan pratinjau sebelum unduh).
+    *   *Modul Inspeksi Lapangan & Dokumentasi (Inspector / Ahli K3):* Alur kerja lapangan *mobile-first* dengan **2 tab utama**: (1) **`DATA UMUM` (BAB I)** yang memuat kolom identitas sesuai template resmi LHPP secara otomatis dari PO & master unit (`Dari PO` vs `Diubah Inspector`) tanpa mengubah data PO atau master unit asli, dan (2) **`DOKUMENTASI` (BAB VIII)** tanpa pengelompokan kategori—mendukung pengambilan foto kamera langsung maupun multi-unggah dari galeri, keterangan manual per foto (tanpa *auto-caption*), antrean unggah paralel (konkurensi 3), pratinjau *lightbox*, *retry* gagal unggah, ganti foto di tempat, hapus, serta ubah urutan foto. Tanda tangan Inspector otomatis memakai tanda tangan tersimpan pada Pengaturan Profil (`/app/settings?tab=profile`). Batas teknis unggahan foto: maksimum **25 MB** per berkas (`MAX_UPLOAD_SIZE_MB`) dengan kompresi otomatis sisi klien (resolusi maks `1600px` JPEG untuk berkas di atas `350 KB`) dan validasi *magic bytes* di sisi server. Setelah dokumentasi lapangan selesai, sistem membuat draf LHPP dan menghasilkan dokumen Microsoft Word (`.docx`) 8 bab lengkap (`I. DATA UMUM` s/d `VIII. DOKUMENTASI`) dengan tabel 2 kolom BAB VIII langsung dan tabel BAB II–VII siap dilengkapi manual di Microsoft Word di kantor, lalu diunggah Inspector melalui menu **Dokumen LHPP** (`Unggah` / `Ganti`).
+    *   *Modul Kendali Mutu & Dokumen Resmi (Admin Kantor):* Admin Kantor melihat dan mengunduh dokumen LHPP yang telah diunggah Inspector (`GET /api/v1/lhpp/:id/uploaded-document`, **hanya-baca**, tanpa akses unggah ulang oleh Admin), melakukan QC (`SIAP_PREVIEW`), pengembalian revisi tercatat (`DIKEMBALIKAN`) tanpa merusak histori atau dokumentasi foto, finalisasi LHPP (`FINAL` / `TERBIT`), registri Suket K3 Disnaker, pembuatan stiker QR kelaikan alat, dan penerbitan BAST.
     *   *Modul Pelacakan Distribusi Dokumen:* Monitoring pengiriman dokumen fisik maupun digital ke Klien dan Disnaker beserta kurir, nomor resi, tanda terima, dan riwayat ekspedisi.
     *   *Modul Pengingat Siklus Perpanjangan (Renewal & Reminders):* Notifikasi otomatis kedaluwarsa Suket K3 (H-30, H-14, H-7), log simulasi pengiriman pesan (WhatsApp/Email), dan konversi instan menjadi order baru (*repeat order*).
-    *   *Modul Pemantauan Eksekutif (Pimpinan / Manager):* Monitoring metrik performa operasional, utilisasi inspektur, progres PO per unit, antrean dokumen, dan unduh berkas resmi ber-QR secara *read-only* tanpa memblokir proses QC.
-    *   *Modul Administrasi Sistem & Keamanan (Super Admin):* Manajemen pengguna (RBAC), pengaturan lisensi SKP Ahli K3, master data kategori alat (PAA, PTP, PUBT, Listrik, Elevator, dll.), kalibrasi alat ukur, *dynamic checklist builder* berbasis *Copy-on-Write*, format penomoran dokumen otomatis, konfigurasi gateway notifikasi, dan pemantauan telemetri database.
-    *   *Modul Verifikasi Publik & Portal Klien:* Endpoint publik `/verify/:code` untuk validasi hash SHA-256 dokumen tanpa login, serta `/portal/access/:token` bagi klien untuk memantau status order mereka menggunakan token berbatas waktu.
+    *   *Modul Pemantauan Eksekutif (Pimpinan / Manager):* Persetujuan jadwal penugasan tim K3, monitoring metrik performa operasional, utilisasi inspektur, progres PO per unit, antrean dokumen, dan unduh berkas resmi ber-QR secara *read-only* tanpa wewenang finalisasi teknis LHPP.
+    *   *Modul Administrasi Sistem & Keamanan (Super Admin):* Manajemen pengguna (RBAC), pengaturan lisensi SKP Ahli K3, Katalog Klasifikasi Alat (PAA, PTP, PUBT, ILPP/Listrik, IPK, Elevator, Anchor), **Unggah Template Word (`.docx`) Kustom per Jenis Alat** lengkap dengan deteksi placeholder otomatis dan pratinjau `.docx`, kalibrasi alat ukur, format penomoran dokumen otomatis, konfigurasi gateway notifikasi, dan pemantauan telemetri database. *(Menu legacy Checklist Pemeriksaan disembunyikan dari sidebar karena BAB II–VII kini dikelola melalui template `.docx`).*
+    *   *Modul Verifikasi Publik, Portal Klien & Pemberitahuan Privasi:* Endpoint publik `/verifikasi/:code` untuk validasi hash SHA-256 dokumen tanpa login, `/portal/:token` (`/api/v1/portal/access/:token`) bagi klien memantau status order dengan token berbatas waktu, serta `/privacy` untuk Pemberitahuan Privasi UU PDP No. 27 Tahun 2022.
+    *   *Observabilitas & Kesiapan Operasional:* Structured JSON logging dengan korelasi `X-Request-Id` dan penyaringan PII/secret (`backend/src/services/logger.js`), probe `/api/v1/health` & `/api/v1/ready` (DB + storage), metrik runtime terproteksi `/api/v1/metrics` (`ADMIN_SISTEM`), skrip backup terenkripsi & verifikasi restore terisolasi (`scripts/backup-urd.sh`, `scripts/restore-verify.sh`), serta template deployment produksi (`deploy/`).
 
 ---
 
 ## 🛠️ Teknologi & Arsitektur
 
-*   **Backend:** Node.js (v20+ / v22+ LTS) dengan Express.js 5.1 (ES Modules), Joi 17 untuk validasi skema request, JWT + HttpOnly Cookie untuk manajemen sesi aman, PDFKit & Docx untuk generator dokumen formal.
-*   **Frontend:** React 19.1 SPA didukung Vite 6.3, Tailwind CSS v4.1, Phosphor Icons, Axios, dan React Router v7. Tipografi menggunakan Plus Jakarta Sans.
-*   **Database & Caching:** PostgreSQL 16 dengan connection pool (`pg`), skema relasional 45 tabel, dan trigger PostgreSQL *append-only* untuk audit trail. Client-side caching & offline store menggunakan browser IndexedDB + LocalStorage.
+*   **Backend:** Node.js (v22.x LTS) dengan Express.js 5.1 (ES Modules), Joi 17 untuk validasi skema request, JWT + HttpOnly Cookie + CSRF Header Guard untuk manajemen sesi aman, `jszip` untuk pengisian template `.docx` kustom, serta `docx` & `PDFKit` untuk generator dokumen formal.
+*   **Frontend:** React 19.1 SPA didukung Vite 6.4, Tailwind CSS v4.1, Phosphor Icons, Axios, `docx-preview` untuk pratinjau dokumen Word 1:1 di browser, `pdfjs-dist`, dan React Router v7. Tipografi menggunakan Plus Jakarta Sans.
+*   **Database & Caching:** PostgreSQL 16 dengan connection pool (`pg`), skema relasional **56 tabel** (termasuk **43 file migrasi** `001` s/d `041`), 158 foreign key, 186 index, dan trigger PostgreSQL *append-only* (`audit_logs_no_update`) untuk audit trail. Client-side caching & offline store menggunakan browser IndexedDB + LocalStorage.
 *   **Message Broker / Gateway:** Integrasi WhatsApp Gateway & SMTP Email Service (dengan mode simulasi bawaan untuk pengujian aman tanpa kredensial pihak ketiga), serta Node-Cron untuk background job pengingat berkala.
 *   **Pola Arsitektur:** **Modular Monolith** dengan pemisahan tegas antara layer presentasi frontend (`frontend/src/features/`), service layer backend (`backend/src/modules/` & `backend/src/services/`), dan layer persistensi data PostgreSQL.
 
@@ -132,14 +133,15 @@ Aplikasi dapat diakses melalui peramban di: **`http://localhost:5173`**
 ```text
 URD/
 ├── backend/                        # Layanan Backend Express.js & Database
+│   ├── migrations/                 # Skrip migrasi SQL PostgreSQL (001 s/d 041)
 │   ├── seeds/                      # Script seed basis data realistis (pengguna, klien, PO, template)
 │   ├── src/
-│   │   ├── database/               # Koneksi pg pool & runner migrasi SQL (001_initial.sql s/d 022_user_avatar.sql)
+│   │   ├── database/               # Koneksi pg pool & runner migrasi (migrate.js)
 │   │   ├── middleware/             # Authenticate JWT, Authorize RBAC, Joi Validate, Error Handler
-│   │   ├── modules/                # Domain controller & routes (auth, orders, inspections, lhpp, bap, suket, dll.)
-│   │   ├── services/               # Generator PDF (LHPP, BAP, Surat Tugas, QR Sticker), audit, reminders
-│   │   ├── storage/                # Handler penyimpanan berkas & upload foto riksa uji
-│   │   ├── tests/                  # Test suites Vitest (API E2E, Contract, RBAC, PDF Generator, Work Queue)
+│   │   ├── modules/                # Domain controller & routes (auth, orders, inspections, lhpp, lhpp-templates, bap, suket, dll.)
+│   │   ├── services/               # Generator DOCX 8 Bab (docx-generator, docx-template-filler, docx-helpers, lhpp-docx-templates, lhpp-equipment-docx-builder), PDF, audit, reminders
+│   │   ├── storage/                # Handler penyimpanan berkas lokal + validasi magic bytes
+│   │   ├── tests/                  # 28 test suite Vitest (API E2E, RBAC, IDOR/Security, DOCX Filler, Workflow)
 │   │   ├── app.js                  # Konfigurasi Express app, middleware, & routes
 │   │   └── server.js               # Entrypoint HTTP server backend port 4000
 │   ├── uploads/                    # Folder penyimpanan berkas lokal
@@ -154,18 +156,48 @@ URD/
 │   ├── dist/                       # Output build produksi web
 │   └── package.json
 │
-├── docs/                           # Dokumentasi Bisnis & Rekayasa Sistem
+├── docs/                           # Dokumentasi Bisnis, QA & Rekayasa Sistem
 │   ├── PRD v0.1/                   # PRD standar operasional PJK3
-│   └── system-improvement/         # Hasil audit, inventarisasi route, glossary istilah, dan screenshot visual QA
-│       ├── 01-inventory-and-baseline.md
-│       ├── 02-design-system-and-glossary.md
-│       ├── 03-workflow-and-data-integrity.md
-│       ├── 04-testing-and-visual-verification.md
-│       └── screenshots/            # 30+ bukti screenshot browser headless lintas 5 peran & 5 viewports
+│   ├── QA_TEST_STRATEGY.md         # Strategi & metodologi QA/QC komprehensif
+│   ├── QA_TEST_CASES.md            # Skenario & hasil uji fungsional, keamanan, dokumen, UI
+│   ├── QA_FINDINGS.md              # Temuan defect, akar masalah, perbaikan & status verifikasi
+│   ├── QA_REQUIREMENTS_TRACEABILITY.md # Matriks ketertelusuran kebutuhan (RTM)
+│   ├── QA_RELEASE_READINESS.md     # Penilaian Go/No-Go rilis QA awal
+│   ├── PRODUCTION_HARDENING.md     # Laporan penguatan pra-produksi & verifikasi 12 prioritas
+│   ├── PRODUCTION_DEPLOYMENT.md    # Panduan deployment HTTPS, Docker, Nginx, & urutan migrasi
+│   ├── SECURITY_HARDENING.md       # Audit ulang OWASP, DEF-001..DEF-005, & dependensi produksi
+│   ├── BACKUP_RESTORE_DR.md        # Strategi RPO/RTO, enkripsi backup, & hasil uji restore terisolasi
+│   ├── MONITORING_ALERTING.md      # Logging JSON, X-Request-Id, /ready, /metrics, & aturan alert
+│   ├── PRIVACY_READINESS.md        # Kesiapan UU PDP No. 27/2022, retensi, & butir review legal
+│   ├── PRODUCTION_UAT.md           # Skenario UAT 5 peran & lembar pengesahan resmi (blank)
+│   ├── GO_LIVE_CHECKLIST.md        # Matriks kriteria wajib Go-Live produksi
+│   ├── ROLLBACK_RUNBOOK.md         # Prosedur pemulihan aplikasi & database pasca-insiden
+│   ├── PRODUCTION_BLOCKERS.md      # Daftar blocker eksternal & pemilik penyelesaian
+│   ├── EXTERNAL_STAGING_DEPLOYMENT_REPORT.md # Status akses deployment, perbaikan Dockerfile, & drill boot prod
+│   ├── EXTERNAL_INFRASTRUCTURE_VERIFICATION.md # Matriks infrastruktur lokal vs staging eksternal
+│   ├── PRODUCTION_BLOCKER_CLOSURE.md # Matriks penutupan BLK-001 s/d BLK-007 & pelacakan bukti
+│   ├── EXTERNAL_SECURITY_VERIFICATION.md # Verifikasi kontrol keamanan lokal vs staging eksternal
+│   ├── EXTERNAL_PERFORMANCE_RESULTS.md # Baseline beban lokal vs status uji beban staging eksternal
+│   ├── MOBILE_DEVICE_TEST_RESULTS.md # Protokol & status uji HP fisik Android/iOS (BLK-004)
+│   ├── GO_LIVE_FINAL_ASSESSMENT.md # Keputusan akhir Go/No-Go berbasis bukti Bagian 17
+│   ├── PRODUCTION_EVIDENCE/        # Bukti ter-sanitasi (audit npm, restore DB, load test, uji suite)
+│   ├── QA_EVIDENCE/                # Bukti screenshot multi-peran & log uji langsung
+│   └── system-improvement/         # Arsip audit awal, glossary istilah, & screenshot visual
 │
-├── scripts/                        # Skrip shell utilitas operasional
+├── deploy/                         # Konfigurasi kontainer & Nginx reverse proxy HTTPS produksi
+│   ├── nginx/urd.conf
+│   ├── Dockerfile.backend
+│   ├── Dockerfile.frontend
+│   └── docker-compose.prod.yml
+│
+├── scripts/                        # Skrip shell & utilitas operasional
 │   ├── dev                         # Skrip runner backend & frontend bersamaan
 │   ├── db-reset                    # Skrip reset database & re-seed otomatis
+│   ├── init-clean-staging-db.sh    # Inisialisasi & audit integritas DB staging bersih (blokir urd_dev)
+│   ├── staging-deploy-verify.sh    # Verifikasi HTTPS/TLS, header keamanan, /ready & /privacy pasca-deploy
+│   ├── backup-urd.sh               # Backup terenkripsi AES-256-CBC PostgreSQL + storage + SHA-256
+│   ├── restore-verify.sh           # Uji restore terisolasi & validasi FK/paritas data (blokir urd_dev)
+│   ├── load-test-urd.mjs           # Benchmark beban terkontrol (10/25/50 VU & DOCX)
 │   └── tunnel                      # Utilitas ekspos lokal via ngrok
 │
 ├── package.json                    # Konfigurasi npm workspace root
@@ -182,10 +214,10 @@ URD/
     # atau langsung di backend:
     npm --prefix backend run migrate
     ```
-    *Menjalankan seluruh file SQL di `backend/src/database/migrations/` yang belum tercatat pada tabel `schema_migrations`.*
+    *Menjalankan seluruh file SQL di `backend/migrations/` yang belum tercatat pada tabel `schema_migrations`.*
 *   **Membuat Migrasi Baru:**
-    Buat file SQL baru di folder `backend/src/database/migrations/` dengan format penamaan berurutan:
-    `023_nama_fitur_atau_perubahan.sql`
+    Buat file SQL baru di folder `backend/migrations/` dengan format penamaan berurutan:
+    `042_nama_fitur_atau_perubahan.sql`
 *   **Rollback / Revert / Reset:**
     ```bash
     ./scripts/db-reset
@@ -207,24 +239,22 @@ Sistem mengadopsi standar pengujian komprehensif tanpa kompromi (*100% passing r
     ```bash
     npm test
     ```
-*   **Backend API & Integration Testing (188 Tests):**
+*   **Backend API, Security & Document Testing (29 Test Files, 281 Tests):**
     ```bash
-    npm run test:backend
-    # Menjalankan 15 file test suite: otentikasi JWT, rotasi refresh token, RBAC, PO multi-unit,
-    # alur penugasan, submit form, revisi & finalisasi LHPP, penerbitan BAP, verifikasi SHA-256 publik,
-    # impor massal CSV, deteksi konflik jadwal, dan portal token klien.
+    npm --prefix backend test
+    # Menjalankan 29 file test suite secara sekuensial (--fileParallelism=false):
+    # otentikasi JWT, rotasi refresh token, RBAC & IDOR berkas, validasi magic-byte upload,
+    # PO multi-unit, jadwal & konflik SKP, Form Lapangan 2-Tab, generator DOCX 8 bab & template kustom,
+    # revisi & finalisasi LHPP, penerbitan BAP, verifikasi SHA-256 publik, portal klien,
+    # serta kontrol production-hardening (env prod guard, notifier retry/idempotency, logger PII redaction, /ready & /metrics).
     ```
-*   **Frontend Component & Guard Testing (44 Tests):**
+*   **Frontend Component & Guard Testing (11 Test Files, 50 Tests):**
     ```bash
-    npm run test:frontend
-    # Menguji rendering halaman, proteksi routing role, validasi input form, navigasi responsif, dan offline sync.
+    npm --prefix frontend test
+    # Menguji rendering halaman lintas peran, proteksi routing, validasi form, navigasi responsif, offline sync, dan /privacy (UU PDP).
     ```
-*   **Verifikasi Visual Browser Otomatis (Visual QA):**
-    ```bash
-    node docs/system-improvement/capture-visual-qa.mjs
-    # Menguji rendering 5 peran pengguna pada 5 resolusi layar (1920×1080, 1366×768, 768×1024, 390×844, 360×800)
-    # Memverifikasi zero horizontal overflow dan konsol bersih, bukti screenshot disimpan di docs/system-improvement/screenshots/
-    ```
+*   **Laporan QA/QC & Penilaian Kesiapan Rilis:**
+    Lihat dokumen resmi di [`docs/QA_RELEASE_READINESS.md`](docs/QA_RELEASE_READINESS.md), [`docs/QA_FINDINGS.md`](docs/QA_FINDINGS.md), [`docs/QA_TEST_CASES.md`](docs/QA_TEST_CASES.md), dan [`docs/QA_REQUIREMENTS_TRACEABILITY.md`](docs/QA_REQUIREMENTS_TRACEABILITY.md).
 *   **Pemeriksaan Linting (Static Analysis):**
     ```bash
     npm run lint
@@ -245,12 +275,11 @@ Sistem mengadopsi standar pengujian komprehensif tanpa kompromi (*100% passing r
     3. `npm --prefix frontend test` (Verifikasi integritas komponen dan routing frontend)
     4. `npm --prefix frontend run build` (Memastikan tidak ada error saat bundling aset produksi)
 *   **Lingkungan Staging:**
-    - Aplikasi dikonfigurasi untuk berjalan di staging environment dengan database PostgreSQL staging khusus.
-    - Notifikasi WhatsApp dan Email berjalan dalam mode `SIMULASI` (aman tanpa resiko terkirim ke klien nyata).
+    - Aplikasi dikonfigurasi dengan `NODE_ENV=production` atau staging khusus beserta database PostgreSQL bersih (jangan klon `urd_dev`).
+    - Mode simulasi notifikasi diblokir otomatis pada `NODE_ENV=production` kecuali `ALLOW_SIMULATION_IN_PROD=true` disetel eksplisit.
 *   **Lingkungan Produksi:**
-    - Frontend di-bundle menjadi berkas statis via `npm run build` dan disajikan melalui Nginx / CDN dengan kompresi Gzip/Brotli.
-    - Backend dijalankan menggunakan process manager (misal: PM2 atau Docker) dengan environment `NODE_ENV=production`.
-    - Mengaktifkan sertifikat SSL/TLS, reverse proxy HTTPS, dan pembatasan rate limit ketat pada endpoint autentikasi (`express-rate-limit`).
+    - Gunakan konfigurasi di [`deploy/`](deploy/docker-compose.prod.yml) dan panduan [`docs/PRODUCTION_DEPLOYMENT.md`](docs/PRODUCTION_DEPLOYMENT.md) (Nginx TLS + HTTPS redirect, `TRUST_PROXY=1`, `validateProductionEnv()`, graceful shutdown `SIGTERM`/`SIGINT`, serta backup/restore otomatis di `scripts/backup-urd.sh` & `scripts/restore-verify.sh`).
+    - Endpoint observabilitas: `/api/v1/health` (liveness), `/api/v1/ready` (readiness DB + storage), dan `/api/v1/metrics` (khusus `ADMIN_SISTEM`).
 
 ---
 
@@ -258,13 +287,15 @@ Sistem mengadopsi standar pengujian komprehensif tanpa kompromi (*100% passing r
 
 *   **Metode Autentikasi:**
     - **Dual Token Architecture**: Menggunakan Access Token JWT berumur pendek (15 menit) dan Refresh Token berumur panjang (7 hari).
-    - **HttpOnly Cookies**: Refresh token disimpan dalam cookie `HttpOnly, SameSite=Strict` yang kebal terhadap serangan pembacaan skrip XSS.
+    - **HttpOnly Cookies & CSRF Guard**: Refresh dan access token dapat dikirim melalui cookie `HttpOnly, SameSite=Lax` (flag `Secure` aktif otomatis saat `NODE_ENV=production`) serta dilindungi validasi header `X-Requested-With: XMLHttpRequest` pada permintaan mutasi berbasis cookie.
+    - **Request Correlation ID (`X-Request-Id`)**: Setiap respons API menyertakan header `X-Request-Id` untuk penelusuran log error tanpa membocorkan *stack trace* internal.
     - **Token Rotation & Session Revocation**: Setiap pertukaran token melakukan rotasi token lama. Jika token yang sudah kedaluwarsa dicoba digunakan kembali, seluruh keluarga sesi dicabut secara otomatis (*anti-token replay attack*).
+    - **Upload Magic-Byte Verification**: `saveUploadedFile()` memeriksa *magic bytes* biner JPEG, PNG, WEBP, PDF, DOC, dan DOCX sehingga berkas skrip/HTML berkamuflase ekstensi ditolak (`400 INVALID_FILE_CONTENT`).
 *   **Sistem Otorisasi (Akses):**
-    - **Strict Server-Side RBAC**: Pengecekan izin otorisasi dilakukan di level middleware Express (`authorize('ADMIN_SISTEM', ...)`), bukan hanya menyembunyikan tombol di frontend.
-    - **Prinsip Least Privilege**: Pimpinan / Manager dibatasi pada hak pantau eksekutif (*read-only monitoring*) dan dicegah memutasi dokumen QC. Inspector hanya memiliki hak akses baca-tulis pada order dan unit yang ditugaskan resmi kepadanya.
+    - **Strict Server-Side RBAC & Attachment ACL**: Pengecekan otorisasi diterapkan pada middleware Express (`authorize(...)`) dan pengendali unduhan `/api/v1/dashboard/files/:fileId` (`canRoleAccessAttachment`) untuk seluruh 5 peran.
+    - **Prinsip Least Privilege**: Pimpinan / Manager dibatasi pada hak pantau eksekutif (*read-only monitoring*) dan persetujuan jadwal, serta dicegah memfinalisasi LHPP. Admin Kantor dibatasi hanya melihat/mengunduh berkas LHPP unggahan Inspector (`GET /api/v1/lhpp/:id/uploaded-document`). Inspector hanya memiliki hak akses pada order dan unit yang ditugaskan resmi kepadanya.
 *   **Pencatatan Log Aktivitas (Audit Trail):**
-    - **Trigger PostgreSQL Append-Only**: Tabel `audit_logs` dilindungi trigger basis data `trg_audit_logs_append_only` yang secara mutlak menolak instruksi `UPDATE` maupun `DELETE`.
+    - **Trigger PostgreSQL Append-Only**: Tabel `audit_logs` dilindungi trigger basis data `audit_logs_no_update` yang menolak `UPDATE` maupun `DELETE`.
     - Setiap transaksi penting (Login, Perubahan Status PO, Penugasan, Submit Hasil Lapangan, Finalisasi LHPP/BAP, Pengiriman Dokumen, dan Konfigurasi Sistem) secara otomatis merekam timestamp presisi, user ID, nama pengguna, peran, aksi, alamat IP, dan ringkasan payload perubahan.
 *   **Integritas Dokumen Kriptografis:**
     - Dokumen resmi LHPP dan BAP dihitung nilai hash SHA-256 pada buffer PDF resminya saat finalisasi. Hash disimpan di database dan dicetak pada dokumen fisik/digital dalam bentuk QR Code untuk verifikasi anti-pemalsuan.

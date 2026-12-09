@@ -24,6 +24,8 @@ export const SIZES = {
   sm: 'h-9 px-3 text-xs font-semibold gap-1.5 rounded-[9px]',
   md: 'h-9.5 px-3.5 text-xs font-semibold gap-1.5 rounded-[10px]',
   lg: 'h-10 px-4 text-sm font-semibold gap-2 rounded-[10px]',
+  'touch-xs': 'min-h-[44px] sm:h-9 px-3 sm:px-2.5 text-xs font-semibold gap-1.5 rounded-xl sm:rounded-[8px]',
+  'touch-sm': 'min-h-[44px] sm:h-9 px-3.5 sm:px-3 text-xs font-semibold gap-1.5 rounded-xl sm:rounded-[9px]',
   touch: 'min-h-[44px] px-4 text-sm font-semibold gap-2 rounded-xl',
   'icon-xs': 'h-9 w-9 p-0 rounded-[8px]',
   'icon-sm': 'h-9 w-9 p-0 rounded-[9px]',
@@ -51,7 +53,12 @@ export const Button = forwardRef(function Button(
 ) {
   const variantClass = VARIANTS[variant] || VARIANTS.primary;
   let resolvedSize = size;
-  if (touchFriendly && size === 'md') resolvedSize = 'touch';
+  if (touchFriendly) {
+    if (size === 'xs') resolvedSize = 'touch-xs';
+    else if (size === 'sm') resolvedSize = 'touch-sm';
+    else if (size === 'md') resolvedSize = 'touch';
+    else if (size.startsWith('icon-')) resolvedSize = 'icon-touch';
+  }
   const sizeClass = SIZES[resolvedSize] || SIZES.md;
   const isDisabled = disabled || loading;
 

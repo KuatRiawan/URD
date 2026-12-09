@@ -11,7 +11,10 @@ export function PdfPreviewModal({
   downloadFilename,
   onPrint,
   onShare,
-  onDownload
+  onDownload,
+  downloadLabel = 'Unduh',
+  downloadTitle = 'Unduh Berkas Resmi',
+  downloading = false
 }) {
   const visible = Boolean(open ?? isOpen);
   const actualFilename = filename || downloadFilename || 'dokumen.pdf';
@@ -59,6 +62,9 @@ export function PdfPreviewModal({
           onDownload={handleDownload}
           onPrint={handlePrint}
           onShare={onShare}
+          downloadLabel={downloadLabel}
+          downloadTitle={downloadTitle}
+          downloading={downloading}
         />
       </div>
     </Modal>

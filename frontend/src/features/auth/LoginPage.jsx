@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import {
   EnvelopeSimple,
   Eye,
@@ -373,13 +373,28 @@ export function LoginPage() {
                   <span>{submitting ? 'Memverifikasi...' : 'Masuk ke Sistem Internal'}</span>
                 </button>
               </form>
+
+              <p className="mt-4 text-center text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                Dengan masuk, Anda tunduk pada{' '}
+                <Link
+                  to="/privacy"
+                  className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E] rounded-xs"
+                >
+                  Pemberitahuan Privasi (UU PDP)
+                </Link>
+                .
+              </p>
             </div>
           </div>
         </div>
 
         {/* Footer Mobile */}
-        <footer className="lg:hidden px-4 py-3 text-center text-xs text-[#6E6E73] dark:text-[#98989D]">
-          &copy; {new Date().getFullYear()} PT Upaya Riksa Daya
+        <footer className="lg:hidden px-4 py-3 text-center text-xs text-[#6E6E73] dark:text-[#98989D] space-x-2">
+          <span>&copy; {new Date().getFullYear()} PT Upaya Riksa Daya</span>
+          <span aria-hidden="true">&middot;</span>
+          <Link to="/privacy" className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline">
+            Privasi (UU PDP)
+          </Link>
         </footer>
       </main>
     </div>

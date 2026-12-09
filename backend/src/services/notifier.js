@@ -1,24 +1,112 @@
+import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
+import { logger, maskEmail, maskPhone, sendOperationalAlert } from './logger.js';
+import { recordNotificationMetric } from './metrics.js';
 import { getSmtpConfig, getWhatsAppConfig } from './system-settings-service.js';
 
-let transporter = null;
+let cachedTransporterKey = null;
+let cachedTransporter = null;
 
-export function isEmailConfigured(smtpConfig = null) {
-  const conf = smtpConfig || env.smtp;
-  return Boolean(conf.host && conf.user && conf.pass) && !env.isTest;
+const DEDUPE_TTL_MS = 10 * 60 * 1000;
+const DEDUPE_MAX_ENTRIES = 2000;
+const notificationDedupe = new Map();
+
+export function clearNotificationDedupeCache() {
+  notificationDedupe.clear();
 }
 
-export function isWhatsAppConfigured(waConfig = null) {
+function getDedupeHit(key) {
+  if (!key) return null;
+  const entry = notificationDedupe.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.at > DEDUPE_TTL_MS) {
+    notificationDedupe.delete(key);
+    return null;
+  }
+  return entry;
+}
+
+function setDedupeHit(key, mode) {
+  if (!key) return;
+  if (notificationDedupe.size >= DEDUPE_MAX_ENTRIES) {
+    const oldest = notificationDedupe.keys().next().value;
+    if (oldest) notificationDedupe.delete(oldest);
+  }
+  notificationDedupe.set(key, { at: Date.now(), mode });
+}
+
+function smtpConfigHash(conf) {
+  return crypto
+    .createHash('sha256')
+    .update(`${conf.host}|${conf.port}|${Boolean(conf.secure)}|${conf.user}|${conf.pass}`)
+    .digest('hex');
+}
+
+function getOrCreateTransporter(conf, transportFactory = nodemailer.createTransport) {
+  const hash = smtpConfigHash(conf);
+  if (cachedTransporter && cachedTransporterKey === hash) {
+    return cachedTransporter;
+  }
+  cachedTransporter = transportFactory({
+    host: conf.host,
+    port: Number(conf.port || 587),
+    secure: Boolean(conf.secure),
+    auth: { user: conf.user, pass: conf.pass },
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000
+  });
+  cachedTransporterKey = hash;
+  return cachedTransporter;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableError(err) {
+  if (!err) return false;
+  if (err.retryable === false) return false;
+  if (err.status && err.status >= 400 && err.status < 500 && err.status !== 429) return false;
+  return true;
+}
+
+async function withRetry(fn, { maxRetries = 2, baseDelayMs = 250 } = {}) {
+  let attempt = 0;
+  let lastErr;
+  while (attempt <= maxRetries) {
+    try {
+      return await fn(attempt);
+    } catch (err) {
+      lastErr = err;
+      if (attempt >= maxRetries || !isRetryableError(err)) {
+        throw err;
+      }
+      const delay = baseDelayMs * Math.pow(3, attempt);
+      if (delay > 0) await sleep(delay);
+      attempt += 1;
+    }
+  }
+  throw lastErr;
+}
+
+export function isEmailConfigured(smtpConfig = null, { allowInTest = false } = {}) {
+  const conf = smtpConfig || env.smtp;
+  return Boolean(conf.host && conf.user && conf.pass) && (allowInTest || !env.isTest);
+}
+
+export function isWhatsAppConfigured(waConfig = null, { allowInTest = false } = {}) {
   const conf = waConfig || env.whatsapp;
-  return Boolean(conf.token || conf.apiKey) && !env.isTest;
+  return Boolean(conf.token || conf.apiKey) && (allowInTest || !env.isTest);
 }
 
 export function channelStatus() {
+  const fallbackLabel = env.isProd && !env.allowSimulationInProd ? 'TIDAK_TERKONFIGURASI' : 'SIMULASI';
   return {
     enabled: env.clientRemindersEnabled,
-    email: isEmailConfigured() ? 'AKTIF' : 'SIMULASI',
-    whatsapp: isWhatsAppConfigured() ? 'AKTIF' : 'SIMULASI'
+    email: isEmailConfigured() ? 'AKTIF' : fallbackLabel,
+    whatsapp: isWhatsAppConfigured() ? 'AKTIF' : fallbackLabel
   };
 }
 
@@ -35,38 +123,143 @@ export function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
 }
 
-// Mengembalikan { mode: 'TERKIRIM' | 'SIMULASI' }. Melempar error bila pengiriman gagal.
-export async function sendEmail({ to, subject, text }) {
-  const dynamicSmtp = await getSmtpConfig().catch(() => env.smtp);
-  if (!isEmailConfigured(dynamicSmtp)) return { mode: 'SIMULASI' };
-
-  if (!transporter) {
-    transporter = nodemailer.createTransport({
-      host: dynamicSmtp.host,
-      port: dynamicSmtp.port,
-      secure: dynamicSmtp.secure,
-      auth: { user: dynamicSmtp.user, pass: dynamicSmtp.pass }
-    });
-  }
-  await transporter.sendMail({ from: dynamicSmtp.from, to, subject, text });
-  return { mode: 'TERKIRIM' };
+export function verifyWebhookSignature({ payload, signature, secret }) {
+  if (!secret || !signature) return false;
+  const rawBody = typeof payload === 'string' ? payload : JSON.stringify(payload || {});
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  const sigBuf = Buffer.from(String(signature).replace(/^sha256=/i, '').trim(), 'utf8');
+  const expBuf = Buffer.from(expected, 'utf8');
+  if (sigBuf.length !== expBuf.length) return false;
+  return crypto.timingSafeEqual(sigBuf, expBuf);
 }
 
-export async function sendWhatsApp({ to, message }) {
-  const dynamicWa = await getWhatsAppConfig().catch(() => env.whatsapp);
-  if (!isWhatsAppConfigured(dynamicWa)) return { mode: 'SIMULASI' };
-
-  const body = new URLSearchParams({ target: to, message, countryCode: '62' });
-  const res = await fetch(dynamicWa.apiUrl, {
-    method: 'POST',
-    headers: { Authorization: dynamicWa.token },
-    body
-  });
-  const payload = await res.json().catch(() => ({}));
-  if (!res.ok || payload.status === false) {
-    throw new Error(payload.reason || payload.detail || `Gateway WhatsApp menolak permintaan (${res.status})`);
+// Mengembalikan { sent: true, mode: 'TERKIRIM' | 'SIMULASI', deduplicated?: boolean }.
+// Melempar error bila pengiriman gagal atau konfigurasi produksi tidak tersedia.
+export async function sendEmail({ to, subject, text, idempotencyKey }, options = {}) {
+  const dedupeHit = getDedupeHit(idempotencyKey ? `EMAIL:${idempotencyKey}` : null);
+  if (dedupeHit) {
+    recordNotificationMetric('EMAIL', 'Deduplicated');
+    return { sent: true, deduplicated: true, mode: dedupeHit.mode };
   }
-  return { mode: 'TERKIRIM' };
+
+  const dynamicSmtp = options.smtpConfig || (await getSmtpConfig().catch(() => env.smtp));
+  const isProdMode = options.isProd ?? env.isProd;
+  const allowSim = options.allowSimulationInProd ?? env.allowSimulationInProd;
+
+  if (!isEmailConfigured(dynamicSmtp, { allowInTest: Boolean(options.smtpConfig) })) {
+    if (isProdMode && !allowSim) {
+      recordNotificationMetric('EMAIL', 'Failed');
+      logger.error('notification.email_unconfigured_prod', { recipient: maskEmail(to) });
+      void sendOperationalAlert({
+        severity: 'HIGH',
+        key: 'notification:smtp_unconfigured',
+        title: 'SMTP gateway belum terkonfigurasi pada environment production'
+      });
+      throw new Error('Konfigurasi gateway SMTP produksi belum tersedia (simulasi dinonaktifkan di production).');
+    }
+    recordNotificationMetric('EMAIL', 'Simulated');
+    logger.info('notification.email_simulated', { recipient: maskEmail(to) });
+    setDedupeHit(idempotencyKey ? `EMAIL:${idempotencyKey}` : null, 'SIMULASI');
+    return { sent: true, mode: 'SIMULASI' };
+  }
+
+  const transport = options.transport || getOrCreateTransporter(dynamicSmtp);
+  try {
+    await withRetry(
+      () => transport.sendMail({ from: dynamicSmtp.from, to, subject, text }),
+      { maxRetries: options.maxRetries ?? 2, baseDelayMs: options.baseDelayMs ?? 250 }
+    );
+    recordNotificationMetric('EMAIL', 'Sent');
+    logger.info('notification.email_sent', { recipient: maskEmail(to), host: dynamicSmtp.host });
+    setDedupeHit(idempotencyKey ? `EMAIL:${idempotencyKey}` : null, 'TERKIRIM');
+    return { sent: true, mode: 'TERKIRIM' };
+  } catch (err) {
+    recordNotificationMetric('EMAIL', 'Failed');
+    logger.error('notification.email_failed', {
+      recipient: maskEmail(to),
+      host: dynamicSmtp.host,
+      error: err?.message
+    });
+    void sendOperationalAlert({
+      severity: 'MEDIUM',
+      key: 'notification:smtp_delivery_failed',
+      title: 'Pengiriman email notifikasi URD gagal setelah retry',
+      details: { host: dynamicSmtp.host, error: err?.message }
+    });
+    throw err;
+  }
+}
+
+export async function sendWhatsApp({ to, message, idempotencyKey }, options = {}) {
+  const dedupeHit = getDedupeHit(idempotencyKey ? `WA:${idempotencyKey}` : null);
+  if (dedupeHit) {
+    recordNotificationMetric('WA', 'Deduplicated');
+    return { sent: true, deduplicated: true, mode: dedupeHit.mode };
+  }
+
+  const dynamicWa = options.waConfig || (await getWhatsAppConfig().catch(() => env.whatsapp));
+  const isProdMode = options.isProd ?? env.isProd;
+  const allowSim = options.allowSimulationInProd ?? env.allowSimulationInProd;
+
+  if (!isWhatsAppConfigured(dynamicWa, { allowInTest: Boolean(options.waConfig) })) {
+    if (isProdMode && !allowSim) {
+      recordNotificationMetric('WA', 'Failed');
+      logger.error('notification.wa_unconfigured_prod', { recipient: maskPhone(to) });
+      void sendOperationalAlert({
+        severity: 'HIGH',
+        key: 'notification:wa_unconfigured',
+        title: 'WhatsApp gateway belum terkonfigurasi pada environment production'
+      });
+      throw new Error('Konfigurasi gateway WhatsApp produksi belum tersedia (simulasi dinonaktifkan di production).');
+    }
+    recordNotificationMetric('WA', 'Simulated');
+    logger.info('notification.wa_simulated', { recipient: maskPhone(to) });
+    setDedupeHit(idempotencyKey ? `WA:${idempotencyKey}` : null, 'SIMULASI');
+    return { sent: true, mode: 'SIMULASI' };
+  }
+
+  const fetchImpl = options.fetchImpl || fetch;
+  const token = dynamicWa.token || dynamicWa.apiKey;
+  const body = new URLSearchParams({ target: to, message, countryCode: '62' });
+
+  try {
+    await withRetry(
+      async () => {
+        const res = await fetchImpl(dynamicWa.apiUrl, {
+          method: 'POST',
+          headers: { Authorization: token },
+          body,
+          signal: AbortSignal.timeout(options.timeoutMs ?? 8000)
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || payload.status === false) {
+          const err = new Error(payload.reason || payload.detail || `Gateway WhatsApp menolak permintaan (${res.status})`);
+          err.status = res.status;
+          err.retryable = res.status >= 500 || res.status === 429;
+          throw err;
+        }
+        return payload;
+      },
+      { maxRetries: options.maxRetries ?? 2, baseDelayMs: options.baseDelayMs ?? 250 }
+    );
+    recordNotificationMetric('WA', 'Sent');
+    logger.info('notification.wa_sent', { recipient: maskPhone(to) });
+    setDedupeHit(idempotencyKey ? `WA:${idempotencyKey}` : null, 'TERKIRIM');
+    return { sent: true, mode: 'TERKIRIM' };
+  } catch (err) {
+    recordNotificationMetric('WA', 'Failed');
+    logger.error('notification.wa_failed', {
+      recipient: maskPhone(to),
+      error: err?.message
+    });
+    void sendOperationalAlert({
+      severity: 'MEDIUM',
+      key: 'notification:wa_delivery_failed',
+      title: 'Pengiriman WhatsApp notifikasi URD gagal setelah retry',
+      details: { error: err?.message }
+    });
+    throw err;
+  }
 }
 
 const MASKED_SECRET = '••••••••';
@@ -146,7 +339,8 @@ export async function testWhatsAppConnection(customConfig = null) {
   const res = await fetch(conf.apiUrl, {
     method: 'POST',
     headers: { Authorization: conf.token },
-    body: new URLSearchParams({ target: conf.senderNumber || '081200000000', message: 'URD Gateway Connectivity Check' })
+    body: new URLSearchParams({ target: conf.senderNumber || '081200000000', message: 'URD Gateway Connectivity Check' }),
+    signal: AbortSignal.timeout(8000)
   });
 
   const data = await res.json().catch(() => ({}));

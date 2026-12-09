@@ -84,6 +84,7 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                     <Button
                       variant="soft"
                       size="xs"
+                      touchFriendly
                       icon={FilePdf}
                       onClick={() =>
                         downloadPdf(
@@ -91,7 +92,7 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                           `${(item.bap_no || 'BAP').replace(/\//g, '-')}.pdf`
                         )
                       }
-                      title="Unduh BAP (PDF)"
+                      title="Pratinjau & Unduh BAP (PDF)"
                     >
                       {item.bap_no}
                     </Button>
@@ -100,6 +101,7 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                     <Button
                       variant="outline"
                       size="xs"
+                      touchFriendly
                       icon={FilePdf}
                       onClick={() =>
                         downloadPdf(
@@ -107,7 +109,7 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                           `${(item.lhpp_no || 'Draf-LHPP').replace(/\//g, '-')}.pdf`
                         )
                       }
-                      title="Unduh LHPP (PDF)"
+                      title="Pratinjau & Unduh LHPP (PDF)"
                     >
                       {item.lhpp_no || 'LHPP'}
                     </Button>

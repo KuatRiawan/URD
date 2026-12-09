@@ -146,16 +146,17 @@ export async function dispatchClientReminders() {
     const message = buildReminderMessage(group);
     const subject = `Pengingat Perpanjangan Riksa Uji K3: ${firstUnit.client_name}`;
 
+    const idempPrefix = `${firstUnit.client_name}:${firstUnit.valid_until}:${group.stage}`;
     const attempts = [
       {
         channel: 'EMAIL',
         recipient: isValidEmail(firstUnit.email) ? firstUnit.email.trim() : '',
-        send: (to) => sendEmail({ to, subject, text: message })
+        send: (to) => sendEmail({ to, subject, text: message, idempotencyKey: `${idempPrefix}:EMAIL` })
       },
       {
         channel: 'WHATSAPP',
         recipient: normalizePhone(firstUnit.phone),
-        send: (to) => sendWhatsApp({ to, message })
+        send: (to) => sendWhatsApp({ to, message, idempotencyKey: `${idempPrefix}:WHATSAPP` })
       }
     ];
 

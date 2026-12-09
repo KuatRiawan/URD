@@ -60,20 +60,26 @@ export async function fetchFullLhppContext(db, id) {
   const { rows } = await runner(
     `SELECT l.*,
             i.status AS inspection_status, i.order_id, i.object_id, i.inspector_id, i.conclusion, i.conclusion_notes,
-            i.inspected_at, i.submitted_at, i.template_version_id,
-            o.order_no, o.po_number, o.po_date,
+            i.inspected_at, i.submitted_at, i.template_version_id, i.general_data AS inspection_general_data,
+            o.order_no, o.po_number, o.po_date, o.service_type,
             b.id AS bap_id, b.bap_no, b.status AS bap_status, b.finalized_at AS bap_finalized_at,
             c.name AS client_name, c.address AS client_address,
+            cl.name AS location_name, cl.address AS location_address,
+            cc.name AS contact_name,
+            act.inspection_type_code AS activity_inspection_type_code, itype.name AS inspection_type_name,
             t.name AS object_name, t.brand, t.manufacturer, t.model, t.serial_number,
             t.manufacture_year, t.capacity, t.capacity_unit, t.install_location, t.previous_permit_no,
             t.attributes AS object_attributes,
             COALESCE(eq.domain_code, oc.code) AS domain_code,
-            t.equipment_type_id, t.equipment_subtype_id, t.inspection_type_code,
+            t.equipment_type_id, t.equipment_subtype_id, COALESCE(act.inspection_type_code, t.inspection_type_code) AS inspection_type_code,
             eq.name AS equipment_type_name, eq.code AS equipment_type_code,
             sub.name AS equipment_subtype_name, sub.code AS equipment_subtype_code,
             dm.name AS domain_name,
             ltv.title AS template_version_title, ltv.regulation_reference AS template_regulation_reference,
             ltv.sections AS template_sections, ltv.field_mappings AS template_field_mappings,
+            ltv.docx_template_file_id AS template_docx_file_id,
+            tpl_fa.storage_key AS template_docx_storage_key,
+            tpl_fa.original_name AS template_docx_file_name,
             lt.code AS template_code, lt.name AS template_name,
             oc.code AS category_code, oc.name AS category_name, oc.lhpp_schema,
             u_insp.full_name AS inspector_name,
@@ -82,23 +88,32 @@ export async function fetchFullLhppContext(db, id) {
             u_insp.signer_title AS inspector_saved_signer_title,
             u_insp_fa.storage_key AS inspector_saved_sig_storage_key,
             u_rev.full_name AS reviewer_name,
-            u_app.full_name AS approver_name
+            u_app.full_name AS approver_name,
+            src_fa.original_name AS source_file_name,
+            src_fa.mime_type AS source_file_mime,
+            src_fa.created_at AS source_file_uploaded_at
      FROM lhpp_documents l
      JOIN inspections i ON i.id = l.inspection_id
      JOIN orders o ON o.id = i.order_id
      LEFT JOIN bap_documents b ON b.inspection_id = i.id
      JOIN clients c ON c.id = o.client_id
+     LEFT JOIN client_locations cl ON cl.id = o.location_id
+     LEFT JOIN client_contacts cc ON cc.id = o.contact_id
+     LEFT JOIN inspection_activities act ON act.id = i.activity_id
      JOIN test_objects t ON t.id = i.object_id
+     LEFT JOIN inspection_types itype ON itype.code = COALESCE(act.inspection_type_code, t.inspection_type_code)
      JOIN object_categories oc ON oc.id = t.category_id
-     LEFT JOIN equipment_types eq ON eq.id = t.equipment_type_id
+     LEFT JOIN equipment_types eq ON eq.id = COALESCE(t.equipment_name_id, t.equipment_type_id)
      LEFT JOIN equipment_types sub ON sub.id = t.equipment_subtype_id
      LEFT JOIN inspection_domains dm ON dm.code = COALESCE(eq.domain_code, oc.code)
      LEFT JOIN lhpp_template_versions ltv ON ltv.id = l.template_version_id
+     LEFT JOIN file_attachments tpl_fa ON tpl_fa.id = ltv.docx_template_file_id AND tpl_fa.deleted_at IS NULL
      LEFT JOIN lhpp_templates lt ON lt.id = ltv.template_id
      JOIN users u_insp ON u_insp.id = i.inspector_id
-     LEFT JOIN file_attachments u_insp_fa ON u_insp_fa.id = u_insp.signature_file_id
+     LEFT JOIN file_attachments u_insp_fa ON u_insp_fa.id = u_insp.signature_file_id AND u_insp_fa.deleted_at IS NULL
      LEFT JOIN users u_rev ON u_rev.id = l.reviewed_by
      LEFT JOIN users u_app ON u_app.id = l.approved_by
+     LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
      WHERE l.id = $1`,
     [id]
   );
@@ -137,16 +152,28 @@ export async function fetchFullLhppContext(db, id) {
      ORDER BY d.delivered_at DESC`,
     [id]
   );
+  const docCategories = await runner(
+    `SELECT id, inspection_id AS "inspectionId", order_id AS "orderId", object_id AS "objectId",
+            activity_id AS "activityId", title, display_order AS "displayOrder",
+            created_by AS "createdBy", created_at AS "createdAt"
+     FROM inspection_doc_categories
+     WHERE inspection_id = $1 AND deleted_at IS NULL
+     ORDER BY display_order ASC, created_at ASC`,
+    [base.inspection_id]
+  );
   const photos = await runner(
-    `SELECT id, original_name AS "originalName", caption, mime_type AS "mimeType",
-            size_bytes AS "sizeBytes", storage_key AS "storageKey", created_at AS "createdAt"
+    `SELECT id, original_name AS "originalName", caption, doc_category, doc_category AS "docCategory",
+            doc_category_id, doc_category_id AS "docCategoryId",
+            order_id AS "orderId", object_id AS "objectId", activity_id AS "activityId",
+            display_order, display_order AS "displayOrder", mime_type AS "mimeType",
+            size_bytes AS "sizeBytes", storage_key, storage_key AS "storageKey", created_at AS "createdAt"
      FROM file_attachments
      WHERE deleted_at IS NULL
        AND (
          (owner_type = 'LHPP_PHOTO' AND owner_id = $1)
          OR (owner_type = 'INSPECTION_FINDING' AND (owner_id = $2 OR owner_id IN (SELECT id FROM inspection_findings WHERE inspection_id = $2)))
        )
-     ORDER BY created_at ASC`,
+     ORDER BY COALESCE(display_order, 0) ASC, created_at ASC`,
     [id, base.inspection_id]
   );
 
@@ -174,8 +201,56 @@ export async function fetchFullLhppContext(db, id) {
     [base.inspector_id, base.object_id]
   );
 
+  const gd =
+    base.inspection_general_data && typeof base.inspection_general_data === 'object'
+      ? base.inspection_general_data
+      : {};
+
+  let effectiveTemplateDocxKey = base.template_docx_storage_key || null;
+  let effectiveTemplateDocxName = base.template_docx_file_name || null;
+  if (!effectiveTemplateDocxKey) {
+    try {
+      const resolvedTpl = await resolveLhppTemplate(runner, {
+        domainCode: base.domain_code || base.category_code,
+        equipmentTypeId: base.equipment_type_id,
+        equipmentNameId: base.equipment_name_id,
+        equipmentSubtypeId: base.equipment_subtype_id,
+        inspectionTypeCode: base.inspection_type_code
+      });
+      if (resolvedTpl?.template_docx_storage_key) {
+        effectiveTemplateDocxKey = resolvedTpl.template_docx_storage_key;
+        effectiveTemplateDocxName = resolvedTpl.template_docx_file_name || null;
+      }
+    } catch {
+      // Gunakan fallback generator bawaan jika template aktif belum dikonfigurasi
+    }
+  }
+
   return {
     ...base,
+    template_docx_storage_key: effectiveTemplateDocxKey,
+    template_docx_file_name: effectiveTemplateDocxName,
+    client_name: gd.owner_name !== undefined ? gd.owner_name : base.client_name,
+    client_address: gd.owner_address !== undefined ? gd.owner_address : base.client_address,
+    user_name: gd.user_name !== undefined ? gd.user_name : (base.location_name || base.client_name),
+    user_address: gd.user_address !== undefined ? gd.user_address : (base.location_address || base.client_address),
+    pic_name: gd.pic_name !== undefined ? gd.pic_name : (base.contact_name || null),
+    install_location: gd.install_location !== undefined ? gd.install_location : base.install_location,
+    equipment_type_override: gd.equipment_type !== undefined ? gd.equipment_type : null,
+    serial_number: gd.serial_number !== undefined ? gd.serial_number : base.serial_number,
+    brand: gd.brand !== undefined ? gd.brand : base.brand,
+    model: gd.model !== undefined ? gd.model : base.model,
+    brand_model: gd.brand_model !== undefined ? gd.brand_model : null,
+    manufacture_year: gd.manufacture_year !== undefined ? gd.manufacture_year : base.manufacture_year,
+    capacity: gd.capacity !== undefined ? gd.capacity : base.capacity,
+    capacity_unit: gd.capacity_unit !== undefined ? gd.capacity_unit : base.capacity_unit,
+    previous_permit_no: gd.previous_permit_no !== undefined ? gd.previous_permit_no : base.previous_permit_no,
+    standard_used: gd.standard_used !== undefined ? gd.standard_used : null,
+    usage_purpose: gd.usage_purpose !== undefined ? gd.usage_purpose : null,
+    inspection_date: gd.inspection_date !== undefined ? gd.inspection_date : (base.inspected_at || null),
+    inspection_type_override: gd.inspection_type !== undefined ? gd.inspection_type : null,
+    inspected_by: gd.inspected_by !== undefined ? gd.inspected_by : 'PT UPAYA RIKSA DAYA',
+    general_data: gd,
     inspector_skp_no: compRes.rows[0]?.certificate_no || null,
     inspector_signer_name: effectiveInspSignerName,
     inspector_signer_title: effectiveInspSignerTitle,
@@ -191,12 +266,14 @@ export async function fetchFullLhppContext(db, id) {
     client_signed_at: clientSigRow?.signed_at || null,
     technical_data: {
       ...(typeof base.object_attributes === 'object' && base.object_attributes !== null ? base.object_attributes : {}),
+      ...gd,
       ...(typeof base.technical_data === 'object' && base.technical_data !== null ? base.technical_data : {})
     },
     results: results.rows,
     findings: findings.rows,
     revisions: revisions.rows,
     deliveries: deliveries.rows,
+    docCategories: docCategories.rows,
     photos: photos.rows
   };
 }
@@ -270,11 +347,14 @@ router.get('/', async (req, res, next) => {
               oc.code AS category_code, oc.name AS category_name,
               b.id AS bap_id_ref, b.bap_no, b.status AS bap_status,
               u.full_name AS inspector_name,
-              i.conclusion
+              i.conclusion,
+              src_fa.original_name AS source_file_name,
+              src_fa.mime_type AS source_file_mime
        FROM lhpp_documents l
        JOIN inspections i ON i.id = l.inspection_id
        JOIN orders o ON o.id = i.order_id
        LEFT JOIN bap_documents b ON b.inspection_id = i.id
+       LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
        JOIN clients c ON c.id = o.client_id
        JOIN test_objects t ON t.id = i.object_id
        JOIN object_categories oc ON oc.id = t.category_id
@@ -551,7 +631,7 @@ router.patch(
 // Berlaku untuk penyusunan awal maupun setelah Admin Kantor meminta revisi.
 router.post(
   '/:id/document',
-  authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'),
+  authorize('AHLI_K3', 'INSPECTOR'),
   uploadMiddleware.single('file'),
   async (req, res, next) => {
     try {
@@ -1132,6 +1212,48 @@ router.get('/:id/pdf', async (req, res, next) => {
   }
 });
 
+// Unduh / Pratinjau dokumen LHPP yang diunggah Inspector (hanya baca untuk Admin/Pimpinan)
+router.get('/:id/uploaded-document', async (req, res, next) => {
+  try {
+    const cur = await fetchFullLhppContext({ query }, req.params.id);
+    if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
+    const hasAccess = await canAccessLhpp({ query }, cur, req.user);
+    if (!hasAccess) {
+      throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses ke dokumen LHPP ini.');
+    }
+    if (!cur.source_file_id) {
+      throw new AppError(404, 'LHPP_UPLOAD_NOT_FOUND', 'Inspector belum mengunggah dokumen LHPP hasil penyuntingan.');
+    }
+    const { rows } = await query(
+      `SELECT storage_key, original_name, mime_type
+       FROM file_attachments
+       WHERE id = $1 AND owner_type = 'LHPP_SOURCE' AND owner_id = $2 AND deleted_at IS NULL`,
+      [cur.source_file_id, cur.id]
+    );
+    if (!rows[0]) {
+      throw new AppError(404, 'LHPP_UPLOAD_NOT_FOUND', 'Berkas unggahan Inspector tidak ditemukan di penyimpanan.');
+    }
+    const fileBuf = await readFile(resolveAttachmentPath(rows[0].storage_key));
+    const safeName = (rows[0].original_name || `LHPP-${cur.id.slice(0, 8)}.docx`).replace(/["\r\n]/g, '');
+    const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+
+    await recordAudit({
+      userId: req.user.id,
+      action: 'LHPP_DOWNLOAD_UPLOADED_DOC',
+      entity: 'lhpp_documents',
+      entityId: cur.id,
+      summary: { fileId: cur.source_file_id, originalName: safeName },
+      ip: req.ip
+    });
+
+    res.setHeader('Content-Type', rows[0].mime_type || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+    return res.send(fileBuf);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // M4-05b: Unduh LHPP DOCX (Editable format dokumen resmi)
 router.get('/:id/docx', async (req, res, next) => {
   try {
@@ -1143,7 +1265,20 @@ router.get('/:id/docx', async (req, res, next) => {
     }
 
     let docxBuffer;
-    if (cur.docx_file_id) {
+    if (cur.source_file_id && req.query.template !== '1') {
+      const { rows } = await query(
+        `SELECT storage_key, mime_type FROM file_attachments
+         WHERE id = $1 AND owner_type = 'LHPP_SOURCE' AND owner_id = $2 AND deleted_at IS NULL`,
+        [cur.source_file_id, cur.id]
+      );
+      if (
+        rows[0] &&
+        rows[0].mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ) {
+        docxBuffer = await readFile(resolveAttachmentPath(rows[0].storage_key));
+      }
+    }
+    if (!docxBuffer && cur.docx_file_id) {
       const { rows } = await query(
         `SELECT storage_key FROM file_attachments
          WHERE id = $1 AND owner_type = 'LHPP_DOCX' AND owner_id = $2 AND deleted_at IS NULL`,

@@ -1,0 +1,132 @@
+{
+  "timestampUtc": "2026-12-09T08:54:30.165Z",
+  "environment": "local-staging-equivalent",
+  "nodeVersion": "v22.20.0",
+  "tiers": [
+    {
+      "concurrency": 10,
+      "iterationsPerVu": 4,
+      "totalRequests": 40,
+      "elapsedMs": 214,
+      "throughputReqPerSec": 186.92,
+      "statusCounts": {
+        "s2xx": 40,
+        "s4xx": 0,
+        "s5xx": 0,
+        "netErr": 0
+      },
+      "latencyMs": {
+        "min": 2.19,
+        "p50": 32.92,
+        "p95": 113.6,
+        "p99": 141.74,
+        "max": 141.74,
+        "avg": 46.55
+      }
+    },
+    {
+      "concurrency": 25,
+      "iterationsPerVu": 4,
+      "totalRequests": 100,
+      "elapsedMs": 395,
+      "throughputReqPerSec": 253.04,
+      "statusCounts": {
+        "s2xx": 100,
+        "s4xx": 0,
+        "s5xx": 0,
+        "netErr": 0
+      },
+      "latencyMs": {
+        "min": 1.51,
+        "p50": 59.83,
+        "p95": 232.54,
+        "p99": 277.93,
+        "max": 299.11,
+        "avg": 83.21
+      }
+    },
+    {
+      "concurrency": 50,
+      "iterationsPerVu": 4,
+      "totalRequests": 200,
+      "elapsedMs": 540,
+      "throughputReqPerSec": 370.61,
+      "statusCounts": {
+        "s2xx": 200,
+        "s4xx": 0,
+        "s5xx": 0,
+        "netErr": 0
+      },
+      "latencyMs": {
+        "min": 1.71,
+        "p50": 96.71,
+        "p95": 282.24,
+        "p99": 356.59,
+        "max": 401.57,
+        "avg": 106.67
+      }
+    }
+  ],
+  "docxConcurrentBenchmark": {
+    "skipped": false,
+    "concurrency": 5,
+    "totalRequests": 5,
+    "elapsedMs": 84,
+    "throughputReqPerSec": 59.32,
+    "statusCounts": {
+      "s2xx": 5,
+      "s4xx": 0,
+      "s5xx": 0,
+      "netErr": 0
+    },
+    "latencyMs": {
+      "min": 48.03,
+      "p50": 65.31,
+      "p95": 83.42,
+      "p99": 83.42,
+      "max": 83.42,
+      "avg": 66.94
+    }
+  },
+  "serverMetricsBefore": {
+    "memoryMb": {
+      "rss": 94.9,
+      "heapUsed": 31.3,
+      "heapTotal": 33.3
+    },
+    "databasePool": {
+      "totalCount": 1,
+      "idleCount": 1,
+      "waitingCount": 0,
+      "max": 20
+    }
+  },
+  "serverMetricsAfter": {
+    "memoryMb": {
+      "rss": 125.1,
+      "heapUsed": 40.7,
+      "heapTotal": 55.8
+    },
+    "databasePool": {
+      "totalCount": 20,
+      "idleCount": 20,
+      "waitingCount": 0,
+      "max": 20
+    },
+    "http": {
+      "total": 351,
+      "s2xx": 351,
+      "s3xx": 0,
+      "s4xx": 0,
+      "s5xx": 0,
+      "authFailures": 0,
+      "latencyMs": {
+        "sampleCount": 351,
+        "p50": 55.29,
+        "p95": 160.95,
+        "p99": 177.46,
+        "max": 186.47
+      }
+    }
+  }
+}

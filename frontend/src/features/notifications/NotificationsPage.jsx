@@ -66,6 +66,7 @@ export function NotificationsPage() {
               type="button"
               variant="secondary"
               size="md"
+              touchFriendly
               icon={Checks}
               onClick={handleMarkAllRead}
             >
@@ -119,7 +120,7 @@ export function NotificationsPage() {
                     <button
                       type="button"
                       onClick={() => handleMarkRead(item.id, item.link)}
-                      className="h-8 rounded-[9px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] cursor-pointer"
+                      className="min-h-[40px] sm:h-8 rounded-[9px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] cursor-pointer"
                     >
                       Buka Tautan
                     </button>
@@ -128,9 +129,9 @@ export function NotificationsPage() {
                     <button
                       type="button"
                       onClick={() => handleMarkRead(item.id, null)}
-                      className="h-8 inline-flex items-center gap-1 rounded-[9px] bg-[#1D1D1F] dark:bg-white/[0.14] px-3 text-xs font-semibold text-white hover:bg-black/80 cursor-pointer"
+                      className="min-h-[40px] sm:h-8 inline-flex items-center gap-1 rounded-[9px] bg-[#1D1D1F] dark:bg-white/[0.14] px-3 text-xs font-semibold text-white hover:bg-black/80 cursor-pointer"
                     >
-                      <Check size={14} />
+                      <Check size={14} aria-hidden="true" />
                       <span>Tandai Dibaca</span>
                     </button>
                   )}

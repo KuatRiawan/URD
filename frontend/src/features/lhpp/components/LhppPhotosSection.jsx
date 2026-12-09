@@ -128,7 +128,7 @@ export function LhppPhotosSection({
                 ) : (
                   <div>
                     <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200 line-clamp-2">
-                      Foto {idx + 1}: {ph.caption || ph.originalName}
+                      {ph.caption || <span className="italic font-normal text-slate-400">Tanpa keterangan</span>}
                     </div>
                     <div className="text-[10px] text-slate-400 dark:text-slate-500">
                       {formatDateTime(ph.createdAt)}

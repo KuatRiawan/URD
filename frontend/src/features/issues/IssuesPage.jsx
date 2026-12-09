@@ -225,6 +225,7 @@ export function IssuesPage() {
               type="button"
               variant="primary"
               size="md"
+              touchFriendly
               onClick={openCreate}
               className="w-full sm:w-auto"
             >
@@ -289,7 +290,7 @@ export function IssuesPage() {
             {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <button type="button" onClick={load} aria-label="Muat ulang laporan" className="h-9 self-stretch sm:self-auto px-3 inline-flex items-center justify-center rounded-[10px] border border-black/[0.10] text-[#1D1D1F] hover:bg-black/[0.04] dark:border-white/[0.12] dark:text-[#F5F5F7] dark:hover:bg-white/[0.06] cursor-pointer"><ArrowClockwise size={16} /></button>
+        <button type="button" onClick={load} aria-label="Muat ulang laporan" className="min-h-[44px] sm:h-9 self-stretch sm:self-auto px-3 inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-black/[0.10] text-xs font-semibold text-[#1D1D1F] hover:bg-black/[0.04] dark:border-white/[0.12] dark:text-[#F5F5F7] dark:hover:bg-white/[0.06] cursor-pointer"><ArrowClockwise size={16} aria-hidden="true" /><span className="sm:hidden">Muat Ulang</span></button>
       </div>
 
       {loading ? (

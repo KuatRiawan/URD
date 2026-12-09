@@ -3,8 +3,7 @@ import {
   ArrowUUpLeft,
   CheckCircle,
   Clock,
-  DownloadSimple,
-  FileDoc,
+  Eye,
   MapPin,
   WarningCircle,
   Wrench
@@ -17,6 +16,7 @@ export function InspectionHeaderSection({
   lastSavedAt,
   user,
   onDownloadDocx,
+  downloadingDocx = false,
   onReopenInspection
 }) {
   const inspection = activeDetail?.inspection || {};
@@ -78,10 +78,10 @@ export function InspectionHeaderSection({
                 }`}
               >
                 {isFinal
-                  ? 'Selesai Lapangan & Terkirim'
-                  : inspection.lhpp_status === 'REVISION'
-                  ? 'Perlu Revisi Lapangan'
-                  : 'Draf Pemeriksaan Lapangan'}
+                  ? 'Dokumentasi Lapangan Selesai'
+                  : inspection.lhpp_status === 'DIKEMBALIKAN' || inspection.lhpp_status === 'REVISION'
+                  ? 'Perlu Revisi'
+                  : 'Draf Lapangan'}
               </span>
             </div>
 
@@ -119,11 +119,13 @@ export function InspectionHeaderSection({
                 type="button"
                 variant="outline"
                 size="sm"
-                icon={FileDoc}
-                onClick={onDownloadDocx}
-                title="Unduh Blangko Berkas LHPP Resmi Microsoft Word (.docx) dengan tabel teknis lengkap"
+                icon={Eye}
+                loading={downloadingDocx}
+                disabled={downloadingDocx}
+                onClick={() => onDownloadDocx()}
+                title="Lihat pratinjau dokumen LHPP 8 Bab lengkap sebelum mengunduh file Word (.docx)"
               >
-                Unduh Blangko Word (.docx)
+                {downloadingDocx ? 'Menyiapkan Pratinjau...' : 'Pratinjau & Unduh LHPP (.docx)'}
               </Button>
             )}
 

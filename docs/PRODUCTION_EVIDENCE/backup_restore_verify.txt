@@ -1,0 +1,43 @@
+URD Automated Encrypted Backup & Isolated Restore Verification Evidence
+Timestamp: 2026-12-09T08:52:46Z
+PostgreSQL Server: Local PostgreSQL 16 (port 5433) | pg_dump (PostgreSQL) 18.3 (Homebrew)
+Scripts Verified:
+- scripts/backup-urd.sh (pg_dump -Fc + tar.gz + AES-256-CBC PBKDF2 + SHA-256 manifest + retention pruning)
+- scripts/restore-verify.sh (SHA-256 verify + isolated CREATE DATABASE + pg_restore --exit-on-error + FK orphan scan + parity comparison + cleanup)
+
+========================================================================
+TEST 1 — Isolated Restore against urd_dev (Pre-Existing Dev Database)
+========================================================================
+Status: FAIL — Genuine Referential Integrity Defect Detected (DATA-INT-01)
+Backup Output:
+- encrypted=true, tableCount=56, migrationCount=43
+- SHA-256 manifest verification: db.dump.enc: OK, uploads.tar.gz.enc: OK
+- Note: dev storage archive size was ~634 MB due to accumulated development test uploads.
+Restore Result:
+- pg_restore --exit-on-error aborted on:
+  ERROR: insert or update on table "assignments" violates foreign key constraint "assignments_assigned_by_fkey"
+- Follow-up read-only FK audit against urd_dev detected 19 pre-existing historical orphan FK groups from dev/seed mutations (including assignments.assigned_by, audit_logs.user_id, test_objects.equipment_type_id).
+Operational Consequence:
+- urd_dev MUST NOT be cloned to staging or production. Clean environments must be initialized from migrations + clean seed only.
+
+========================================================================
+TEST 2 — Isolated Restore against urd_test (Cleanly Migrated Database)
+========================================================================
+Status: PASS
+Backup Output:
+[BACKUP OK] encrypted=true, tables=55, migrations=43, retentionDays=30
+Restore Verification Output:
+[1/6] Memverifikasi integritas checksum SHA-256:
+  db.dump.enc: OK
+  uploads.tar.gz.enc: OK
+[2/6] Dekripsi AES-256-CBC PBKDF2 berhasil.
+[3/6] Database uji terisolasi dibuat dan di-drop otomatis setelah verifikasi.
+[4/6] pg_restore --no-owner --no-privileges --exit-on-error selesai tanpa error.
+[5/6] Validasi skema & paritas baris:
+  Restored Schema: migrations=43, foreign_keys=156, indexes=182
+  Restored Counts: users=10,clients=5,orders=6,test_objects=10,inspections=9,bap=9,lhpp=1,audit_logs=80
+  Orphan FK Refs:  0
+  Source Counts:   users=10,clients=5,orders=6,test_objects=10,inspections=9,bap=9,lhpp=1,audit_logs=80
+  Parity Check:    MATCH (100%)
+[6/6] Ekstraksi arsip uploads (sampel sintetik): Extracted Storage Files: 1
+[RESTORE VERIFY OK]

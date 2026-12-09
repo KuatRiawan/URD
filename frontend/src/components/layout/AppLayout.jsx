@@ -154,7 +154,7 @@ function LayoutShell() {
         />
 
         {/* Konten Halaman Utama */}
-        <main className="flex-1 min-w-0 overflow-x-clip p-3.5 sm:p-6 lg:p-7 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-[92rem] w-full mx-auto">
+        <main className="flex-1 min-w-0 overflow-x-clip p-3.5 sm:p-6 lg:p-7 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-[92rem] w-full mx-auto">
           <ErrorBoundary resetKey={location.pathname}>
             <div key={location.pathname} className="urd-page-enter">
               <Outlet />

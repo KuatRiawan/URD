@@ -11,6 +11,7 @@ const loadPage = (importPage, exportName) =>
 
 const VerificationPage = loadPage(() => import('../features/public/VerificationPage.jsx'), 'VerificationPage');
 const ClientPortalPage = loadPage(() => import('../features/public/ClientPortalPage.jsx'), 'ClientPortalPage');
+const PrivacyNoticePage = loadPage(() => import('../features/public/PrivacyNoticePage.jsx'), 'PrivacyNoticePage');
 const ForbiddenPage = loadPage(() => import('../features/auth/ForbiddenPage.jsx'), 'ForbiddenPage');
 const DashboardPage = loadPage(() => import('../features/dashboard/DashboardPage.jsx'), 'DashboardPage');
 const ClientsPage = loadPage(() => import('../features/clients/ClientsPage.jsx'), 'ClientsPage');
@@ -93,6 +94,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<RootRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/privacy" element={<PrivacyNoticePage />} />
       <Route path="/verifikasi/:code" element={<VerificationPage />} />
       <Route path="/portal/:token" element={<ClientPortalPage />} />
 

@@ -21,6 +21,14 @@ import { getInitials } from './SidebarNav.jsx';
 import { getPendingSyncSummary } from '../../lib/utils/offline-sync.js';
 import { OfflineSyncDrawer } from '../../features/inspections/components/OfflineSyncDrawer.jsx';
 
+const GREETING_TITLES = new Set(['ir', 'ir.', 'dr', 'dr.', 'drs', 'drs.', 'h', 'h.', 'hj', 'hj.', 'prof', 'prof.', 'st', 'st.', 'mt', 'mt.']);
+function getShortDisplayName(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'Pengguna';
+  const nonTitle = parts.find((p) => !GREETING_TITLES.has(p.toLowerCase().replace(/,$/, '')));
+  return (nonTitle || parts[0]).replace(/,$/, '');
+}
+
 export function TopHeader({
   collapsed,
   toggleSidebar,
@@ -213,7 +221,7 @@ export function TopHeader({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-3 urd-glass-toolbar px-4 sm:px-6 h-14 transition-colors">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-3 urd-glass-toolbar px-3 sm:px-6 h-14 transition-colors">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         {/* Desktop toggle collapse trigger */}
         <button
@@ -241,8 +249,8 @@ export function TopHeader({
               className="h-5 w-auto object-contain"
             />
           </span>
-          <div className="sm:hidden leading-none">
-            <span className="font-bold text-xs text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.015em] block">
+          <div className="sm:hidden leading-none min-w-0">
+            <span className="font-bold text-xs text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.015em] block truncate max-w-[132px]">
               PT Upaya Riksa Daya
             </span>
             <span className="text-[10px] font-medium text-[#6E6E73] dark:text-[#98989D] block mt-0.5">
@@ -261,15 +269,15 @@ export function TopHeader({
         </nav>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {/* Quick Search Button (Mobile Compact Icon) */}
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
           aria-label="Pencarian Cepat Data"
-          className="sm:hidden inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-black/[0.08] dark:border-white/[0.09] bg-black/[0.03] dark:bg-white/[0.05] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] transition-all cursor-pointer"
+          className="sm:hidden inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-black/[0.08] dark:border-white/[0.09] bg-black/[0.03] dark:bg-white/[0.05] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] transition-all cursor-pointer"
         >
-          <MagnifyingGlass size={16} aria-hidden="true" />
+          <MagnifyingGlass size={17} aria-hidden="true" />
         </button>
 
         {/* Quick Search Button - Desktop Spotlight-style */}
@@ -289,7 +297,7 @@ export function TopHeader({
           <button
             type="button"
             onClick={() => setOfflineDrawerOpen(true)}
-            className={`inline-flex h-8.5 items-center gap-1.5 px-2.5 rounded-[10px] border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex h-10 w-10 sm:h-8.5 sm:w-auto items-center justify-center gap-1.5 sm:px-2.5 rounded-[10px] border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               !isOnline
                 ? 'bg-amber-500/15 text-amber-900 border-amber-500/30 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-800'
                 : pendingSyncCount > 0
@@ -330,7 +338,7 @@ export function TopHeader({
             aria-expanded={notifMenuOpen}
             aria-haspopup="true"
             aria-label="Pusat Notifikasi"
-            className="relative h-8.5 w-8.5 sm:w-auto px-0 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-full sm:rounded-[10px] border border-black/[0.08] dark:border-white/[0.09] bg-white/80 dark:bg-white/[0.05] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer whitespace-nowrap shrink-0"
+            className="relative h-10 w-10 sm:h-8.5 sm:w-auto px-0 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-full sm:rounded-[10px] border border-black/[0.08] dark:border-white/[0.09] bg-white/80 dark:bg-white/[0.05] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer whitespace-nowrap shrink-0"
           >
             <Bell size={16} aria-hidden="true" className="text-[#6E6E73] dark:text-[#98989D]" />
             <span className="hidden md:inline">Notifikasi</span>
@@ -438,9 +446,9 @@ export function TopHeader({
             aria-expanded={userMenuOpen}
             aria-haspopup="true"
             aria-label="Menu profil pengguna"
-            className="h-8.5 p-0.5 sm:pl-1.5 sm:pr-2.5 inline-flex items-center gap-2 rounded-full sm:rounded-[10px] border border-transparent sm:border-black/[0.08] dark:sm:border-white/[0.09] bg-transparent sm:bg-white/80 dark:sm:bg-white/[0.05] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors sm:shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
+            className="h-10 w-10 sm:h-8.5 sm:w-auto p-0.5 sm:pl-1.5 sm:pr-2.5 inline-flex items-center justify-center gap-2 rounded-full sm:rounded-[10px] border border-transparent sm:border-black/[0.08] dark:sm:border-white/[0.09] bg-transparent sm:bg-white/80 dark:sm:bg-white/[0.05] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors sm:shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
           >
-            <span className="h-7.5 w-7.5 sm:h-6.5 sm:w-6.5 inline-flex items-center justify-center rounded-full bg-[#C81E1E] text-xs sm:text-[11px] font-bold text-white shadow-xs overflow-hidden">
+            <span className="h-9 w-9 sm:h-6.5 sm:w-6.5 inline-flex items-center justify-center rounded-full bg-[#C81E1E] text-xs sm:text-[11px] font-bold text-white shadow-xs overflow-hidden">
               {user?.avatarUrl ? (
                 <img
                   src={user.avatarUrl}
@@ -459,7 +467,7 @@ export function TopHeader({
             </span>
             <span className="hidden sm:block text-left">
               <span className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] leading-none">
-                {user?.fullName?.split(' ')[0] || 'User'}
+                {getShortDisplayName(user?.fullName)}
               </span>
               <span className="block text-[10px] text-[#6E6E73] dark:text-[#98989D] font-medium leading-tight mt-0.5">
                 {ROLE_LABELS[user?.role] || user?.role}

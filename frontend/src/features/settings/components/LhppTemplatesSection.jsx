@@ -14,6 +14,7 @@ import {
   PencilSimple,
   Plus,
   ShieldCheck,
+  UploadSimple,
   WarningCircle
 } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
@@ -30,6 +31,8 @@ import {
   TableCell
 } from '../../../components/ui/TableWrapper.jsx';
 import { LoadingState, EmptyState, ErrorBanner } from '../../../components/feedback/StateViews.jsx';
+import { DocxPreviewModal } from '../../inspections/components/DocxPreviewModal.jsx';
+import { TemplateDocxUploadModal } from './TemplateDocxUploadModal.jsx';
 
 const URD_DOMAINS = [
   { code: 'PAPA', name: 'Pesawat Angkat & Pesawat Angkut' },
@@ -57,10 +60,13 @@ export function LhppTemplatesSection() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [versionModalOpen, setVersionModalOpen] = useState(false);
-  const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
-  const [previewHtml, setPreviewHtml] = useState('');
-  const [previewMeta, setPreviewMeta] = useState(null);
+  const [sampleDocxPreview, setSampleDocxPreview] = useState({
+    open: false,
+    blob: null,
+    title: '',
+    filename: ''
+  });
   const [submitting, setSubmitting] = useState(false);
 
   // Form state
@@ -85,6 +91,14 @@ export function LhppTemplatesSection() {
     publish_now: true
   });
 
+  const [docxUploadModalOpen, setDocxUploadModalOpen] = useState(false);
+  const [docxUploadTarget, setDocxUploadTarget] = useState(null);
+
+  const handleOpenDocxUpload = (tpl) => {
+    setDocxUploadTarget(tpl);
+    setDocxUploadModalOpen(true);
+  };
+
   // Fetch templates & equipment types
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -94,8 +108,10 @@ export function LhppTemplatesSection() {
         api.get('/lhpp-templates'),
         api.get('/equipment-types')
       ]);
-      setTemplates(tplRes.data?.data || []);
-      setEquipmentTypes(eqRes.data?.data || []);
+      const list = tplRes.data?.templates || tplRes.data?.data || [];
+      setTemplates(list);
+      setEquipmentTypes(eqRes.data?.equipmentTypes || eqRes.data?.items || eqRes.data?.data || []);
+      setDocxUploadTarget((prev) => (prev ? list.find((item) => item.id === prev.id) || prev : null));
     } catch (err) {
       setError(err.response?.data?.error?.message || 'Gagal memuat template LHPP dari server.');
     } finally {
@@ -110,14 +126,17 @@ export function LhppTemplatesSection() {
   // Filtered templates
   const filteredTemplates = useMemo(() => {
     return templates.filter((tpl) => {
-      if (domainFilter !== 'ALL' && tpl.inspection_domain !== domainFilter) return false;
+      const dom = tpl.domain_code || tpl.inspection_domain;
+      if (domainFilter !== 'ALL' && dom !== domainFilter) return false;
       if (formatFilter !== 'ALL' && tpl.output_format !== formatFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesCode = tpl.code?.toLowerCase().includes(q);
         const matchesName = tpl.name?.toLowerCase().includes(q);
         const matchesEq = tpl.equipment_type_name?.toLowerCase().includes(q);
-        const matchesReg = tpl.active_version?.regulation_reference?.toLowerCase().includes(q);
+        const matchesReg = (tpl.active_regulation_reference || tpl.active_version?.regulation_reference)
+          ?.toLowerCase()
+          .includes(q);
         if (!matchesCode && !matchesName && !matchesEq && !matchesReg) return false;
       }
       return true;
@@ -247,23 +266,24 @@ export function LhppTemplatesSection() {
     }
   };
 
-  // Handle preview sample LHPP
+  // Handle preview sample LHPP (merender Word .docx resmi langsung via DocxPreviewModal)
   const handlePreviewSample = async (template) => {
     try {
       setSelectedTemplate(template);
-      const res = await api.post(`/lhpp-templates/${template.id}/preview`, {
-        sampleContext: {
-          clientName: 'PT Sampel Industri Makmur',
-          objectName: `${template.equipment_type_name || 'Unit Alat'} K3`,
-          serialNumber: 'SN-SAMPLE-2026',
-          inspectorName: 'Ir. Budi Santoso (Ahli K3 Spesialis)',
-          companyName: 'PT Upaya Riksa Daya',
-          lhppNo: `TEST/INSP-${template.inspection_domain}/PJK3-URD/XI/2026`
-        }
+      const res = await api.post(
+        `/lhpp-templates/${template.id}/preview-docx`,
+        {},
+        { responseType: 'blob' }
+      );
+      const blob = new Blob([res.data], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
       });
-      setPreviewHtml(res.data?.data?.html || '<p>Tidak ada pratinjau</p>');
-      setPreviewMeta(res.data?.data?.metadata || null);
-      setPreviewModalOpen(true);
+      setSampleDocxPreview({
+        open: true,
+        blob,
+        title: `Pratinjau Sampel LHPP (.docx): ${template.code}`,
+        filename: `Sampel-${template.code}.docx`
+      });
     } catch (err) {
       toast(err.response?.data?.error?.message || 'Gagal menghasilkan sampel pratinjau LHPP.', 'error');
     }
@@ -309,9 +329,11 @@ export function LhppTemplatesSection() {
           <p className="text-[11px] text-slate-500 mt-0.5">Kemnaker + Disnaker</p>
         </div>
         <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">Integritas &amp; Versi</p>
-          <p className="text-2xl font-bold text-[#C81E1E] dark:text-rose-400 mt-1 font-mono">SHA-256</p>
-          <p className="text-[11px] text-slate-500 mt-0.5">Copy-on-Write Versioning</p>
+          <p className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">Template Word Kustom</p>
+          <p className="text-2xl font-bold text-[#C81E1E] dark:text-rose-400 mt-1 font-mono">
+            {templates.filter((t) => Boolean(t.active_docx_file_id)).length} / {templates.length}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-0.5">File .docx Terunggah</p>
         </div>
       </div>
 
@@ -370,12 +392,12 @@ export function LhppTemplatesSection() {
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader>Kode &amp; Nama Template</TableCell>
-              <TableCell isHeader>Bidang &amp; Jenis Unit</TableCell>
-              <TableCell isHeader>Dasar Hukum / Regulasi</TableCell>
-              <TableCell isHeader>Versi Aktif</TableCell>
-              <TableCell isHeader>Format</TableCell>
-              <TableCell isHeader align="right">Aksi</TableCell>
+              <TableCell isHeader className="!px-3">Kode &amp; Nama Template</TableCell>
+              <TableCell isHeader className="!px-3">Bidang &amp; Unit</TableCell>
+              <TableCell isHeader className="!px-3 hidden 2xl:table-cell">Dasar Hukum / Regulasi</TableCell>
+              <TableCell isHeader className="!px-3">Versi</TableCell>
+              <TableCell isHeader className="!px-3">Template Word</TableCell>
+              <TableCell isHeader align="right" className="!px-3">Aksi</TableCell>
             </tr>
           </TableHead>
           <TableBody>
@@ -383,60 +405,75 @@ export function LhppTemplatesSection() {
               const activeVer = tpl.active_version;
               return (
                 <TableRow key={tpl.id}>
-                  <TableCell className="text-xs">
-                    <div className="font-mono font-bold text-[#C81E1E] dark:text-rose-400">
+                  <TableCell className="!px-3 text-xs max-w-[260px]">
+                    <div className="font-mono font-bold text-[#C81E1E] dark:text-rose-400 truncate">
                       {tpl.code}
                     </div>
-                    <div className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7] mt-0.5">
+                    <div className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7] mt-0.5 truncate">
                       {tpl.name}
                     </div>
                     {tpl.description && (
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-xs mt-0.5">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                         {tpl.description}
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="!px-3 text-xs max-w-[160px]">
                     <div className="inline-flex items-center gap-1.5">
                       <span className="font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-[10px]">
-                        {tpl.inspection_domain}
+                        {tpl.domain_code || tpl.inspection_domain}
                       </span>
                     </div>
-                    <div className="font-medium text-slate-700 dark:text-slate-300 mt-1">
+                    <div className="font-medium text-slate-700 dark:text-slate-300 mt-1 truncate">
                       {tpl.equipment_type_name || 'Semua Unit Bidang'}
                     </div>
-                    {tpl.equipment_subtype && (
-                      <div className="text-[11px] text-slate-500">
-                        Subtipe: {tpl.equipment_subtype}
+                    {(tpl.equipment_subtype_name || tpl.equipment_subtype) && (
+                      <div className="text-[11px] text-slate-500 truncate">
+                        Subtipe: {tpl.equipment_subtype_name || tpl.equipment_subtype}
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs max-w-xs">
+                  <TableCell className="!px-3 text-xs max-w-xs hidden 2xl:table-cell">
                     <div className="text-slate-700 dark:text-slate-300 font-medium truncate">
-                      {activeVer?.regulation_reference || 'Sesuai Standar Kemnaker RI'}
+                      {activeVer?.regulation_reference || tpl.active_regulation_reference || 'Sesuai Standar Kemnaker RI'}
                     </div>
                     <div className="text-[11px] text-slate-500 truncate">
-                      Judul: {activeVer?.title || tpl.name}
+                      Judul: {activeVer?.title || tpl.active_version_title || tpl.name}
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="!px-3 text-xs whitespace-nowrap">
                     <div className="inline-flex items-center gap-1.5">
                       <Badge tone="success">
-                        {activeVer?.version_code || 'v1.0.0'}
+                        {activeVer?.version_code || tpl.active_version_code || 'v1.0.0'}
                       </Badge>
                       <span className="text-[10px] text-slate-400">
-                        {tpl.version_count || 1} rilis
+                        {tpl.total_versions || tpl.version_count || 1} rilis
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs">
-                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900">
-                      {tpl.output_format === 'DOCX' ? <FileDoc size={13} /> : <FilePdf size={13} />}
-                      <span>{tpl.output_format}</span>
+                  <TableCell className="!px-3 text-xs whitespace-nowrap">
+                    <div className="flex flex-col items-start gap-1">
+                      {tpl.active_docx_file_id ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          <CheckCircle size={13} weight="fill" /> Word Kustom
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-500">Bawaan Sistem</span>
+                      )}
+                      <span className="text-[10px] font-mono text-slate-400">{tpl.output_format}</span>
                     </div>
                   </TableCell>
-                  <TableCell align="right">
+                  <TableCell align="right" className="!px-3">
                     <div className="inline-flex items-center gap-1.5 justify-end whitespace-nowrap">
+                      <Button
+                        variant={tpl.active_docx_file_id ? 'outline' : 'primary'}
+                        size="xs"
+                        icon={UploadSimple}
+                        onClick={() => handleOpenDocxUpload(tpl)}
+                        title="Unggah atau kelola file template Word (.docx) kustom"
+                      >
+                        {tpl.active_docx_file_id ? 'Kelola Word' : 'Unggah Word'}
+                      </Button>
                       <Button
                         variant="secondary"
                         size="xs"
@@ -799,38 +836,22 @@ export function LhppTemplatesSection() {
         </div>
       </Modal>
 
-      {/* Modal Sampel Pratinjau LHPP */}
-      <Modal
-        open={previewModalOpen}
-        onClose={() => setPreviewModalOpen(false)}
-        title={`Pratinjau Sampel LHPP: ${selectedTemplate?.code}`}
-        size="2xl"
-      >
-        <div className="space-y-4">
-          {previewMeta && (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs">
-              <span className="font-bold">Template: {previewMeta.templateCode} ({previewMeta.versionCode})</span>
-              <span className="font-mono text-slate-500">Hash: {previewMeta.contentHash?.substring(0, 16)}...</span>
-            </div>
-          )}
+      {/* Modal Pratinjau Sampel Word (.docx) Resmi */}
+      <DocxPreviewModal
+        open={sampleDocxPreview.open}
+        onClose={() => setSampleDocxPreview({ open: false, blob: null, title: '', filename: '' })}
+        title={sampleDocxPreview.title}
+        blob={sampleDocxPreview.blob}
+        filename={sampleDocxPreview.filename}
+      />
 
-          <div
-            className="w-full max-h-[60vh] overflow-y-auto p-6 bg-white text-slate-900 rounded-xl border border-slate-200 shadow-inner"
-            dangerouslySetInnerHTML={{ __html: previewHtml }}
-          />
-
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setPreviewModalOpen(false)}
-            >
-              Tutup Pratinjau
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {/* Modal Unggah & Uji Pratinjau Template Word (.docx) Kustom */}
+      <TemplateDocxUploadModal
+        open={docxUploadModalOpen}
+        onClose={() => setDocxUploadModalOpen(false)}
+        template={docxUploadTarget}
+        onUpdated={loadData}
+      />
     </div>
   );
 }

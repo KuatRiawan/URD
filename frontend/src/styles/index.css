@@ -619,14 +619,22 @@ html.dark .urd-skeleton {
   }
 }
 
-/* Aksi header halaman: tinggi, radius, dan tipografi seragam lintas halaman */
+/* Aksi header halaman: ramah sentuh (>= 44px) di mobile, ringkas (36px) di desktop */
 .urd-page-actions>button,
 .urd-page-actions>a>button,
 .urd-page-actions>a {
-  min-height: 36px;
+  min-height: 44px;
   border-radius: 10px;
   font-size: 12.5px;
   font-weight: 600;
+}
+
+@media (min-width: 640px) {
+  .urd-page-actions>button,
+  .urd-page-actions>a>button,
+  .urd-page-actions>a {
+    min-height: 36px;
+  }
 }
 
 .urd-page-actions>button:not([class*="w-"]),

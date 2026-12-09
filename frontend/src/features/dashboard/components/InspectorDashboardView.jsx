@@ -27,6 +27,14 @@ import { OfflineSyncDrawer } from '../../inspections/components/OfflineSyncDrawe
 import { api } from '../../../lib/api/axios.js';
 import { getPendingSyncSummary } from '../../../lib/utils/offline-sync.js';
 
+const TITLE_PREFIXES = new Set(['ir', 'ir.', 'dr', 'dr.', 'drs', 'drs.', 'h', 'h.', 'hj', 'hj.', 'prof', 'prof.', 'st', 'st.', 'mt', 'mt.']);
+function getGreetingName(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'Inspector';
+  const nonTitle = parts.find((p) => !TITLE_PREFIXES.has(p.toLowerCase().replace(/,$/, '')));
+  return (nonTitle || parts[0]).replace(/,$/, '');
+}
+
 export function InspectorDashboardView({
   user,
   loadSummary,
@@ -222,7 +230,7 @@ export function InspectorDashboardView({
         <div className="flex items-center justify-between gap-2 pt-1">
           <div>
             <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block leading-tight">
-              Halo, {user?.fullName?.split(' ')[0] || 'Inspector'}
+              Halo, {getGreetingName(user?.fullName)}
             </span>
             <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
               Tugas Riksa Uji
@@ -233,7 +241,8 @@ export function InspectorDashboardView({
           <button
             type="button"
             onClick={() => setOfflineDrawerOpen(true)}
-            className={`inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full text-xs font-bold transition-all shadow-2xs border ${
+            aria-label="Status koneksi dan antrean sinkronisasi"
+            className={`inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-full text-xs font-bold transition-all shadow-2xs border ${
               !isOnline
                 ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-800'
                 : pendingSyncCount > 0
@@ -264,23 +273,25 @@ export function InspectorDashboardView({
         {/* 2. Floating Search Bar */}
         <div className="relative">
           <input
-            type="text"
+            type="search"
+            aria-label="Cari alat, nomor seri, klien, atau nomor PO"
             value={fieldSearch}
             onChange={(e) => setFieldSearch(e.target.value)}
             placeholder="Cari alat, nomor seri, klien, PO..."
-            className="w-full h-11 pl-3.5 pr-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E] shadow-2xs"
+            className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E] shadow-2xs"
           />
           {fieldSearch ? (
             <button
               type="button"
               onClick={() => setFieldSearch('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+              aria-label="Hapus kata kunci pencarian"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 h-9 w-9 inline-flex items-center justify-center rounded-lg cursor-pointer"
             >
-              <X size={14} weight="bold" />
+              <X size={15} weight="bold" aria-hidden="true" />
             </button>
           ) : (
             <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-              <MagnifyingGlass size={16} weight="bold" />
+              <MagnifyingGlass size={16} weight="bold" aria-hidden="true" />
             </div>
           )}
         </div>
@@ -293,7 +304,7 @@ export function InspectorDashboardView({
               setFieldTab('ALL');
               setDisplayMode('TABBED');
             }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
+            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
               fieldTab === 'ALL'
                 ? 'bg-[#C81E1E] text-white shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
@@ -309,7 +320,7 @@ export function InspectorDashboardView({
                 setFieldTab('CONFIRMATION');
                 setDisplayMode('TABBED');
               }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 cursor-pointer select-none active:scale-95 ${
+              className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 cursor-pointer select-none active:scale-95 ${
                 fieldTab === 'CONFIRMATION'
                   ? 'bg-[#C81E1E] text-white shadow-xs'
                   : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50'
@@ -326,7 +337,7 @@ export function InspectorDashboardView({
               setFieldTab('TODAY');
               setDisplayMode('TABBED');
             }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
+            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
               fieldTab === 'TODAY'
                 ? 'bg-[#C81E1E] text-white shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
@@ -341,7 +352,7 @@ export function InspectorDashboardView({
               setFieldTab('PENDING');
               setDisplayMode('TABBED');
             }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
+            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
               fieldTab === 'PENDING'
                 ? 'bg-[#C81E1E] text-white shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
@@ -356,7 +367,7 @@ export function InspectorDashboardView({
               setFieldTab('UPCOMING');
               setDisplayMode('TABBED');
             }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
+            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
               fieldTab === 'UPCOMING'
                 ? 'bg-[#C81E1E] text-white shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
@@ -371,7 +382,7 @@ export function InspectorDashboardView({
               setFieldTab('COMPLETED');
               setDisplayMode('TABBED');
             }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
+            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
               fieldTab === 'COMPLETED'
                 ? 'bg-[#C81E1E] text-white shadow-xs'
                 : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
@@ -385,9 +396,9 @@ export function InspectorDashboardView({
         {activeTodayUnit && (fieldTab === 'ALL' || fieldTab === 'TODAY') && (
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-0.5">
-              <span className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
+              <h2 className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
                 Prioritas Lapangan Hari Ini
-              </span>
+              </h2>
               <span className="text-[10px] font-bold text-[#C81E1E] bg-[#C81E1E]/10 dark:bg-rose-950/60 px-2.5 py-0.5 rounded-full">
                 Jadwal Aktif
               </span>
@@ -395,15 +406,15 @@ export function InspectorDashboardView({
             <div className="rounded-2xl bg-white dark:bg-[#151821] p-4 text-[#1D1D1F] dark:text-[#F5F5F7] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-6px_rgba(0,0,0,0.06)] border border-black/[0.07] dark:border-white/[0.08]">
               <div className="flex items-start gap-3">
                 <div className="w-11 h-11 rounded-xl bg-[#C81E1E]/10 flex items-center justify-center shrink-0 border border-[#C81E1E]/15">
-                  <ClipboardText size={22} className="text-[#C81E1E] dark:text-rose-400" weight="duotone" />
+                  <ClipboardText size={22} className="text-[#C81E1E] dark:text-rose-400" weight="duotone" aria-hidden="true" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="inline-block px-2 py-0.5 rounded-md bg-[#F5F5F7] dark:bg-white/[0.06] text-[#C81E1E] dark:text-rose-300 text-[10px] font-semibold">
                     {activeTodayUnit.category_code} &bull; {activeTodayUnit.category_name}
                   </div>
-                  <h4 className="text-base font-bold text-[#1D1D1F] dark:text-[#F5F5F7] mt-1 leading-snug truncate tracking-[-0.015em]">
+                  <h3 className="text-base font-bold text-[#1D1D1F] dark:text-[#F5F5F7] mt-1 leading-snug truncate tracking-[-0.015em]">
                     {activeTodayUnit.object_name}
-                  </h4>
+                  </h3>
                   <p className="text-xs text-[#6E6E73] dark:text-[#98989D] truncate mt-0.5">
                     {activeTodayUnit.client_name}
                   </p>
@@ -418,7 +429,7 @@ export function InspectorDashboardView({
                   <button
                     type="button"
                     onClick={() => setSelectedDetailUnit(activeTodayUnit)}
-                    className="px-3.5 min-h-[40px] rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-[#F5F5F7] dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#F5F5F7] text-xs font-semibold hover:bg-black/[0.06] transition-all cursor-pointer"
+                    className="px-3.5 min-h-[44px] rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-[#F5F5F7] dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#F5F5F7] text-xs font-semibold hover:bg-black/[0.06] transition-all cursor-pointer"
                   >
                     Detail
                   </button>
@@ -426,10 +437,10 @@ export function InspectorDashboardView({
                     type="button"
                     onClick={() => handleOpenInspection(activeTodayUnit)}
                     disabled={openingInspection}
-                    className="inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-[10px] bg-[#C81E1E] text-white text-xs font-semibold shadow-[0_1px_2px_rgba(200,30,30,0.25)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-[10px] bg-[#C81E1E] text-white text-xs font-semibold shadow-[0_1px_2px_rgba(200,30,30,0.25)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
                   >
                     <span>{openingInspection ? 'Membuka...' : 'Mulai Uji'}</span>
-                    <ArrowRight size={14} weight="bold" />
+                    <ArrowRight size={14} weight="bold" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -469,6 +480,7 @@ export function InspectorDashboardView({
                   onOpenRejectModal={setRejectModalData}
                   onOpenInspection={handleOpenInspection}
                   onOpenDetailModal={setSelectedDetailUnit}
+                  onPreviewPdf={handlePreviewPdf}
                 />
               ))}
             </div>
@@ -483,7 +495,7 @@ export function InspectorDashboardView({
         {/* Header Halaman Desktop */}
         <PageHeader
           title="Dasbor Lapangan Inspector"
-          subtitle="Pelaksanaan riksa uji lapangan, checklist teknis K3, dan berita acara."
+          subtitle="Pelaksanaan riksa uji lapangan, pengisian Data Umum & Dokumentasi LHPP, serta Berita Acara (BAP)."
           actions={
             <div className="flex items-center gap-2">
               {/* Tombol Antrean Offline Desktop */}
@@ -536,8 +548,8 @@ export function InspectorDashboardView({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <span>Daftar Unit Operasional Riksa Uji</span>
-                <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  {assignedUnits.length}
+                <span className="inline-flex items-center justify-center px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  {assignedUnits.length} Unit
                 </span>
               </h2>
 
@@ -580,19 +592,21 @@ export function InspectorDashboardView({
                   className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
                 />
                 <input
-                  type="text"
+                  type="search"
+                  aria-label="Cari nama objek alat, nomor seri, nama klien, atau nomor PO"
                   placeholder="Cari nama objek alat, nomor seri, nama klien, atau nomor PO..."
                   value={fieldSearch}
                   onChange={(e) => setFieldSearch(e.target.value)}
-                  className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E]"
+                  className="w-full pl-9 pr-9 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E]"
                 />
                 {fieldSearch && (
                   <button
                     type="button"
                     onClick={() => setFieldSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                    aria-label="Hapus kata kunci pencarian"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
                   >
-                    <X size={14} weight="bold" />
+                    <X size={14} weight="bold" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -694,6 +708,7 @@ export function InspectorDashboardView({
                   onOpenRejectModal={setRejectModalData}
                   onOpenInspection={handleOpenInspection}
                   onOpenDetailModal={setSelectedDetailUnit}
+                  onPreviewPdf={handlePreviewPdf}
                 />
               ))}
             </div>

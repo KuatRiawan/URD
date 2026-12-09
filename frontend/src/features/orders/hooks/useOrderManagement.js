@@ -18,6 +18,13 @@ export function useOrderManagement() {
   const [page, setPage] = useState(1);
   const [limit] = useState(15);
   const [total, setTotal] = useState(0);
+  const [pdfPreview, setPdfPreview] = useState({
+    open: false,
+    url: null,
+    title: '',
+    filename: '',
+    loading: false
+  });
 
   // Sinkronisasi statusFilter bila URL searchParams berubah (navigasi submenu sidebar / back-forward browser)
   useEffect(() => {
@@ -688,6 +695,42 @@ export function useOrderManagement() {
     }
   };
 
+  const handleClosePdfPreview = () => {
+    setPdfPreview((prev) => {
+      if (prev.url) window.URL.revokeObjectURL(prev.url);
+      return { open: false, url: null, title: '', filename: '', loading: false };
+    });
+  };
+
+  const handlePreviewAssignmentPdf = async (orderId, orderNo, poNumber) => {
+    try {
+      setPdfPreview((prev) => ({ ...prev, loading: true }));
+      const res = await api.get(`/orders/${orderId}/assignment-letter.pdf`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      const refLabel = poNumber || orderNo || orderId;
+      const safeName = `Surat-Tugas-${String(refLabel).replace(/\//g, '-')}.pdf`;
+      setPdfPreview((prev) => {
+        if (prev.url) window.URL.revokeObjectURL(prev.url);
+        return {
+          open: true,
+          url,
+          title: `Pratinjau Surat Tugas - ${refLabel}`,
+          filename: safeName,
+          loading: false
+        };
+      });
+    } catch (err) {
+      setPdfPreview((prev) => ({ ...prev, loading: false }));
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal memuat pratinjau PDF Surat Tugas.'
+      );
+    }
+  };
+
   const handleDownloadAssignmentPdf = async (orderId, orderNo) => {
     try {
       const res = await api.get(`/orders/${orderId}/assignment-letter.pdf`, {
@@ -733,20 +776,25 @@ export function useOrderManagement() {
 
   const handleDownloadUnitPdf = async (endpoint, filename) => {
     try {
+      setPdfPreview((prev) => ({ ...prev, loading: true }));
       const res = await api.get(endpoint, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', filename);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      setPdfPreview((prev) => {
+        if (prev.url) window.URL.revokeObjectURL(prev.url);
+        return {
+          open: true,
+          url,
+          title: `Pratinjau Dokumen: ${String(filename || 'Dokumen').replace(/\.pdf$/i, '')}`,
+          filename,
+          loading: false
+        };
+      });
     } catch (err) {
+      setPdfPreview((prev) => ({ ...prev, loading: false }));
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal mengunduh dokumen PDF.'
+          'Gagal memuat pratinjau dokumen PDF.'
       );
     }
   };
@@ -832,6 +880,9 @@ export function useOrderManagement() {
     csvTargetOrderId,
     handleOpenCsvImport,
     handleImportCsv,
+    pdfPreview,
+    handlePreviewAssignmentPdf,
+    handleClosePdfPreview,
     handleDownloadAssignmentPdf,
     handleDownloadBatchBapPdf,
     handleDownloadBastPdf,

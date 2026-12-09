@@ -64,7 +64,7 @@ export function ObjectTable({
                   <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px]">
                     <span>Spesifikasi:</span>
                     <span className="text-right text-slate-700 dark:text-slate-300">
-                      {[obj.brand, obj.model, obj.capacity ? `SWL ${obj.capacity}` : null].filter(Boolean).join(' · ')}
+                      {[obj.brand, obj.model, obj.capacity ? `Kapasitas ${obj.capacity}` : null].filter(Boolean).join(' · ')}
                     </span>
                   </div>
                 )}

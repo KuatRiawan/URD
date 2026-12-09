@@ -29,7 +29,7 @@ export function RoleSettingsTab({ user, meData }) {
                   <span className="text-[11px] font-semibold text-[#6E6E73] dark:text-slate-400">Otorisasi Form Pengujian</span>
                   <p className="font-semibold text-sm text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1.5">
                     <CheckCircle size={15} weight="fill" />
-                    Diizinkan Entry Data &amp; TTD BAP
+                    Diizinkan Form Lapangan, Dokumentasi LHPP &amp; TTD Digital BAP
                   </p>
                 </div>
               </div>

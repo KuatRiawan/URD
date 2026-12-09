@@ -128,11 +128,6 @@ export const SYSTEM_CONFIG_SUBMENUS = [
     isDefault: true
   },
   {
-    to: '/app/settings?tab=role_specific&subtab=checklists',
-    label: 'Checklist Pemeriksaan',
-    aliases: ['checklists']
-  },
-  {
     to: '/app/settings?tab=role_specific&subtab=equipment_master',
     label: 'Katalog Klasifikasi Alat',
     aliases: ['equipment', 'equipment_master']

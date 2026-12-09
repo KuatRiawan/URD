@@ -1057,10 +1057,15 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
     it('Langkah 4: LHPP spesifik kategori PAA diisi foto & data teknis, difinalisasi pertama kali, dan otomatis menerbitkan draf BAP', async () => {
       const nextYearDate = new Date(Date.now() + 25 * 86400 * 1000).toISOString().slice(0, 10);
 
+      const SAMPLE_PNG_BUF = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64'
+      );
+
       const ownPhoto = await request(app)
         .post(`/api/v1/lhpp/${unit1LhppId}/photos`)
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
-        .attach('photo', Buffer.from('sample image'), {
+        .attach('photo', SAMPLE_PNG_BUF, {
           filename: 'lhpp-photo.png',
           contentType: 'image/png'
         });
@@ -1069,7 +1074,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       const marketingPhoto = await request(app)
         .post(`/api/v1/lhpp/${unit1LhppId}/photos`)
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
-        .attach('photo', Buffer.from('marketing cannot change technical evidence'), {
+        .attach('photo', SAMPLE_PNG_BUF, {
           filename: 'marketing-photo.png',
           contentType: 'image/png'
         });
@@ -1078,7 +1083,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       const unauthorizedUpload = await request(app)
         .post(`/api/v1/lhpp/${unit1LhppId}/photos`)
         .set('Authorization', `Bearer ${tokens.AHLI_K3_LIS}`)
-        .attach('photo', Buffer.from('sample image'), {
+        .attach('photo', SAMPLE_PNG_BUF, {
           filename: 'unrelated-photo.png',
           contentType: 'image/png'
         });
@@ -1353,10 +1358,14 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         const inspId = stRes.body.inspection.id;
 
         if (unitId === poUnitIds[1]) {
+          const unitPng = Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'base64'
+          );
           const unrelatedFindingPhoto = await request(app)
             .post(`/api/v1/inspections/${inspId}/findings/${unit1FindingId}/photos`)
             .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
-            .attach('photo', Buffer.from('sample image'), {
+            .attach('photo', unitPng, {
               filename: 'wrong-inspection-photo.png',
               contentType: 'image/png'
             });

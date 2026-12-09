@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { Link } from 'react-router';
 import {
   Camera,
   CheckCircle,
@@ -309,10 +310,11 @@ export function ProfileTab({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
+                  aria-label="Ubah Foto Profil"
                   title="Ubah Foto Profil"
-                  className="absolute bottom-0 right-0 p-1.5 rounded-full bg-slate-900 text-white hover:bg-[#C81E1E] transition-colors shadow-sm cursor-pointer"
+                  className="absolute -bottom-1 -right-1 h-10 w-10 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-full bg-slate-900 text-white hover:bg-[#C81E1E] transition-colors shadow-sm cursor-pointer"
                 >
-                  <Camera size={14} weight="bold" />
+                  <Camera size={15} weight="bold" aria-hidden="true" />
                 </button>
                 <input
                   type="file"
@@ -326,7 +328,7 @@ export function ProfileTab({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-2.5 text-xs font-bold text-brand-600 dark:text-rose-400 hover:underline cursor-pointer"
+                className="mt-2.5 min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-lg inline-flex items-center justify-center text-xs font-bold text-brand-600 dark:text-rose-400 hover:bg-rose-50/70 dark:hover:bg-rose-950/30 cursor-pointer transition-colors"
               >
                 Ganti Foto Profil
               </button>
@@ -361,6 +363,15 @@ export function ProfileTab({
                 <span className="font-medium text-slate-600 dark:text-slate-400">
                   {meData?.createdAt ? formatDate(meData.createdAt) : '2024'}
                 </span>
+              </div>
+              <div className="flex justify-between items-center pt-2">
+                <span className="text-slate-500 dark:text-slate-400">Pelindungan Data</span>
+                <Link
+                  to="/privacy"
+                  className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
+                >
+                  Pemberitahuan Privasi (UU PDP)
+                </Link>
               </div>
             </div>
           </CardContent>
@@ -464,7 +475,7 @@ export function ProfileTab({
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                <Button type="submit" variant="primary" loading={profileLoading}>
+                <Button type="submit" variant="primary" touchFriendly loading={profileLoading}>
                   Simpan Perubahan Profil
                 </Button>
               </div>
@@ -560,9 +571,9 @@ export function ProfileTab({
                     <button
                       type="button"
                       onClick={() => setShowEditSig(true)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-9 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
                     >
-                      <ArrowClockwise size={13} weight="bold" />
+                      <ArrowClockwise size={13} weight="bold" aria-hidden="true" />
                       Ganti Tanda Tangan
                     </button>
                     {onDeleteSignature && (
@@ -570,9 +581,9 @@ export function ProfileTab({
                         type="button"
                         onClick={onDeleteSignature}
                         disabled={signatureLoading}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors disabled:opacity-50"
+                        className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-9 px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer transition-colors disabled:opacity-50"
                       >
-                        <Trash size={13} weight="bold" />
+                        <Trash size={13} weight="bold" aria-hidden="true" />
                         Hapus
                       </button>
                     )}

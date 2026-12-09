@@ -1,0 +1,14 @@
+URD Production Dependency Security Audit Evidence
+Timestamp: 2026-12-09
+Branch: release/production-hardening
+Remediation: Upgraded backend direct dependency node-cron from ^3.0.3 to ^4.6.0 (eliminated transitive uuid <11.1.1 GHSA-w5hq-g745-h8pq).
+
+1) Backend Production Dependencies (`npm --prefix backend audit --omit=dev --json`):
+- Production dependencies scanned: 183 (optional: 54)
+- Vulnerabilities: info=0, low=0, moderate=0, high=0, critical=0, total=0
+- Status: PASS
+
+2) Frontend Production Dependencies (`npm --prefix frontend audit --omit=dev --json`):
+- Production dependencies scanned: 78 (optional: 88)
+- Vulnerabilities: info=0, low=0, moderate=0, high=0, critical=0, total=0
+- Status: PASS
