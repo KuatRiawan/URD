@@ -81,6 +81,7 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        ...(env.allowInsecureOriginInProd ? { 'upgrade-insecure-requests': null } : {}),
         'frame-src': ["'self'", 'blob:'],
         'object-src': ["'self'", 'blob:'],
         'worker-src': ["'self'", 'blob:'],

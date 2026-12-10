@@ -42,7 +42,7 @@ function signAccessToken(user) {
 function setAuthCookies(res, accessToken, refreshToken) {
   const common = {
     httpOnly: true,
-    secure: env.isProd,
+    secure: env.isProd && !env.allowInsecureOriginInProd,
     sameSite: 'lax',
     path: '/'
   };
