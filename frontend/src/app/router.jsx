@@ -153,8 +153,16 @@ export function AppRoutes() {
         <Route
           path="lhpp"
           element={
-            <RequireRole allowedRoles={['ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'PIMPINAN']}>
+            <RequireRole allowedRoles={['ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER', 'MARKETING']}>
               <LhppPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="lhpp-monitoring"
+          element={
+            <RequireRole allowedRoles={['ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER', 'MARKETING']}>
+              <LhppPage defaultView="monitoring" />
             </RequireRole>
           }
         />
@@ -177,8 +185,16 @@ export function AppRoutes() {
         <Route
           path="suket"
           element={
-            <RequireRole allowedRoles={['ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN']}>
+            <RequireRole allowedRoles={['ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER', 'MARKETING']}>
               <SuketPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="certificate-monitoring"
+          element={
+            <RequireRole allowedRoles={['ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER', 'MARKETING']}>
+              <SuketPage defaultView="monitoring" />
             </RequireRole>
           }
         />

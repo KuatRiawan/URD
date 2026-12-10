@@ -140,7 +140,7 @@ router.get('/', async (req, res, next) => {
 
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       params.push(req.user.id);
-      conds.push(`o.id IN (SELECT order_id FROM assignments WHERE inspector_id = $${params.length})`);
+      conds.push(`o.id IN (SELECT order_id FROM assignments WHERE inspector_id = $${params.length} AND status IN ('MENUNGGU', 'DITERIMA'))`);
     }
     if (from) {
       params.push(from);

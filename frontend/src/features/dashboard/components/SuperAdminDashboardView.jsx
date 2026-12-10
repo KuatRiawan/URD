@@ -46,7 +46,7 @@ export function SuperAdminDashboardView({
   const validSkp = Number(m.validSkpCount || 0);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto urd-stagger">
+    <div className="space-y-5 urd-stagger">
       {/* 1. Header Ruang Kerja Super Admin */}
       <PageHeader
         title="Ruang Kerja Administrasi Sistem & Keamanan"
@@ -185,9 +185,9 @@ export function SuperAdminDashboardView({
           </div>
         </Link>
 
-        {/* Card 3: Master 7 Bidang K3 & Checklist Templates */}
+        {/* Card 3: Master 7 Bidang K3 & Template LHPP */}
         <Link
-          to="/app/settings?tab=CHECKLISTS"
+          to="/app/settings?tab=role_specific&subtab=lhpp_templates"
           className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all block"
         >
           <div className="flex items-center">
@@ -259,9 +259,9 @@ export function SuperAdminDashboardView({
             <ArrowRight size={14} weight="bold" className="text-[#86868B] group-hover:text-[#1D1D1F] dark:group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
           </Link>
 
-          {/* Hub 2: Master 7 Bidang K3 & Checklist */}
+          {/* Hub 2: Master 7 Bidang K3 & Template */}
           <Link
-            to="/app/settings?tab=CHECKLISTS"
+            to="/app/settings?tab=role_specific&subtab=lhpp_templates"
             className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] hover:border-black/[0.14] dark:hover:border-white/[0.14] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all flex items-center justify-between gap-3.5 group"
           >
             <div className="flex items-center gap-3 min-w-0">
@@ -277,7 +277,7 @@ export function SuperAdminDashboardView({
 
           {/* Hub 3: Standar Penomoran Dokumen */}
           <Link
-            to="/app/settings?tab=NUMBERING"
+            to="/app/settings?tab=role_specific&subtab=numbering"
             className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] hover:border-black/[0.14] dark:hover:border-white/[0.14] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all flex items-center justify-between gap-3.5 group"
           >
             <div className="flex items-center gap-3 min-w-0">
@@ -293,7 +293,7 @@ export function SuperAdminDashboardView({
 
           {/* Hub 4: Profil Perusahaan PJK3 */}
           <Link
-            to="/app/settings?tab=COMPANY"
+            to="/app/settings?tab=role_specific&subtab=company_profile"
             className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] hover:border-black/[0.14] dark:hover:border-white/[0.14] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all flex items-center justify-between gap-3.5 group"
           >
             <div className="flex items-center gap-3 min-w-0">
@@ -309,7 +309,7 @@ export function SuperAdminDashboardView({
 
           {/* Hub 5: Integrasi WhatsApp & SMTP */}
           <Link
-            to="/app/settings?tab=GATEWAYS"
+            to="/app/settings?tab=role_specific&subtab=gateways"
             className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] hover:border-black/[0.14] dark:hover:border-white/[0.14] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all flex items-center justify-between gap-3.5 group"
           >
             <div className="flex items-center gap-3 min-w-0">
@@ -325,7 +325,7 @@ export function SuperAdminDashboardView({
 
           {/* Hub 6: Cadangan Database */}
           <Link
-            to="/app/settings?tab=BACKUPS"
+            to="/app/settings?tab=role_specific&subtab=backups"
             className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] hover:border-black/[0.14] dark:hover:border-white/[0.14] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all flex items-center justify-between gap-3.5 group"
           >
             <div className="flex items-center gap-3 min-w-0">

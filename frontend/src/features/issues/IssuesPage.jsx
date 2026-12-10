@@ -4,11 +4,8 @@ import {
   ArrowClockwise,
   ArrowUpRight,
   Camera,
-  CheckCircle,
   ClipboardText,
-  Clock,
-  WarningCircle,
-  WarningOctagon
+  WarningCircle
 } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
@@ -79,17 +76,6 @@ export function IssuesPage() {
   });
 
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
-
-  // Metrik ringkasan pengawasan kendala operasional
-  const stats = useMemo(() => {
-    const total = items.length;
-    const highPriority = items.filter((i) => i.priority === 'TINGGI' && i.status !== 'SELESAI').length;
-    const inProgress = items.filter((i) =>
-      ['DILAPORKAN', 'MENUNGGU_TINDAK_LANJUT', 'SEDANG_DITANGANI', 'MENUNGGU_INFORMASI'].includes(i.status)
-    ).length;
-    const resolved = items.filter((i) => i.status === 'SELESAI').length;
-    return { total, highPriority, inProgress, resolved };
-  }, [items]);
 
   // Filter items berdasarkan tab cepat
   const displayedItems = useMemo(() => {
@@ -234,49 +220,6 @@ export function IssuesPage() {
           ) : null
         }
       />
-
-      {/* Ringkasan Status Kendala Operasional */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#F5F5F7]">
-            <ClipboardText size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Total Kendala</div>
-            <div className="text-lg font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">{stats.total} Laporan</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-rose-100/80 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
-            <WarningOctagon size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Prioritas Tinggi Aktif</div>
-            <div className="text-lg font-bold tracking-tight text-rose-700 dark:text-rose-400">{stats.highPriority} Kendala</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
-            <Clock size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Dalam Penanganan</div>
-            <div className="text-lg font-bold tracking-tight text-amber-700 dark:text-amber-400">{stats.inProgress} Proses</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Selesai Ditangani</div>
-            <div className="text-lg font-bold tracking-tight text-emerald-700 dark:text-emerald-400">{stats.resolved} Selesai</div>
-          </div>
-        </div>
-      </div>
 
       <div className="flex flex-col gap-2.5 rounded-2xl border border-black/[0.06] bg-white p-3.5 dark:border-white/[0.08] dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:flex-row items-stretch sm:items-end">
         <label className="flex-1 text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">

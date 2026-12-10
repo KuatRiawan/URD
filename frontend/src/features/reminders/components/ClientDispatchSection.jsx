@@ -1,17 +1,16 @@
 import { PaperPlaneTilt } from '@phosphor-icons/react';
-import { EmptyState } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Notice } from '../../../components/ui/Notice.jsx';
 import { formatDate } from '../../../lib/utils/format.js';
 
 export function ClientDispatchSection({ channels, clientLog }) {
   return (
-    <section className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+    <section className="bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <PaperPlaneTilt size={20} className="text-[#C81E1E]" weight="bold" />
-          <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-            Pengiriman Otomatis ke Klien
+          <PaperPlaneTilt size={18} className="text-[#C81E1E]" weight="bold" />
+          <h2 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+            Riwayat Pengiriman Pengingat ke Klien
           </h2>
         </div>
         {channels && (
@@ -33,11 +32,13 @@ export function ClientDispatchSection({ channels, clientLog }) {
         </div>
       )}
       {clientLog.length === 0 ? (
-        <div className="p-6">
-          <EmptyState
-            title="Belum ada pengiriman"
-            description="Log muncul setelah evaluasi harian atau tombol Jalankan Dispatch Pengingat dijalankan."
-          />
+        <div className="p-8 text-center">
+          <p className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+            Belum ada riwayat pengiriman
+          </p>
+          <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
+            Log muncul setelah evaluasi harian otomatis atau tombol Kirim Pengingat dijalankan.
+          </p>
         </div>
       ) : (
         <>
@@ -106,11 +107,11 @@ export function ClientDispatchSection({ channels, clientLog }) {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                <tr className="bg-[#F5F5F7]/70 dark:bg-white/[0.03] border-b border-black/[0.06] dark:border-white/[0.07] text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
                   <th className="py-3 px-4">Waktu</th>
-                  <th className="py-3 px-4">Unit dan Klien</th>
+                  <th className="py-3 px-4">Unit &amp; Klien</th>
                   <th className="py-3 px-4">Tahap</th>
-                  <th className="py-3 px-4">Kanal dan Tujuan</th>
+                  <th className="py-3 px-4">Kanal &amp; Tujuan</th>
                   <th className="py-3 px-4">Status</th>
                 </tr>
               </thead>

@@ -76,7 +76,7 @@ export function SidebarLogout({ collapsed = false, onLogout }) {
 
 export const UserCard = SidebarLogout;
 
-export function SidebarNav({ items, collapsed = false, onNavigate }) {
+export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots = {} }) {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -164,6 +164,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate }) {
             {group.items.map((item) => {
               const Icon = item.icon;
               const hasSubmenus = Array.isArray(item.submenus) && item.submenus.length > 0;
+              const hasPendingWork = Boolean(pendingDots[item.to]);
 
               // Menu dengan Submenu Expandable (seperti PO & Order Masuk)
               if (hasSubmenus && !collapsed) {
@@ -216,17 +217,28 @@ export function SidebarNav({ items, collapsed = false, onNavigate }) {
                         <span className="truncate">{item.label}</span>
                       </div>
 
-                      <CaretDown
-                        size={14}
-                        weight="bold"
-                        className={`shrink-0 transition-transform duration-200 ${
-                          isParentActive
-                            ? 'text-white/90'
-                            : isExpanded
-                            ? 'text-[#C81E1E] dark:text-rose-400'
-                            : 'text-[#86868B] dark:text-[#8E8E93] group-hover:text-[#1D1D1F] dark:group-hover:text-white'
-                        } ${isExpanded ? 'rotate-180' : 'rotate-0'}`}
-                      />
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {hasPendingWork && (
+                          <span
+                            title="Ada pekerjaan menunggu ditindaklanjuti"
+                            aria-label="Ada pekerjaan menunggu"
+                            className={`h-2 w-2 rounded-full shrink-0 ${
+                              isParentActive ? 'bg-white' : 'bg-[#C81E1E]'
+                            }`}
+                          />
+                        )}
+                        <CaretDown
+                          size={14}
+                          weight="bold"
+                          className={`shrink-0 transition-transform duration-200 ${
+                            isParentActive
+                              ? 'text-white/90'
+                              : isExpanded
+                              ? 'text-[#C81E1E] dark:text-rose-400'
+                              : 'text-[#86868B] dark:text-[#8E8E93] group-hover:text-[#1D1D1F] dark:group-hover:text-white'
+                          } ${isExpanded ? 'rotate-180' : 'rotate-0'}`}
+                        />
+                      </div>
                     </button>
 
                     {/* Daftar Submenu Dropdown */}
@@ -403,7 +415,16 @@ export function SidebarNav({ items, collapsed = false, onNavigate }) {
                               : 'text-[#6E6E73] dark:text-[#98989D] group-hover:text-[#1D1D1F] dark:group-hover:text-white shrink-0 transition-colors'
                           }
                         />
-                        {!collapsed && <span className="truncate">{item.label}</span>}
+                        {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                        {hasPendingWork && (
+                          <span
+                            title="Ada pekerjaan menunggu ditindaklanjuti"
+                            aria-label="Ada pekerjaan menunggu"
+                            className={`h-2 w-2 rounded-full shrink-0 ${
+                              collapsed ? 'absolute top-2 right-2' : ''
+                            } ${activeState ? 'bg-white' : 'bg-[#C81E1E]'}`}
+                          />
+                        )}
                       </>
                     );
                   }}

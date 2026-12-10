@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Plus } from '@phosphor-icons/react';
+import { Certificate, Plus, ShieldCheck, Users } from '@phosphor-icons/react';
 import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
@@ -19,7 +19,7 @@ export function UsersPage() {
   const { user: currentUser } = useAuth();
   const confirm = useConfirm();
   const toast = useToast();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = (searchParams.get('tab') || 'users').toLowerCase();
   const activeTab =
     rawTab === 'competency' || rawTab === 'competencies'
@@ -27,6 +27,18 @@ export function UsersPage() {
       : rawTab === 'rbac_matrix' || rawTab === 'rbac'
         ? 'rbac_matrix'
         : 'users';
+
+  const setActiveTab = (nextTab) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextTab === 'users') next.delete('tab');
+        else next.set('tab', nextTab);
+        return next;
+      },
+      { replace: true }
+    );
+  };
 
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -208,10 +220,10 @@ export function UsersPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-5">
       <PageHeader
-        title="Manajemen Pengguna & Hak Akses (RBAC)"
-        subtitle="Kelola akun pengguna, penugasan peran RBAC, dan verifikasi SKP Ahli K3."
+        title="Manajemen Pengguna & Hak Akses"
+        subtitle="Kelola akun pengguna, SKP & Sertifikat AK3, serta matriks hak akses."
         actions={
           activeTab === 'users' ? (
             <Button
@@ -228,6 +240,33 @@ export function UsersPage() {
       />
 
 
+
+      {/* Navigasi Tab Halaman */}
+      <div className="border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
+        {[
+          { key: 'users', label: 'Akun Pengguna', icon: Users },
+          { key: 'competencies', label: 'SKP & Sertifikat AK3', icon: Certificate },
+          { key: 'rbac_matrix', label: 'Matriks RBAC', icon: ShieldCheck }
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap border-b-2 -mb-px transition-colors cursor-pointer ${
+                isActive
+                  ? 'border-[#C81E1E] text-[#C81E1E] dark:text-rose-400'
+                  : 'border-transparent text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
+              }`}
+            >
+              <Icon size={16} weight={isActive ? 'duotone' : 'regular'} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* Tab 1: Akun Pengguna Internal */}
       {activeTab === 'users' && (
@@ -289,6 +328,12 @@ export function UsersPage() {
         onEdit={(u) => {
           setViewUser(null);
           openEditUser(u);
+        }}
+        onManageSkp={(u) => {
+          if (['INSPECTOR', 'AHLI_K3'].includes(u?.role)) {
+            setViewUser(null);
+            setActiveTab('competencies');
+          }
         }}
         onToggleActive={handleToggleActive}
         onDelete={handleDeleteUser}

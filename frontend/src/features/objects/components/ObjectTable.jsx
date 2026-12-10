@@ -132,12 +132,10 @@ export function ObjectTable({
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader>Kategori</TableCell>
-              <TableCell isHeader>Nama Objek &amp; Merek</TableCell>
-              <TableCell isHeader>Nomor Seri</TableCell>
-              <TableCell isHeader>Klien &amp; Lokasi</TableCell>
-              <TableCell isHeader>Suket K3 Aktif</TableCell>
-              <TableCell isHeader align="right">Aksi</TableCell>
+              <TableCell isHeader className="min-w-[240px]">Unit Alat &amp; Nomor Seri</TableCell>
+              <TableCell isHeader className="min-w-[200px]">Klien &amp; Lokasi</TableCell>
+              <TableCell isHeader className="w-[180px]">Suket K3 Aktif</TableCell>
+              <TableCell isHeader align="right" className="w-[150px]">Aksi</TableCell>
             </tr>
           </TableHead>
           <TableBody>
@@ -147,33 +145,34 @@ export function ObjectTable({
                 new Date(obj.active_suket_valid_until).getTime() < Date.now() + 30 * 86400000;
 
               return (
-                <TableRow key={obj.id}>
-                  <TableCell>
-                    <div className="flex flex-col items-start gap-1">
-                      <span className="inline-block px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono font-bold text-slate-900 dark:text-slate-100 text-[11px]">
+                <TableRow key={obj.id} isClickable onClick={() => openDetail(obj.id)}>
+                  <TableCell className="text-xs">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[220px]">
+                        {obj.name}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-[#F5F5F7] dark:bg-white/[0.06] font-mono font-semibold text-[10px] text-[#6E6E73] dark:text-[#98989D] shrink-0">
                         {obj.domain_code || obj.category_code}
                       </span>
-                      {obj.equipment_type_name && (
-                        <span className="text-[10px] font-semibold text-[#6E6E73] dark:text-[#98989D] truncate max-w-[120px]">
-                          {obj.equipment_type_name}
-                        </span>
+                    </div>
+                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[260px] mt-0.5">
+                      <span className="font-mono font-medium text-[#1D1D1F] dark:text-[#E5E5EA]">
+                        SN: {obj.serial_number || '-'}
+                      </span>
+                      {(obj.brand || obj.capacity) && (
+                        <>
+                          {' · '}
+                          {[obj.brand, obj.capacity].filter(Boolean).join(' · ')}
+                        </>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <p className="font-bold text-slate-900 dark:text-slate-100">{obj.name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {obj.brand || '-'} {obj.model ? `· ${obj.model}` : ''}{' '}
-                      {obj.capacity ? `· Kapasitas: ${obj.capacity}` : ''}
+                  <TableCell className="text-xs">
+                    <p className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[220px]">
+                      {obj.client_name}
                     </p>
-                  </TableCell>
-                  <TableCell className="font-mono font-bold text-slate-900 dark:text-slate-100">
-                    {obj.serial_number}
-                  </TableCell>
-                  <TableCell>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">{obj.client_name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {obj.install_location || obj.location_name || '-'}
+                    <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[220px] mt-0.5">
+                      {obj.install_location || obj.location_name || 'Lokasi belum diisi'}
                     </p>
                   </TableCell>
                   <TableCell>

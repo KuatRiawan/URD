@@ -43,6 +43,9 @@ export const UNIT_STATUS_LABELS = {
   LHPP_DRAF: 'Draf LHPP',
   LHPP_DIPROSES: 'LHPP Diproses',
   LHPP_SIAP_PREVIEW: 'LHPP Siap Finalisasi',
+  LHPP_MENUNGGU_REVIEW_ADMIN: 'LHPP Menunggu Review Admin',
+  LHPP_MENUNGGU_PENGESAHAN_AK3: 'LHPP Menunggu Pengesahan Ahli K3',
+  LHPP_MENUNGGU_DISTRIBUSI: 'LHPP Menunggu Distribusi Admin',
   LHPP_TERBIT: 'LHPP Terbit',
   LHPP_FINAL: 'LHPP Final',
   BAP_DRAF: 'Draf BAP',
@@ -88,11 +91,31 @@ export const SERVICE_TYPE_LABELS = {
 
 export const LHPP_STATUS_LABELS = {
   DRAF: 'Draf',
-  SIAP_PREVIEW: 'Menunggu QC',
+  SIAP_PREVIEW: 'Menunggu Review QC',
+  MENUNGGU_REVIEW_ADMIN: 'Menunggu Review Admin',
+  REVISI_INSPECTOR: 'Revisi Inspector',
+  PERLU_REVISI: 'Perlu Revisi',
+  DIKEMBALIKAN: 'Dikembalikan (Perlu Revisi)',
+  MENUNGGU_PENGESAHAN_AK3: 'Menunggu Pengesahan Ahli K3',
+  MENUNGGU_DISTRIBUSI_ADMIN: 'Menunggu Distribusi Admin',
+  DISTRIBUSI_PROSES: 'Distribusi Dalam Proses',
+  SELESAI_DISTRIBUSI: 'Distribusi Selesai',
   FINAL: 'Final (Terkunci)',
   TERBIT: 'Terbit (Terkunci)',
-  DIKEMBALIKAN: 'Dikembalikan (Perlu Revisi)',
   DIBATALKAN: 'Dibatalkan'
+};
+
+export const LHPP_DISTRIBUTION_STATUS_LABELS = {
+  BELUM_DIKIRIM: 'Belum Dikirim',
+  DALAM_PROSES: 'Dalam Proses',
+  DIKIRIM: 'Dikirim',
+  DITERIMA: 'Diterima'
+};
+
+export const SUKET_DISTRIBUTION_STATUS_LABELS = {
+  BELUM_DIKIRIM: 'Belum Dikirim',
+  DIKIRIM: 'Dikirim ke Klien',
+  DITERIMA_KLIEN: 'Diterima Klien'
 };
 
 export const SUKET_STATUS_LABELS = {

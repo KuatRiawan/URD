@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   CalendarPlus,
   Check,
-  CheckCircle,
   ClipboardText,
   DownloadSimple,
   Eye,
@@ -14,8 +13,7 @@ import {
   UploadSimple,
   UserCheck,
   Warning,
-  X,
-  XCircle
+  X
 } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
@@ -52,8 +50,6 @@ export function OrderDetailModal({
   setSelectedInspectorIds,
   statusNote,
   setStatusNote,
-  rejectReason,
-  setRejectReason,
   submitting,
   error,
   setError,
@@ -64,7 +60,6 @@ export function OrderDetailModal({
   handleDownloadUnitPdf,
   handleSaveSchedule,
   handleAssignInspectors,
-  handleRespondAssignment,
   handleStatusChange,
   checkConflicts,
   handleUpdateOrder,
@@ -74,6 +69,7 @@ export function OrderDetailModal({
   openOrderDetail
 }) {
   const [activeTab, setActiveTab] = useState('UNITS');
+  const [showPerUnitActivities, setShowPerUnitActivities] = useState(false);
   const canManageSchedule = propCanManageSchedule ?? ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
   const canManageStatus = propCanManageStatus ?? ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
 
@@ -265,18 +261,7 @@ export function OrderDetailModal({
                     : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
-                Unit &amp; Dokumen
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('ACTIVITIES')}
-                className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                  activeTab === 'ACTIVITIES'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-              >
-                Aktivitas
+                Unit &amp; Dokumen ({totalUnits})
               </button>
               <button
                 type="button"
@@ -299,7 +284,7 @@ export function OrderDetailModal({
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  Status PO
+                  Status &amp; Riwayat
                 </button>
               )}
             </div>
@@ -1005,26 +990,35 @@ export function OrderDetailModal({
           )}
 
           {/* ======================================================== */}
-          {/* TAB: AKTIVITAS PEMERIKSAAN PER UNIT                      */}
-          {/* ======================================================== */}
-          {activeTab === 'ACTIVITIES' && (
-            <div key="tab-activities" className="animate-section-in">
-              <InspectionActivitiesSection
-                order={activeOrder}
-                units={detailData?.objects || []}
-                activities={detailData?.activities || []}
-                inspectors={inspectors}
-                user={user}
-                onReload={() => openOrderDetail?.(activeOrder.id)}
-              />
-            </div>
-          )}
-
-          {/* ======================================================== */}
           {/* TAB 2: JADWAL & TIM K3                                   */}
           {/* ======================================================== */}
           {activeTab === 'SCHEDULE' && (
             <div key="tab-schedule" className="space-y-4 animate-section-in">
+              {canManageSchedule && (
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                  <span className="text-slate-600 dark:text-slate-300">
+                    Butuh jadwal berbeda untuk tiap unit alat?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPerUnitActivities((prev) => !prev)}
+                    className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline cursor-pointer shrink-0"
+                  >
+                    {showPerUnitActivities ? 'Tutup Jadwal Per Unit' : 'Atur Jadwal Per Unit →'}
+                  </button>
+                </div>
+              )}
+
+              {showPerUnitActivities && (
+                <InspectionActivitiesSection
+                  order={activeOrder}
+                  units={detailData?.objects || []}
+                  activities={detailData?.activities || []}
+                  inspectors={inspectors}
+                  user={user}
+                  onReload={() => openOrderDetail?.(activeOrder.id)}
+                />
+              )}
               {canManageSchedule && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {/* Formulir Pengaturan Jadwal */}
@@ -1097,15 +1091,18 @@ export function OrderDetailModal({
                     </button>
                   </form>
 
-                  {/* Formulir Penugasan Ahli K3 */}
+                  {/* Formulir Penugasan / Penggantian Ahli K3 */}
                   <form
                     onSubmit={handleAssignInspectors}
                     className="border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-2xl p-4 space-y-3"
                   >
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                       <UserCheck size={16} />
-                      <span>Tugaskan Ahli K3 Sesuai Bidang</span>
+                      <span>Tugaskan / Ubah Ahli K3 Sesuai Bidang</span>
                     </h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      1 jadwal / PO dapat dikerjakan beberapa Inspector sekaligus. Penugasan lapangan tidak wajib SKP AK3 Spesialis (sertifikat AK3 aktif sesuai bidang tetap diwajibkan saat pengesahan LHPP).
+                    </p>
 
                     {scheduleConflicts.length > 0 && (
                       <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-xl text-xs text-amber-900 dark:text-amber-200 space-y-1">
@@ -1162,7 +1159,9 @@ export function OrderDetailModal({
                       disabled={submitting || selectedInspectorIds.length === 0}
                       className="w-full min-h-10 rounded-xl bg-[#C81E1E] px-3 py-2 text-xs font-bold text-white hover:bg-[#a11616] disabled:opacity-50 cursor-pointer"
                     >
-                      Simpan Penugasan Ahli K3
+                      {(detailData?.assignments || []).some((a) => ['DITERIMA', 'MENUNGGU'].includes(a.status))
+                        ? 'Simpan Perubahan Penugasan'
+                        : 'Simpan Penugasan Ahli K3'}
                     </button>
                   </form>
                 </div>
@@ -1214,20 +1213,25 @@ export function OrderDetailModal({
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                       Penugasan Ahli K3 (Inspector)
                     </h4>
-                    {(detailData?.assignments || []).length ? (
-                      <div className="space-y-1.5">
-                        {detailData.assignments.map((assignment) => (
-                          <div key={assignment.id} className="text-xs text-slate-800 dark:text-slate-200 flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-700/50">
-                            <span className="font-bold">{assignment.full_name}</span>
-                            <span className="text-[11px] px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 font-semibold">
-                              {assignment.status}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-600 dark:text-slate-400">Menunggu verifikasi SKP dan penugasan oleh Admin Kantor.</p>
-                    )}
+                    {(() => {
+                      const activeAssignments = (detailData?.assignments || []).filter((a) =>
+                        ['DITERIMA', 'MENUNGGU'].includes(a.status)
+                      );
+                      return activeAssignments.length ? (
+                        <div className="space-y-1.5">
+                          {activeAssignments.map((assignment) => (
+                            <div key={assignment.id} className="text-xs text-slate-800 dark:text-slate-200 flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-700/50">
+                              <span className="font-bold">{assignment.full_name}</span>
+                              <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 font-semibold">
+                                Aktif Ditugaskan
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-600 dark:text-slate-400">Menunggu verifikasi SKP dan penugasan oleh Admin Kantor.</p>
+                      );
+                    })()}
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-700 space-y-1">
                       <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Status Alokasi per Unit Alat:</div>
                       {(detailData?.objects || []).map((object) => (
@@ -1247,49 +1251,6 @@ export function OrderDetailModal({
           {/* ======================================================== */}
           {activeTab === 'STATUS' && (
             <div key="tab-status" className="space-y-4 animate-section-in">
-              {/* Konfirmasi Penugasan oleh Ahli K3 */}
-              {user?.role === 'AHLI_K3' && (detailData?.assignments || []).length > 0 && (
-                <div className="border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3 bg-slate-50 dark:bg-slate-800/40">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                    Konfirmasi Penugasan Anda
-                  </h4>
-                  {(detailData?.assignments || [])
-                    .filter((asg) => asg.inspector_id === user.id)
-                    .map((asg) => (
-                      <div key={asg.id} className="space-y-2">
-                        <p className="text-xs text-slate-800 dark:text-slate-200">
-                          Status Konfirmasi Saat Ini: <strong className="font-bold">{asg.status}</strong>
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleRespondAssignment(asg.id, 'DITERIMA')}
-                            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer"
-                          >
-                            <CheckCircle size={15} />
-                            <span>Terima Penugasan</span>
-                          </button>
-                          <input
-                            type="text"
-                            value={rejectReason}
-                            onChange={(e) => setRejectReason(e.target.value)}
-                            placeholder="Alasan jika menolak..."
-                            className="min-h-10 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1 text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleRespondAssignment(asg.id, 'DITOLAK')}
-                            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer"
-                          >
-                            <XCircle size={15} />
-                            <span>Tolak Penugasan</span>
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-
               {/* Transisi Status Order */}
               {canManageStatus && nextStatuses?.length > 0 && (
                 <div className="border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3 bg-slate-50 dark:bg-slate-800/40">

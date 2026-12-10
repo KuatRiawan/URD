@@ -71,11 +71,8 @@ export function OrdersPage() {
     setSelectedInspectorIds,
     statusNote,
     setStatusNote,
-    rejectReason,
-    setRejectReason,
     handleSaveSchedule,
     handleAssignInspectors,
-    handleRespondAssignment,
     handleStatusChange,
     checkConflicts,
     csvModalOpen,
@@ -234,18 +231,15 @@ export function OrdersPage() {
   };
   const nextStatuses = activeOrder ? ALLOWED_NEXT_STATUS[activeOrder.status] || [] : [];
 
-  const waitingScheduleCount = orders.filter((o) => ['ORDER_BARU', 'TERDAFTAR'].includes(o.status)).length;
-  const inProgressPoCount = orders.filter((o) =>
-    ['TERJADWAL', 'DITUGASKAN', 'SEDANG_DIPERIKSA', 'MENUNGGU_LAPORAN', 'MENUNGGU_DOKUMEN'].includes(o.status)
-  ).length;
-  const completedPoCount = orders.filter((o) => o.status === 'SELESAI').length;
-  const totalUnitsOnPage = orders.reduce((acc, o) => acc + Number(o.object_count || o.unitProgress?.totalUnits || 0), 0);
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
-        title={isPimpinan ? "Monitoring PO & Order Pemeriksaan" : "PO & Order Pemeriksaan"}
-        subtitle={isPimpinan ? "Pemantauan komprehensif progres riksa uji unit alat, status PO, dan sertifikasi klien." : "Pendaftaran dan monitoring Purchase Order riksa uji K3."}
+        title={isPimpinan ? 'Monitoring PO & Order Pemeriksaan' : 'PO & Order Pemeriksaan'}
+        subtitle={
+          total > 0
+            ? `${total} PO terdaftar · Pendaftaran dan pemantauan progres riksa uji K3.`
+            : 'Pendaftaran dan monitoring Purchase Order riksa uji K3.'
+        }
         actions={
           canManage && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -276,51 +270,6 @@ export function OrdersPage() {
         }
       />
 
-      {/* Ringkasan Operasional PO & Unit */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {[
-          { key: '', label: 'Total PO Terdaftar', value: total || orders.length, sub: `${totalUnitsOnPage} unit alat tercatat`, tone: 'slate' },
-          { key: 'ORDER_BARU', label: 'PO Baru / Siap Jadwal', value: waitingScheduleCount, sub: 'Menunggu penjadwalan', tone: 'amber' },
-          { key: 'SEDANG_DIPERIKSA', label: 'PO Sedang Berjalan', value: inProgressPoCount, sub: 'Lapangan & proses dokumen', tone: 'blue' },
-          { key: 'SELESAI', label: 'PO Selesai', value: completedPoCount, sub: 'Seluruh unit tuntas', tone: 'emerald' }
-        ].map((card) => {
-          const isSelected = statusFilter === card.key;
-          return (
-            <button
-              key={card.label}
-              type="button"
-              onClick={() => {
-                setPage(1);
-                setStatusFilter(card.key);
-              }}
-              className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
-                isSelected
-                  ? 'border-[#C81E1E] bg-[#C81E1E]/[0.04] dark:bg-rose-950/20 shadow-[0_2px_10px_rgba(200,30,30,0.08)]'
-                  : 'border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.15]'
-              }`}
-            >
-              <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-                {card.label}
-              </p>
-              <p
-                className={`text-2xl font-bold tracking-tight tabular-nums mt-1 ${
-                  card.tone === 'amber' && card.value > 0
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : card.tone === 'emerald' && card.value > 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : card.tone === 'blue' && card.value > 0
-                    ? 'text-blue-600 dark:text-blue-400'
-                    : 'text-[#1D1D1F] dark:text-[#F5F5F7]'
-                }`}
-              >
-                {card.value}
-              </p>
-              <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">{card.sub}</p>
-            </button>
-          );
-        })}
-      </div>
-
       <OrderFilterBar
         q={q}
         setQ={setQ}
@@ -329,7 +278,7 @@ export function OrdersPage() {
       />
 
       {loading ? (
-        <LoadingState label="Memuat daftar PO &amp; order pemeriksaan..." />
+        <LoadingState label="Memuat daftar PO & order pemeriksaan..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadOrders} />
       ) : orders.length === 0 ? (
@@ -416,8 +365,6 @@ export function OrdersPage() {
         setSelectedInspectorIds={setSelectedInspectorIds}
         statusNote={statusNote}
         setStatusNote={setStatusNote}
-        rejectReason={rejectReason}
-        setRejectReason={setRejectReason}
         submitting={submitting}
         error={error}
         setError={setError}
@@ -429,7 +376,6 @@ export function OrdersPage() {
         handleDownloadUnitPdf={handleDownloadUnitPdf}
         handleSaveSchedule={handleSaveSchedule}
         handleAssignInspectors={handleAssignInspectors}
-        handleRespondAssignment={handleRespondAssignment}
         handleStatusChange={handleStatusChange}
         checkConflicts={checkConflicts}
         handleUpdateOrder={handleUpdateOrder}

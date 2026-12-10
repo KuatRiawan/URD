@@ -28,6 +28,7 @@ function LayoutShell() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [pendingDots, setPendingDots] = useState({});
   const userMenuRef = useRef(null);
 
   const toggleSidebar = () => {
@@ -83,6 +84,27 @@ function LayoutShell() {
           if (active) setUnreadCount(data.unreadCount || 0);
         })
         .catch(() => {});
+
+      api
+        .get('/dashboard/summary', { signal: controller.signal })
+        .then(({ data }) => {
+          if (!active) return;
+          const m = data?.metrics || {};
+          const assignedPending = Array.isArray(data?.assignedUnits)
+            ? data.assignedUnits.some((u) => !['FINAL', 'SELESAI'].includes(u.lhpp_status || u.status))
+            : false;
+          setPendingDots({
+            '/app/dashboard': assignedPending,
+            '/app/orders': Number(m.newOrders || 0) > 0,
+            '/app/schedule': Number(m.newOrders || 0) > 0 || Number(m.waitingInspectionUnits || 0) > 0,
+            '/app/lhpp': Number(m.lhppWaitingReview || 0) > 0 || Number(m.revisionUnits || 0) > 0,
+            '/app/bap': Number(m.bapDraft || 0) > 0,
+            '/app/distributions': Number(m.docsPendingDelivery || 0) > 0,
+            '/app/issues': Number(m.openIssues || 0) > 0,
+            '/app/reminders': Number(m.suketExpiring30d || 0) > 0
+          });
+        })
+        .catch(() => {});
     };
 
     checkNotifications();
@@ -132,7 +154,7 @@ function LayoutShell() {
           <BrandBlock compact={collapsed} />
         </div>
 
-        <SidebarNav items={visibleNav} collapsed={collapsed} />
+        <SidebarNav items={visibleNav} collapsed={collapsed} pendingDots={pendingDots} />
 
         <SidebarLogout collapsed={collapsed} onLogout={handleLogout} />
       </aside>

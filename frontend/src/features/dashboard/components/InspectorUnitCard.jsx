@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   ArrowRight,
   Building,
-  CheckCircle,
   Clock,
   Eye,
   Info,
@@ -10,8 +9,7 @@ import {
   Phone,
   Play,
   WarningCircle,
-  WhatsappLogo,
-  XCircle
+  WhatsappLogo
 } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
 import { StatusBadge } from '../../../components/ui/Badge.jsx';
@@ -20,8 +18,6 @@ import { formatDate, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 
 export function InspectorUnitCard({
   unit: u,
-  onRespondAssignment,
-  onOpenRejectModal,
   onOpenInspection,
   onOpenDetailModal,
   onPreviewPdf
@@ -249,37 +245,8 @@ export function InspectorUnitCard({
             </Button>
           )}
 
-          {/* Aksi Berdasarkan Status Penugasan */}
-          {u.assignment_status === 'MENUNGGU' ? (
-            <div className="flex items-center gap-2 flex-1 sm:flex-initial">
-              <Button
-                variant="primary"
-                size="sm"
-                touchFriendly
-                icon={CheckCircle}
-                onClick={() => onRespondAssignment(u.order_id, u.assignment_id, 'DITERIMA')}
-                className="flex-1 sm:flex-initial"
-              >
-                Terima
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                touchFriendly
-                icon={XCircle}
-                onClick={() =>
-                  onOpenRejectModal({
-                    orderId: u.order_id,
-                    assignmentId: u.assignment_id,
-                    poNo: u.po_number || u.order_no,
-                    isCancel: false
-                  })
-                }
-              >
-                Tolak
-              </Button>
-            </div>
-          ) : isCompleted ? (
+          {/* Aksi Pelaksanaan */}
+          {isCompleted ? (
             <Button
               variant="outline"
               size="sm"
@@ -302,36 +269,16 @@ export function InspectorUnitCard({
               Lanjutkan
             </Button>
           ) : (
-            <div className="flex items-center gap-2 flex-1 sm:flex-initial">
-              <Button
-                variant="primary"
-                size="sm"
-                touchFriendly
-                icon={Play}
-                onClick={() => (onOpenInspection ? onOpenInspection(u) : null)}
-                className="flex-1 sm:flex-initial"
-              >
-                Mulai
-              </Button>
-              {!u.inspection_id && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  touchFriendly
-                  onClick={() =>
-                    onOpenRejectModal({
-                      orderId: u.order_id,
-                      assignmentId: u.assignment_id,
-                      poNo: u.po_number || u.order_no,
-                      isCancel: true
-                    })
-                  }
-                  className="text-slate-500 hover:text-rose-600"
-                >
-                  Batal
-                </Button>
-              )}
-            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              touchFriendly
+              icon={Play}
+              onClick={() => (onOpenInspection ? onOpenInspection(u) : null)}
+              className="flex-1 sm:flex-initial"
+            >
+              Mulai
+            </Button>
           )}
         </div>
       </div>

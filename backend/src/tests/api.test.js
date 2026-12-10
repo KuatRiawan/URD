@@ -387,40 +387,33 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         });
       expect(schedRes.status).toBe(200);
 
-      // Coba tugaskan Ahli K3 Listrik (tidak punya kompetensi PAA) -> harus ditolak 400
-      const wrongCompRes = await request(app)
+      // Aturan baru: penugasan lapangan tidak wajib SKP AK3 Spesialis & 1 jadwal/PO bisa dikerjakan beberapa Inspector
+      const multiAsgRes = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments`)
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
-        .send({ inspectorIds: [userIds.AHLI_K3_LIS] });
-      expect(wrongCompRes.status).toBe(400);
-      expect(wrongCompRes.body.error.code).toBe('COMPETENCY_INVALID');
+        .send({ inspectorIds: [userIds.AHLI_K3_PAA, userIds.AHLI_K3_LIS] });
+      expect(multiAsgRes.status).toBe(201);
+      expect(multiAsgRes.body.assignments.length).toBe(2);
 
-      await query(
-        `UPDATE inspector_competencies
-         SET valid_from = '2026-12-01'
-         WHERE inspector_id = $1 AND category_id = (SELECT category_id FROM test_objects WHERE id = $2)`,
-        [userIds.AHLI_K3_PAA, objectPaaId]
-      );
-      const notYetValidRes = await request(app)
-        .post(`/api/v1/orders/${orderId}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
-        .send({ inspectorIds: [userIds.AHLI_K3_PAA] });
-      expect(notYetValidRes.status).toBe(400);
-      expect(notYetValidRes.body.error.code).toBe('COMPETENCY_INVALID');
-      await query(
-        `UPDATE inspector_competencies
-         SET valid_from = NULL
-         WHERE inspector_id = $1 AND category_id = (SELECT category_id FROM test_objects WHERE id = $2)`,
-        [userIds.AHLI_K3_PAA, objectPaaId]
-      );
-
-      // Tugaskan Ahli K3 PAA yang kompeten -> berhasil
+      // Kembalikan ke penugasan utama Ahli K3 PAA untuk tahapan uji berikutnya
       const validAsgRes = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments`)
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
         .send({ inspectorIds: [userIds.AHLI_K3_PAA] });
       expect(validAsgRes.status).toBe(201);
+      expect(validAsgRes.body.assignments[0].status).toBe('DITERIMA');
       assignmentId = validAsgRes.body.assignments[0].id;
+
+      // RBAC SKP: Admin Kantor tidak boleh menambah SKP (hanya Admin Sistem)
+      const forbiddenSkpRes = await request(app)
+        .post(`/api/v1/inspectors/${userIds.AHLI_K3_PAA}/competencies`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .send({
+          categoryId: 1,
+          certificateNo: 'SKP-FORBIDDEN-001',
+          validUntil: '2027-12-31'
+        });
+      expect(forbiddenSkpRes.status).toBe(403);
     });
 
     it('mendeteksi jadwal bentrok saat Ahli K3 yang sama ditugaskan pada jam yang beririsan (M2-04)', async () => {
@@ -463,13 +456,20 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       expect(revisedOrder.body.revisions[0].snapshot.units).toHaveLength(2);
     });
 
-    it('Ahli K3 menerima penugasan & dapat mengunduh PDF Surat Tugas', async () => {
-      const resp = await request(app)
+    it('Penugasan otomatis aktif tanpa konfirmasi (menolak /respond) & Ahli K3 dapat langsung mengunduh PDF Surat Tugas', async () => {
+      const rejectAttempt = await request(app)
+        .post(`/api/v1/orders/${orderId}/assignments/${assignmentId}/respond`)
+        .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
+        .send({ decision: 'DITOLAK', rejectReason: 'Ingin menolak tugas' });
+      expect(rejectAttempt.status).toBe(403);
+      expect(rejectAttempt.body.error.code).toBe('ASSIGNMENT_CONFIRMATION_DISABLED');
+
+      const acceptAttempt = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments/${assignmentId}/respond`)
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
         .send({ decision: 'DITERIMA' });
-      expect(resp.status).toBe(200);
-      expect(resp.body.assignment.status).toBe('DITERIMA');
+      expect(acceptAttempt.status).toBe(403);
+      expect(acceptAttempt.body.error.code).toBe('ASSIGNMENT_CONFIRMATION_DISABLED');
 
       const pdfRes = await request(app)
         .get(`/api/v1/orders/${orderId}/assignment-letter.pdf`)
@@ -496,6 +496,79 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         [userIds.AHLI_K3_PAA]
       );
       expect(scheduleNotification.rows[0].total).toBe(1);
+    });
+
+    it('Pemberi tugas (Admin Kantor) dapat mengganti Inspector yang bertugas sebelum pemeriksaan dikirim', async () => {
+      const reassignOrdRes = await request(app)
+        .post('/api/v1/orders')
+        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .send({
+          clientId,
+          serviceType: 'PEMERIKSAAN_BERKALA',
+          source: 'EMAIL',
+          objectIds: [objectPaaId]
+        });
+      expect(reassignOrdRes.status).toBe(201);
+      const reassignOrderId = reassignOrdRes.body.order.id;
+
+      await request(app)
+        .post(`/api/v1/orders/${reassignOrderId}/schedule`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .send({
+          startAt: '2026-12-10T08:00:00.000Z',
+          endAt: '2026-12-10T16:00:00.000Z'
+        });
+
+      const firstAssign = await request(app)
+        .post(`/api/v1/orders/${reassignOrderId}/assignments`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .send({ inspectorIds: [userIds.AHLI_K3_PAA] });
+      expect(firstAssign.status).toBe(201);
+      expect(firstAssign.body.assignments[0].status).toBe('DITERIMA');
+
+      const paaAccessBefore = await request(app)
+        .get(`/api/v1/orders/${reassignOrderId}`)
+        .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`);
+      expect(paaAccessBefore.status).toBe(200);
+
+      // Berikan kompetensi PAA sementara untuk AHLI_K3_LIS guna menguji penggantian petugas
+      const { rows: tempComp } = await query(
+        `INSERT INTO inspector_competencies (inspector_id, category_id, certificate_no, valid_until)
+         SELECT $1, category_id, 'SKP-TMP-REASSIGN', '2027-12-31'
+         FROM test_objects WHERE id = $2
+         RETURNING id`,
+        [userIds.AHLI_K3_LIS, objectPaaId]
+      );
+
+      try {
+        const reassignRes = await request(app)
+          .post(`/api/v1/orders/${reassignOrderId}/assignments`)
+          .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+          .send({ inspectorIds: [userIds.AHLI_K3_LIS] });
+        expect(reassignRes.status).toBe(201);
+        expect(reassignRes.body.assignments[0].inspector_id).toBe(userIds.AHLI_K3_LIS);
+        expect(reassignRes.body.assignments[0].status).toBe('DITERIMA');
+
+        const lisAccessAfter = await request(app)
+          .get(`/api/v1/orders/${reassignOrderId}`)
+          .set('Authorization', `Bearer ${tokens.AHLI_K3_LIS}`);
+        expect(lisAccessAfter.status).toBe(200);
+
+        const paaAccessAfter = await request(app)
+          .get(`/api/v1/orders/${reassignOrderId}`)
+          .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`);
+        expect(paaAccessAfter.status).toBe(403);
+
+        const cancelledRow = await query(
+          `SELECT status FROM assignments WHERE order_id = $1 AND inspector_id = $2 ORDER BY created_at DESC LIMIT 1`,
+          [reassignOrderId, userIds.AHLI_K3_PAA]
+        );
+        expect(cancelledRow.rows[0]?.status).toBe('DIBATALKAN');
+      } finally {
+        if (tempComp[0]?.id) {
+          await query('DELETE FROM inspector_competencies WHERE id = $1', [tempComp[0].id]);
+        }
+      }
     });
 
     it('Inspector melaporkan kendala, Pimpinan memantau, Marketing menindaklanjuti dengan histori', async () => {
@@ -862,7 +935,6 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
   describe('7. End-to-End Multi-Unit PO, BAP, Category-Specific LHPP, Riwayat Unit & PO Completion Gate', () => {
     let poOrderId;
     let poUnitIds = [];
-    let poAssignmentId;
     let unit1BapId;
     let unit1LhppId;
     const onePxPng =
@@ -976,13 +1048,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
         .send({ inspectorIds: [userIds.AHLI_K3_PAA] });
       expect(asgRes.status).toBe(201);
-      poAssignmentId = asgRes.body.assignments[0].id;
-
-      const acceptRes = await request(app)
-        .post(`/api/v1/orders/${poOrderId}/assignments/${poAssignmentId}/respond`)
-        .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
-        .send({ decision: 'DITERIMA' });
-      expect(acceptRes.status).toBe(200);
+      expect(asgRes.body.assignments[0].status).toBe('DITERIMA');
 
       const poDetail = await request(app)
         .get(`/api/v1/orders/${poOrderId}`)

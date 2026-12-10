@@ -1,7 +1,13 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Buildings,
+  CaretDown,
+  Check,
+  MagnifyingGlass,
   MapPin,
-  User
+  Plus,
+  User,
+  X
 } from '@phosphor-icons/react';
 
 export function StepPoClient({
@@ -16,6 +22,96 @@ export function StepPoClient({
   setError
 }) {
   const activeContacts = clientContacts.filter((c) => c.is_active !== false);
+
+  const [clientQuery, setClientQuery] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const comboboxRef = useRef(null);
+
+  const selectedClient = useMemo(
+    () => clients.find((c) => String(c.id) === String(createForm.clientId)) || null,
+    [clients, createForm.clientId]
+  );
+
+  const filteredClients = useMemo(() => {
+    const q = clientQuery.trim().toLowerCase();
+    if (!q) return clients;
+    return clients.filter(
+      (c) =>
+        (c.name || '').toLowerCase().includes(q) ||
+        (c.industry || '').toLowerCase().includes(q) ||
+        (c.address || '').toLowerCase().includes(q)
+    );
+  }, [clients, clientQuery]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (comboboxRef.current && !comboboxRef.current.contains(event.target)) {
+        setDropdownOpen(false);
+        setClientQuery('');
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const selectClientOption = (client) => {
+    handleClientChange(client.id);
+    setClientQuery('');
+    setDropdownOpen(false);
+    setError('');
+  };
+
+  const clearSelectedClient = () => {
+    handleClientChange('');
+    setClientQuery('');
+    setHighlightedIndex(0);
+    setDropdownOpen(true);
+  };
+
+  const switchToNewClientWithQuery = () => {
+    const typed = clientQuery.trim();
+    setClientMode('NEW');
+    if (typed) {
+      setCreateForm((prev) => ({ ...prev, newClientName: typed }));
+    }
+    setClientQuery('');
+    setDropdownOpen(false);
+    setError('');
+  };
+
+  const handleComboboxKeyDown = (e) => {
+    if (!dropdownOpen && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+      setDropdownOpen(true);
+      return;
+    }
+    if (e.key === 'Escape') {
+      setDropdownOpen(false);
+      setClientQuery('');
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedIndex((prev) =>
+        filteredClients.length ? (prev + 1) % filteredClients.length : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedIndex((prev) =>
+        filteredClients.length
+          ? (prev - 1 + filteredClients.length) % filteredClients.length
+          : 0
+      );
+    } else if (e.key === 'Enter' && dropdownOpen) {
+      e.preventDefault();
+      const target = filteredClients[highlightedIndex];
+      if (target) {
+        selectClientOption(target);
+      } else if (clientQuery.trim()) {
+        switchToNewClientWithQuery();
+      }
+    }
+  };
 
   const handleSelectLocation = (locId) => {
     if (!locId) {
@@ -89,19 +185,125 @@ export function StepPoClient({
             </button>
           </div>
           {clientMode === 'EXISTING' ? (
-            <select
-              id="po-client-select"
-              value={createForm.clientId}
-              onChange={(e) => handleClientChange(e.target.value)}
-              className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Pilih Klien Terdaftar...</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} {c.industry ? `· ${c.industry}` : ''}
-                </option>
-              ))}
-            </select>
+            <div ref={comboboxRef} className="relative">
+              <div className="relative flex items-center">
+                <MagnifyingGlass
+                  size={15}
+                  weight="bold"
+                  className="pointer-events-none absolute left-3 text-slate-400"
+                />
+                <input
+                  id="po-client-select"
+                  type="text"
+                  role="combobox"
+                  aria-expanded={dropdownOpen}
+                  aria-controls="po-client-listbox"
+                  aria-autocomplete="list"
+                  autoComplete="off"
+                  value={dropdownOpen ? clientQuery : selectedClient ? selectedClient.name : clientQuery}
+                  onFocus={() => {
+                    setDropdownOpen(true);
+                    setHighlightedIndex(0);
+                  }}
+                  onChange={(e) => {
+                    setClientQuery(e.target.value);
+                    setHighlightedIndex(0);
+                    setDropdownOpen(true);
+                    if (createForm.clientId) {
+                      handleClientChange('');
+                    }
+                  }}
+                  onKeyDown={handleComboboxKeyDown}
+                  placeholder={
+                    selectedClient
+                      ? selectedClient.name
+                      : 'Cari nama perusahaan klien atau bidang industri...'
+                  }
+                  className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-9 pr-16 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:font-normal placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-[#C81E1E]"
+                />
+                <div className="absolute right-2 flex items-center gap-1">
+                  {(selectedClient || clientQuery) && (
+                    <button
+                      type="button"
+                      onClick={clearSelectedClient}
+                      aria-label="Hapus pilihan klien"
+                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                    >
+                      <X size={13} weight="bold" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setDropdownOpen((prev) => !prev)}
+                    aria-label="Buka daftar klien"
+                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <CaretDown
+                      size={13}
+                      weight="bold"
+                      className={`transition-transform ${dropdownOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {dropdownOpen && (
+                <div
+                  id="po-client-listbox"
+                  role="listbox"
+                  className="absolute left-0 right-0 mt-1.5 z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg divide-y divide-slate-100 dark:divide-slate-800"
+                >
+                  {filteredClients.length === 0 ? (
+                    <div className="p-3 text-center space-y-2">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Klien &ldquo;{clientQuery.trim()}&rdquo; tidak ditemukan.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={switchToNewClientWithQuery}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C81E1E] text-white text-xs font-semibold hover:bg-[#a11616] transition-colors cursor-pointer"
+                      >
+                        <Plus size={13} weight="bold" />
+                        <span>Daftarkan sebagai Klien Baru</span>
+                      </button>
+                    </div>
+                  ) : (
+                    filteredClients.map((c, idx) => {
+                      const isSelected = String(c.id) === String(createForm.clientId);
+                      const isHighlighted = idx === highlightedIndex;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onMouseEnter={() => setHighlightedIndex(idx)}
+                          onClick={() => selectClientOption(c)}
+                          className={`w-full px-3 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-rose-50/70 dark:bg-rose-950/30 text-[#C81E1E] dark:text-rose-300'
+                              : isHighlighted
+                              ? 'bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white'
+                              : 'text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold truncate">{c.name}</p>
+                            {(c.industry || c.address) && (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                {[c.industry, c.address].filter(Boolean).join(' · ')}
+                              </p>
+                            )}
+                          </div>
+                          {isSelected && <Check size={14} weight="bold" className="shrink-0 text-[#C81E1E]" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
           ) : (
             <input
               id="po-client-name"

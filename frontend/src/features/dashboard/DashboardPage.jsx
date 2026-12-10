@@ -18,14 +18,9 @@ export function DashboardPage() {
 
   // Inspector Field Dashboard Filters & Controls
   const [fieldSearch, setFieldSearch] = useState('');
-  const [fieldTab, setFieldTab] = useState('TODAY'); // 'ALL' | 'CONFIRMATION' | 'TODAY' | 'PENDING' | 'UPCOMING' | 'COMPLETED'
+  const [fieldTab, setFieldTab] = useState('TODAY'); // 'ALL' | 'TODAY' | 'PENDING' | 'UPCOMING' | 'COMPLETED'
   const [fieldViewMode, setFieldViewMode] = useState('CARDS'); // 'CARDS' | 'TABLE'
   const [displayMode, setDisplayMode] = useState('TABBED'); // 'TABBED' | 'STACKED'
-
-  // Modal & state untuk konfirmasi terima / tolak / batal penugasan riksa uji
-  const [rejectModalData, setRejectModalData] = useState(null);
-  const [rejectReason, setRejectReason] = useState('');
-  const [actionLoading, setActionLoading] = useState(false);
 
   const loadSummary = useCallback(async (isRefresh = false, customPeriod = period) => {
     try {
@@ -100,39 +95,17 @@ export function DashboardPage() {
 
   const assignedUnits = useMemo(() => data?.assignedUnits || [], [data]);
 
-  const handleRespondAssignment = async (orderId, assignmentId, decision, customReason = '') => {
-    setActionLoading(true);
-    setError('');
-    try {
-      await api.post(`/orders/${orderId}/assignments/${assignmentId}/respond`, {
-        decision,
-        rejectReason: decision === 'DITOLAK' ? (customReason || rejectReason).trim() : undefined
-      });
-      setRejectModalData(null);
-      setRejectReason('');
-      await loadSummary(true);
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   // Klasifikasi unit lapangan ke dalam area operasional utama
   const categorizedUnits = useMemo(() => {
     const now = new Date();
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-    const confirmationList = [];
     const todayList = [];
     const pendingList = [];
     const upcomingList = [];
     const completedList = [];
 
     assignedUnits.forEach((u) => {
-      if (u.assignment_status === 'MENUNGGU') {
-        confirmationList.push(u);
-      }
 
       const isFinished = [
         'LHPP_FINAL',
@@ -172,7 +145,6 @@ export function DashboardPage() {
     });
 
     return {
-      confirmation: confirmationList,
       today: todayList,
       pending: pendingList,
       upcoming: upcomingList,
@@ -201,7 +173,6 @@ export function DashboardPage() {
 
   const filteredUnitsForTab = useMemo(() => {
     const list = {
-      CONFIRMATION: categorizedUnits.confirmation,
       TODAY: categorizedUnits.today,
       PENDING: categorizedUnits.pending,
       UPCOMING: categorizedUnits.upcoming,
@@ -234,12 +205,6 @@ export function DashboardPage() {
         setFieldSearch={setFieldSearch}
         filteredUnitsForTab={filteredUnitsForTab}
         matchesSearch={matchesSearch}
-        onRespondAssignment={handleRespondAssignment}
-        rejectModalData={rejectModalData}
-        setRejectModalData={setRejectModalData}
-        rejectReason={rejectReason}
-        setRejectReason={setRejectReason}
-        actionLoading={actionLoading}
       />
     );
   }

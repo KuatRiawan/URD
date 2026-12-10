@@ -19,7 +19,8 @@ import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { formatDate, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
-import { STATUS_TONE } from '../lhppConstants.js';
+import { SLA_TONE, STATUS_TONE } from '../lhppConstants.js';
+import { LHPP_DISTRIBUTION_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { LhppPhotosSection } from './LhppPhotosSection.jsx';
 import { LhppDeliverySection } from './LhppDeliverySection.jsx';
 
@@ -28,9 +29,11 @@ export function LhppDetailModal({
   onClose,
   detailLhpp,
   focusUpload = false,
+  currentUserId,
   canManage,
   isInspector,
   isPimpinan,
+  isMarketing = false,
   canDeliver,
   submitting,
   photoFile,
@@ -42,6 +45,11 @@ export function LhppDetailModal({
   setDeliveryForm,
   handleFinalizeLhpp,
   handleReturnLhpp,
+  handleSubmitToAdmin,
+  handleAdminReview,
+  handleAk3Approve,
+  handleAk3Return,
+  handleUpdateDistribution,
   handlePreviewPdf,
   handlePreviewDocx,
   handleDownloadDocx,
@@ -62,8 +70,84 @@ export function LhppDetailModal({
   const [validationResult, setValidationResult] = useState(null);
   const [sourceDocFile, setSourceDocFile] = useState(null);
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [eligibleAk3, setEligibleAk3] = useState([]);
+  const [loadingAk3, setLoadingAk3] = useState(false);
+  const [selectedAk3Id, setSelectedAk3Id] = useState('');
+  const [adminNote, setAdminNote] = useState('');
+  const [adminError, setAdminError] = useState('');
+  const [ak3Note, setAk3Note] = useState('');
+  const [ak3Error, setAk3Error] = useState('');
+  const [clientDistForm, setClientDistForm] = useState({
+    status: 'BELUM_DIKIRIM',
+    sentAt: '',
+    referenceNo: '',
+    notes: '',
+    reason: ''
+  });
+  const [dinasDistForm, setDinasDistForm] = useState({
+    status: 'BELUM_DIKIRIM',
+    sentAt: '',
+    referenceNo: '',
+    notes: '',
+    reason: ''
+  });
   const uploadSectionRef = useRef(null);
   const sourceFileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!detailLhpp) return;
+    setSelectedAk3Id(detailLhpp.specialist_ak3_id || '');
+    setAdminNote('');
+    setAdminError('');
+    setAk3Note('');
+    setAk3Error('');
+    setClientDistForm({
+      status: detailLhpp.client_distribution_status || 'BELUM_DIKIRIM',
+      sentAt: detailLhpp.client_sent_at ? String(detailLhpp.client_sent_at).slice(0, 10) : '',
+      referenceNo: detailLhpp.client_reference_no || '',
+      notes: detailLhpp.client_distribution_notes || '',
+      reason: ''
+    });
+    setDinasDistForm({
+      status: detailLhpp.dinas_distribution_status || 'BELUM_DIKIRIM',
+      sentAt: detailLhpp.dinas_sent_at ? String(detailLhpp.dinas_sent_at).slice(0, 10) : '',
+      referenceNo: detailLhpp.dinas_reference_no || '',
+      notes: detailLhpp.dinas_distribution_notes || '',
+      reason: ''
+    });
+  }, [detailLhpp]);
+
+  useEffect(() => {
+    if (
+      !open ||
+      !canManage ||
+      !detailLhpp?.id ||
+      !['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(detailLhpp.status)
+    ) {
+      return;
+    }
+    let active = true;
+    setLoadingAk3(true);
+    api
+      .get('/lhpp/eligible-ak3', { params: { lhppId: detailLhpp.id } })
+      .then((res) => {
+        if (!active) return;
+        const list = res.data?.items || [];
+        setEligibleAk3(list);
+        if (!selectedAk3Id && list.length === 1) {
+          setSelectedAk3Id(list[0].id);
+        }
+      })
+      .catch(() => {
+        if (active) setEligibleAk3([]);
+      })
+      .finally(() => {
+        if (active) setLoadingAk3(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, canManage, detailLhpp?.id, detailLhpp?.status, selectedAk3Id]);
 
   useEffect(() => {
     if (open && focusUpload && uploadSectionRef.current) {
@@ -299,8 +383,52 @@ export function LhppDetailModal({
             </div>
           </div>
 
+          {/* Ringkasan SLA Durasi Inspector & Progres Distribusi */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div>
+              <span className="text-[11px] text-slate-500 block">Durasi Pengerjaan Inspector</span>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <Badge tone={SLA_TONE[detailLhpp.inspectorDuration?.color] || 'neutral'}>
+                  {detailLhpp.inspectorDuration?.days !== null && detailLhpp.inspectorDuration?.days !== undefined
+                    ? `${detailLhpp.inspectorDuration.label} · ${detailLhpp.inspectorDuration.days} hari`
+                    : detailLhpp.inspectorDuration?.label || 'Belum Dimulai'}
+                </Badge>
+                {detailLhpp.inspectorDuration?.stopped && (
+                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                    (Berhenti saat dikirim)
+                  </span>
+                )}
+              </div>
+              {detailLhpp.first_submitted_at && (
+                <span className="text-[10px] text-slate-500 block mt-0.5">
+                  Kirim awal: {formatDate(detailLhpp.first_submitted_at)}
+                </span>
+              )}
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-500 block">Progres Pengesahan Ahli K3</span>
+              <div className="mt-1 font-semibold text-slate-900 dark:text-white">
+                {detailLhpp.specialist_ak3_name || 'Belum ditunjuk'}
+              </div>
+              <span className="text-[10px] text-slate-500 block">
+                {detailLhpp.ak3_approved_at
+                  ? `Disahkan: ${formatDate(detailLhpp.ak3_approved_at)}`
+                  : detailLhpp.ak3_approval_status || '-'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-500 block">Status Distribusi LHPP</span>
+              <div className="mt-1 font-semibold text-slate-900 dark:text-white">
+                {detailLhpp.distributionPhase?.label || 'Menunggu Pengesahan'}
+              </div>
+              <span className="text-[10px] text-slate-500 block">
+                Klien: {LHPP_DISTRIBUTION_STATUS_LABELS[detailLhpp.client_distribution_status] || 'Belum Dikirim'} · Dinas: {LHPP_DISTRIBUTION_STATUS_LABELS[detailLhpp.dinas_distribution_status] || 'Belum Dikirim'}
+              </span>
+            </div>
+          </div>
+
           {/* Panel Khusus Inspector: Unggah Dokumen LHPP Word (.docx) Hasil Penyuntingan */}
-          {!['FINAL', 'TERBIT'].includes(detailLhpp.status) && isInspector && (
+          {['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(detailLhpp.status) && isInspector && !isMarketing && (
             <section
               ref={uploadSectionRef}
               className={`rounded-2xl border p-4 space-y-3 transition-colors ${
@@ -363,19 +491,25 @@ export function LhppDetailModal({
                   >
                     {uploadingDoc ? 'Mengunggah…' : detailLhpp.source_file_id ? 'Unggah Ulang LHPP' : 'Unggah LHPP'}
                   </Button>
-                  {isInspector && ['DRAF', 'DIKEMBALIKAN'].includes(detailLhpp.status) && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      touchFriendly
-                      icon={PaperPlaneTilt}
-                      disabled={submitting || uploadingDoc}
-                      loading={submitting}
-                      onClick={handleSubmitReview}
-                    >
-                      Kirim ke QC Admin
-                    </Button>
+                  {isInspector && ['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI'].includes(detailLhpp.status) && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        touchFriendly
+                        icon={PaperPlaneTilt}
+                        disabled={submitting || uploadingDoc}
+                        loading={submitting}
+                        onClick={() =>
+                          handleSubmitToAdmin
+                            ? handleSubmitToAdmin()
+                            : handleSubmitReview?.()
+                        }
+                      >
+                        Kirim ke Review Admin
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>
@@ -443,6 +577,405 @@ export function LhppDetailModal({
               ) : null}
             </section>
           )}
+
+          {/* Pemberitahuan jika dokumen masih Draf dan Admin membuka detail */}
+          {canManage && !isInspector && detailLhpp.status === 'DRAF' && (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200">
+              Dokumen masih dikerjakan oleh Inspector (status Draf). Admin Kantor baru dapat melakukan review dan menunjuk Ahli K3 Spesialis setelah Inspector mengirim LHPP ke Admin.
+            </div>
+          )}
+
+          {/* Tahap 2: Panel Review Admin Kantor & Penunjukan Ahli K3 Spesialis */}
+          {canManage && !isInspector && ['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(detailLhpp.status) && (
+            <section className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <ShieldCheck size={16} className="text-blue-600" weight="bold" />
+                  <span>Tahap 2: Review Admin Kantor &amp; Penunjukan Ahli K3 Spesialis</span>
+                </h4>
+                <Badge tone="info">Menunggu Review Admin</Badge>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Ahli K3 Spesialis Pengesah (Kompetensi Sesuai Unit) *
+                  </label>
+                  <select
+                    value={selectedAk3Id}
+                    onChange={(e) => {
+                      setSelectedAk3Id(e.target.value);
+                      setAdminError('');
+                    }}
+                    disabled={loadingAk3 || submitting}
+                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
+                  >
+                    <option value="">
+                      {loadingAk3
+                        ? 'Memuat daftar Ahli K3 kompeten...'
+                        : eligibleAk3.length === 0
+                          ? 'Tidak ada Ahli K3 berlisensi aktif untuk kategori ini'
+                          : 'Pilih Ahli K3 Spesialis...'}
+                    </option>
+                    {eligibleAk3.map((ak3) => (
+                      <option key={ak3.id} value={ak3.id}>
+                        {ak3.full_name} ({ak3.certificate_no || 'SKP Aktif'} · s/d{' '}
+                        {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Catatan Review / Alasan Pengembalian
+                  </label>
+                  <input
+                    type="text"
+                    value={adminNote}
+                    onChange={(e) => {
+                      setAdminNote(e.target.value);
+                      setAdminError('');
+                    }}
+                    placeholder="Opsional untuk lolos review; wajib minimal 5 karakter jika dikembalikan"
+                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+              {adminError && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{adminError}</p>}
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  icon={ArrowCounterClockwise}
+                  disabled={submitting}
+                  onClick={async () => {
+                    if (adminNote.trim().length < 5) {
+                      setAdminError('Alasan pengembalian minimal 5 karakter agar Inspector mengetahui revisi yang dibutuhkan.');
+                      return;
+                    }
+                    setAdminError('');
+                    await handleAdminReview?.({ decision: 'RETURN', note: adminNote.trim() });
+                  }}
+                >
+                  Kembalikan ke Inspector
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={CheckCircle}
+                  disabled={submitting || !selectedAk3Id}
+                  loading={submitting}
+                  onClick={async () => {
+                    if (!selectedAk3Id) {
+                      setAdminError('Pilih Ahli K3 Spesialis yang kompeten sebelum meloloskan review.');
+                      return;
+                    }
+                    setAdminError('');
+                    await handleAdminReview?.({
+                      decision: 'APPROVE',
+                      specialistAk3Id: selectedAk3Id,
+                      note: adminNote.trim() || undefined
+                    });
+                  }}
+                >
+                  Lolos Review &amp; Teruskan ke Ahli K3
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {/* Tahap 3: Pengesahan Ahli K3 Spesialis */}
+          {isInspector &&
+            !isMarketing &&
+            detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' &&
+            detailLhpp.specialist_ak3_id === currentUserId && (
+              <section className="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <ShieldCheck size={16} className="text-amber-600" weight="bold" />
+                    <span>Tahap 3: Pengesahan Ahli K3 Spesialis</span>
+                  </h4>
+                  <Badge tone="warning">Kewenangan Anda</Badge>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Periksa kesesuaian isi dokumen LHPP sebelum memberikan pengesahan resmi atau mengembalikan dokumen untuk perbaikan.
+                </p>
+                <input
+                  type="text"
+                  value={ak3Note}
+                  onChange={(e) => {
+                    setAk3Note(e.target.value);
+                    setAk3Error('');
+                  }}
+                  placeholder="Catatan pengesahan atau alasan perbaikan (wajib minimal 5 karakter jika dikembalikan)..."
+                  className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
+                />
+                {ak3Error && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{ak3Error}</p>}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    icon={ArrowCounterClockwise}
+                    disabled={submitting}
+                    onClick={async () => {
+                      if (ak3Note.trim().length < 5) {
+                        setAk3Error('Alasan pengembalian minimal 5 karakter.');
+                        return;
+                      }
+                      setAk3Error('');
+                      await handleAk3Return?.(ak3Note.trim());
+                    }}
+                  >
+                    Kembalikan untuk Perbaikan
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={CheckCircle}
+                    disabled={submitting}
+                    loading={submitting}
+                    onClick={() => handleAk3Approve?.(ak3Note.trim())}
+                  >
+                    Sahkan LHPP
+                  </Button>
+                </div>
+              </section>
+            )}
+
+          {/* Tahap 4 & 5: Distribusi Terpisah (Klien & Dinas) */}
+          {canDeliver &&
+            !isMarketing &&
+            ['MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI', 'FINAL', 'TERBIT'].includes(
+              detailLhpp.status
+            ) && (
+              <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Tahap 4 &amp; 5: Distribusi LHPP Terpisah (Klien &amp; Dinas)
+                  </h4>
+                  <Badge tone={detailLhpp.distributionPhase?.isComplete ? 'success' : 'info'}>
+                    {detailLhpp.distributionPhase?.label || 'Menunggu Distribusi'}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  {/* Distribusi Klien */}
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 space-y-2.5 bg-slate-50/60 dark:bg-slate-800/40">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 dark:text-white">Pengiriman ke Klien</span>
+                      <Badge tone={SLA_TONE[detailLhpp.clientDistributionDuration?.color] || 'neutral'}>
+                        {detailLhpp.clientDistributionDuration?.days !== null &&
+                        detailLhpp.clientDistributionDuration?.days !== undefined
+                          ? `${detailLhpp.clientDistributionDuration.label} · ${detailLhpp.clientDistributionDuration.days} hari`
+                          : 'Belum Dikirim'}
+                      </Badge>
+                    </div>
+                    <div className="space-y-2">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Status</label>
+                        <select
+                          value={clientDistForm.status}
+                          onChange={(e) => setClientDistForm((p) => ({ ...p, status: e.target.value }))}
+                          className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
+                        >
+                          {Object.entries(LHPP_DISTRIBUTION_STATUS_LABELS).map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                          Tanggal Pengiriman Aktual
+                        </label>
+                        <input
+                          type="date"
+                          value={clientDistForm.sentAt}
+                          onChange={(e) => setClientDistForm((p) => ({ ...p, sentAt: e.target.value }))}
+                          className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                          Nomor Surat / Resi
+                        </label>
+                        <input
+                          type="text"
+                          value={clientDistForm.referenceNo}
+                          onChange={(e) => setClientDistForm((p) => ({ ...p, referenceNo: e.target.value }))}
+                          placeholder="No. surat pengiriman klien..."
+                          className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Catatan</label>
+                        <input
+                          type="text"
+                          value={clientDistForm.notes}
+                          onChange={(e) => setClientDistForm((p) => ({ ...p, notes: e.target.value }))}
+                          placeholder="Catatan pengiriman klien..."
+                          className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
+                        />
+                      </div>
+                      {detailLhpp.client_sent_at &&
+                        clientDistForm.sentAt !== String(detailLhpp.client_sent_at).slice(0, 10) && (
+                          <div>
+                            <label className="block text-[11px] font-semibold text-rose-700 mb-0.5">
+                              Alasan Perubahan Tanggal Pengiriman *
+                            </label>
+                            <input
+                              type="text"
+                              value={clientDistForm.reason}
+                              onChange={(e) => setClientDistForm((p) => ({ ...p, reason: e.target.value }))}
+                              placeholder="Wajib diisi saat mengubah tanggal sebelumnya..."
+                              className="w-full h-8 rounded border border-rose-300 bg-white dark:bg-slate-900 px-2 text-xs"
+                            />
+                          </div>
+                        )}
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        disabled={submitting}
+                        onClick={() =>
+                          handleUpdateDistribution?.({
+                            destination: 'KLIEN',
+                            status: clientDistForm.status,
+                            sentAt: clientDistForm.sentAt || null,
+                            referenceNo: clientDistForm.referenceNo || null,
+                            notes: clientDistForm.notes || null,
+                            reason: clientDistForm.reason || undefined
+                          })
+                        }
+                      >
+                        Simpan Distribusi Klien
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Distribusi Dinas */}
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 space-y-2.5 bg-slate-50/60 dark:bg-slate-800/40">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 dark:text-white">Pengiriman ke Dinas</span>
+                      <Badge tone={SLA_TONE[detailLhpp.dinasDistributionDuration?.color] || 'neutral'}>
+                        {detailLhpp.dinasDistributionDuration?.days !== null &&
+                        detailLhpp.dinasDistributionDuration?.days !== undefined
+                          ? `${detailLhpp.dinasDistributionDuration.label} · ${detailLhpp.dinasDistributionDuration.days} hari`
+                          : 'Belum Dikirim'}
+                      </Badge>
+                    </div>
+                    <div className="space-y-2">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Status</label>
+                        <select
+                          value={dinasDistForm.status}
+                          onChange={(e) => setDinasDistForm((p) => ({ ...p, status: e.target.value }))}
+                          className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
+                        >
+                          {Object.entries(LHPP_DISTRIBUTION_STATUS_LABELS).map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                          Tanggal Pengiriman Aktual
+                        </label>
+                        <input
+                          type="date"
+                          value={dinasDistForm.sentAt}
+                          onChange={(e) => setDinasDistForm((p) => ({ ...p, sentAt: e.target.value }))}
+                          className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                          Nomor Surat / Tanda Terima
+                        </label>
+                        <input
+                          type="text"
+                          value={dinasDistForm.referenceNo}
+                          onChange={(e) => setDinasDistForm((p) => ({ ...p, referenceNo: e.target.value }))}
+                          placeholder="No. pengajuan / resi dinas..."
+                          className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Catatan</label>
+                        <input
+                          type="text"
+                          value={dinasDistForm.notes}
+                          onChange={(e) => setDinasDistForm((p) => ({ ...p, notes: e.target.value }))}
+                          placeholder="Catatan pengiriman dinas..."
+                          className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
+                        />
+                      </div>
+                      {detailLhpp.dinas_sent_at &&
+                        dinasDistForm.sentAt !== String(detailLhpp.dinas_sent_at).slice(0, 10) && (
+                          <div>
+                            <label className="block text-[11px] font-semibold text-rose-700 mb-0.5">
+                              Alasan Perubahan Tanggal Pengiriman *
+                            </label>
+                            <input
+                              type="text"
+                              value={dinasDistForm.reason}
+                              onChange={(e) => setDinasDistForm((p) => ({ ...p, reason: e.target.value }))}
+                              placeholder="Wajib diisi saat mengubah tanggal sebelumnya..."
+                              className="w-full h-8 rounded border border-rose-300 bg-white dark:bg-slate-900 px-2 text-xs"
+                            />
+                          </div>
+                        )}
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        disabled={submitting}
+                        onClick={() =>
+                          handleUpdateDistribution?.({
+                            destination: 'DINAS',
+                            status: dinasDistForm.status,
+                            sentAt: dinasDistForm.sentAt || null,
+                            referenceNo: dinasDistForm.referenceNo || null,
+                            notes: dinasDistForm.notes || null,
+                            reason: dinasDistForm.reason || undefined
+                          })
+                        }
+                      >
+                        Simpan Distribusi Dinas
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                {(detailLhpp.distributionHistory || []).length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                      Audit Perubahan Distribusi ({detailLhpp.distributionHistory.length})
+                    </span>
+                    {detailLhpp.distributionHistory.map((h) => (
+                      <div
+                        key={h.id}
+                        className="text-[11px] bg-slate-50 dark:bg-slate-800 rounded px-2.5 py-1.5 flex flex-wrap justify-between gap-2 border border-slate-200 dark:border-slate-700"
+                      >
+                        <span>
+                          <strong>[{h.destination}]</strong> {h.previous_status || '-'} &rarr; {h.new_status}
+                          {h.change_reason ? ` · Alasan: ${h.change_reason}` : ''}
+                        </span>
+                        <span className="text-slate-500">
+                          {h.actor_name || 'Admin'} · {formatDate(h.created_at)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
           {/* Ringkasan Identitas Unit & Pemeriksaan */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/40 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
@@ -688,7 +1221,7 @@ export function LhppDetailModal({
           )}
 
           {/* Bab VIII: Lampiran Dokumentasi Foto Riksa Uji (khusus Inspector) */}
-          {isInspector && (
+          {isInspector && !isMarketing && (
             <LhppPhotosSection
               detailLhpp={detailLhpp}
               isInspector={isInspector}
@@ -703,10 +1236,30 @@ export function LhppDetailModal({
             />
           )}
 
+          {/* Timeline Perjalanan LHPP (Hanya Tahapan Aktif) */}
+          {(Array.isArray(detailLhpp.timeline) ? detailLhpp.timeline : detailLhpp.timeline?.stages || []).length > 0 && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/40 p-4 space-y-2.5 text-xs">
+              <div className="font-bold uppercase tracking-wider text-slate-500 text-[11px]">
+                Timeline Perjalanan LHPP
+              </div>
+              <ol className="space-y-1.5 border-l-2 border-slate-200 dark:border-slate-700 pl-3.5 ml-1.5">
+                {(Array.isArray(detailLhpp.timeline) ? detailLhpp.timeline : detailLhpp.timeline?.stages || []).map((st) => (
+                  <li key={`${st.key}-${st.step}`} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {st.step}. {st.label}
+                      {st.actor ? ` (${st.actor})` : ''}
+                    </span>
+                    <span className="text-[11px] text-slate-500">{st.at ? formatDate(st.at) : '-'}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
           {/* Pencatatan Distribusi Dokumen LHPP */}
           <LhppDeliverySection
             detailLhpp={detailLhpp}
-            canDeliver={canDeliver}
+            canDeliver={canDeliver && !isPimpinan && !isMarketing}
             deliveryForm={deliveryForm}
             setDeliveryForm={setDeliveryForm}
             submitting={submitting}

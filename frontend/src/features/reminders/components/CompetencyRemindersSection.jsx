@@ -21,12 +21,10 @@ export function CompetencyRemindersSection({ competencyItems }) {
       </div>
 
       {competencyItems.length === 0 ? (
-        <div className="p-6 bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08]">
-          <EmptyState
-            title="Seluruh SKP Ahli K3 masih berlaku"
-            description="Tidak ada SKP Ahli K3 yang jatuh tempo dalam jendela hari yang dipilih."
-          />
-        </div>
+        <EmptyState
+          title="Seluruh SKP Ahli K3 masih berlaku"
+          description="Tidak ada SKP Ahli K3 yang jatuh tempo dalam jendela hari yang dipilih."
+        />
       ) : (
         <>
           {/* Tampilan Mobile: Kartu Responsif */}

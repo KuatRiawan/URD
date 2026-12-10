@@ -149,17 +149,15 @@ export function DistributionTable({
         })}
       </div>
 
-      {/* Tampilan Desktop & Tablet: Tabel Tabular Lengkap */}
+      {/* Tampilan Desktop & Tablet: 5 Kolom Ringkas & Lega */}
       <div className="hidden sm:block">
         <TableWrapper>
           <TableHead>
             <tr>
               <TableCell isHeader>Dokumen &amp; Target</TableCell>
-              <TableCell isHeader>Perusahaan Klien &amp; PO</TableCell>
-              <TableCell isHeader>Unit Objek Uji</TableCell>
-              <TableCell isHeader>Nomor Referensi</TableCell>
+              <TableCell isHeader>Klien &amp; Unit Alat</TableCell>
               <TableCell isHeader>Ekspedisi &amp; Resi</TableCell>
-              <TableCell isHeader>Status Pengiriman</TableCell>
+              <TableCell isHeader>Status</TableCell>
               <TableCell isHeader align="right">Aksi</TableCell>
             </tr>
           </TableHead>
@@ -176,6 +174,11 @@ export function DistributionTable({
                       <span className="font-bold text-slate-900 dark:text-white block">
                         {DISTRIBUTION_DOC_TYPE_LABELS[item.document_type] || item.document_type}
                       </span>
+                      {docNo && (
+                        <span className="block text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                          {docNo}
+                        </span>
+                      )}
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold ${
                           target === 'DISNAKER'
@@ -184,7 +187,7 @@ export function DistributionTable({
                         }`}
                       >
                         <Buildings size={12} weight="bold" />
-                        <span>Penerima: {DISTRIBUTION_TARGET_LABELS[target] || target}</span>
+                        <span>{DISTRIBUTION_TARGET_LABELS[target] || target}</span>
                       </span>
                     </div>
                   </TableCell>
@@ -193,35 +196,13 @@ export function DistributionTable({
                       <p className="font-semibold text-slate-900 dark:text-white">
                         {item.client_name || '-'}
                       </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        {item.object_name || 'Unit Alat'}
+                        {item.serial_number ? ` · SN: ${item.serial_number}` : ''}
+                      </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                         {item.po_number || item.order_no || '-'}
                       </p>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-0.5">
-                      <p className="font-medium text-slate-800 dark:text-slate-200">
-                        {item.object_name || 'Unit Alat'}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                        SN: {item.serial_number || '-'}
-                      </p>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="space-y-1 text-[11px] font-mono">
-                      {docNo ? (
-                        <span className="block font-bold text-slate-800 dark:text-slate-200">
-                          {item.document_type}: {docNo}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">-</span>
-                      )}
-                      {item.recipient_name && (
-                        <span className="block text-[10px] font-sans text-slate-500 dark:text-slate-400">
-                          UP: {item.recipient_name}
-                        </span>
-                      )}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -238,14 +219,9 @@ export function DistributionTable({
                           Resi: {trackingRef}
                         </p>
                       )}
-                      {item.notes && (
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[220px]">
-                          Catatan: {item.notes}
-                        </p>
-                      )}
                       {dispatchDate && (
                         <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                          Tanggal: {formatDateTime(dispatchDate)}
+                          {formatDateTime(dispatchDate)}
                         </p>
                       )}
                     </div>

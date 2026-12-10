@@ -64,6 +64,13 @@ export function HistoryPage() {
     setter(val);
   };
 
+  const handleResetFilters = () => {
+    setPage(1);
+    setSearch('');
+    setClientFilter('');
+    setCategoryFilter('');
+  };
+
   const downloadPdf = async (endpoint, filename) => {
     try {
       const res = await api.get(endpoint, { responseType: 'blob' });
@@ -92,60 +99,16 @@ export function HistoryPage() {
   const { user } = useAuth();
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
 
-  const passedCount = items.filter((i) => i.conclusion === 'MEMENUHI_SYARAT').length;
-  const withLhppCount = items.filter((i) => Boolean(i.lhpp_no || i.bap_no)).length;
-  const withSuketCount = items.filter((i) => Boolean(i.suket_no)).length;
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={isPimpinan ? 'Monitoring Riwayat Pengujian K3' : 'Riwayat Pengujian Klien'}
         subtitle={
-          isPimpinan
-            ? 'Arsip pengawasan riksa uji unit alat K3, riwayat dokumen BAP, LHPP, dan siklus masa berlaku.'
-            : 'Arsip riksa uji unit alat, BAP, LHPP, dan masa berlaku.'
+          total > 0
+            ? `${total} arsip pemeriksaan · Dokumen BAP, LHPP, dan masa berlaku unit K3.`
+            : 'Arsip riksa uji unit alat, dokumen BAP, LHPP, dan masa berlaku.'
         }
       />
-
-      {/* Ringkasan Riwayat Pengujian */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Total Arsip Pengujian
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-1">
-            {total || items.length}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Rekam jejak pemeriksaan unit</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Memenuhi Syarat K3
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">
-            {passedCount}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Unit laik operasi pada halaman ini</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Dokumen BAP / LHPP
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-blue-600 dark:text-blue-400 tabular-nums mt-1">
-            {withLhppCount}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Memiliki berkas uji resmi</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Suket K3 Terbit
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-indigo-600 dark:text-indigo-400 tabular-nums mt-1">
-            {withSuketCount}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Tersertifikasi Disnaker</p>
-        </div>
-      </div>
 
       <HistoryFilterBar
         search={search}
@@ -156,10 +119,7 @@ export function HistoryPage() {
         setCategoryFilter={handleFilterChange(setCategoryFilter)}
         clients={clients}
         categories={categories}
-        onSearchSubmit={() => {
-          setPage(1);
-          fetchHistory();
-        }}
+        onReset={handleResetFilters}
       />
 
       {loading ? (
@@ -169,7 +129,7 @@ export function HistoryPage() {
       ) : items.length === 0 ? (
         <EmptyState
           title="Belum Ada Riwayat Pengujian"
-          description="Riwayat pengujian unit akan tercatat secara otomatis setiap kali pemeriksaan dilaksanakan pada suatu PO."
+          description="Riwayat pengujian unit akan tercatat otomatis setiap kali pemeriksaan dilaksanakan pada suatu PO."
         />
       ) : (
         <div className="space-y-4">

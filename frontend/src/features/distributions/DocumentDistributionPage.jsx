@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { ArrowClockwise, ShareNetwork } from '@phosphor-icons/react';
+import { Link, useSearchParams } from 'react-router';
+import { ArrowClockwise, ArrowRight, ShareNetwork } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
@@ -8,7 +8,6 @@ import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { api } from '../../lib/api/axios.js';
 import { DISTRIBUTION_STATUS_LABELS } from '../../lib/utils/format.js';
-import { DistributionSummaryCards } from './components/DistributionSummaryCards.jsx';
 import { DistributionFilterBar } from './components/DistributionFilterBar.jsx';
 import { DistributionTable } from './components/DistributionTable.jsx';
 import { UpdateDistributionModal } from './components/UpdateDistributionModal.jsx';
@@ -25,14 +24,6 @@ export function DocumentDistributionPage() {
   const isReadOnly = ['PIMPINAN', 'MANAGER'].includes(user?.role);
 
   const [distributions, setDistributions] = useState([]);
-  const [summary, setSummary] = useState({
-    total: 0,
-    siapKirim: 0,
-    dikirim: 0,
-    diterima: 0,
-    targetKlien: 0,
-    targetDisnaker: 0
-  });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -88,29 +79,15 @@ export function DocumentDistributionPage() {
       else setLoading(true);
       setError('');
 
-      const [listRes, summaryRes] = await Promise.all([
-        api.get('/distributions', {
-          params: {
-            q: searchQuery || undefined,
-            targetDestination: targetFilter || undefined,
-            status: statusFilter || undefined
-          }
-        }),
-        api.get('/distributions/summary')
-      ]);
+      const listRes = await api.get('/distributions', {
+        params: {
+          q: searchQuery || undefined,
+          targetDestination: targetFilter || undefined,
+          status: statusFilter || undefined
+        }
+      });
 
       setDistributions(listRes.data?.items || []);
-      const distributionSummary = summaryRes.data?.summary || {};
-      setSummary({
-        total: distributionSummary.total_records || 0,
-        siapKirim: distributionSummary.ready_to_dispatch || 0,
-        dikirim: distributionSummary.dispatched || 0,
-        diterima: distributionSummary.received || 0,
-        targetKlien: distributionSummary.bap_client_total || 0,
-        targetDisnaker:
-          (distributionSummary.lhpp_disnaker_total || 0) +
-          (distributionSummary.bap_disnaker_total || 0)
-      });
     } catch (err) {
       setError(err?.response?.data?.error?.message || 'Gagal memuat data distribusi dokumen.');
     } finally {
@@ -227,13 +204,26 @@ export function DocumentDistributionPage() {
         }
       />
 
-      <DistributionSummaryCards
-        summary={summary}
-        statusFilter={statusFilter}
-        targetFilter={targetFilter}
-        onSelectStatus={handleStatusChange}
-        onSelectTarget={setTargetFilter}
-      />
+      {/* Panduan Alur Singkat Distribusi -> Registri Suket */}
+      {!isReadOnly && (
+        <div className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-[#6E6E73] dark:text-[#98989D]">
+            <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Alur Distribusi:</span>
+            <span>1. Perbarui status kirim &amp; resi</span>
+            <span>→</span>
+            <span>2. Cetak BAST bila perlu</span>
+            <span>→</span>
+            <span>3. Setelah dikirim ke Disnaker, lanjutkan pendaftaran Suket</span>
+          </div>
+          <Link
+            to="/app/suket"
+            className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline shrink-0"
+          >
+            <span>Buka Registri Suket</span>
+            <ArrowRight size={13} weight="bold" />
+          </Link>
+        </div>
+      )}
 
       <DistributionFilterBar
         searchQuery={searchQuery}
@@ -242,6 +232,11 @@ export function DocumentDistributionPage() {
         setTargetFilter={setTargetFilter}
         statusFilter={statusFilter}
         setStatusFilter={handleStatusChange}
+        onReset={() => {
+          setSearchQuery('');
+          setTargetFilter('');
+          handleStatusChange('');
+        }}
       />
 
       {loading ? (

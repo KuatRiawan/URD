@@ -24,6 +24,7 @@ export function UserDetailDrawer({
   open,
   onClose,
   onEdit,
+  onManageSkp,
   onToggleActive,
   onDelete,
   isCurrentUser = false
@@ -97,6 +98,17 @@ export function UserDetailDrawer({
         >
           Tutup
         </Button>
+        {onManageSkp && ['INSPECTOR', 'AHLI_K3'].includes(user.role) && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={Certificate}
+            onClick={() => onManageSkp(user)}
+          >
+            Kelola SKP
+          </Button>
+        )}
         {onEdit && (
           <Button
             type="button"

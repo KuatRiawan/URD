@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { env } from '../config/env.js';
+import { query } from '../database/pool.js';
 import { resolveAttachmentPath } from '../storage/file-storage.js';
+import { AppError } from '../utils/http.js';
 import { getAllSystemSettings, getCompanyProfile } from './system-settings-service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -3532,9 +3534,28 @@ export async function generateAssignmentLetterPdfBuffer(data) {
     data.template_config ||
     allSettings?.document_templates?.surat_tugas || {
       legal_basis: 'UU No. 1 Tahun 1970 & Permenaker RI No. Per.04/MEN/1995 tentang Perusahaan Jasa K3',
-      signatory_title: 'Direktur Operasional PJK3',
+      signatory_title: 'GENERAL MANAGER',
       footer_note: 'Dokumen resmi PT Upaya Riksa Daya - Wajib dibawa saat pelaksanaan riksa uji lapangan.'
     };
+
+  let resolvedSignatoryName = String(data.signatory_name || '').trim();
+  if (!resolvedSignatoryName) {
+    const { rows: mgrRows } = await query(
+      `SELECT id, full_name
+       FROM users
+       WHERE role IN ('MANAGER', 'PIMPINAN') AND is_active = true
+       ORDER BY created_at ASC, id ASC
+       LIMIT 1`
+    );
+    if (!mgrRows[0] || !String(mgrRows[0].full_name || '').trim()) {
+      throw new AppError(
+        422,
+        'ACTIVE_MANAGER_REQUIRED',
+        'Tidak ditemukan akun Manager aktif sebagai penandatangan Surat Tugas. Aktifkan minimal satu akun Manager terlebih dahulu.'
+      );
+    }
+    resolvedSignatoryName = mgrRows[0].full_name.trim();
+  }
 
   return new Promise((resolve, reject) => {
     try {
@@ -3646,11 +3667,11 @@ export async function generateAssignmentLetterPdfBuffer(data) {
 
       doc.moveDown(0.5);
 
-      // Tabel Petugas / Tim Ahli K3 (bersih dengan hairline divider horizontal)
+      // Tabel Petugas / Tim Inspector (tanpa nomor SKP pada Surat Tugas)
       const teamCols = [
         { label: 'No', width: 28, align: 'center' },
         { label: 'Nama Lengkap', width: 185 },
-        { label: 'No. SKP / Kompetensi', width: 188 },
+        { label: 'Jabatan', width: 188 },
         { label: 'Kontak', width: 90 }
       ];
 
@@ -3659,19 +3680,12 @@ export async function generateAssignmentLetterPdfBuffer(data) {
         teamRows = [
           {
             full_name: data.inspector_name,
-            skp_no: data.inspector_nip || data.skp_no || '-',
+            position: data.inspector_position || 'INSPECTOR',
             email: data.inspector_email || '-',
-            phone: data.inspector_phone || '',
-            competencies: []
+            phone: data.inspector_phone || ''
           }
         ];
       }
-
-      const orderCatCodes = new Set(
-        (Array.isArray(data.objects) ? data.objects : [])
-          .map((o) => String(o.category_code || '').trim().toUpperCase())
-          .filter(Boolean)
-      );
 
       doc.y = drawTableHeader(teamCols, doc.y);
 
@@ -3681,34 +3695,22 @@ export async function generateAssignmentLetterPdfBuffer(data) {
           .font('Helvetica-Oblique')
           .fontSize(8.5)
           .fillColor('#6B7280')
-          .text('Tim Ahli K3 belum ditetapkan.', LEFT + 5, emptyY + 7, { width: CONTENT_WIDTH - 10 });
+          .text('Tim Inspector belum ditetapkan.', LEFT + 5, emptyY + 7, { width: CONTENT_WIDTH - 10 });
         doc.moveTo(LEFT, emptyY + 24).lineTo(RIGHT, emptyY + 24).lineWidth(0.5).strokeColor('#E5E7EB').stroke();
         doc.y = emptyY + 24;
       } else {
         teamRows.forEach((a, idx) => {
-          const rawCompList = Array.isArray(a.competencies) ? a.competencies : [];
-          const matchingComps = orderCatCodes.size > 0
-            ? rawCompList.filter((c) => orderCatCodes.has(String(c.category_code || '').trim().toUpperCase()))
-            : [];
-          const compList = matchingComps.length > 0 ? matchingComps : rawCompList.slice(0, 3);
-          const skpLines = [];
-          if (hasReportValue(a.skp_no)) skpLines.push(a.skp_no);
-          if (compList.length > 0) {
-            skpLines.push(
-              compList
-                .map((c) => `${c.category_code}${c.certificate_no ? `: ${c.certificate_no}` : ''}`)
-                .join(', ')
-            );
-          }
-          const skpText = skpLines.length > 0 ? skpLines.join('\n') : '-';
+          const positionRaw = String(a.position || a.job_title || '').trim();
+          const positionText =
+            positionRaw && !/skp/i.test(positionRaw) ? positionRaw.toUpperCase() : 'INSPECTOR';
           const contactText = dashText(a.phone, a.email);
-          const nameText = `${dashText(a.full_name)}${hasReportValue(a.signer_title) ? `\n${a.signer_title}` : ''}`;
+          const nameText = dashText(a.full_name);
 
           doc.font('Helvetica').fontSize(8.3);
           const hName = doc.heightOfString(nameText, { width: teamCols[1].width - 10 });
-          const hSkp = doc.heightOfString(skpText, { width: teamCols[2].width - 10 });
+          const hPos = doc.heightOfString(positionText, { width: teamCols[2].width - 10 });
           const hContact = doc.heightOfString(contactText, { width: teamCols[3].width - 10 });
-          const rowH = Math.max(22, Math.ceil(Math.max(hName, hSkp, hContact)) + 10);
+          const rowH = Math.max(22, Math.ceil(Math.max(hName, hPos, hContact)) + 10);
 
           if (ensureSpace(rowH)) {
             doc.y = drawTableHeader(teamCols, doc.y);
@@ -3716,7 +3718,7 @@ export async function generateAssignmentLetterPdfBuffer(data) {
 
           const ry = doc.y;
           let x = LEFT;
-          const cellValues = [String(idx + 1), nameText, skpText, contactText];
+          const cellValues = [String(idx + 1), nameText, positionText, contactText];
           teamCols.forEach((col, cIdx) => {
             doc
               .font(cIdx === 1 ? 'Helvetica-Bold' : 'Helvetica')
@@ -3903,8 +3905,9 @@ export async function generateAssignmentLetterPdfBuffer(data) {
       doc.y += 18;
 
       const issuedDateStr = formatIndoDate(data.issued_at || data.start_at || new Date());
-      const signatoryTitle = stTemplate.signatory_title || 'Direktur Operasional PJK3';
-      const directorName = companyProfile?.director_name || 'Direktur PT Upaya Riksa Daya';
+      const rawTitle = String(data.signatory_title || stTemplate.signatory_title || 'GENERAL MANAGER').trim();
+      const signatoryTitle = /direktur/i.test(rawTitle) ? 'GENERAL MANAGER' : rawTitle.toUpperCase();
+      const directorName = resolvedSignatoryName;
 
       const sigY = doc.y;
       const sigX = RIGHT - 210;

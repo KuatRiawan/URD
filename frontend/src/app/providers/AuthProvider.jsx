@@ -97,3 +97,7 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth harus dipanggil di dalam AuthProvider');
   return ctx;
 }
+
+export function useOptionalAuth() {
+  return useContext(AuthContext);
+}

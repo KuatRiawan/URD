@@ -1,5 +1,6 @@
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, ShieldCheck, LockKey, FileText, Scales, ClockCounterClockwise, EnvelopeSimple } from '@phosphor-icons/react';
+import { useOptionalAuth } from '../../app/providers/AuthProvider.jsx';
 import logoUrd from '../../assets/logo-urd.png';
 
 const SECTIONS = [
@@ -55,6 +56,22 @@ const SECTIONS = [
 ];
 
 export function PrivacyNoticePage() {
+  const auth = useOptionalAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isAuthenticated = Boolean(auth?.user);
+  const backTarget = location.state?.from;
+
+  const handleBack = () => {
+    if (backTarget) {
+      navigate(backTarget);
+    } else if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/app/dashboard');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0D11] text-[#1D1D1F] dark:text-[#F5F5F7] flex flex-col">
       <header className="urd-glass-toolbar sticky top-0 z-20 px-4 sm:px-8 py-3 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/85 dark:bg-[#151821]/85 backdrop-blur-md">
@@ -73,13 +90,24 @@ export function PrivacyNoticePage() {
             </div>
           </div>
 
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-xs font-semibold hover:bg-black/[0.03] dark:hover:bg-white/[0.06] transition-colors"
-          >
-            <ArrowLeft size={14} weight="bold" aria-hidden="true" />
-            <span>Kembali ke Login</span>
-          </Link>
+          {isAuthenticated || backTarget ? (
+            <button
+              type="button"
+              onClick={handleBack}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-xs font-semibold hover:bg-black/[0.03] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+            >
+              <ArrowLeft size={14} weight="bold" aria-hidden="true" />
+              <span>Kembali</span>
+            </button>
+          ) : (
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-xs font-semibold hover:bg-black/[0.03] dark:hover:bg-white/[0.06] transition-colors"
+            >
+              <ArrowLeft size={14} weight="bold" aria-hidden="true" />
+              <span>Kembali ke Login</span>
+            </Link>
+          )}
         </div>
       </header>
 
@@ -125,18 +153,53 @@ export function PrivacyNoticePage() {
           })}
         </div>
 
-        <section className="rounded-2xl bg-amber-50/80 dark:bg-amber-950/25 border border-amber-500/25 p-5 sm:p-6 space-y-2">
-          <div className="flex items-center gap-2 text-amber-900 dark:text-amber-300 font-bold text-sm">
-            <EnvelopeSimple size={17} weight="bold" aria-hidden="true" />
-            <span>6. Kanal Permohonan &amp; Kontak Pejabat Pelindungan Data</span>
+        <section className="rounded-2xl bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 shadow-xs space-y-3">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#C81E1E]/10 text-[#C81E1E] dark:text-rose-400">
+              <EnvelopeSimple size={17} weight="bold" aria-hidden="true" />
+            </span>
+            <h3 className="text-sm sm:text-base font-bold">
+              6. Kanal Permohonan &amp; Kontak Pejabat Pelindungan Data
+            </h3>
           </div>
-          <p className="text-xs sm:text-[13px] text-amber-950/90 dark:text-amber-100/90 leading-relaxed">
+          <p className="text-xs sm:text-[13px] text-[#4A4A50] dark:text-[#C7C7CC] leading-relaxed">
             Untuk pertanyaan privasi, permohonan akses, atau koreksi data pribadi, silakan hubungi Pengendali Data:
           </p>
-          <ul className="text-xs text-amber-950/85 dark:text-amber-100/85 space-y-1 font-medium">
-            <li>Entitas: PT Upaya Riksa Daya</li>
-            <li>Alamat Resmi: [PERLU KONFIRMASI LEGAL URD: Alamat Kantor Pusat Resmi]</li>
-            <li>Pejabat/Kontak Privasi (PPDP/DPO): [PERLU KONFIRMASI LEGAL URD: Nama Jabatan &amp; Email Resmi Privasi]</li>
+          <ul className="text-xs sm:text-[13px] text-[#1D1D1F] dark:text-[#F5F5F7] space-y-1.5">
+            <li>
+              <span className="text-[#6E6E73] dark:text-[#98989D]">Entitas: </span>
+              <span className="font-semibold">PT Upaya Riksa Daya</span>
+            </li>
+            <li>
+              <span className="text-[#6E6E73] dark:text-[#98989D]">Alamat Kantor Pusat: </span>
+              <span className="font-medium">
+                Jl. Pondasi No. 50B RT. 003 RW. 002, Kel. Kayu Putih, Kec. Pulo Gadung, Jakarta Timur 13210
+              </span>
+            </li>
+            <li>
+              <span className="text-[#6E6E73] dark:text-[#98989D]">Telepon: </span>
+              <span className="font-medium">(021) 489 1409</span>
+            </li>
+            <li>
+              <span className="text-[#6E6E73] dark:text-[#98989D]">Email Resmi: </span>
+              <a
+                href="mailto:urd@upayariksadaya.com"
+                className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
+              >
+                urd@upayariksadaya.com
+              </a>
+            </li>
+            <li>
+              <span className="text-[#6E6E73] dark:text-[#98989D]">Website: </span>
+              <a
+                href="https://upayariksadaya.com"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium hover:underline"
+              >
+                upayariksadaya.com
+              </a>
+            </li>
           </ul>
         </section>
       </main>

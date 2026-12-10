@@ -5,17 +5,19 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
+import { diffJakartaDays } from '../../services/duration-sla.js';
 import { generateObjectQrStickerPdfBuffer } from '../../services/pdf-generator.js';
 import { saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
 
 const router = Router();
-router.use(authenticate, authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'));
+router.use(authenticate);
 
 const createSuketSchema = Joi.object({
   objectId: Joi.string().uuid().required(),
   lhppId: Joi.string().uuid().allow('', null),
   suketNo: Joi.string().max(120).allow('', null),
+  applicationNo: Joi.string().max(120).allow('', null),
   status: Joi.string()
     .valid('BERKAS_DISIAPKAN', 'DIAJUKAN', 'DALAM_PROSES', 'TERBIT', 'PERLU_PERBAIKAN')
     .default('BERKAS_DISIAPKAN'),
@@ -26,12 +28,19 @@ const createSuketSchema = Joi.object({
     then: Joi.date().iso().required(),
     otherwise: Joi.date().iso().allow('', null)
   }),
+  receivedDate: Joi.date().iso().allow('', null),
+  distributedDate: Joi.date().iso().allow('', null),
+  distributionStatus: Joi.string()
+    .valid('BELUM_DIKIRIM', 'DIKIRIM', 'DITERIMA_KLIEN')
+    .default('BELUM_DIKIRIM'),
+  requirementNotes: Joi.string().max(1500).allow('', null),
   issuer: Joi.string().max(180).default('Dinas Tenaga Kerja / Instansi Berwenang'),
   statusNotes: Joi.string().max(1000).allow('', null)
 });
 
 const updateSuketSchema = Joi.object({
   suketNo: Joi.string().max(120).allow('', null),
+  applicationNo: Joi.string().max(120).allow('', null),
   status: Joi.string().valid(
     'BERKAS_DISIAPKAN',
     'DIAJUKAN',
@@ -42,9 +51,133 @@ const updateSuketSchema = Joi.object({
   submittedDate: Joi.date().iso().allow('', null),
   issuedDate: Joi.date().iso().allow('', null),
   validUntil: Joi.date().iso().allow('', null),
+  receivedDate: Joi.date().iso().allow('', null),
+  distributedDate: Joi.date().iso().allow('', null),
+  distributionStatus: Joi.string().valid('BELUM_DIKIRIM', 'DIKIRIM', 'DITERIMA_KLIEN'),
+  requirementNotes: Joi.string().max(1500).allow('', null),
   issuer: Joi.string().max(180),
   statusNotes: Joi.string().max(1000).allow('', null)
 }).min(1);
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// Monitoring Pengajuan Sertifikat / Suket K3 terintegrasi PO, Unit, dan histori status
+router.get(
+  '/monitoring',
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'MANAGER', 'MARKETING', 'AHLI_K3', 'INSPECTOR'),
+  async (req, res, next) => {
+    try {
+      const { page, limit, offset } = parsePagination(req.query);
+      const { clientId, dateFrom, dateTo, inspectionTypeCode, status, issuer, q } = req.query;
+
+      const conds = [];
+      const params = [];
+
+      if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+        params.push(req.user.id);
+        conds.push(`(i.inspector_id = $${params.length} OR l.specialist_ak3_id = $${params.length})`);
+      }
+      if (clientId && UUID_REGEX.test(clientId)) {
+        params.push(clientId);
+        conds.push(`t.client_id = $${params.length}`);
+      }
+      if (dateFrom) {
+        params.push(dateFrom);
+        conds.push(`COALESCE(s.submitted_date, (s.created_at AT TIME ZONE 'Asia/Jakarta')::date) >= $${params.length}::date`);
+      }
+      if (dateTo) {
+        params.push(dateTo);
+        conds.push(`COALESCE(s.submitted_date, (s.created_at AT TIME ZONE 'Asia/Jakarta')::date) <= $${params.length}::date`);
+      }
+      if (inspectionTypeCode) {
+        params.push(String(inspectionTypeCode).trim());
+        conds.push(`COALESCE(act.inspection_type_code, l.inspection_type_code, t.inspection_type_code) = $${params.length}`);
+      }
+      if (status) {
+        params.push(String(status).trim());
+        conds.push(`s.status = $${params.length}`);
+      }
+      if (issuer && String(issuer).trim()) {
+        params.push(`%${String(issuer).trim()}%`);
+        conds.push(`s.issuer ILIKE $${params.length}`);
+      }
+      if (q && String(q).trim()) {
+        params.push(`%${String(q).trim()}%`);
+        conds.push(
+          `(coalesce(s.suket_no, '') ILIKE $${params.length} OR coalesce(s.application_no, '') ILIKE $${params.length} OR coalesce(o.po_number, '') ILIKE $${params.length} OR coalesce(o.order_no, '') ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR s.issuer ILIKE $${params.length})`
+        );
+      }
+
+      const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+      const { rows } = await query(
+        `SELECT s.*,
+                t.name AS object_name, t.serial_number,
+                oc.code AS category_code, oc.name AS category_name,
+                c.id AS client_id, c.name AS client_name,
+                l.lhpp_no, l.status AS lhpp_status,
+                o.id AS order_id, o.order_no, o.po_number,
+                COALESCE(act.inspection_type_code, l.inspection_type_code, t.inspection_type_code) AS inspection_type_code,
+                COALESCE(itype.name, act.inspection_type_code, l.inspection_type_code, t.inspection_type_code, '-') AS inspection_type_name
+         FROM suket_documents s
+         JOIN test_objects t ON t.id = s.object_id
+         JOIN object_categories oc ON oc.id = t.category_id
+         JOIN clients c ON c.id = t.client_id
+         LEFT JOIN lhpp_documents l ON l.id = s.lhpp_id
+         LEFT JOIN inspections i ON i.id = l.inspection_id
+         LEFT JOIN orders o ON o.id = i.order_id
+         LEFT JOIN inspection_activities act ON act.id = i.activity_id
+         LEFT JOIN inspection_types itype ON itype.code = COALESCE(act.inspection_type_code, l.inspection_type_code, t.inspection_type_code)
+         ${whereSql}
+         ORDER BY COALESCE(s.submitted_date, s.created_at::date) DESC, s.created_at DESC`,
+        params
+      );
+
+      const suketIds = rows.map((r) => r.id);
+      const historyMap = new Map();
+      if (suketIds.length > 0) {
+        const { rows: histRows } = await query(
+          `SELECT h.*, u.full_name AS actor_name
+           FROM suket_status_history h
+           LEFT JOIN users u ON u.id = h.actor_id
+           WHERE h.suket_id = ANY($1::uuid[])
+           ORDER BY h.created_at DESC`,
+          [suketIds]
+        );
+        for (const hr of histRows) {
+          const list = historyMap.get(hr.suket_id) || [];
+          list.push(hr);
+          historyMap.set(hr.suket_id, list);
+        }
+      }
+
+      const now = new Date();
+      const enriched = rows.map((r) => {
+        const endDate = r.issued_date || (r.status === 'TERBIT' ? r.updated_at : now);
+        const rawDays = r.submitted_date ? diffJakartaDays(r.submitted_date, endDate) : null;
+        return {
+          ...r,
+          process_days: rawDays === null ? null : rawDays <= 0 ? 1 : rawDays,
+          history: historyMap.get(r.id) || []
+        };
+      });
+
+      const summary = {
+        total: enriched.length,
+        berkasDisiapkan: enriched.filter((r) => r.status === 'BERKAS_DISIAPKAN').length,
+        diajukan: enriched.filter((r) => r.status === 'DIAJUKAN').length,
+        dalamProses: enriched.filter((r) => r.status === 'DALAM_PROSES').length,
+        perluPerbaikan: enriched.filter((r) => r.status === 'PERLU_PERBAIKAN').length,
+        terbit: enriched.filter((r) => r.status === 'TERBIT').length,
+        distributed: enriched.filter((r) => ['DIKIRIM', 'DITERIMA_KLIEN'].includes(r.distribution_status)).length
+      };
+
+      const paged = enriched.slice(offset, offset + limit);
+      return res.json({ items: paged, summary, page, limit, total: enriched.length });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
 
 const followupSchema = Joi.object({
   status: Joi.string()
@@ -54,7 +187,7 @@ const followupSchema = Joi.object({
   contactPic: Joi.string().max(120).allow('', null)
 });
 
-router.get('/', async (req, res, next) => {
+router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (req, res, next) => {
   try {
     const { page, limit, offset } = parsePagination(req.query);
     const status = (req.query.status || '').trim();
@@ -109,7 +242,7 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { rows } = await query(
@@ -128,16 +261,26 @@ router.get('/:id', async (req, res, next) => {
     );
     if (!rows[0]) throw new AppError(404, 'SUKET_NOT_FOUND', 'Data Suket K3 tidak ditemukan.');
 
-    const followups = await query(
-      `SELECT rf.*, u.full_name AS recorded_by_name
-       FROM renewal_followups rf
-       LEFT JOIN users u ON u.id = rf.recorded_by
-       WHERE rf.suket_id = $1
-       ORDER BY rf.created_at DESC`,
-      [id]
-    );
+    const [followups, history] = await Promise.all([
+      query(
+        `SELECT rf.*, u.full_name AS recorded_by_name
+         FROM renewal_followups rf
+         LEFT JOIN users u ON u.id = rf.recorded_by
+         WHERE rf.suket_id = $1
+         ORDER BY rf.created_at DESC`,
+        [id]
+      ),
+      query(
+        `SELECT h.*, u.full_name AS actor_name
+         FROM suket_status_history h
+         LEFT JOIN users u ON u.id = h.actor_id
+         WHERE h.suket_id = $1
+         ORDER BY h.created_at DESC`,
+        [id]
+      )
+    ]);
 
-    return res.json({ suket: rows[0], followups: followups.rows });
+    return res.json({ suket: rows[0], followups: followups.rows, history: history.rows });
   } catch (err) {
     return next(err);
   }
@@ -157,21 +300,32 @@ router.post(
       const created = await withTransaction(async (db) => {
         const { rows } = await db.query(
           `INSERT INTO suket_documents
-             (object_id, lhpp_id, suket_no, status, submitted_date, issued_date, valid_until, issuer, status_notes, created_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+             (object_id, lhpp_id, suket_no, application_no, status, submitted_date, issued_date, valid_until,
+              received_date, distributed_date, distribution_status, requirement_notes, issuer, status_notes, created_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
            RETURNING *`,
           [
             b.objectId,
             b.lhppId || null,
             b.suketNo ? b.suketNo.trim() : null,
+            b.applicationNo ? b.applicationNo.trim() : null,
             b.status,
             b.submittedDate || null,
             b.issuedDate || null,
             b.validUntil || null,
+            b.receivedDate || null,
+            b.distributedDate || null,
+            b.distributionStatus || 'BELUM_DIKIRIM',
+            b.requirementNotes || null,
             b.issuer,
             b.statusNotes || null,
             req.user.id
           ]
+        );
+        await db.query(
+          `INSERT INTO suket_status_history (suket_id, previous_status, new_status, note, actor_id)
+           VALUES ($1, NULL, $2, $3, $4)`,
+          [rows[0].id, rows[0].status, b.statusNotes || 'Pencatatan pengajuan sertifikat dibuat', req.user.id]
         );
         await recordAudit(
           {
@@ -210,6 +364,7 @@ router.patch(
 
         const nextStatus = b.status ?? cur.status;
         const nextSuketNo = b.suketNo !== undefined ? (b.suketNo ? b.suketNo.trim() : null) : cur.suket_no;
+        const nextAppNo = b.applicationNo !== undefined ? (b.applicationNo ? b.applicationNo.trim() : null) : cur.application_no;
         const nextValidUntil = b.validUntil !== undefined ? b.validUntil || null : cur.valid_until;
 
         if (nextStatus === 'TERBIT' && (!nextSuketNo || !nextValidUntil)) {
@@ -222,20 +377,32 @@ router.patch(
 
         const { rows } = await db.query(
           `UPDATE suket_documents
-           SET suket_no = $1, status = $2, submitted_date = $3, issued_date = $4,
-               valid_until = $5, issuer = $6, status_notes = $7, updated_at = now()
-           WHERE id = $8
+           SET suket_no = $1, application_no = $2, status = $3, submitted_date = $4, issued_date = $5,
+               valid_until = $6, received_date = $7, distributed_date = $8, distribution_status = $9,
+               requirement_notes = $10, issuer = $11, status_notes = $12, updated_at = now()
+           WHERE id = $13
            RETURNING *`,
           [
             nextSuketNo,
+            nextAppNo,
             nextStatus,
             b.submittedDate !== undefined ? b.submittedDate || null : cur.submitted_date,
             b.issuedDate !== undefined ? b.issuedDate || null : cur.issued_date,
             nextValidUntil,
+            b.receivedDate !== undefined ? b.receivedDate || null : cur.received_date,
+            b.distributedDate !== undefined ? b.distributedDate || null : cur.distributed_date,
+            b.distributionStatus ?? cur.distribution_status ?? 'BELUM_DIKIRIM',
+            b.requirementNotes !== undefined ? b.requirementNotes || null : cur.requirement_notes,
             b.issuer ?? cur.issuer,
             b.statusNotes !== undefined ? b.statusNotes || null : cur.status_notes,
             id
           ]
+        );
+
+        await db.query(
+          `INSERT INTO suket_status_history (suket_id, previous_status, new_status, note, actor_id)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [id, cur.status, nextStatus, b.statusNotes || 'Pembaruan data pengajuan sertifikat', req.user.id]
         );
 
         await recordAudit(

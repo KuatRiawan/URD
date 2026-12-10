@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { BellRinging } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
@@ -15,16 +15,28 @@ import { UnitValidityModal } from './components/UnitValidityModal.jsx';
 
 const EXPIRY_STATE_LABELS = {
   AKAN_KEDALUWARSA: 'Akan Kedaluwarsa',
-  JATUH_TEMPO_PEMERIKSAAN: 'Jatuh Tempo Pemeriksaan',
-  SUDAH_KEDALUWARSA: 'Sudah Kedaluwarsa',
-  DATA_MASA_BERLAKU_BELUM_LENGKAP: 'Belum Ada Tanggal Masa Berlaku',
+  JATUH_TEMPO_PEMERIKSAAN: 'Jatuh Tempo',
+  SUDAH_KEDALUWARSA: 'Kedaluwarsa',
+  DATA_MASA_BERLAKU_BELUM_LENGKAP: 'Belum Ada Tanggal',
   MASIH_BERLAKU: 'Masih Berlaku'
+};
+
+const REMINDER_TABS = ['EXPIRING', 'MISSING', 'LOG', 'SKP', 'ALL'];
+
+const TAB_TITLES = {
+  EXPIRING: 'Jatuh Tempo Suket',
+  MISSING: 'Unit Tanpa Tanggal Berlaku',
+  LOG: 'Riwayat Pengiriman Klien',
+  SKP: 'Masa Berlaku SKP Ahli K3',
+  ALL: 'Semua Data Pengingat'
 };
 
 export function RemindersPage() {
   const { user } = useAuth();
   const toast = useToast();
   const canManage = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
+  const isMarketing = user?.role === 'MARKETING';
+  const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
 
   const [unitReminders, setUnitReminders] = useState([]);
   const [missingValidityItems, setMissingValidityItems] = useState([]);
@@ -36,11 +48,19 @@ export function RemindersPage() {
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  // Sub-halaman pengingat dipilih dari sidebar (?tab=log|missing|skp|all).
-  const [searchParams] = useSearchParams();
-  const REMINDER_TABS = ['EXPIRING', 'LOG', 'MISSING', 'SKP', 'ALL'];
+
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = (searchParams.get('tab') || '').toUpperCase();
-  const activeTab = REMINDER_TABS.includes(requestedTab) ? requestedTab : 'EXPIRING';
+  const allowedTabs = isMarketing ? ['EXPIRING', 'MISSING', 'LOG', 'ALL'] : REMINDER_TABS;
+  const activeTab = allowedTabs.includes(requestedTab) ? requestedTab : 'EXPIRING';
+
+  const openTab = (tabKey) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('tab', tabKey.toLowerCase());
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (feedback) {
@@ -93,15 +113,15 @@ export function RemindersPage() {
       const count = res.data?.dispatchedCount ?? 0;
       const cr = res.data?.clientReminders;
       const clientText = cr
-        ? ` Pengingat klien: ${cr.sent} terkirim, ${cr.simulated} tercatat internal, ${cr.failed} gagal, ${cr.skipped} dilewati (kontak kosong).`
+        ? ` Pengingat klien: ${cr.sent} terkirim, ${cr.simulated} tercatat internal, ${cr.failed} gagal, ${cr.skipped} dilewati.`
         : '';
-      setFeedback(`Evaluasi pengingat dijalankan (${count} notifikasi internal baru).${clientText}`);
+      setFeedback(`Pengingat berhasil diproses (${count} notifikasi internal baru).${clientText}`);
       await loadData();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal menjalankan dispatch pengingat.'
+          'Gagal memproses pengiriman pengingat.'
       );
     } finally {
       setSubmitting(false);
@@ -114,7 +134,7 @@ export function RemindersPage() {
     try {
       const res = await api.post(`/reminders/units/${objectId}/create-renewal-order`);
       setFeedback(
-        `PO Perpanjangan riksa uji baru (${res.data?.order?.po_number || res.data?.order?.order_no}) berhasil dibuat untuk unit ${objectName}.`
+        `PO Perpanjangan baru (${res.data?.order?.po_number || res.data?.order?.order_no}) berhasil dibuat untuk unit ${objectName}.`
       );
       await loadData();
     } catch (err) {
@@ -151,31 +171,36 @@ export function RemindersPage() {
     }
   };
 
-  const datedUnits = unitReminders.filter((u) => u.has_dated_validity !== false);
-  const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
+  // Hanya tampilkan unit yang benar-benar memiliki tanggal masa berlaku di tab Jatuh Tempo
+  const datedUnits = useMemo(
+    () =>
+      unitReminders.filter(
+        (u) =>
+          Boolean(u.effective_valid_until) &&
+          u.has_dated_validity !== false &&
+          u.expiryState !== 'DATA_MASA_BERLAKU_BELUM_LENGKAP'
+      ),
+    [unitReminders]
+  );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Pengingat Masa Berlaku Suket' : 'Pengingat Suket Klien'}
-        subtitle={
-          isPimpinan
-            ? 'Pengawasan siklus jatuh tempo perpanjangan Suket K3 klien (H-30, H-14, H-7), pengiriman notifikasi, dan repeat order.'
-            : 'Monitoring siklus jatuh tempo H-30, H-14, H-7 dan perpanjangan Suket K3.'
-        }
+        title={isPimpinan ? 'Monitoring Masa Berlaku Suket' : 'Pengingat Suket Klien'}
+        subtitle={`${TAB_TITLES[activeTab] || 'Jatuh Tempo Suket'} · Jendela ${daysWindow} hari`}
         actions={
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Jendela Hari Pengingat"
               value={daysWindow}
               onChange={(e) => setDaysWindow(Number(e.target.value))}
-              className="h-9 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-slate-400"
+              className="h-9 rounded-xl border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#1C1F2B] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-slate-400"
             >
-              <option value={30}>Jendela H-30 Hari</option>
-              <option value={60}>Jendela H-60 Hari</option>
-              <option value={90}>Jendela H-90 Hari</option>
-              <option value={180}>Jendela H-180 Hari</option>
-              <option value={365}>Jendela H-365 Hari (1 Tahun)</option>
+              <option value={30}>30 Hari</option>
+              <option value={60}>60 Hari</option>
+              <option value={90}>90 Hari</option>
+              <option value={180}>180 Hari</option>
+              <option value={365}>1 Tahun</option>
             </select>
             {canManage && (
               <Button
@@ -187,24 +212,24 @@ export function RemindersPage() {
                 icon={BellRinging}
                 onClick={handleRunDispatch}
               >
-                Jalankan Dispatch
+                Kirim Pengingat
               </Button>
             )}
           </div>
         }
       />
 
-
-
       {loading ? (
-        <LoadingState label="Memuat pengingat perpanjangan unit K3, Suket, dan SKP..." />
+        <LoadingState label="Memuat data pengingat masa berlaku Suket K3..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadData} />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {(activeTab === 'ALL' || activeTab === 'EXPIRING') && (
             <ExpiringUnitsSection
               datedUnits={datedUnits}
+              missingCount={missingValidityItems.length}
+              onOpenMissingTab={() => openTab('MISSING')}
               expiryStateLabels={EXPIRY_STATE_LABELS}
               canManage={canManage}
               submitting={submitting}
@@ -241,7 +266,7 @@ export function RemindersPage() {
             />
           )}
 
-          {(activeTab === 'ALL' || activeTab === 'SKP') && (
+          {!isMarketing && (activeTab === 'ALL' || activeTab === 'SKP') && (
             <CompetencyRemindersSection competencyItems={competencyItems} />
           )}
         </div>

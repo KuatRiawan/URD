@@ -44,19 +44,21 @@ export const EXECUTIVE_DASHBOARD_SUBMENUS = [
 
 export const SCHEDULE_SUBMENUS = [
   { to: '/app/schedule', label: 'Semua Agenda', isDefault: true },
-  { to: '/app/schedule?status=CONFIRMED', label: 'Terkonfirmasi' },
-  { to: '/app/schedule?status=PENDING', label: 'Menunggu Respon' },
-  { to: '/app/schedule?status=REJECTED', label: 'Perlu Re-alokasi' }
+  { to: '/app/schedule?status=ASSIGNED', label: 'Sudah Ditugaskan' },
+  { to: '/app/schedule?status=UNASSIGNED', label: 'Belum Ditugaskan' },
+  { to: '/app/schedule?tab=skp', label: 'Lisensi & SKP Ahli K3' }
 ];
 
 export const INSPECTION_SUBMENUS = [];
 
 export const LHPP_SUBMENUS = [
-  { to: '/app/lhpp', label: 'Semua Dokumen', isDefault: true },
-  { to: '/app/lhpp?status=SIAP_PREVIEW', label: 'Menunggu QC' },
-  { to: '/app/lhpp?status=DIKEMBALIKAN', label: 'Dalam Revisi' },
-  { to: '/app/lhpp?status=DRAF', label: 'Draf' },
-  { to: '/app/lhpp?status=FINAL', label: 'Final / Terbit' }
+  { to: '/app/lhpp', label: 'Daftar LHPP', isDefault: true },
+  { to: '/app/lhpp?view=monitoring', label: 'Monitoring LHPP' },
+  { to: '/app/lhpp?status=MENUNGGU_REVIEW_ADMIN', label: 'Menunggu Review Admin' },
+  { to: '/app/lhpp?status=REVISI_INSPECTOR', label: 'Revisi Inspector' },
+  { to: '/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3', label: 'Menunggu Pengesahan Ahli K3' },
+  { to: '/app/lhpp?status=MENUNGGU_DISTRIBUSI_ADMIN', label: 'Menunggu Distribusi Admin' },
+  { to: '/app/lhpp?status=SELESAI_DISTRIBUSI', label: 'Distribusi Selesai' }
 ];
 
 export const BAP_SUBMENUS = [
@@ -73,7 +75,8 @@ export const DISTRIBUTION_SUBMENUS = [
 ];
 
 export const SUKET_SUBMENUS = [
-  { to: '/app/suket', label: 'Semua Suket', isDefault: true },
+  { to: '/app/suket', label: 'Registri Suket K3', isDefault: true },
+  { to: '/app/suket?view=monitoring', label: 'Monitoring Sertifikat' },
   { to: '/app/suket?status=BERKAS_DISIAPKAN', label: 'Proses Berkas' },
   { to: '/app/suket?status=DIAJUKAN', label: 'Di Disnaker' },
   { to: '/app/suket?status=TERBIT', label: 'Suket Terbit' },
@@ -166,22 +169,27 @@ export const SYSTEM_CONFIG_SUBMENUS = [
 
 export function getSettingsSubmenus(role) {
   const isAdmin = role === 'ADMIN_SISTEM';
-  const roleConfigItem = {
-    to: '/app/settings?tab=role_specific',
-    label: ROLE_TAB_TITLES[role] || 'Konfigurasi Peran',
-    isDefault: isAdmin
-  };
+  const hasRoleSpecificSettings = ['ADMIN_SISTEM', 'AHLI_K3', 'INSPECTOR'].includes(role);
 
-  if (isAdmin) {
-    roleConfigItem.submenus = SYSTEM_CONFIG_SUBMENUS;
+  const items = [
+    { to: '/app/settings?tab=profile', label: 'Profil', isDefault: !isAdmin },
+    { to: '/app/settings?tab=security', label: 'Kata Sandi' },
+    { to: '/app/settings?tab=id_card', label: 'ID Card' }
+  ];
+
+  if (hasRoleSpecificSettings) {
+    const roleConfigItem = {
+      to: '/app/settings?tab=role_specific',
+      label: ROLE_TAB_TITLES[role] || 'Konfigurasi Peran',
+      isDefault: isAdmin
+    };
+    if (isAdmin) {
+      roleConfigItem.submenus = SYSTEM_CONFIG_SUBMENUS;
+    }
+    items.push(roleConfigItem);
   }
 
-  return [
-    { to: '/app/settings?tab=profile', label: 'Profil Saya', isDefault: !isAdmin },
-    { to: '/app/settings?tab=security', label: 'Keamanan & Sandi' },
-    { to: '/app/settings?tab=appearance', label: 'Tampilan & Tema' },
-    roleConfigItem
-  ];
+  return items;
 }
 
 /**
@@ -197,7 +205,10 @@ export function attachSubmenus(item, role) {
     '/app/bap': BAP_SUBMENUS,
     '/app/distributions': DISTRIBUTION_SUBMENUS,
     '/app/suket': SUKET_SUBMENUS,
-    '/app/reminders': REMINDER_SUBMENUS,
+    '/app/reminders':
+      role === 'MARKETING'
+        ? REMINDER_SUBMENUS.filter((s) => !s.to.includes('tab=skp'))
+        : REMINDER_SUBMENUS,
     '/app/issues': ISSUE_SUBMENUS,
     '/app/users': USERS_SUBMENUS,
     '/app/audit-logs': AUDIT_SUBMENUS,
@@ -220,7 +231,7 @@ export function resolveActiveSubmenu(submenus = [], location) {
   const rawSubtab = (current.get('subtab') || '').toLowerCase();
   const rawStatus = (current.get('status') || '').toLowerCase();
   const isPersonalSettingsTab =
-    location.pathname === '/app/settings' && ['profile', 'security', 'appearance'].includes(rawTab);
+    location.pathname === '/app/settings' && ['profile', 'signature', 'security', 'appearance'].includes(rawTab);
 
   let bestTo = null;
   let bestScore = -1;
@@ -435,6 +446,12 @@ function buildNav(role) {
         icon: Scroll
       },
       {
+        to: '/app/certificate-monitoring',
+        group: 'Dokumen Teknis',
+        label: 'Monitoring Sertifikat',
+        icon: ShieldCheck
+      },
+      {
         to: '/app/history',
         group: 'Dokumen Teknis',
         label: 'Riwayat Pekerjaan',
@@ -454,8 +471,8 @@ function buildNav(role) {
     return [
       {
         to: '/app/dashboard',
-        group: 'Eksekutif',
-        label: 'Dasbor Eksekutif',
+        group: 'Monitoring Lapangan',
+        label: 'Dasbor Lapangan',
         icon: Gauge
       },
       {
@@ -492,7 +509,7 @@ function buildNav(role) {
       {
         to: '/app/lhpp',
         group: 'Dokumen & Kepatuhan',
-        label: 'Dokumen LHPP & BAP',
+        label: 'Dokumen LHPP',
         icon: Scroll
       },
       {
@@ -573,6 +590,18 @@ function buildNav(role) {
         group: 'Peluang & Layanan',
         label: 'Pengingat Suket Klien',
         icon: Alarm
+      },
+      {
+        to: '/app/lhpp-monitoring',
+        group: 'Peluang & Layanan',
+        label: 'Monitoring LHPP',
+        icon: Scroll
+      },
+      {
+        to: '/app/certificate-monitoring',
+        group: 'Peluang & Layanan',
+        label: 'Monitoring Sertifikat',
+        icon: ShieldCheck
       },
       {
         to: '/app/history',
@@ -832,7 +861,7 @@ export function getMobileNavConfig(role) {
     return {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
-        { to: '/app/orders', label: 'Monitoring PO', icon: ClipboardText },
+        { to: '/app/orders', label: 'PO Masuk', icon: ClipboardText },
         { to: '/app/schedule', label: 'Jadwal Tim', icon: CalendarCheck },
         { to: '/app/lhpp', label: 'Dokumen', icon: Scroll }
       ],

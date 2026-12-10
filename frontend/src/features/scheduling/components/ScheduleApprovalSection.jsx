@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CalendarCheck, CheckCircle, X } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
-import { EmptyState, LoadingState } from '../../../components/feedback/StateViews.jsx';
+import { LoadingState } from '../../../components/feedback/StateViews.jsx';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
 import { formatDateTime } from '../../../lib/utils/format.js';
 
@@ -86,10 +86,10 @@ export function ScheduleApprovalSection({ canApprove }) {
       )}
 
       {items.length === 0 ? (
-        <EmptyState
-          title="Tidak ada usulan jadwal"
-          description="Usulan jadwal aktivitas pemeriksaan dari Marketing/Admin Kantor akan muncul di sini."
-        />
+        <div className="rounded-xl border border-black/[0.05] dark:border-white/[0.07] bg-[#F5F5F7]/60 dark:bg-white/[0.03] px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#6E6E73] dark:text-[#98989D]">
+          <CheckCircle size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" weight="fill" />
+          <span>Tidak ada usulan jadwal yang menunggu persetujuan saat ini.</span>
+        </div>
       ) : (
         <div className="space-y-2.5">
           {items.map((item) => (

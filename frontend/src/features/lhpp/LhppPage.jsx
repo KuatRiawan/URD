@@ -9,19 +9,39 @@ import { api } from '../../lib/api/axios.js';
 import { LHPP_STATUS_LABELS } from '../../lib/utils/format.js';
 import { LhppTable } from './components/LhppTable.jsx';
 import { LhppDetailModal } from './components/LhppDetailModal.jsx';
+import { LhppMonitoringView } from './components/LhppMonitoringView.jsx';
 import { PdfPreviewModal } from '../inspections/components/PdfPreviewModal.jsx';
 import { DocxPreviewModal } from '../inspections/components/DocxPreviewModal.jsx';
 
-export function LhppPage() {
+export function LhppPage({ defaultView = 'list' }) {
   const confirm = useConfirm();
   const toast = useToast();
   const { user } = useAuth();
   const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
+  const isMarketing = user?.role === 'MARKETING';
   const canManage = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
   const canDeliver = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
   const [searchParams, setSearchParams] = useSearchParams();
   const urlStatus = searchParams.get('status') || '';
+  const urlView = (searchParams.get('view') || '').toLowerCase();
+  const activeView = isMarketing
+    ? 'monitoring'
+    : urlView === 'monitoring' || urlView === 'list'
+      ? urlView
+      : defaultView;
+  const [monitoringRefreshKey, setMonitoringRefreshKey] = useState(0);
+
+  const setActiveView = (nextView) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('view', nextView);
+        return next;
+      },
+      { replace: true }
+    );
+  };
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -99,6 +119,10 @@ export function LhppPage() {
   });
 
   const loadData = useCallback(async () => {
+    if (isMarketing || activeView === 'monitoring') {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -111,7 +135,7 @@ export function LhppPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, isMarketing, activeView]);
 
   useEffect(() => {
     loadData();
@@ -244,6 +268,129 @@ export function LhppPage() {
       setError(
         err.response?.data?.error?.message ||
         'Gagal mengembalikan dokumen LHPP untuk revisi.'
+      );
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const refreshAfterMutation = async (lhppId) => {
+    if (lhppId) await openDetail(lhppId);
+    setMonitoringRefreshKey((k) => k + 1);
+    if (activeView === 'list') await loadData();
+  };
+
+  const handleSubmitToAdmin = async (note = '') => {
+    if (!detailLhpp) return false;
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.post(`/lhpp/${detailLhpp.id}/submit-to-admin`, {
+        note: note || undefined
+      });
+      setFeedback('LHPP berhasil dikirim ke Admin Kantor untuk review. Perhitungan durasi Inspector dihentikan.');
+      await refreshAfterMutation(detailLhpp.id);
+      return true;
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal mengirim LHPP ke Admin Kantor.'
+      );
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAdminReview = async ({ decision, specialistAk3Id, note }) => {
+    if (!detailLhpp) return false;
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.post(`/lhpp/${detailLhpp.id}/admin-review`, {
+        decision,
+        specialistAk3Id: specialistAk3Id || undefined,
+        note: note || undefined
+      });
+      setFeedback(
+        decision === 'APPROVE'
+          ? 'Review Admin selesai. LHPP diteruskan kepada Ahli K3 Spesialis untuk pengesahan.'
+          : 'LHPP dikembalikan kepada Inspector untuk revisi.'
+      );
+      await refreshAfterMutation(detailLhpp.id);
+      return true;
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal memproses review Admin LHPP.'
+      );
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAk3Approve = async (note = '') => {
+    if (!detailLhpp) return false;
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.post(`/lhpp/${detailLhpp.id}/ak3-approve`, {
+        note: note || undefined
+      });
+      setFeedback('LHPP berhasil disahkan Ahli K3 Spesialis dan diteruskan ke Admin untuk distribusi.');
+      await refreshAfterMutation(detailLhpp.id);
+      return true;
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal mengesahkan LHPP.'
+      );
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAk3Return = async (note) => {
+    if (!detailLhpp) return false;
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.post(`/lhpp/${detailLhpp.id}/ak3-return`, { note });
+      setFeedback('LHPP dikembalikan oleh Ahli K3 Spesialis untuk diperbaiki.');
+      await refreshAfterMutation(detailLhpp.id);
+      return true;
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal mengembalikan LHPP.'
+      );
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdateDistribution = async (payload) => {
+    if (!detailLhpp) return false;
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.patch(`/lhpp/${detailLhpp.id}/distribution`, payload);
+      setFeedback(`Status distribusi ${payload.destination === 'DINAS' ? 'Dinas' : 'Klien'} berhasil diperbarui.`);
+      await refreshAfterMutation(detailLhpp.id);
+      return true;
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal memperbarui distribusi LHPP.'
       );
       return false;
     } finally {
@@ -576,39 +723,94 @@ export function LhppPage() {
 
   const stats = useMemo(() => {
     const total = items.length;
-    const waitingReview = items.filter((i) => i.status === 'SIAP_PREVIEW').length;
-    const returned = items.filter((i) => i.status === 'DIKEMBALIKAN').length;
-    const published = items.filter((i) => ['FINAL', 'TERBIT'].includes(i.status)).length;
+    const waitingReview = items.filter((i) =>
+      ['SIAP_PREVIEW', 'MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'].includes(i.status)
+    ).length;
+    const returned = items.filter((i) =>
+      ['DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'].includes(i.status)
+    ).length;
+    const published = items.filter((i) =>
+      ['FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'].includes(i.status)
+    ).length;
     return { total, waitingReview, returned, published };
   }, [items]);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Dokumen LHPP' : 'Dokumen LHPP & BAP'}
+        title={
+          activeView === 'monitoring'
+            ? 'Monitoring Dokumen LHPP'
+            : isPimpinan
+              ? 'Monitoring Dokumen LHPP'
+              : 'Dokumen LHPP & BAP'
+        }
         subtitle={
-          isPimpinan
-            ? 'Pengawasan draf dokumen teknis, antrean kendali mutu (QC), revisi, dan pengesahan LHPP.'
-            : isInspector
-            ? 'Unduh draf Word (.docx) 8 bab untuk dilengkapi di kantor, unggah kembali, dan pantau status kendali mutu.'
-            : 'Kendali mutu (QC), pratinjau dokumen Word & PDF resmi, pengesahan, dan berkas QR verifikasi.'
+          activeView === 'monitoring'
+            ? 'Pantau progres menyeluruh LHPP mulai pemeriksaan Inspector, review Admin, pengesahan Ahli K3, hingga distribusi ke Klien dan Dinas.'
+            : isPimpinan
+              ? 'Pengawasan draf dokumen teknis, antrean kendali mutu (QC), revisi, dan pengesahan LHPP.'
+              : isInspector
+                ? 'Unduh draf Word (.docx) 8 bab untuk dilengkapi di kantor, unggah kembali, dan kirim ke Admin untuk review.'
+                : 'Kendali mutu (QC), penunjukan Ahli K3 Spesialis, pengesahan, dan distribusi dokumen LHPP.'
         }
         actions={
-          <select
-            aria-label="Filter Status LHPP"
-            value={statusFilter}
-            onChange={(e) => handleStatusChange(e.target.value)}
-            className="h-9 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E] transition-colors"
-          >
-            <option value="">Semua Status LHPP</option>
-            {Object.entries(LHPP_STATUS_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {!isMarketing && (
+              <div className="md:hidden inline-flex rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setActiveView('list')}
+                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    activeView === 'list'
+                      ? 'bg-[#C81E1E] text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  Daftar LHPP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('monitoring')}
+                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    activeView === 'monitoring'
+                      ? 'bg-[#C81E1E] text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  Monitoring LHPP
+                </button>
+              </div>
+            )}
+            {activeView === 'list' && !isMarketing && (
+              <select
+                aria-label="Filter Status LHPP"
+                value={statusFilter}
+                onChange={(e) => handleStatusChange(e.target.value)}
+                className="h-9 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E] transition-colors"
+              >
+                <option value="">Semua Status LHPP</option>
+                {Object.entries(LHPP_STATUS_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         }
       />
+
+      {activeView === 'monitoring' ? (
+        <LhppMonitoringView
+          key={monitoringRefreshKey}
+          onOpenDetail={(id) => {
+            setFocusUpload(false);
+            openDetail(id);
+          }}
+        />
+      ) : (
+        <>
 
       {/* Ringkasan Status Dokumen LHPP */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -680,6 +882,8 @@ export function LhppPage() {
           handlePreviewUploadedDoc={handlePreviewUploadedDoc}
         />
       )}
+        </>
+      )}
 
       {/* Modal Detail & Persetujuan LHPP */}
       <LhppDetailModal
@@ -690,9 +894,11 @@ export function LhppPage() {
         }}
         detailLhpp={detailLhpp}
         focusUpload={focusUpload}
+        currentUserId={user?.id}
         canManage={canManage}
         isInspector={isInspector}
         isPimpinan={isPimpinan}
+        isMarketing={isMarketing}
         canDeliver={canDeliver}
         submitting={submitting}
         draftForm={draftForm}
@@ -706,6 +912,11 @@ export function LhppPage() {
         setDeliveryForm={setDeliveryForm}
         handleFinalizeLhpp={handleFinalizeLhpp}
         handleReturnLhpp={handleReturnLhpp}
+        handleSubmitToAdmin={handleSubmitToAdmin}
+        handleAdminReview={handleAdminReview}
+        handleAk3Approve={handleAk3Approve}
+        handleAk3Return={handleAk3Return}
+        handleUpdateDistribution={handleUpdateDistribution}
         handlePreviewPdf={handlePreviewPdf}
         handleDownloadPdf={handleDownloadPdf}
         handlePreviewDocx={handlePreviewDocx}
@@ -720,8 +931,7 @@ export function LhppPage() {
         handleDeletePhoto={handleDeletePhoto}
         handleRecordDelivery={handleRecordDelivery}
         handleRefreshDetail={async () => {
-          if (detailLhpp?.id) await openDetail(detailLhpp.id);
-          await loadData();
+          await refreshAfterMutation(detailLhpp?.id);
         }}
       />
 

@@ -12,7 +12,9 @@ import { Button } from '../../../components/ui/Button.jsx';
 import { api } from '../../../lib/api/axios.js';
 import {
   FOLLOWUP_STATUS_LABELS,
+  formatDate,
   formatDateTime,
+  SUKET_DISTRIBUTION_STATUS_LABELS,
   SUKET_STATUS_LABELS
 } from '../../../lib/utils/format.js';
 import { PdfPreviewModal } from '../../inspections/components/PdfPreviewModal.jsx';
@@ -73,6 +75,36 @@ export function SuketDetailModal({
       }
     >
       <div className="space-y-6 text-sm">
+        {/* Ringkasan Pengajuan & Distribusi Sertifikat */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div>
+            <span className="text-[11px] text-slate-500 block">No. Pengajuan</span>
+            <span className="font-mono font-bold text-slate-900 dark:text-white">
+              {detailData.suket.application_no || '-'}
+            </span>
+          </div>
+          <div>
+            <span className="text-[11px] text-slate-500 block">No. Suket / Sertifikat</span>
+            <span className="font-mono font-bold text-slate-900 dark:text-white">
+              {detailData.suket.suket_no || 'Belum Terbit'}
+            </span>
+          </div>
+          <div>
+            <span className="text-[11px] text-slate-500 block">Diajukan / Terbit</span>
+            <span className="font-semibold">
+              {detailData.suket.submitted_date ? formatDate(detailData.suket.submitted_date) : '-'} /{' '}
+              {detailData.suket.issued_date ? formatDate(detailData.suket.issued_date) : '-'}
+            </span>
+          </div>
+          <div>
+            <span className="text-[11px] text-slate-500 block">Diterima Admin / Distribusi</span>
+            <span className="font-semibold">
+              {detailData.suket.received_date ? formatDate(detailData.suket.received_date) : '-'} /{' '}
+              {SUKET_DISTRIBUTION_STATUS_LABELS[detailData.suket.distribution_status] || 'Belum Dikirim'}
+            </span>
+          </div>
+        </div>
+
         {canManage && (
           <form
             onSubmit={handleUpdateSuket}
@@ -124,6 +156,90 @@ export function SuketDetailModal({
                   onChange={(e) =>
                     setEditForm((prev) => ({ ...prev, validUntil: e.target.value }))
                   }
+                  className="w-full min-h-9 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  No. Pengajuan Berkas
+                </label>
+                <input
+                  type="text"
+                  value={editForm.applicationNo || ''}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, applicationNo: e.target.value }))
+                  }
+                  className="w-full min-h-9 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Tanggal Terbit
+                </label>
+                <input
+                  type="date"
+                  value={editForm.issuedDate || ''}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, issuedDate: e.target.value }))
+                  }
+                  className="w-full min-h-9 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Tanggal Diterima Admin
+                </label>
+                <input
+                  type="date"
+                  value={editForm.receivedDate || ''}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, receivedDate: e.target.value }))
+                  }
+                  className="w-full min-h-9 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Status Distribusi Sertifikat
+                </label>
+                <select
+                  value={editForm.distributionStatus || 'BELUM_DIKIRIM'}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, distributionStatus: e.target.value }))
+                  }
+                  className="w-full min-h-9 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-100 cursor-pointer"
+                >
+                  {Object.entries(SUKET_DISTRIBUTION_STATUS_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Tanggal Distribusi ke Klien
+                </label>
+                <input
+                  type="date"
+                  value={editForm.distributedDate || ''}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, distributedDate: e.target.value }))
+                  }
+                  className="w-full min-h-9 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Catatan Persyaratan / Kendala
+                </label>
+                <input
+                  type="text"
+                  value={editForm.requirementNotes || ''}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, requirementNotes: e.target.value }))
+                  }
+                  placeholder="Catatan kekurangan berkas atau keterangan tambahan..."
                   className="w-full min-h-9 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-100"
                 />
               </div>
@@ -184,6 +300,32 @@ export function SuketDetailModal({
               </Button>
             </div>
           </form>
+        )}
+
+        {/* Riwayat Perubahan Status Sertifikat */}
+        {(detailData.history || []).length > 0 && (
+          <div className="border border-slate-200 dark:border-slate-800 rounded-md p-4 space-y-2.5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              Riwayat Perubahan Status Sertifikat ({detailData.history.length})
+            </h4>
+            {detailData.history.map((h) => (
+              <div
+                key={h.id}
+                className="rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1"
+              >
+                <div>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                    {h.previous_status ? `${SUKET_STATUS_LABELS[h.previous_status] || h.previous_status} → ` : ''}
+                    {SUKET_STATUS_LABELS[h.new_status] || h.new_status}
+                  </span>
+                  {h.note && <span className="text-slate-600 dark:text-slate-300"> · {h.note}</span>}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {h.actor_name || 'Admin'} · {formatDateTime(h.created_at)}
+                </div>
+              </div>
+            ))}
+          </div>
         )}
 
         {/* Riwayat Tindak Lanjut Perpanjangan */}

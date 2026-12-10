@@ -287,16 +287,26 @@ router.get('/me', authenticate, async (req, res, next) => {
                 coalesce(
                   json_agg(
                     json_build_object(
+                      'id', ic.id,
+                      'categoryId', ic.category_id,
+                      'categoryCode', oc.code,
                       'categoryName', oc.name,
                       'certificateNo', ic.certificate_no,
                       'validFrom', ic.valid_from,
-                      'validUntil', ic.valid_until
-                    )
+                      'validUntil', ic.valid_until,
+                      'isValid', (ic.valid_until >= CURRENT_DATE),
+                      'skpFileId', ic.skp_file_id,
+                      'skpFileName', sf.original_name,
+                      'licenseFileId', ic.license_file_id,
+                      'licenseFileName', lf.original_name
+                    ) ORDER BY ic.valid_until DESC
                   ) FILTER (WHERE ic.id IS NOT NULL), '[]'
                 ) AS competencies
          FROM inspectors i
          LEFT JOIN inspector_competencies ic ON ic.inspector_id = i.user_id
          LEFT JOIN object_categories oc ON oc.id = ic.category_id
+         LEFT JOIN file_attachments sf ON sf.id = ic.skp_file_id
+         LEFT JOIN file_attachments lf ON lf.id = ic.license_file_id
          WHERE i.user_id = $1
          GROUP BY i.user_id, i.employee_no, i.notes`,
         [req.user.id]

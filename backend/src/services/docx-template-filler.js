@@ -474,19 +474,26 @@ export async function fillDocxTemplateBuffer(
     docXml = docXml.replace(new RegExp(`<w:t(?:\\s[^>]*)?>([^<]*\\{${key}\\}[^<]*)<\\/w:t>`, 'gi'), (_m, inner) => {
       if (!cfg.buffer) {
         const cleaned = inner.replace(new RegExp(`\\{${key}\\}`, 'gi'), '');
-        return `<w:t xml:space="preserve">${cleaned}</w:t>`;
+        return cleaned ? `<w:t xml:space="preserve">${cleaned}</w:t>` : '';
       }
-      const reg = registerImage(cfg.buffer, key);
-      if (!reg) return '<w:t></w:t>';
-      const dims = fitToBox(reg.width, reg.height, cfg.maxW, cfg.maxH);
-      const drawing = buildInlineDrawingXml({
-        relId: reg.relId,
-        docPrId: reg.docPrId,
-        name: key,
-        widthPx: dims.width,
-        heightPx: dims.height
-      });
-      return `</w:r><w:r>${drawing}</w:r><w:r><w:t>`;
+      const chunks = inner.split(new RegExp(`\\{${key}\\}`, 'gi'));
+      return chunks
+        .map((chunk, idx) => {
+          const textXml = chunk ? `<w:t xml:space="preserve">${chunk}</w:t>` : '';
+          if (idx === chunks.length - 1) return textXml;
+          const reg = registerImage(cfg.buffer, `${key}_${idx}`);
+          if (!reg) return textXml;
+          const dims = fitToBox(reg.width, reg.height, cfg.maxW, cfg.maxH);
+          const drawing = buildInlineDrawingXml({
+            relId: reg.relId,
+            docPrId: reg.docPrId,
+            name: key,
+            widthPx: dims.width,
+            heightPx: dims.height
+          });
+          return `${textXml}${drawing}`;
+        })
+        .join('');
     });
   }
 

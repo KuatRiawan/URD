@@ -231,7 +231,7 @@ describe('Executive Management Workspace Redesign Tests', () => {
         client_name: 'PT Waskita',
         start_at: '2026-11-16T08:00:00Z',
         end_at: '2026-11-16T16:00:00Z',
-        assignments: [{ id: 'asg-2', fullName: 'Drs. Agus', status: 'DITOLAK' }]
+        assignments: []
       }
     ];
 
@@ -241,9 +241,11 @@ describe('Executive Management Workspace Redesign Tests', () => {
       </BrowserRouter>
     );
 
-    expect(screen.getByText(/Agenda Jadwal Pemeriksaan Lapangan \(2\)/i)).toBeDefined();
-    expect(screen.getByText('2 Order')).toBeDefined(); // Total Terjadwal
-    expect(screen.getAllByText('1 Order').length).toBeGreaterThan(0); // Siap Uji & Re-alokasi
+    expect(screen.getByText('Semua')).toBeDefined();
+    expect(screen.getByText('Sudah Ditugaskan')).toBeDefined();
+    expect(screen.getByText('Belum Ditugaskan')).toBeDefined();
+    expect(screen.getByText('2')).toBeDefined();
+    expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(2);
   });
 
   it('InspectorCompetencySection: categorizes active, expiring, and expired licenses', () => {
@@ -274,7 +276,7 @@ describe('Executive Management Workspace Redesign Tests', () => {
       />
     );
 
-    expect(screen.getByText(/Matriks Kesiapan & SKP Penunjukan Ahli K3/i)).toBeDefined();
+    expect(screen.getByText(/Lisensi Sertifikat AK3 & SKP/i)).toBeDefined();
     expect(screen.getByText('Aktif')).toBeDefined();
     expect(screen.getByText(/Segera Habis/i)).toBeDefined();
     expect(screen.getByText('Kedaluwarsa')).toBeDefined();

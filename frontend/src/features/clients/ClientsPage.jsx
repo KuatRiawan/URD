@@ -263,17 +263,14 @@ export function ClientsPage() {
   };
 
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
-  const activeClientsCount = items.filter((c) => c.is_active !== false).length;
-  const totalClientObjects = items.reduce((acc, c) => acc + Number(c.object_count || 0), 0);
-  const totalClientOrders = items.reduce((acc, c) => acc + Number(c.order_count || 0), 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title={isPimpinan ? 'Monitoring Portofolio Klien' : 'Data Klien & PIC'}
         subtitle={
-          isPimpinan
-            ? 'Direktori mitra perusahaan, sebaran lokasi site, dan kepatuhan K3.'
+          total > 0
+            ? `${total} perusahaan terdaftar · Direktori klien, lokasi site, dan kontak PIC.`
             : 'Direktori perusahaan klien, lokasi site, dan kontak PIC.'
         }
         actions={
@@ -290,46 +287,6 @@ export function ClientsPage() {
           )
         }
       />
-
-      {/* Ringkasan Portofolio Mitra Klien */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Total Mitra Klien
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-1">
-            {total || items.length}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Perusahaan terdaftar</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Klien Berstatus Aktif
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">
-            {activeClientsCount}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Pada halaman saat ini</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Populasi Alat Klien
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-blue-600 dark:text-blue-400 tabular-nums mt-1">
-            {totalClientObjects}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Unit alat dimiliki klien</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Volume Order PO
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-1">
-            {totalClientOrders}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Akumulasi PO riksa uji</p>
-        </div>
-      </div>
 
       <ClientFilterBar
         q={q}

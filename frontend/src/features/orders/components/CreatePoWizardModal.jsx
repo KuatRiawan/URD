@@ -1,13 +1,10 @@
-import { ArrowLeft, ArrowRight, Check, CheckCircle } from '@phosphor-icons/react';
-import { useAuth } from '../../../app/providers/AuthProvider.jsx';
+import { ArrowLeft, ArrowRight, Check, CheckCircle, WarningCircle, X } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
-import { ErrorBanner } from '../../../components/feedback/StateViews.jsx';
 import { PO_WIZARD_STEPS } from '../orderConstants.js';
 import { StepPoIdentity } from './StepPoIdentity.jsx';
 import { StepPoClient } from './StepPoClient.jsx';
 import { StepPoUnits } from './StepPoUnits.jsx';
-import { StepPoSchedule } from './StepPoSchedule.jsx';
 import { StepPoReview } from './StepPoReview.jsx';
 
 export function CreatePoWizardModal({
@@ -24,7 +21,6 @@ export function CreatePoWizardModal({
   clientLocations = [],
   clientContacts = [],
   categories,
-  inspectors,
   newUnitRow,
   setNewUnitRow,
   handleClientChange,
@@ -36,11 +32,9 @@ export function CreatePoWizardModal({
   handleCreateOrder,
   submitting,
   error,
-  setError,
-  user: propUser
+  setError
 }) {
-  const { user: authUser } = useAuth();
-  const currentUser = propUser || authUser;
+  const totalSteps = PO_WIZARD_STEPS.length;
 
   const modalFooter = (
     <div className="flex items-center justify-between gap-3 w-full">
@@ -68,7 +62,7 @@ export function CreatePoWizardModal({
         </Button>
       )}
 
-      {poWizardStep < 5 ? (
+      {poWizardStep < totalSteps ? (
         <Button
           type="button"
           variant="primary"
@@ -99,7 +93,7 @@ export function CreatePoWizardModal({
       open={open}
       onClose={onClose}
       title="Buat Purchase Order (PO)"
-      subtitle={`Langkah ${poWizardStep} dari 5: ${PO_WIZARD_STEPS[poWizardStep - 1]}`}
+      subtitle={`Langkah ${poWizardStep} dari ${totalSteps}: ${PO_WIZARD_STEPS[poWizardStep - 1]}`}
       maxWidth="max-w-4xl"
       size="xl"
       footer={modalFooter}
@@ -158,22 +152,40 @@ export function CreatePoWizardModal({
           <div className="sm:hidden space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-900 dark:text-white">
-                Tahap {poWizardStep} dari 5: {PO_WIZARD_STEPS[poWizardStep - 1]}
+                Tahap {poWizardStep} dari {totalSteps}: {PO_WIZARD_STEPS[poWizardStep - 1]}
               </span>
               <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px]">
-                {Math.round((poWizardStep / 5) * 100)}%
+                {Math.round((poWizardStep / totalSteps) * 100)}%
               </span>
             </div>
             <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
               <div
                 className="bg-[#C81E1E] h-full rounded-full transition-all duration-300"
-                style={{ width: `${(poWizardStep / 5) * 100}%` }}
+                style={{ width: `${(poWizardStep / totalSteps) * 100}%` }}
               />
             </div>
           </div>
         </div>
 
-        {error && <ErrorBanner message={error} onRetry={() => setError('')} />}
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-xl border border-rose-500/25 bg-rose-50/90 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-200"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <WarningCircle size={16} weight="fill" className="text-[#C81E1E] dark:text-rose-400 shrink-0 mt-0.5" />
+              <span className="font-medium leading-relaxed">{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setError('')}
+              aria-label="Tutup peringatan"
+              className="p-0.5 rounded-md text-rose-600/80 hover:text-rose-900 dark:text-rose-300 dark:hover:text-white cursor-pointer shrink-0"
+            >
+              <X size={14} weight="bold" />
+            </button>
+          </div>
+        )}
 
         <div key={`po-step-${poWizardStep}`} className="animate-section-in">
           {poWizardStep === 1 && (
@@ -214,21 +226,11 @@ export function CreatePoWizardModal({
           )}
 
           {poWizardStep === 4 && (
-            <StepPoSchedule
-              createForm={createForm}
-              setCreateForm={setCreateForm}
-              inspectors={inspectors}
-              user={currentUser}
-            />
-          )}
-
-          {poWizardStep === 5 && (
             <StepPoReview
               createForm={createForm}
+              setCreateForm={setCreateForm}
               clientMode={clientMode}
               clients={clients}
-              inspectors={inspectors}
-              user={currentUser}
             />
           )}
         </div>

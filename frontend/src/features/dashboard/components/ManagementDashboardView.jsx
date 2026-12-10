@@ -566,7 +566,7 @@ export function ManagementDashboardView({
         )}
       </section>
 
-      {/* 2.5. Operational or Commercial Pipeline Widget */}
+      {/* 2.5. Commercial Pipeline Widget (Khusus Marketing; Admin Kantor sudah memiliki 4 KPI + Antrean Kerja Prioritas) */}
       {isMarketing ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -644,7 +644,7 @@ export function ManagementDashboardView({
             </div>
           </div>
         </div>
-      ) : (
+      ) : !isAdminKantor ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
@@ -748,7 +748,7 @@ export function ManagementDashboardView({
             </div>
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* 3. Metis Main Section: 8-Column Trend Chart & Work Queue + 4-Column Activity Feed */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

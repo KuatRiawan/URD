@@ -109,5 +109,41 @@ describe('Custom DOCX Template Filler (Opsi 1)', () => {
     expect(mediaFiles.length).toBe(5);
     expect(relsXml).toContain('relationships/image');
     expect(ctXml).toContain('Extension="png"');
+
+    // 4. Verify OOXML tag balance (prevents docx-preview/Word "Unexpected closing tag w:r != w:t")
+    expect(outXml).not.toContain('<w:t></w:r>');
+    expect((outXml.match(/<w:t(?:\s|>)/g) || []).length).toBe((outXml.match(/<\/w:t>/g) || []).length);
+    expect((outXml.match(/<w:r(?:\s|>)/g) || []).length).toBe((outXml.match(/<\/w:r>/g) || []).length);
+  });
+
+  it('keeps OOXML well-formed when image placeholders share a run with inline text', async () => {
+    const tplDoc = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({ children: [new TextRun('TTD: {ttd_inspector} (Sah)')] })
+          ]
+        }
+      ]
+    });
+    const tplBuf = await Packer.toBuffer(tplDoc);
+    const filledBuf = await fillDocxTemplateBuffer(
+      tplBuf,
+      { inspector_signature_buffer: TINY_PNG, photos: [] },
+      {},
+      {},
+      {
+        formatDateIndo: () => '',
+        addYear: () => '',
+        resolveAttachmentBuffer: (x) => (Buffer.isBuffer(x) ? x : null)
+      }
+    );
+    const outZip = await JSZip.loadAsync(filledBuf);
+    const outXml = await outZip.file('word/document.xml').async('string');
+    expect(outXml).toContain('TTD: ');
+    expect(outXml).toContain(' (Sah)');
+    expect(outXml).toContain('<w:drawing>');
+    expect((outXml.match(/<w:t(?:\s|>)/g) || []).length).toBe((outXml.match(/<\/w:t>/g) || []).length);
+    expect((outXml.match(/<w:r(?:\s|>)/g) || []).length).toBe((outXml.match(/<\/w:r>/g) || []).length);
   });
 });

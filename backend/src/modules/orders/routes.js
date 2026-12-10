@@ -184,15 +184,6 @@ const assignSchema = Joi.object({
   notes: Joi.string().max(500).allow('', null)
 });
 
-const respondAssignmentSchema = Joi.object({
-  decision: Joi.string().valid('DITERIMA', 'DITOLAK').required(),
-  rejectReason: Joi.string().max(500).when('decision', {
-    is: 'DITOLAK',
-    then: Joi.string().min(3).required(),
-    otherwise: Joi.string().allow('', null)
-  })
-});
-
 const activityCreateSchema = Joi.object({
   objectId: Joi.string().uuid().required(),
   inspectionTypeCode: Joi.string().max(40).required(),
@@ -297,7 +288,7 @@ function resolvePoValidity({ poDate, validFrom, validUntil }) {
   return { validFrom: resolvedFrom, validUntil: resolvedUntil };
 }
 
-async function resolveActivityInspector(db, inspectorId, { categoryId, scheduleDate }) {
+async function resolveActivityInspector(db, inspectorId) {
   const { rows: userRows } = await db.query(
     "SELECT id, full_name FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR') AND is_active = true",
     [inspectorId]
@@ -305,22 +296,8 @@ async function resolveActivityInspector(db, inspectorId, { categoryId, scheduleD
   if (!userRows[0]) {
     throw new AppError(400, 'INVALID_INSPECTOR', 'Ahli K3 tidak ditemukan atau tidak aktif.');
   }
-  if (categoryId && scheduleDate) {
-    const { rows: certRows } = await db.query(
-      `SELECT id FROM inspector_competencies
-       WHERE inspector_id = $1 AND category_id = $2
-         AND (valid_from IS NULL OR valid_from <= $3::date)
-         AND valid_until >= $3::date`,
-      [inspectorId, categoryId, scheduleDate]
-    );
-    if (!certRows[0]) {
-      throw new AppError(
-        400,
-        'COMPETENCY_INVALID',
-        `Ahli K3 ${userRows[0].full_name} tidak memiliki sertifikat kompetensi aktif untuk bidang unit ini pada tanggal jadwal.`
-      );
-    }
-  }
+  // Penugasan lapangan tidak wajib memiliki SKP AK3 Spesialis;
+  // validasi sertifikat AK3 sesuai bidang diterapkan pada tahap pengesahan LHPP.
   return userRows[0];
 }
 
@@ -500,8 +477,8 @@ router.get('/', async (req, res, next) => {
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       params.push(req.user.id);
       conds.push(`(
-        o.id IN (SELECT order_id FROM assignments WHERE inspector_id = $${params.length})
-        OR o.id IN (SELECT order_id FROM inspection_activities WHERE inspector_id = $${params.length})
+        o.id IN (SELECT order_id FROM assignments WHERE inspector_id = $${params.length} AND status IN ('MENUNGGU', 'DITERIMA'))
+        OR o.id IN (SELECT order_id FROM inspection_activities WHERE inspector_id = $${params.length} AND status <> 'DIBATALKAN')
       )`);
     }
     if (status) {
@@ -583,8 +560,8 @@ router.get('/:id', async (req, res, next) => {
     const { id } = req.params;
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       const { rows: own } = await query(
-        `SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2
-         UNION SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2
+        `SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')
+         UNION SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2 AND status <> 'DIBATALKAN'
          LIMIT 1`,
         [id, req.user.id]
       );
@@ -910,9 +887,10 @@ router.post(
           );
           for (const inspId of b.inspectorIds) {
             await db.query(
-              `INSERT INTO assignments (order_id, inspector_id, status, assigned_by)
-               VALUES ($1, $2, 'MENUNGGU', $3)
-               ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA') DO NOTHING`,
+              `INSERT INTO assignments (order_id, inspector_id, status, responded_at, assigned_by)
+               VALUES ($1, $2, 'DITERIMA', now(), $3)
+               ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA')
+               DO UPDATE SET status = 'DITERIMA', responded_at = COALESCE(assignments.responded_at, now()), assigned_by = EXCLUDED.assigned_by`,
               [order.id, inspId, req.user.id]
             );
             await createNotification(
@@ -920,7 +898,7 @@ router.post(
                 userId: inspId,
                 type: 'ASSIGNMENT_NEW',
                 title: 'Penugasan Baru Riksa Uji',
-                body: `Anda ditugaskan pada order ${order.order_no} (PO: ${poNo}). Silakan periksa detailnya.`,
+                body: `Anda ditugaskan pada order ${order.order_no} (PO: ${poNo}). Penugasan langsung aktif dan siap dilaksanakan.`,
                 link: `/app/orders?orderNo=${encodeURIComponent(order.order_no)}`
               },
               db
@@ -1748,26 +1726,11 @@ router.post(
           schedule = newSched[0];
         }
 
-        const catParams = [id];
-        let objFilterSql = '';
-        if (objectId) {
-          catParams.push(objectId);
-          objFilterSql = 'AND oo.object_id = $2';
-        }
-
-        const { rows: reqCategories } = await db.query(
-          `SELECT DISTINCT t.category_id, oc.code, oc.name
-           FROM order_objects oo
-           JOIN test_objects t ON t.id = oo.object_id
-           JOIN object_categories oc ON oc.id = t.category_id
-           WHERE oo.order_id = $1 ${objFilterSql}`,
-          catParams
-        );
-
-        const schedDate = new Date(schedule.start_at).toISOString().slice(0, 10);
+        const uniqueInspectorIds = [...new Set(inspectorIds)];
         const createdAssignments = [];
+        let removedInspectorIds = [];
 
-        for (const inspectorId of inspectorIds) {
+        for (const inspectorId of uniqueInspectorIds) {
           const { rows: uRows } = await db.query(
             "SELECT id, full_name FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR') AND is_active = true",
             [inspectorId]
@@ -1776,24 +1739,8 @@ router.post(
             throw new AppError(400, 'INVALID_INSPECTOR', 'Ahli K3 tidak ditemukan atau tidak aktif.');
           }
 
-          // Cek sertifikat kompetensi untuk setiap kategori objek yang ditugaskan
-          for (const cat of reqCategories) {
-            const { rows: compRows } = await db.query(
-              `SELECT id FROM inspector_competencies
-               WHERE inspector_id = $1
-                 AND category_id = $2
-                 AND (valid_from IS NULL OR valid_from <= $3::date)
-                 AND valid_until >= $3::date`,
-              [inspectorId, cat.category_id, schedDate]
-            );
-            if (!compRows[0]) {
-              throw new AppError(
-                400,
-                'COMPETENCY_INVALID',
-                `Ahli K3 ${uRows[0].full_name} tidak memiliki sertifikat kompetensi aktif untuk bidang ${cat.code} (${cat.name}) pada tanggal jadwal.`
-              );
-            }
-          }
+          // Penugasan lapangan tidak wajib SKP AK3 Spesialis (1 PO/jadwal dapat dikerjakan beberapa Inspector).
+          // Sertifikat AK3 aktif sesuai bidang tetap diwajibkan pada tahap pengesahan LHPP.
 
           // Cek konflik jadwal dengan order lain
           const { rows: conflicts } = await db.query(
@@ -1816,12 +1763,84 @@ router.post(
               `Jadwal bentrok: ${uRows[0].full_name} sudah terjadwal pada order ${conflicts[0].order_no}.`
             );
           }
+        }
 
+        const primaryInspectorId = uniqueInspectorIds[0];
+
+        if (!objectId) {
+          const { rows: activeRows } = await db.query(
+            "SELECT inspector_id FROM assignments WHERE order_id = $1 AND status IN ('MENUNGGU', 'DITERIMA')",
+            [id]
+          );
+          removedInspectorIds = activeRows
+            .map((r) => r.inspector_id)
+            .filter((uid) => !uniqueInspectorIds.includes(uid));
+
+          if (removedInspectorIds.length > 0) {
+            const { rows: submittedRows } = await db.query(
+              `SELECT id FROM inspections
+               WHERE order_id = $1 AND inspector_id = ANY($2::uuid[]) AND status <> 'DRAF'
+               LIMIT 1`,
+              [id, removedInspectorIds]
+            );
+            if (submittedRows[0]) {
+              throw new AppError(
+                409,
+                'INSPECTOR_HAS_SUBMITTED_INSPECTION',
+                'Inspector yang akan diganti sudah mengirim hasil pemeriksaan pada PO ini. Gunakan penggantian pada unit atau aktivitas lain yang belum selesai.'
+              );
+            }
+
+            await db.query(
+              `UPDATE assignments
+               SET status = 'DIBATALKAN', responded_at = now(), reject_reason = 'Diganti oleh pemberi tugas'
+               WHERE order_id = $1 AND inspector_id = ANY($2::uuid[]) AND status IN ('MENUNGGU', 'DITERIMA')`,
+              [id, removedInspectorIds]
+            );
+
+            for (const removedId of removedInspectorIds) {
+              await createNotification(
+                {
+                  userId: removedId,
+                  type: 'ASSIGNMENT_REASSIGNED',
+                  title: `Perubahan Penugasan: ${order.order_no}`,
+                  body: `Penugasan Anda pada PO ${order.po_number || order.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
+                  link: '/app/orders'
+                },
+                db
+              );
+            }
+          }
+        } else {
+          const { rows: prevUnitRows } = await db.query(
+            'SELECT inspector_id FROM order_objects WHERE order_id = $1 AND object_id = $2',
+            [id, objectId]
+          );
+          const prevInspectorId = prevUnitRows[0]?.inspector_id || null;
+          if (prevInspectorId && prevInspectorId !== primaryInspectorId) {
+            const { rows: submittedRows } = await db.query(
+              `SELECT id FROM inspections
+               WHERE order_id = $1 AND object_id = $2 AND inspector_id = $3 AND status <> 'DRAF'
+               LIMIT 1`,
+              [id, objectId, prevInspectorId]
+            );
+            if (submittedRows[0]) {
+              throw new AppError(
+                409,
+                'INSPECTOR_HAS_SUBMITTED_INSPECTION',
+                'Inspector pada unit ini sudah mengirim hasil pemeriksaan sehingga tidak dapat diganti.'
+              );
+            }
+            removedInspectorIds = [prevInspectorId];
+          }
+        }
+
+        for (const inspectorId of uniqueInspectorIds) {
           const { rows: ins } = await db.query(
-            `INSERT INTO assignments (order_id, inspector_id, status, assigned_by)
-             VALUES ($1, $2, 'MENUNGGU', $3)
+            `INSERT INTO assignments (order_id, inspector_id, status, responded_at, reject_reason, assigned_by)
+             VALUES ($1, $2, 'DITERIMA', now(), NULL, $3)
              ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA')
-             DO UPDATE SET assigned_by = EXCLUDED.assigned_by
+             DO UPDATE SET status = 'DITERIMA', responded_at = COALESCE(assignments.responded_at, now()), reject_reason = NULL, assigned_by = EXCLUDED.assigned_by
              RETURNING *`,
             [id, inspectorId, req.user.id]
           );
@@ -1832,7 +1851,7 @@ router.post(
               userId: inspectorId,
               type: 'ASSIGNMENT_NEW',
               title: `Penugasan Baru: ${order.order_no}`,
-              body: 'Silakan tinjau dan konfirmasi penugasan pemeriksaan K3 Anda.',
+              body: 'Penugasan pemeriksaan K3 Anda langsung aktif dan siap dilaksanakan.',
               link: `/app/orders?orderNo=${encodeURIComponent(order.order_no)}`
             },
             db
@@ -1840,7 +1859,6 @@ router.post(
         }
 
         // Update status unit di dalam PO
-        const primaryInspectorId = inspectorIds[0];
         if (objectId) {
           await db.query(
             `UPDATE order_objects
@@ -1856,33 +1874,78 @@ router.post(
              WHERE order_id = $2 AND object_id = $3 AND status = 'DRAF'`,
             [primaryInspectorId, id, objectId]
           );
+          await db.query(
+            `UPDATE inspection_activities
+             SET inspector_id = $1,
+                 planned_start_at = COALESCE($2::timestamptz, planned_start_at),
+                 planned_end_at = COALESCE($3::timestamptz, planned_end_at),
+                 status = CASE WHEN status IN ('BELUM_DIJADWALKAN', 'TERJADWAL') THEN 'DITUGASKAN' ELSE status END,
+                 updated_at = now()
+             WHERE order_id = $4 AND object_id = $5 AND status NOT IN ('SELESAI', 'DIBATALKAN')`,
+            [primaryInspectorId, schedule?.start_at || null, schedule?.end_at || null, id, objectId]
+          );
+
+          if (removedInspectorIds[0]) {
+            const prevId = removedInspectorIds[0];
+            const { rows: stillUsed } = await db.query(
+              `SELECT 1 FROM order_objects WHERE order_id = $1 AND object_id <> $2 AND inspector_id = $3
+               UNION
+               SELECT 1 FROM inspection_activities WHERE order_id = $1 AND object_id <> $2 AND inspector_id = $3 AND status <> 'DIBATALKAN'
+               LIMIT 1`,
+              [id, objectId, prevId]
+            );
+            if (!stillUsed[0]) {
+              await db.query(
+                `UPDATE assignments
+                 SET status = 'DIBATALKAN', responded_at = now(), reject_reason = 'Diganti oleh pemberi tugas'
+                 WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')`,
+                [id, prevId]
+              );
+              await createNotification(
+                {
+                  userId: prevId,
+                  type: 'ASSIGNMENT_REASSIGNED',
+                  title: `Perubahan Penugasan: ${order.order_no}`,
+                  body: `Penugasan Anda pada PO ${order.po_number || order.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
+                  link: '/app/orders'
+                },
+                db
+              );
+            }
+          }
         } else {
           await db.query(
             `UPDATE order_objects
-             SET inspector_id = COALESCE(inspector_id, $1),
+             SET inspector_id = CASE
+                   WHEN inspector_id IS NULL OR inspector_id = ANY($3::uuid[]) THEN $1
+                   ELSE inspector_id
+                 END,
                  unit_status = CASE WHEN unit_status IN ('BELUM_DIJADWALKAN', 'TERJADWAL') THEN 'DITUGASKAN' ELSE unit_status END,
                  updated_at = now()
              WHERE order_id = $2`,
-            [primaryInspectorId, id]
+            [primaryInspectorId, id, removedInspectorIds]
           );
           await db.query(
             `UPDATE inspections
-             SET inspector_id = COALESCE(inspector_id, $1), updated_at = now()
-             WHERE order_id = $2 AND status = 'DRAF'`,
-            [primaryInspectorId, id]
+             SET inspector_id = $1, updated_at = now()
+             WHERE order_id = $2 AND status = 'DRAF'
+               AND (inspector_id IS NULL OR inspector_id = ANY($3::uuid[]))`,
+            [primaryInspectorId, id, removedInspectorIds]
+          );
+          await db.query(
+            `UPDATE inspection_activities
+             SET inspector_id = CASE
+                   WHEN inspector_id IS NULL OR inspector_id = ANY($5::uuid[]) THEN $1
+                   ELSE inspector_id
+                 END,
+                 planned_start_at = COALESCE($2::timestamptz, planned_start_at),
+                 planned_end_at = COALESCE($3::timestamptz, planned_end_at),
+                 status = CASE WHEN status IN ('BELUM_DIJADWALKAN', 'TERJADWAL') THEN 'DITUGASKAN' ELSE status END,
+                 updated_at = now()
+             WHERE order_id = $4 AND status NOT IN ('SELESAI', 'DIBATALKAN')`,
+            [primaryInspectorId, schedule?.start_at || null, schedule?.end_at || null, id, removedInspectorIds]
           );
         }
-
-        await db.query(
-          `UPDATE inspection_activities
-           SET inspector_id = COALESCE(inspector_id, $1),
-               planned_start_at = COALESCE($2::timestamptz, planned_start_at),
-               planned_end_at = COALESCE($3::timestamptz, planned_end_at),
-               status = CASE WHEN status IN ('BELUM_DIJADWALKAN', 'TERJADWAL') THEN 'DITUGASKAN' ELSE status END,
-               updated_at = now()
-           WHERE order_id = $4`,
-          [primaryInspectorId, schedule?.start_at || null, schedule?.end_at || null, id]
-        );
 
         if (order.status === 'TERJADWAL' || order.status === 'ORDER_BARU' || order.status === 'TERDAFTAR') {
           await db.query("UPDATE orders SET status = 'DITUGASKAN', updated_at = now() WHERE id = $1", [id]);
@@ -1899,7 +1962,7 @@ router.post(
             action: 'ORDER_ASSIGN_INSPECTORS',
             entity: 'orders',
             entityId: id,
-            summary: { inspectorIds, objectId: objectId || null },
+            summary: { inspectorIds: uniqueInspectorIds, removedInspectorIds, objectId: objectId || null },
             ip: req.ip
           },
           db
@@ -1915,92 +1978,18 @@ router.post(
   }
 );
 
-// M2-05: Konfirmasi terima atau tolak penugasan oleh Ahli K3
+// M2-05: Penugasan otomatis diterima Inspector tanpa konfirmasi; perubahan petugas hanya oleh pemberi tugas
 router.post(
   '/:id/assignments/:assignmentId/respond',
   authorize('AHLI_K3', 'INSPECTOR'),
-  validate(respondAssignmentSchema),
-  async (req, res, next) => {
-    try {
-      const { id, assignmentId } = req.params;
-      const { decision, rejectReason } = req.body;
-
-      const updated = await withTransaction(async (db) => {
-        const { rows } = await db.query(
-          'SELECT * FROM assignments WHERE id = $1 AND order_id = $2',
-          [assignmentId, id]
-        );
-        const asg = rows[0];
-        if (!asg) throw new AppError(404, 'ASSIGNMENT_NOT_FOUND', 'Data penugasan tidak ditemukan.');
-        if (asg.inspector_id !== req.user.id) {
-          throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat mengonfirmasi penugasan milik sendiri.');
-        }
-
-        const { rows: upd } = await db.query(
-          `UPDATE assignments
-           SET status = $1, reject_reason = $2, responded_at = now()
-           WHERE id = $3
-           RETURNING *`,
-          [decision, decision === 'DITOLAK' ? rejectReason.trim() : null, assignmentId]
-        );
-
-        if (decision === 'DITOLAK') {
-          // Kembalikan unit yang dipegang inspector ini ke antrean TERJADWAL bila belum diperiksa
-          await db.query(
-            `UPDATE order_objects
-             SET inspector_id = NULL,
-                 unit_status = CASE WHEN unit_status = 'DITUGASKAN' THEN 'TERJADWAL' ELSE unit_status END,
-                 updated_at = now()
-             WHERE order_id = $1 AND inspector_id = $2`,
-            [id, req.user.id]
-          );
-
-          const { rows: remainingActive } = await db.query(
-            "SELECT 1 FROM assignments WHERE order_id = $1 AND status IN ('MENUNGGU', 'DITERIMA') LIMIT 1",
-            [id]
-          );
-          if (!remainingActive[0]) {
-            await db.query(
-              "UPDATE orders SET status = 'TERJADWAL', updated_at = now() WHERE id = $1 AND status = 'DITUGASKAN'",
-              [id]
-            );
-          }
-        }
-
-        const { rows: ord } = await db.query('SELECT order_no FROM orders WHERE id = $1', [id]);
-        await notifyRoles(
-          {
-            roles: ['ADMIN_KANTOR', 'ADMIN_SISTEM'],
-            type: decision === 'DITERIMA' ? 'ASSIGNMENT_ACCEPTED' : 'ASSIGNMENT_REJECTED',
-            title: `Penugasan ${decision === 'DITERIMA' ? 'Diterima' : 'Ditolak'}: ${ord[0]?.order_no || ''}`,
-            body:
-              decision === 'DITOLAK'
-                ? `${req.user.fullName} menolak penugasan: ${rejectReason}`
-                : `${req.user.fullName} menerima penugasan.`,
-            link: `/app/orders?orderNo=${encodeURIComponent(ord[0]?.order_no || '')}`
-          },
-          db
-        );
-
-        await recordAudit(
-          {
-            userId: req.user.id,
-            action: `ASSIGNMENT_${decision}`,
-            entity: 'assignments',
-            entityId: assignmentId,
-            summary: { orderId: id, decision, rejectReason: rejectReason || null },
-            ip: req.ip
-          },
-          db
-        );
-        return upd[0];
-      });
-
-      return res.json({ assignment: updated });
-    } catch (err) {
-      return next(err);
-    }
-  }
+  async (_req, _res, next) =>
+    next(
+      new AppError(
+        403,
+        'ASSIGNMENT_CONFIRMATION_DISABLED',
+        'Penugasan kepada Inspector bersifat otomatis diterima tanpa konfirmasi dan tidak dapat ditolak. Perubahan petugas hanya dapat dilakukan oleh pemberi tugas (Admin Kantor).'
+      )
+    )
 );
 
 router.patch(
@@ -2102,8 +2091,8 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
     const { id } = req.params;
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       const { rows: own } = await query(
-        `SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2
-         UNION SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2
+        `SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')
+         UNION SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2 AND status <> 'DIBATALKAN'
          UNION SELECT 1 FROM order_objects WHERE order_id = $1 AND inspector_id = $2
          LIMIT 1`,
         [id, req.user.id]
@@ -2127,7 +2116,7 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
     if (!rows[0]) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order tidak ditemukan.');
     const order = rows[0];
 
-    const [assignmentsRes, objectsRes, schedWindowRes, settings] = await Promise.all([
+    const [assignmentsRes, objectsRes, schedWindowRes, managerRes, settings] = await Promise.all([
       query(
         `WITH order_inspectors AS (
            SELECT a.inspector_id, a.status::text AS assign_status, a.created_at
@@ -2150,19 +2139,7 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
                     created_at ASC
          )
          SELECT d.inspector_id, d.assign_status AS status,
-                u.full_name, u.email, u.phone, u.skp_no, u.signer_title,
-                COALESCE(
-                  (SELECT json_agg(json_build_object(
-                     'category_code', oc.code,
-                     'certificate_no', ic.certificate_no,
-                     'valid_until', ic.valid_until
-                   ) ORDER BY oc.code ASC)
-                   FROM inspector_competencies ic
-                   JOIN object_categories oc ON oc.id = ic.category_id
-                   WHERE ic.inspector_id = u.id
-                     AND (ic.valid_until IS NULL OR ic.valid_until >= CURRENT_DATE)),
-                  '[]'::json
-                ) AS competencies
+                u.full_name, u.email, u.phone, u.signer_title
          FROM dedup d
          JOIN users u ON u.id = d.inspector_id
          ORDER BY u.full_name ASC`,
@@ -2196,8 +2173,24 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
          WHERE order_id = $1 AND status <> 'DIBATALKAN' AND planned_start_at IS NOT NULL`,
         [id]
       ),
+      query(
+        `SELECT id, full_name
+         FROM users
+         WHERE role IN ('MANAGER', 'PIMPINAN') AND is_active = true
+         ORDER BY created_at ASC, id ASC
+         LIMIT 1`
+      ),
       getAllSystemSettings().catch(() => ({}))
     ]);
+
+    const activeManager = managerRes.rows[0];
+    if (!activeManager || !String(activeManager.full_name || '').trim()) {
+      throw new AppError(
+        422,
+        'ACTIVE_MANAGER_REQUIRED',
+        'Tidak ditemukan akun Manager aktif sebagai penandatangan Surat Tugas. Aktifkan minimal satu akun Manager terlebih dahulu.'
+      );
+    }
 
     const effectiveStart = order.start_at || schedWindowRes.rows[0]?.min_start || order.requested_date;
     const effectiveEnd = order.end_at || schedWindowRes.rows[0]?.max_end || null;
@@ -2214,6 +2207,8 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
       start_at: effectiveStart,
       end_at: effectiveEnd,
       assignment_letter_no: assignmentLetterNo,
+      signatory_title: 'GENERAL MANAGER',
+      signatory_name: activeManager.full_name.trim(),
       template_config: settings?.document_templates?.surat_tugas || null,
       assignments: assignmentsRes.rows,
       objects: objectsRes.rows
@@ -2300,8 +2295,8 @@ router.get('/:id/activities', async (req, res, next) => {
     const { id } = req.params;
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       const { rows: own } = await query(
-        `SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2
-         UNION SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2
+        `SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2 AND status <> 'DIBATALKAN'
+         UNION SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')
          LIMIT 1`,
         [id, req.user.id]
       );
@@ -2720,6 +2715,25 @@ router.post(
           throw new AppError(400, 'ACTIVITY_CLOSED', 'Aktivitas yang selesai/dibatalkan tidak dapat ditugaskan.');
         }
 
+        const prevInspectorId = cur.inspector_id || null;
+        if (prevInspectorId && prevInspectorId !== inspectorId) {
+          const { rows: submittedRows } = await db.query(
+            `SELECT id FROM inspections
+             WHERE (activity_id = $1 OR (order_id = $2 AND object_id = $3 AND activity_id IS NULL))
+               AND inspector_id = $4
+               AND status <> 'DRAF'
+             LIMIT 1`,
+            [activityId, id, cur.object_id, prevInspectorId]
+          );
+          if (submittedRows[0]) {
+            throw new AppError(
+              409,
+              'INSPECTOR_HAS_SUBMITTED_INSPECTION',
+              'Inspector pada aktivitas ini sudah mengirim hasil pemeriksaan sehingga tidak dapat diganti.'
+            );
+          }
+        }
+
         const inspector = await resolveActivityInspector(db, inspectorId, {
           categoryId: cur.category_id,
           scheduleDate: cur.planned_start_at
@@ -2751,18 +2765,65 @@ router.post(
 
         await db.query(
           `UPDATE order_objects
-           SET inspector_id = COALESCE(inspector_id, $1), updated_at = now()
+           SET inspector_id = $1, updated_at = now()
            WHERE order_id = $2 AND object_id = $3`,
           [inspectorId, id, cur.object_id]
         );
 
+        await db.query(
+          `UPDATE inspections
+           SET inspector_id = $1, updated_at = now()
+           WHERE (activity_id = $2 OR (order_id = $3 AND object_id = $4 AND activity_id IS NULL))
+             AND status = 'DRAF'`,
+          [inspectorId, activityId, id, cur.object_id]
+        );
+
+        await db.query(
+          `INSERT INTO assignments (order_id, inspector_id, status, responded_at, reject_reason, assigned_by)
+           VALUES ($1, $2, 'DITERIMA', now(), NULL, $3)
+           ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA')
+           DO UPDATE SET status = 'DITERIMA', responded_at = COALESCE(assignments.responded_at, now()), reject_reason = NULL, assigned_by = EXCLUDED.assigned_by`,
+          [id, inspectorId, req.user.id]
+        );
+
+        if (prevInspectorId && prevInspectorId !== inspectorId) {
+          const { rows: stillUsed } = await db.query(
+            `SELECT 1 FROM inspection_activities WHERE order_id = $1 AND id <> $2 AND inspector_id = $3 AND status <> 'DIBATALKAN'
+             UNION
+             SELECT 1 FROM order_objects WHERE order_id = $1 AND object_id <> $4 AND inspector_id = $3
+             LIMIT 1`,
+            [id, activityId, prevInspectorId, cur.object_id]
+          );
+          if (!stillUsed[0]) {
+            await db.query(
+              `UPDATE assignments
+               SET status = 'DIBATALKAN', responded_at = now(), reject_reason = 'Diganti oleh pemberi tugas'
+               WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')`,
+              [id, prevInspectorId]
+            );
+            await createNotification(
+              {
+                userId: prevInspectorId,
+                type: 'ASSIGNMENT_REASSIGNED',
+                title: `Perubahan Penugasan: ${cur.object_name}`,
+                body: `Penugasan Anda untuk ${cur.inspection_type_name} pada PO ${cur.po_number || cur.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
+                link: '/app/orders'
+              },
+              db
+            );
+          }
+        }
+
+        const isReassigned = Boolean(prevInspectorId && prevInspectorId !== inspectorId);
         await recordActivityHistory(db, {
           activityId,
-          action: 'INSPECTOR_ASSIGNED',
+          action: isReassigned ? 'INSPECTOR_REASSIGNED' : 'INSPECTOR_ASSIGNED',
           fromStatus: cur.status,
           toStatus: rows[0].status,
-          note: `Ditugaskan kepada ${inspector.full_name}`,
-          snapshot: { inspectorId },
+          note: isReassigned
+            ? `Petugas diganti menjadi ${inspector.full_name}`
+            : `Ditugaskan kepada ${inspector.full_name}`,
+          snapshot: { inspectorId, previousInspectorId: prevInspectorId },
           actorId: req.user.id
         });
 
@@ -2771,7 +2832,7 @@ router.post(
             userId: inspectorId,
             type: 'ASSIGNMENT_NEW',
             title: `Penugasan Baru: ${cur.object_name}`,
-            body: `Anda ditugaskan untuk ${cur.inspection_type_name} pada PO ${cur.po_number || cur.order_no}.`,
+            body: `Anda ditugaskan untuk ${cur.inspection_type_name} pada PO ${cur.po_number || cur.order_no}. Penugasan langsung aktif dan siap dilaksanakan.`,
             link: '/app/schedules'
           },
           db

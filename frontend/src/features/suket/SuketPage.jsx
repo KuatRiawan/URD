@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
-  CalendarCheck,
-  CheckCircle,
-  Clock,
   MagnifyingGlass,
-  Plus,
-  ShieldCheck,
-  WarningCircle
+  Plus
 } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
@@ -19,11 +14,16 @@ import { SUKET_STATUS_LABELS } from '../../lib/utils/format.js';
 import { SuketTable } from './components/SuketTable.jsx';
 import { CreateSuketModal } from './components/CreateSuketModal.jsx';
 import { SuketDetailModal } from './components/SuketDetailModal.jsx';
+import { CertificateMonitoringView } from './components/CertificateMonitoringView.jsx';
 
-export function SuketPage() {
+export function SuketPage({ defaultView = 'list' }) {
   const { user } = useAuth();
   const toast = useToast();
   const canManage = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+  const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
+  const isMarketing = user?.role === 'MARKETING';
+  const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
+  const restrictToMonitoring = isMarketing || isInspector;
 
   const [items, setItems] = useState([]);
   const [objects, setObjects] = useState([]);
@@ -40,8 +40,26 @@ export function SuketPage() {
   }, [feedback, toast]);
   const [searchParams, setSearchParams] = useSearchParams();
   const urlStatus = searchParams.get('status') || '';
+  const urlView = (searchParams.get('view') || '').toLowerCase();
+  const activeView = restrictToMonitoring
+    ? 'monitoring'
+    : urlView === 'monitoring' || urlView === 'list'
+      ? urlView
+      : defaultView;
+  const [monitoringRefreshKey, setMonitoringRefreshKey] = useState(0);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState(urlStatus);
+
+  const setActiveView = (nextView) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('view', nextView);
+        return next;
+      },
+      { replace: true }
+    );
+  };
 
   useEffect(() => {
     setStatusFilter(urlStatus);
@@ -64,25 +82,33 @@ export function SuketPage() {
   const [createForm, setCreateForm] = useState({
     objectId: '',
     lhppId: '',
+    applicationNo: '',
     suketNo: '',
     status: 'BERKAS_DISIAPKAN',
     submittedDate: new Date().toISOString().slice(0, 10),
     issuedDate: '',
     validUntil: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
     issuer: 'Disnakertrans Provinsi DKI Jakarta',
-    statusNotes: ''
+    statusNotes: '',
+    requirementNotes: ''
   });
   const [submitting, setSubmitting] = useState(false);
 
   const [detailData, setDetailData] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [editForm, setEditForm] = useState({
+    applicationNo: '',
     suketNo: '',
     status: 'TERBIT',
+    submittedDate: '',
     issuedDate: '',
     validUntil: '',
+    receivedDate: '',
+    distributedDate: '',
+    distributionStatus: 'BELUM_DIKIRIM',
     issuer: '',
-    statusNotes: ''
+    statusNotes: '',
+    requirementNotes: ''
   });
   const [followupForm, setFollowupForm] = useState({
     status: 'SUDAH_DIHUBUNGI',
@@ -91,6 +117,10 @@ export function SuketPage() {
   });
 
   const loadData = useCallback(async () => {
+    if (restrictToMonitoring || activeView === 'monitoring') {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -113,7 +143,7 @@ export function SuketPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, statusFilter]);
+  }, [q, statusFilter, restrictToMonitoring, activeView]);
 
   useEffect(() => {
     loadData();
@@ -131,16 +161,19 @@ export function SuketPage() {
       await api.post('/suket', {
         objectId: createForm.objectId,
         lhppId: createForm.lhppId || null,
+        applicationNo: createForm.applicationNo || null,
         suketNo: createForm.suketNo || null,
         status: createForm.status,
         submittedDate: createForm.submittedDate || null,
         issuedDate: createForm.issuedDate || null,
         validUntil: createForm.validUntil || null,
         issuer: createForm.issuer,
-        statusNotes: createForm.statusNotes
+        statusNotes: createForm.statusNotes,
+        requirementNotes: createForm.requirementNotes
       });
       setCreateOpen(false);
       setFeedback('Data pengajuan Suket K3 berhasil didaftarkan.');
+      setMonitoringRefreshKey((k) => k + 1);
       await loadData();
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal menyimpan data Suket K3.');
@@ -156,12 +189,18 @@ export function SuketPage() {
       const data = res.data;
       setDetailData(data);
       setEditForm({
+        applicationNo: data.suket?.application_no || '',
         suketNo: data.suket?.suket_no || '',
         status: data.suket?.status || 'BERKAS_DISIAPKAN',
+        submittedDate: data.suket?.submitted_date ? data.suket.submitted_date.slice(0, 10) : '',
         issuedDate: data.suket?.issued_date ? data.suket.issued_date.slice(0, 10) : '',
         validUntil: data.suket?.valid_until ? data.suket.valid_until.slice(0, 10) : '',
+        receivedDate: data.suket?.received_date ? data.suket.received_date.slice(0, 10) : '',
+        distributedDate: data.suket?.distributed_date ? data.suket.distributed_date.slice(0, 10) : '',
+        distributionStatus: data.suket?.distribution_status || 'BELUM_DIKIRIM',
         issuer: data.suket?.issuer || 'Disnakertrans Provinsi DKI Jakarta',
-        statusNotes: data.suket?.status_notes || ''
+        statusNotes: data.suket?.status_notes || '',
+        requirementNotes: data.suket?.requirement_notes || ''
       });
       setFollowupForm({
         status: data.suket?.followup_status || 'SUDAH_DIHUBUNGI',
@@ -181,14 +220,21 @@ export function SuketPage() {
     setError('');
     try {
       await api.patch(`/suket/${detailData.suket.id}`, {
+        applicationNo: editForm.applicationNo || null,
         suketNo: editForm.suketNo || null,
         status: editForm.status,
+        submittedDate: editForm.submittedDate || null,
         issuedDate: editForm.issuedDate || null,
         validUntil: editForm.validUntil || null,
+        receivedDate: editForm.receivedDate || null,
+        distributedDate: editForm.distributedDate || null,
+        distributionStatus: editForm.distributionStatus || 'BELUM_DIKIRIM',
         issuer: editForm.issuer,
-        statusNotes: editForm.statusNotes
+        statusNotes: editForm.statusNotes,
+        requirementNotes: editForm.requirementNotes
       });
       setFeedback('Data Suket K3 berhasil diperbarui.');
+      setMonitoringRefreshKey((k) => k + 1);
       await openDetail(detailData.suket.id);
       await loadData();
     } catch (err) {
@@ -239,20 +285,6 @@ export function SuketPage() {
     }
   };
 
-  const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
-
-  const stats = useMemo(() => {
-    const total = items.length;
-    const inDisnaker = items.filter((i) => ['DIAJUKAN', 'DALAM_PROSES'].includes(i.status)).length;
-    const activeSuket = items.filter(
-      (i) => i.status === 'TERBIT' && (i.days_remaining === null || i.days_remaining >= 0)
-    ).length;
-    const expiringSuket = items.filter(
-      (i) => i.days_remaining !== null && i.days_remaining !== undefined && i.days_remaining <= 30
-    ).length;
-    return { total, inDisnaker, activeSuket, expiringSuket };
-  }, [items]);
-
   const displayedItems = useMemo(() => {
     if (statusFilter === 'EXPIRING_SOON') {
       return items.filter(
@@ -265,69 +297,79 @@ export function SuketPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Registri Suket K3' : 'Registri Suket K3'}
+        title={
+          activeView === 'monitoring'
+            ? 'Monitoring Pengajuan Sertifikat'
+            : isPimpinan
+              ? 'Monitoring Registri Suket K3'
+              : 'Registri Suket K3'
+        }
         subtitle={
-          isPimpinan
-            ? 'Pengawasan pengesahan Disnaker, penerbitan sertifikasi unit, dan kedaluwarsa Suket.'
-            : 'Penerbitan Suket K3 di Disnaker dan pengawasan masa berlaku sertifikasi unit.'
+          activeView === 'monitoring'
+            ? 'Pantau progres pengajuan sertifikat & Suket K3 dari Disnaker hingga penerimaan dan distribusi kepada klien.'
+            : isPimpinan
+              ? 'Pengawasan pengesahan Disnaker, penerbitan sertifikasi unit, dan kedaluwarsa Suket.'
+              : 'Penerbitan Suket K3 di Disnaker dan pengawasan masa berlaku sertifikasi unit.'
         }
         actions={
-          canManage && (
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              icon={Plus}
-              onClick={() => setCreateOpen(true)}
-            >
-              Daftarkan Pengajuan Suket
-            </Button>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {!restrictToMonitoring && (
+              <div className="md:hidden inline-flex rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setActiveView('list')}
+                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    activeView === 'list'
+                      ? 'bg-[#C81E1E] text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  Registri Suket K3
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('monitoring')}
+                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    activeView === 'monitoring'
+                      ? 'bg-[#C81E1E] text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  Monitoring Sertifikat
+                </button>
+              </div>
+            )}
+            {canManage && (
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                icon={Plus}
+                onClick={() => setCreateOpen(true)}
+              >
+                Daftarkan Pengajuan Suket
+              </Button>
+            )}
+          </div>
         }
       />
 
-      {/* Ringkasan Status Registri Suket K3 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#F5F5F7]">
-            <ShieldCheck size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Total Suket K3</div>
-            <div className="text-lg font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">{stats.total} Berkas</div>
-          </div>
-        </div>
+      {activeView === 'monitoring' ? (
+        <CertificateMonitoringView key={monitoringRefreshKey} onOpenDetail={openDetail} />
+      ) : (
+        <>
 
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-blue-100/80 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
-            <Clock size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Proses di Disnaker</div>
-            <div className="text-lg font-bold tracking-tight text-blue-700 dark:text-blue-400">{stats.inDisnaker} Berkas</div>
-          </div>
+      {/* Panduan 3 Langkah Singkat Registri Suket */}
+      {canManage && (
+        <div className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
+          <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Langkah Suket:</span>
+          <span>1. Klik <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">Daftarkan Pengajuan Suket</strong> (pilih unit &amp; LHPP final)</span>
+          <span>→</span>
+          <span>2. Perbarui status saat diproses Disnaker</span>
+          <span>→</span>
+          <span>3. Saat terbit, input No. Suket, masa berlaku &amp; unggah PDF</span>
         </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Suket Terbit Aktif</div>
-            <div className="text-lg font-bold tracking-tight text-emerald-700 dark:text-emerald-400">{stats.activeSuket} Unit</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-rose-100/80 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
-            <WarningCircle size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Habis &le; 30 Hari / Expired</div>
-            <div className="text-lg font-bold tracking-tight text-rose-700 dark:text-rose-400">{stats.expiringSuket} Unit</div>
-          </div>
-        </div>
-      </div>
+      )}
 
       <div className="flex flex-col sm:flex-row gap-2.5 bg-white dark:bg-[#151821] p-3.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="relative flex-1">
@@ -374,6 +416,8 @@ export function SuketPage() {
         />
       ) : (
         <SuketTable items={displayedItems} onOpenDetail={openDetail} />
+      )}
+        </>
       )}
 
       <CreateSuketModal

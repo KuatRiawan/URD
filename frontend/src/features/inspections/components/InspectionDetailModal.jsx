@@ -342,11 +342,11 @@ export function InspectionDetailModal({
                 size="xs"
                 onClick={() => {
                   onClose();
-                  navigate('/app/settings?tab=profile');
+                  navigate('/app/settings?tab=signature');
                 }}
                 className="shrink-0"
               >
-                Atur TTD di Profil
+                Atur Tanda Tangan
               </Button>
             )}
           </div>

@@ -113,12 +113,11 @@ export function ClientTable({
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader>Nama Perusahaan Klien</TableCell>
-              <TableCell isHeader>Bidang Industri</TableCell>
-              <TableCell isHeader>NPWP</TableCell>
-              <TableCell isHeader>Lokasi &amp; Objek Alat</TableCell>
-              <TableCell isHeader>Status</TableCell>
-              <TableCell isHeader align="right">Aksi</TableCell>
+              <TableCell isHeader className="min-w-[230px]">Perusahaan Klien</TableCell>
+              <TableCell isHeader className="min-w-[170px]">Industri &amp; NPWP</TableCell>
+              <TableCell isHeader className="w-[170px] whitespace-nowrap">Site &amp; Objek Uji</TableCell>
+              <TableCell isHeader className="w-[110px]">Status</TableCell>
+              <TableCell isHeader align="right" className="w-[120px]">Aksi</TableCell>
             </tr>
           </TableHead>
           <TableBody>
@@ -129,20 +128,24 @@ export function ClientTable({
                 onClick={() => onOpenDetail(c.id)}
               >
                 <TableCell>
-                  <p className="font-bold text-slate-900 dark:text-slate-100">{c.name}</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-xs mt-0.5">
-                    {c.address || '-'}
+                  <p className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[260px]">{c.name}</p>
+                  <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[260px] mt-0.5">
+                    {c.address || 'Alamat belum diisi'}
                   </p>
                 </TableCell>
-                <TableCell className="text-slate-600 dark:text-slate-400 font-medium">
-                  {c.industry || '-'}
+                <TableCell className="text-xs">
+                  <div className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[180px]">
+                    {c.industry || '-'}
+                  </div>
+                  {c.npwp && (
+                    <div className="text-[11px] font-mono text-[#6E6E73] dark:text-[#98989D] mt-0.5">
+                      {c.npwp}
+                    </div>
+                  )}
                 </TableCell>
-                <TableCell className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                  {c.npwp || '-'}
-                </TableCell>
-                <TableCell>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">{c.location_count || 0}</span> Lokasi ·{' '}
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">{c.object_count || 0}</span> Objek Uji
+                <TableCell className="text-xs whitespace-nowrap tabular-nums">
+                  <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{c.location_count || 0}</span> Site ·{' '}
+                  <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{c.object_count || 0}</span> Unit
                 </TableCell>
                 <TableCell>
                   <StatusBadge

@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Building,
   CalendarCheck,
-  CheckCircle,
   Cube,
   FilePdf,
   IdentificationBadge,
@@ -11,9 +10,7 @@ import {
   Phone,
   Play,
   WarningCircle,
-  WhatsappLogo,
-  X,
-  XCircle
+  WhatsappLogo
 } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { StatusBadge } from '../../../components/ui/Badge.jsx';
@@ -26,8 +23,6 @@ export function AssignmentDetailModal({
   isOpen,
   onClose,
   unit: u,
-  onRespondAssignment,
-  onOpenRejectModal,
   onOpenInspection,
   onPreviewPdf
 }) {
@@ -114,40 +109,7 @@ export function AssignmentDetailModal({
       </Button>
 
       <div className="flex items-center gap-2 w-full sm:w-auto">
-        {u.assignment_status === 'MENUNGGU' ? (
-          <>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              icon={CheckCircle}
-              onClick={() => {
-                onRespondAssignment(u.order_id, u.assignment_id, 'DITERIMA');
-                onClose();
-              }}
-              className="flex-1 sm:flex-initial"
-            >
-              Terima Penugasan
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              size="md"
-              icon={XCircle}
-              onClick={() => {
-                onClose();
-                onOpenRejectModal({
-                  orderId: u.order_id,
-                  assignmentId: u.assignment_id,
-                  poNo: u.po_number || u.order_no,
-                  isCancel: false
-                });
-              }}
-            >
-              Tolak
-            </Button>
-          </>
-        ) : isCompleted ? (
+        {isCompleted ? (
           <Button
             type="button"
             variant="primary"

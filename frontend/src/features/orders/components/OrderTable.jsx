@@ -154,13 +154,12 @@ export function OrderTable({
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader>Nomor PO &amp; Order</TableCell>
-              <TableCell isHeader>Perusahaan Klien</TableCell>
-              <TableCell isHeader>Jenis Layanan</TableCell>
-              <TableCell isHeader>Progres Unit Alat</TableCell>
-              <TableCell isHeader>Ahli K3 Ditugaskan</TableCell>
-              <TableCell isHeader>Status PO</TableCell>
-              <TableCell isHeader align="right">Aksi</TableCell>
+              <TableCell isHeader className="min-w-[175px]">Nomor PO &amp; Order</TableCell>
+              <TableCell isHeader className="min-w-[200px]">Klien &amp; Layanan</TableCell>
+              <TableCell isHeader className="min-w-[170px]">Progres Unit</TableCell>
+              <TableCell isHeader className="min-w-[140px]">Ahli K3</TableCell>
+              <TableCell isHeader className="w-[145px]">Status</TableCell>
+              <TableCell isHeader align="right" className="w-[115px]">Aksi</TableCell>
             </tr>
           </TableHead>
           <TableBody>
@@ -174,19 +173,19 @@ export function OrderTable({
                   isClickable
                   onClick={() => openOrderDetail(order.id)}
                 >
-                  <TableCell className="font-mono font-bold text-xs">
-                    <div className="text-[#C81E1E] dark:text-red-400">{order.po_number || order.order_no}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Order: {order.order_no}</div>
-                    <div className="text-[11px] font-sans font-normal text-slate-500 dark:text-slate-400">
-                      Tgl PO: {formatDate(order.po_date || order.requested_date)}
+                  <TableCell className="font-mono text-xs whitespace-nowrap">
+                    <div className="font-bold text-[#C81E1E] dark:text-red-400">{order.po_number || order.order_no}</div>
+                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5">
+                      {order.order_no} · <span className="font-sans">{formatDate(order.po_date || order.requested_date)}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="font-semibold text-slate-900 dark:text-slate-100">
-                    {order.client_name}
-                  </TableCell>
-                  <TableCell className="text-xs text-slate-700 dark:text-slate-300">
-                    <div>{SERVICE_TYPE_LABELS[order.service_type] || order.service_type}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Sumber: {order.source}</div>
+                  <TableCell className="text-xs">
+                    <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[220px]">
+                      {order.client_name}
+                    </div>
+                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[220px] mt-0.5">
+                      {SERVICE_TYPE_LABELS[order.service_type] || order.service_type}
+                    </div>
                   </TableCell>
                   <TableCell className="text-xs text-slate-700 dark:text-slate-300">
                     <div className="flex items-center justify-between gap-2 font-bold text-slate-900 dark:text-white">
@@ -225,15 +224,12 @@ export function OrderTable({
                   </TableCell>
                   <TableCell className="text-xs">
                     {(order.assignments || []).length === 0 ? (
-                      <span className="text-slate-400 dark:text-slate-500">Belum ditugaskan</span>
+                      <span className="text-[#86868B] dark:text-[#8E8E93]">Belum ditugaskan</span>
                     ) : (
-                      <div className="space-y-1">
+                      <div className="space-y-0.5">
                         {(order.assignments || []).map((asg) => (
-                          <div key={asg.id} className="flex items-center gap-1.5">
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{asg.fullName}</span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                              {asg.status}
-                            </span>
+                          <div key={asg.id} className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[160px]">
+                            {asg.fullName}
                           </div>
                         ))}
                       </div>

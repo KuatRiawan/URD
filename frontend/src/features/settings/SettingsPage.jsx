@@ -1,28 +1,42 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
+import {
+  Camera,
+  Certificate,
+  IdentificationCard,
+  Lock,
+  SlidersHorizontal,
+  User
+} from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
-import { useTheme } from '../../app/providers/ThemeProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { api } from '../../lib/api/axios.js';
+import { Button } from '../../components/ui/Button.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { ROLE_LABELS } from '../../lib/utils/format.js';
 import { ProfileTab } from './components/ProfileTab.jsx';
 import { SecurityTab } from './components/SecurityTab.jsx';
-import { AppearanceTab } from './components/AppearanceTab.jsx';
+import { IdCardTab } from './components/IdCardTab.jsx';
+import { AvatarCropModal } from './components/AvatarCropModal.jsx';
 import { RoleSettingsTab } from './components/RoleSettingsTab.jsx';
 
 export function SettingsPage() {
   const { user, updateUser } = useAuth();
-  const { theme, setTheme } = useTheme();
   const toast = useToast();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const avatarFileInputRef = useRef(null);
 
-  // Sub-halaman pengaturan dipilih dari sidebar (?tab=...). Nilai lain
-  // (mis. tautan lama ?tab=BACKUPS) diarahkan ke konfigurasi peran.
-  const PERSONAL_TABS = ['profile', 'security', 'appearance'];
-  const paramTab = (searchParams.get('tab') || '').toLowerCase();
-  const hasSubTab = Boolean(searchParams.get('subtab'));
+  const PERSONAL_TABS = ['profile', 'security', 'id_card'];
+  const hasRoleSpecificTab = ['ADMIN_SISTEM', 'AHLI_K3', 'INSPECTOR'].includes(user?.role);
+  const rawParamTab = (searchParams.get('tab') || '').toLowerCase();
+  const paramTab =
+    rawParamTab === 'appearance'
+      ? 'security'
+      : rawParamTab === 'signature'
+        ? 'profile'
+        : rawParamTab;
   const activeTab =
-    paramTab === 'role_specific' || (!PERSONAL_TABS.includes(paramTab) && paramTab) || hasSubTab
+    hasRoleSpecificTab && (paramTab === 'role_specific' || (!PERSONAL_TABS.includes(paramTab) && paramTab) || Boolean(searchParams.get('subtab')))
       ? 'role_specific'
       : PERSONAL_TABS.includes(paramTab)
         ? paramTab
@@ -41,6 +55,7 @@ export function SettingsPage() {
   const [profileSuccess, setProfileSuccess] = useState(null);
   const [profileError, setProfileError] = useState(null);
   const [signatureLoading, setSignatureLoading] = useState(false);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState(null);
 
   // State Kata Sandi
   const [passwordForm, setPasswordForm] = useState({
@@ -66,7 +81,6 @@ export function SettingsPage() {
     }
   }, [passwordSuccess, toast]);
 
-  // Data detail tambahan (SKP untuk Ahli K3, lisensi untuk Admin Sistem)
   const [meData, setMeData] = useState(null);
 
   useEffect(() => {
@@ -107,6 +121,7 @@ export function SettingsPage() {
       });
       setProfileForm((prev) => ({ ...prev, avatarUrl: data.avatarUrl }));
       updateUser(data.user);
+      setPendingAvatarFile(null);
       setProfileSuccess('Foto profil berhasil diunggah.');
       toast('Foto profil berhasil diunggah.', 'success');
     } catch (err) {
@@ -135,6 +150,7 @@ export function SettingsPage() {
         signerTitle: profileForm.signerTitle || null
       });
       updateUser(data.user);
+      setMeData((prev) => (prev ? { ...prev, ...data.user } : data.user));
       setProfileSuccess('Profil berhasil diperbarui.');
       toast('Profil berhasil diperbarui.', 'success');
     } catch (err) {
@@ -144,6 +160,17 @@ export function SettingsPage() {
     } finally {
       setProfileLoading(false);
     }
+  };
+
+  const handleResetProfile = () => {
+    const source = meData || user;
+    setProfileError(null);
+    setProfileForm({
+      fullName: source?.fullName || '',
+      phone: source?.phone || '',
+      avatarUrl: source?.avatarUrl || '',
+      signerTitle: source?.signerTitle || ''
+    });
   };
 
   const handleSaveSignature = async ({ dataUrl, file, signerTitle }) => {
@@ -242,42 +269,151 @@ export function SettingsPage() {
     }
   };
 
-  const getRoleBadgeColor = () => {
-    switch (user?.role) {
-      case 'ADMIN_SISTEM':
-        return 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800';
-      case 'ADMIN_KANTOR':
-        return 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800';
-      case 'AHLI_K3':
-        return 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800';
-      case 'PIMPINAN':
-        return 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800';
-      case 'MARKETING':
-        return 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
-      default:
-        return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+  const handlePreviewCompetencyFile = async (compId, fileType, fileName) => {
+    if (!user?.id || !compId) return;
+    try {
+      const res = await api.get(
+        `/inspectors/${user.id}/competencies/${compId}/files/${fileType}`,
+        { responseType: 'blob' }
+      );
+      const blob = new Blob([res.data], { type: res.headers?.['content-type'] || 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName || `${fileType}.pdf`;
+        link.click();
+      }
+      setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      toast(err.response?.data?.error?.message || 'Gagal membuka berkas kompetensi.', 'error');
     }
   };
 
-  const pageHeader = user?.role === 'ADMIN_SISTEM'
-    ? {
-        title: 'Pengaturan Akun & Konfigurasi Sistem',
-        subtitle: 'Pengaturan akun, master data klasifikasi K3, template dokumen, dan sistem.'
-      }
-    : {
-        title: 'Pengaturan Akun',
-        subtitle: 'Pengaturan profil akun, keamanan kata sandi, dan preferensi antarmuka.'
-      };
+  const setActiveTab = (tabKey) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('tab', tabKey);
+      next.delete('subtab');
+      return next;
+    });
+  };
+
+  const roleLabel = ROLE_LABELS[user?.role] || user?.role || 'Pengguna';
+  const displayTitle = profileForm.signerTitle?.trim();
+  const profileSubtitle =
+    displayTitle && displayTitle.toLowerCase() !== roleLabel.toLowerCase()
+      ? `${displayTitle} · ${roleLabel}`
+      : roleLabel;
+
+  const avatarSrc = profileForm.avatarUrl || user?.avatarUrl;
+  const initials =
+    (profileForm.fullName || user?.fullName || 'U')
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase();
+
+  const tabItems = [
+    { key: 'profile', label: 'Profil', icon: User },
+    { key: 'security', label: 'Kata Sandi', icon: Lock },
+    { key: 'id_card', label: 'ID Card', icon: IdentificationCard },
+    ...(hasRoleSpecificTab
+      ? [
+          {
+            key: 'role_specific',
+            label: user?.role === 'ADMIN_SISTEM' ? 'Konfigurasi Sistem' : 'Kredensial Ahli K3',
+            icon: user?.role === 'ADMIN_SISTEM' ? SlidersHorizontal : Certificate
+          }
+        ]
+      : [])
+  ];
+
+  const pageTitle =
+    user?.role === 'ADMIN_SISTEM' ? 'Pengaturan Akun & Sistem' : 'Pengaturan Akun';
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      <PageHeader
-        title={pageHeader.title}
-        subtitle={pageHeader.subtitle}
-      />
+    <div className="space-y-5">
+      <PageHeader title={pageTitle} />
 
+      {/* Header Identitas Profil (seperti referensi) */}
+      {activeTab !== 'role_specific' && (
+        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] px-5 py-4 sm:px-6 sm:py-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="h-16 w-16 rounded-full bg-[#C81E1E] text-white font-bold text-xl flex items-center justify-center overflow-hidden shrink-0 ring-2 ring-black/[0.06] dark:ring-white/[0.10]">
+              {avatarSrc ? (
+                <img
+                  src={avatarSrc}
+                  alt={profileForm.fullName || user?.fullName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                initials
+              )}
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                {profileForm.fullName || user?.fullName || 'Pengguna'}
+              </h2>
+              <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#98989D] truncate mt-0.5">
+                {profileSubtitle}
+              </p>
+            </div>
+          </div>
 
+          <div className="shrink-0">
+            <input
+              type="file"
+              ref={avatarFileInputRef}
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) setPendingAvatarFile(file);
+                e.target.value = '';
+              }}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={Camera}
+              loading={profileLoading}
+              onClick={() => avatarFileInputRef.current?.click()}
+            >
+              Ubah Foto
+            </Button>
+          </div>
+        </div>
+      )}
 
+      {/* Tab Navigasi dengan Ikon & Garis Bawah */}
+      <div className="border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
+        {tabItems.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap border-b-2 -mb-px transition-colors cursor-pointer ${
+                isActive
+                  ? 'border-[#C81E1E] text-[#C81E1E] dark:text-rose-400'
+                  : 'border-transparent text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
+              }`}
+            >
+              <Icon size={16} weight={isActive ? 'duotone' : 'regular'} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Konten per Tab */}
       {activeTab === 'profile' && (
         <ProfileTab
           user={user}
@@ -285,14 +421,14 @@ export function SettingsPage() {
           profileForm={profileForm}
           setProfileForm={setProfileForm}
           profileLoading={profileLoading}
-          profileSuccess={profileSuccess}
           profileError={profileError}
           onUpdateProfile={handleUpdateProfile}
-          onAvatarUpload={handleAvatarUpload}
+          onResetProfile={handleResetProfile}
+          onOpenIdCardTab={() => setActiveTab('id_card')}
           onSaveSignature={handleSaveSignature}
           onDeleteSignature={handleDeleteSignature}
           signatureLoading={signatureLoading}
-          getRoleBadgeColor={getRoleBadgeColor}
+          onPreviewCompetencyFile={handlePreviewCompetencyFile}
         />
       )}
 
@@ -301,19 +437,30 @@ export function SettingsPage() {
           passwordForm={passwordForm}
           setPasswordForm={setPasswordForm}
           passwordLoading={passwordLoading}
-          passwordSuccess={passwordSuccess}
           passwordError={passwordError}
           onChangePassword={handleChangePassword}
         />
       )}
 
-      {activeTab === 'appearance' && (
-        <AppearanceTab theme={theme} setTheme={setTheme} />
+      {activeTab === 'id_card' && (
+        <IdCardTab user={user} meData={meData} profileForm={profileForm} />
       )}
 
       {activeTab === 'role_specific' && (
-        <RoleSettingsTab user={user} meData={meData} />
+        <RoleSettingsTab
+          user={user}
+          meData={meData}
+          onPreviewCompetencyFile={handlePreviewCompetencyFile}
+        />
       )}
+
+      <AvatarCropModal
+        open={Boolean(pendingAvatarFile)}
+        file={pendingAvatarFile}
+        loading={profileLoading}
+        onClose={() => setPendingAvatarFile(null)}
+        onConfirm={handleAvatarUpload}
+      />
     </div>
   );
 }

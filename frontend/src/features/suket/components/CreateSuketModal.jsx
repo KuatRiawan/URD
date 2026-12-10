@@ -135,6 +135,31 @@ export function CreateSuketModal({
             />
           </div>
         </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+              Nomor Pengajuan Berkas
+            </label>
+            <input
+              type="text"
+              value={createForm.applicationNo || ''}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, applicationNo: e.target.value }))}
+              placeholder="Contoh: REG-DISNAKER/2026/001"
+              className="w-full min-h-11 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+              Tanggal Pengajuan
+            </label>
+            <input
+              type="date"
+              value={createForm.submittedDate || ''}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, submittedDate: e.target.value }))}
+              className="w-full min-h-11 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100"
+            />
+          </div>
+        </div>
         <div>
           <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
             Instansi Penerbit
@@ -144,6 +169,18 @@ export function CreateSuketModal({
             value={createForm.issuer}
             onChange={(e) => setCreateForm((prev) => ({ ...prev, issuer: e.target.value }))}
             className="w-full min-h-11 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+            Catatan Persyaratan / Kendala
+          </label>
+          <textarea
+            rows={2}
+            value={createForm.requirementNotes || ''}
+            onChange={(e) => setCreateForm((prev) => ({ ...prev, requirementNotes: e.target.value }))}
+            placeholder="Catatan kelengkapan berkas atau kendala dari Dinas..."
+            className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100"
           />
         </div>
       </form>

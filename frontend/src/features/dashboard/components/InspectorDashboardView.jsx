@@ -19,7 +19,6 @@ import { EmptyState } from '../../../components/feedback/StateViews.jsx';
 import { InspectorMetricCards } from './InspectorMetricCards.jsx';
 import { InspectorUnitCard } from './InspectorUnitCard.jsx';
 import { InspectorUnitTable } from './InspectorUnitTable.jsx';
-import { RejectAssignmentModal } from './RejectAssignmentModal.jsx';
 import { AssignmentDetailModal } from './AssignmentDetailModal.jsx';
 import { InspectionDetailModal } from '../../inspections/components/InspectionDetailModal.jsx';
 import { PdfPreviewModal } from '../../inspections/components/PdfPreviewModal.jsx';
@@ -49,13 +48,7 @@ export function InspectorDashboardView({
   fieldSearch,
   setFieldSearch,
   filteredUnitsForTab,
-  _matchesSearch,
-  onRespondAssignment,
-  rejectModalData,
-  setRejectModalData,
-  rejectReason,
-  setRejectReason,
-  actionLoading
+  _matchesSearch
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
@@ -313,24 +306,6 @@ export function InspectorDashboardView({
             Semua ({assignedUnits.length})
           </button>
 
-          {categorizedUnits.confirmation.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setFieldTab('CONFIRMATION');
-                setDisplayMode('TABBED');
-              }}
-              className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 cursor-pointer select-none active:scale-95 ${
-                fieldTab === 'CONFIRMATION'
-                  ? 'bg-[#C81E1E] text-white shadow-xs'
-                  : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50'
-              }`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-              <span>Konfirmasi ({categorizedUnits.confirmation.length})</span>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => {
@@ -476,8 +451,6 @@ export function InspectorDashboardView({
                 <InspectorUnitCard
                   key={`${u.order_id}-${u.object_id}`}
                   unit={u}
-                  onRespondAssignment={onRespondAssignment}
-                  onOpenRejectModal={setRejectModalData}
                   onOpenInspection={handleOpenInspection}
                   onOpenDetailModal={setSelectedDetailUnit}
                   onPreviewPdf={handlePreviewPdf}
@@ -624,20 +597,6 @@ export function InspectorDashboardView({
                 >
                   Semua ({assignedUnits.length})
                 </button>
-                {categorizedUnits.confirmation.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setFieldTab('CONFIRMATION')}
-                    className={`px-3 py-1.5 min-h-9 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
-                      fieldTab === 'CONFIRMATION'
-                        ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-2xs'
-                        : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50/50'
-                    }`}
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                    <span>Konfirmasi ({categorizedUnits.confirmation.length})</span>
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => setFieldTab('TODAY')}
@@ -704,8 +663,6 @@ export function InspectorDashboardView({
                 <InspectorUnitCard
                   key={`${u.order_id}-${u.object_id}`}
                   unit={u}
-                  onRespondAssignment={onRespondAssignment}
-                  onOpenRejectModal={setRejectModalData}
                   onOpenInspection={handleOpenInspection}
                   onOpenDetailModal={setSelectedDetailUnit}
                   onPreviewPdf={handlePreviewPdf}
@@ -715,8 +672,6 @@ export function InspectorDashboardView({
           ) : (
             <InspectorUnitTable
               units={filteredUnitsForTab}
-              onRespondAssignment={onRespondAssignment}
-              onOpenRejectModal={setRejectModalData}
               onOpenInspection={handleOpenInspection}
               onOpenDetailModal={setSelectedDetailUnit}
             />
@@ -744,8 +699,6 @@ export function InspectorDashboardView({
           isOpen={Boolean(selectedDetailUnit)}
           onClose={() => setSelectedDetailUnit(null)}
           unit={selectedDetailUnit}
-          onRespondAssignment={onRespondAssignment}
-          onOpenRejectModal={setRejectModalData}
           onOpenInspection={handleOpenInspection}
           onPreviewPdf={handlePreviewPdf}
         />
@@ -779,16 +732,6 @@ export function InspectorDashboardView({
           filename={previewPdfFilename}
         />
       )}
-
-      {/* Modal Konfirmasi Tolak / Batal Penugasan */}
-      <RejectAssignmentModal
-        rejectModalData={rejectModalData}
-        onClose={() => setRejectModalData(null)}
-        rejectReason={rejectReason}
-        setRejectReason={setRejectReason}
-        actionLoading={actionLoading}
-        onConfirm={onRespondAssignment}
-      />
     </div>
   );
 }

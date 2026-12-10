@@ -194,22 +194,6 @@ describe('Search and Work Queue API Modules', () => {
           ]
         };
       }
-      if (sql.includes("a.status = 'MENUNGGU'")) {
-        return {
-          rows: [
-            {
-              id: 'asg-1',
-              order_id: 'ord-1',
-              created_at: new Date().toISOString(),
-              order_no: 'ORD-001',
-              po_number: 'PO-01',
-              client_name: 'PT Klien A',
-              inspector_name: 'Budi Santoso',
-              row_total: 1
-            }
-          ]
-        };
-      }
       if (sql.includes("i.status = 'DRAF'")) {
         return {
           rows: [
@@ -268,11 +252,11 @@ describe('Search and Work Queue API Modules', () => {
       .set('Authorization', `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.total).toBe(5);
-    expect(res.body.shown).toBe(5);
+    expect(res.body.total).toBe(4);
+    expect(res.body.shown).toBe(4);
     expect(res.body.truncated).toBe(false);
     expect(res.body.items.some((i) => i.type === 'ORDER_SCHEDULING')).toBe(true);
-    expect(res.body.items.some((i) => i.type === 'ASSIGNMENT_CONFIRMATION')).toBe(true);
+    expect(res.body.items.some((i) => i.type === 'ASSIGNMENT_CONFIRMATION')).toBe(false);
     expect(res.body.items.some((i) => i.type === 'INSPECTION_DRAFT')).toBe(true);
     expect(res.body.items.some((i) => i.type === 'LHPP_REVIEW')).toBe(true);
     expect(res.body.items.some((i) => i.type === 'SUKET_EXPIRING')).toBe(true);

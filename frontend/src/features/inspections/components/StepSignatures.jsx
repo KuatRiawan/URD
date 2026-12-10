@@ -167,10 +167,10 @@ export function StepSignatures({
                     Pratinjau TTD Tersimpan dari Profil
                   </span>
                   <a
-                    href="/app/settings?tab=profile"
+                    href="/app/settings?tab=signature"
                     className="text-[11px] font-semibold text-slate-500 hover:text-[#C81E1E] underline"
                   >
-                    Ubah di Profil
+                    Ubah Tanda Tangan
                   </a>
                 </div>
                 <div className="h-28 flex items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-2">
@@ -230,11 +230,11 @@ export function StepSignatures({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <a
-                    href="/app/settings?tab=profile"
+                    href="/app/settings?tab=signature"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a61717] transition-colors"
                   >
                     <GearSix size={14} weight="bold" />
-                    <span>Atur TTD di Pengaturan Profil</span>
+                    <span>Atur Tanda Tangan Digital</span>
                   </a>
                   {isInspector && isDraft && (
                     <Button

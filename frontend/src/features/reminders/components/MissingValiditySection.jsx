@@ -1,4 +1,5 @@
-import { CalendarPlus, WarningOctagon } from '@phosphor-icons/react';
+import { useMemo, useState } from 'react';
+import { CalendarPlus, MagnifyingGlass } from '@phosphor-icons/react';
 import { EmptyState } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
@@ -16,32 +17,57 @@ export function MissingValiditySection({
   canManage,
   onOpenValidityModal
 }) {
+  const [search, setSearch] = useState('');
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return missingValidityItems;
+    return missingValidityItems.filter(
+      (u) =>
+        (u.client_name || '').toLowerCase().includes(q) ||
+        (u.object_name || '').toLowerCase().includes(q) ||
+        (u.serial_number || '').toLowerCase().includes(q) ||
+        (u.category_code || '').toLowerCase().includes(q)
+    );
+  }, [missingValidityItems, search]);
+
   return (
-    <section className="space-y-3">
-      <div className="flex items-center gap-2">
-        <WarningOctagon size={18} className="text-amber-600 dark:text-amber-400" weight="bold" />
-        <div>
-          <h2 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
-            Unit Belum Ada Tanggal Masa Berlaku ({missingValidityItems.length})
-          </h2>
-          <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
-            Sistem tidak mengarang tanggal jatuh tempo bila tanggal berlaku resmi belum dicatat pada Suket, LHPP, atau data unit.
+    <section className="space-y-3.5">
+      {missingValidityItems.length > 0 && (
+        <div className="bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1">
+            <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6E6E73]" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari perusahaan klien, unit alat, atau nomor seri..."
+              className="w-full h-9 pl-9 pr-3 text-xs rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-[#F5F5F7]/50 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#6E6E73] focus:outline-hidden focus:ring-1 focus:ring-[#C81E1E]"
+            />
+          </div>
+          <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] shrink-0">
+            Tetapkan tanggal berlaku resmi agar pengingat otomatis aktif.
           </p>
         </div>
-      </div>
+      )}
 
-      {missingValidityItems.length === 0 ? (
-        <div className="p-6 bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08]">
-          <EmptyState
-            title="Seluruh unit aktif telah memiliki tanggal masa berlaku"
-            description="Tidak ada unit yang belum tercatat tanggal masa berlakunya."
-          />
-        </div>
+      {filteredItems.length === 0 ? (
+        <EmptyState
+          title={
+            missingValidityItems.length === 0
+              ? 'Seluruh unit aktif telah memiliki tanggal masa berlaku'
+              : 'Tidak ada unit yang cocok dengan pencarian'
+          }
+          description={
+            missingValidityItems.length === 0
+              ? 'Tidak ada unit yang belum tercatat tanggal masa berlakunya.'
+              : 'Coba ubah kata kunci pencarian untuk melihat unit lainnya.'
+          }
+        />
       ) : (
         <>
           {/* Tampilan Mobile: Kartu Responsif */}
           <div className="md:hidden space-y-3">
-            {missingValidityItems.map((u) => (
+            {filteredItems.map((u) => (
               <div
                 key={u.object_id}
                 className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3"
@@ -105,7 +131,7 @@ export function MissingValiditySection({
                 </tr>
               </TableHead>
               <TableBody>
-                {missingValidityItems.map((u) => (
+                {filteredItems.map((u) => (
                   <TableRow key={u.object_id}>
                     <TableCell className="text-xs">
                       <div className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">{u.object_name}</div>

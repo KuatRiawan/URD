@@ -106,7 +106,6 @@ export function useOrderManagement() {
   });
   const [selectedInspectorIds, setSelectedInspectorIds] = useState([]);
   const [statusNote, setStatusNote] = useState('');
-  const [rejectReason, setRejectReason] = useState('');
 
   // State Modal Impor CSV Unit
   const [csvModalOpen, setCsvModalOpen] = useState(false);
@@ -264,10 +263,6 @@ export function useOrderManagement() {
       setPoWizardStep(4);
       return;
     }
-    if (poWizardStep === 4) {
-      setPoWizardStep(5);
-      return;
-    }
   };
 
   const handleCreateOrder = async (e) => {
@@ -409,7 +404,11 @@ export function useOrderManagement() {
         notes: ord.schedule_notes || '',
         reason: ''
       });
-      setSelectedInspectorIds((res.data.assignments || []).map((a) => a.inspector_id));
+      setSelectedInspectorIds(
+        (res.data.assignments || [])
+          .filter((a) => ['DITERIMA', 'MENUNGGU'].includes(a.status))
+          .map((a) => a.inspector_id)
+      );
       setDetailOpen(true);
     } catch (err) {
       setError(
@@ -477,34 +476,6 @@ export function useOrderManagement() {
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
           'Gagal memperbarui penugasan inspector.'
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleRespondAssignment = async (assignmentId, status, reason = rejectReason) => {
-    if (!detailData?.order?.id || !assignmentId) return;
-    setSubmitting(true);
-    setError('');
-    try {
-      await api.post(`/orders/${detailData.order.id}/assignments/${assignmentId}/respond`, {
-        decision: status,
-        rejectReason: status === 'DITOLAK' ? reason.trim() : undefined
-      });
-      setFeedback(
-        status === 'DITERIMA'
-          ? 'Penugasan berhasil diterima. Silakan lanjutkan ke Formulir Pengujian.'
-          : 'Penugasan riksa uji berhasil ditolak.'
-      );
-      setRejectReason('');
-      await openOrderDetail(detailData.order.id);
-      loadOrders();
-    } catch (err) {
-      setError(
-        err.response?.data?.error?.message ||
-          err.response?.data?.message ||
-          'Gagal merespons penugasan.'
       );
     } finally {
       setSubmitting(false);
@@ -866,11 +837,8 @@ export function useOrderManagement() {
     setSelectedInspectorIds,
     statusNote,
     setStatusNote,
-    rejectReason,
-    setRejectReason,
     handleSaveSchedule,
     handleAssignInspectors,
-    handleRespondAssignment,
     handleStatusChange,
     checkConflicts,
     csvModalOpen,

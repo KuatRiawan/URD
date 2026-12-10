@@ -384,7 +384,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
       expect(res.body.schedule.order_id).toBe(orderId);
     });
 
-    it('2.2 Validasi Kompetensi: Menolak penugasan Inspector dengan sertifikat kedaluwarsa / non-kompeten', async () => {
+    it('2.2 Penugasan Lapangan: Inspector tanpa SKP bidang tetap dapat ditugaskan (SKP wajib saat pengesahan LHPP)', async () => {
       const res = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments`)
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
@@ -393,8 +393,12 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
           inspectorIds: [userIds.INSPECTOR_EXPIRED]
         });
 
-      expect(res.status).toBe(400);
-      expect(res.body.error?.code).toBe('COMPETENCY_INVALID');
+      expect(res.status).toBe(201);
+      // Bersihkan penugasan uji agar tidak mengganggu skenario konflik jadwal berikutnya
+      await pool.query(
+        'DELETE FROM assignments WHERE order_id = $1 AND inspector_id = $2',
+        [orderId, userIds.INSPECTOR_EXPIRED]
+      );
     });
 
     it('2.3 Deteksi Konflik Jadwal: Menolak penugasan jika Inspector telah memiliki jadwal di order lain', async () => {
@@ -452,6 +456,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
           inspectorIds: [userIds.INSPECTOR_A]
         });
       expect(resA.status).toBe(201);
+      expect(resA.body.assignments[0].status).toBe('DITERIMA');
       asgAId = resA.body.assignments[0].id;
 
       // Tugaskan Inspector B untuk Unit B (Air Receiver Tank - PUBT)
@@ -463,6 +468,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
           inspectorIds: [userIds.INSPECTOR_B]
         });
       expect(resB.status).toBe(201);
+      expect(resB.body.assignments[0].status).toBe('DITERIMA');
       asgBId = resB.body.assignments[0].id;
     });
 
@@ -488,18 +494,20 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
   // TAHAP 3 — PELAKSANAAN INSPEKSI LAPANGAN (Inspector A & Inspector B)
   // ===========================================================================
   describe('Tahap 3 — Pelaksanaan Inspeksi Lapangan, Checklist Dinamis, Bukti Foto & TTD Digital', () => {
-    it('3.1 Inspector A & B menerima penugasan masing-masing', async () => {
+    it('3.1 Penugasan Inspector A & B langsung aktif tanpa konfirmasi dan tidak dapat ditolak', async () => {
       const resA = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments/${asgAId}/respond`)
         .set('Authorization', `Bearer ${tokens.INSPECTOR_A}`)
-        .send({ decision: 'DITERIMA' });
-      expect(resA.status).toBe(200);
+        .send({ decision: 'DITOLAK', rejectReason: 'Coba tolak' });
+      expect(resA.status).toBe(403);
+      expect(resA.body.error.code).toBe('ASSIGNMENT_CONFIRMATION_DISABLED');
 
       const resB = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments/${asgBId}/respond`)
         .set('Authorization', `Bearer ${tokens.INSPECTOR_B}`)
         .send({ decision: 'DITERIMA' });
-      expect(resB.status).toBe(200);
+      expect(resB.status).toBe(403);
+      expect(resB.body.error.code).toBe('ASSIGNMENT_CONFIRMATION_DISABLED');
     });
 
     it('3.2 Inspector A memulai inspeksi Unit A (Overhead Crane) & Inspector B memulai Unit B (Tank)', async () => {

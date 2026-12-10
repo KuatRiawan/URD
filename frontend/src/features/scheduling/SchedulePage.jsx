@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { CalendarCheck, Certificate } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
+import { Button } from '../../components/ui/Button.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { api } from '../../lib/api/axios.js';
 import { ScheduleAgendaSection } from './components/ScheduleAgendaSection.jsx';
@@ -13,7 +17,13 @@ export function SchedulePage() {
   const confirm = useConfirm();
   const toast = useToast();
   const { user } = useAuth();
-  const canManage = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const activeTab = (searchParams.get('tab') || '').toLowerCase() === 'skp' ? 'skp' : 'agenda';
+
+  // Hanya ADMIN_SISTEM yang boleh menambah / menghapus SKP & Lisensi AK3
+  const canManageSkp = user?.role === 'ADMIN_SISTEM';
+  const canManageSchedule = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
 
   const [schedules, setSchedules] = useState([]);
   const [inspectors, setInspectors] = useState([]);
@@ -22,15 +32,23 @@ export function SchedulePage() {
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
 
+  // Modal Tambah SKP & Lisensi AK3 (khusus ADMIN_SISTEM)
   const [compModalOpen, setCompModalOpen] = useState(false);
   const [selectedInspector, setSelectedInspector] = useState(null);
   const [compForm, setCompForm] = useState({
     categoryId: '',
     certificateNo: '',
     validFrom: new Date().toISOString().slice(0, 10),
-    validUntil: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10)
+    validUntil: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+    skpFile: null,
+    licenseFile: null
   });
   const [submitting, setSubmitting] = useState(false);
+
+  // Modal Atur Multi-Inspector per Jadwal / PO
+  const [assignSchedule, setAssignSchedule] = useState(null);
+  const [selectedInspectorIds, setSelectedInspectorIds] = useState([]);
+  const [assignSaving, setAssignSaving] = useState(false);
 
   useEffect(() => {
     if (feedback) {
@@ -52,7 +70,7 @@ export function SchedulePage() {
       setInspectors(inspRes.data?.items || []);
       setCategories(catRes.data?.categories || []);
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat jadwal dan matriks Ahli K3.');
+      setError(err.response?.data?.message || 'Gagal memuat jadwal dan data lisensi Ahli K3.');
     } finally {
       setLoading(false);
     }
@@ -62,13 +80,27 @@ export function SchedulePage() {
     loadData();
   }, [loadData]);
 
+  const setActiveTab = (nextTab) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextTab === 'agenda') next.delete('tab');
+        else next.set('tab', nextTab);
+        return next;
+      },
+      { replace: true }
+    );
+  };
+
   const openAddCompetency = (inspector) => {
     setSelectedInspector(inspector);
     setCompForm({
       categoryId: categories[0]?.id ? String(categories[0].id) : '',
       certificateNo: '',
       validFrom: new Date().toISOString().slice(0, 10),
-      validUntil: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10)
+      validUntil: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+      skpFile: null,
+      licenseFile: null
     });
     setCompModalOpen(true);
   };
@@ -79,17 +111,26 @@ export function SchedulePage() {
     setSubmitting(true);
     setError('');
     try {
-      await api.post(`/inspectors/${selectedInspector.id}/competencies`, {
-        categoryId: Number(compForm.categoryId),
-        certificateNo: compForm.certificateNo,
-        validFrom: compForm.validFrom || null,
-        validUntil: compForm.validUntil
+      const formData = new FormData();
+      formData.append('categoryId', String(compForm.categoryId));
+      formData.append('certificateNo', compForm.certificateNo);
+      if (compForm.validFrom) formData.append('validFrom', compForm.validFrom);
+      formData.append('validUntil', compForm.validUntil);
+      if (compForm.skpFile) formData.append('skpFile', compForm.skpFile);
+      if (compForm.licenseFile) formData.append('licenseFile', compForm.licenseFile);
+
+      await api.post(`/inspectors/${selectedInspector.id}/competencies`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
       });
       setCompModalOpen(false);
-      setFeedback(`Kompetensi SKP untuk ${selectedInspector.fullName} berhasil disimpan.`);
+      setFeedback(`SKP & lisensi untuk ${selectedInspector.fullName} berhasil disimpan.`);
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal menyimpan kompetensi Ahli K3.');
+      const msg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        'Gagal menyimpan kompetensi Ahli K3.';
+      toast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -98,64 +139,228 @@ export function SchedulePage() {
   const handleDeleteCompetency = async (inspectorId, compId) => {
     const ok = await confirm({
       title: 'Hapus Kompetensi SKP',
-      message: 'Data kompetensi ini akan dihapus dan Ahli K3 tidak dapat ditugaskan pada bidang tersebut.',
+      message: 'Data kompetensi ini akan dihapus dari daftar pengesah LHPP Ahli K3.',
       confirmLabel: 'Ya, Hapus',
       tone: 'danger'
     });
     if (!ok) return;
-    setError('');
     try {
       await api.delete(`/inspectors/${inspectorId}/competencies/${compId}`);
       setFeedback('Data kompetensi SKP telah dihapus.');
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal menghapus kompetensi Ahli K3.');
+      toast(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal menghapus kompetensi Ahli K3.',
+        'error'
+      );
+    }
+  };
+
+  const handlePreviewCompetencyFile = async (inspectorId, compId, fileType, fileName) => {
+    try {
+      const res = await api.get(
+        `/inspectors/${inspectorId}/competencies/${compId}/files/${fileType}`,
+        { responseType: 'blob' }
+      );
+      const blob = new Blob([res.data], { type: res.headers['content-type'] || 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName || `${fileType}.pdf`;
+        link.click();
+      }
+      setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      toast(
+        err.response?.data?.error?.message || 'Gagal membuka berkas kompetensi.',
+        'error'
+      );
+    }
+  };
+
+  const openAssignInspectors = (schedule) => {
+    setAssignSchedule(schedule);
+    const activeIds = (schedule.assignments || [])
+      .filter((a) => !['DIBATALKAN', 'DITOLAK'].includes(a.status))
+      .map((a) => a.inspectorId || a.inspector_id)
+      .filter(Boolean);
+    setSelectedInspectorIds(activeIds);
+  };
+
+  const handleSaveMultiInspectors = async (e) => {
+    e.preventDefault();
+    if (!assignSchedule || selectedInspectorIds.length === 0) return;
+    setAssignSaving(true);
+    try {
+      await api.post(`/orders/${assignSchedule.order_id}/assignments`, {
+        inspectorIds: selectedInspectorIds
+      });
+      setAssignSchedule(null);
+      setFeedback(`Penugasan ${selectedInspectorIds.length} Inspector pada ${assignSchedule.order_no} berhasil disimpan.`);
+      await loadData();
+    } catch (err) {
+      toast(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal menyimpan penugasan Inspector.',
+        'error'
+      );
+    } finally {
+      setAssignSaving(false);
     }
   };
 
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
   const canReviewSchedule = isPimpinan || ['ADMIN_KANTOR', 'ADMIN_SISTEM'].includes(user?.role);
 
+  const tabs = [
+    { key: 'agenda', label: 'Agenda & Penugasan', icon: CalendarCheck },
+    { key: 'skp', label: 'Lisensi & SKP Ahli K3', icon: Certificate }
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Jadwal & Penugasan Tim K3' : 'Jadwal & Penugasan Tim K3'}
-        subtitle={
-          isPimpinan
-            ? 'Pengawasan agenda inspeksi lapangan dan masa berlaku SKP penunjukan Ahli K3 Kemnaker.'
-            : 'Agenda inspeksi lapangan dan masa berlaku SKP penunjukan Ahli K3.'
-        }
+        title={isPimpinan ? 'Monitoring Jadwal & Penugasan K3' : 'Jadwal & Penugasan K3'}
+        subtitle="Kelola agenda lapangan multi-inspector serta lisensi & SKP Ahli K3 pengesah LHPP."
       />
 
+      {/* Tab Navigasi Halaman */}
+      <div className="border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap border-b-2 -mb-px transition-colors cursor-pointer ${
+                isActive
+                  ? 'border-[#C81E1E] text-[#C81E1E] dark:text-rose-400'
+                  : 'border-transparent text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
+              }`}
+            >
+              <Icon size={16} weight={isActive ? 'duotone' : 'regular'} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {loading ? (
-        <LoadingState label="Memuat kalender jadwal dan matriks kompetensi..." />
+        <LoadingState label="Memuat jadwal dan data lisensi Ahli K3..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadData} />
+      ) : activeTab === 'skp' ? (
+        <InspectorCompetencySection
+          inspectors={inspectors}
+          canManage={canManageSkp}
+          onOpenAddCompetency={openAddCompetency}
+          onDeleteCompetency={handleDeleteCompetency}
+          onPreviewCompetencyFile={handlePreviewCompetencyFile}
+        />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {canReviewSchedule && <ScheduleApprovalSection canApprove={isPimpinan} />}
 
-          <ScheduleAgendaSection schedules={schedules} />
-
-          <InspectorCompetencySection
-            inspectors={inspectors}
-            canManage={canManage}
-            onOpenAddCompetency={openAddCompetency}
-            onDeleteCompetency={handleDeleteCompetency}
+          <ScheduleAgendaSection
+            schedules={schedules}
+            canManageSchedule={canManageSchedule}
+            onOpenAssignInspectors={openAssignInspectors}
           />
         </div>
       )}
 
-      <AddCompetencyModal
-        open={compModalOpen}
-        onClose={() => setCompModalOpen(false)}
-        selectedInspector={selectedInspector}
-        compForm={compForm}
-        setCompForm={setCompForm}
-        categories={categories}
-        submitting={submitting}
-        onSubmit={handleAddCompetency}
-      />
+      {canManageSkp && (
+        <AddCompetencyModal
+          open={compModalOpen}
+          onClose={() => setCompModalOpen(false)}
+          selectedInspector={selectedInspector}
+          compForm={compForm}
+          setCompForm={setCompForm}
+          categories={categories}
+          submitting={submitting}
+          onSubmit={handleAddCompetency}
+        />
+      )}
+
+      {/* Modal Atur Multi-Inspector per Jadwal / PO */}
+      <Modal
+        open={Boolean(assignSchedule)}
+        onClose={assignSaving ? undefined : () => setAssignSchedule(null)}
+        title={
+          assignSchedule
+            ? `Atur Tim Inspector · ${assignSchedule.order_no}`
+            : 'Atur Tim Inspector'
+        }
+        subtitle="Pilih satu atau beberapa Inspector untuk mengerjakan jadwal ini. Penugasan lapangan tidak wajib SKP AK3 Spesialis."
+        size="md"
+        footer={
+          <div className="flex items-center justify-end gap-2 w-full">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={assignSaving}
+              onClick={() => setAssignSchedule(null)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              form="assign-multi-inspector-form"
+              variant="primary"
+              size="sm"
+              loading={assignSaving}
+              disabled={selectedInspectorIds.length === 0}
+            >
+              Simpan ({selectedInspectorIds.length} Petugas)
+            </Button>
+          </div>
+        }
+      >
+        <form id="assign-multi-inspector-form" onSubmit={handleSaveMultiInspectors} className="space-y-3">
+          <div className="max-h-72 overflow-y-auto rounded-xl border border-black/[0.08] dark:border-white/[0.10] divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+            {inspectors.map((insp) => {
+              const checked = selectedInspectorIds.includes(insp.id);
+              const validCodes = (insp.competencies || [])
+                .filter((c) => c.isValid)
+                .map((c) => c.categoryCode)
+                .join(', ');
+              return (
+                <label
+                  key={insp.id}
+                  className="flex items-start gap-3 p-3 text-xs cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => {
+                      setSelectedInspectorIds((prev) =>
+                        checked ? prev.filter((id) => id !== insp.id) : [...prev, insp.id]
+                      );
+                    }}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#C81E1E] focus:ring-[#C81E1E]"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      {insp.fullName}
+                    </div>
+                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                      {validCodes ? `Sertifikat AK3 Aktif: ${validCodes}` : 'Inspector Lapangan (tanpa SKP AK3)'}
+                    </div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

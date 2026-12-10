@@ -89,7 +89,7 @@ export function UnitValidityModal({
     <Modal
       open={Boolean(validityModalUnit)}
       onClose={onClose}
-      title="Masa Berlaku &amp; Tindak Lanjut Unit"
+      title="Masa Berlaku & Tindak Lanjut Unit"
       subtitle={`${validityModalUnit.object_name} · ${validityModalUnit.client_name}`}
       size="lg"
       footer={modalFooter}

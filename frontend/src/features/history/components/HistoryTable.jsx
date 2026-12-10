@@ -1,6 +1,6 @@
 import {
-  FilePdf,
-  Truck
+  Eye,
+  FilePdf
 } from '@phosphor-icons/react';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
@@ -13,78 +13,71 @@ import {
 } from '../../../components/ui/TableWrapper.jsx';
 import { formatDate, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 
+function getConclusionLabel(item) {
+  if (item.conclusion === 'MEMENUHI_SYARAT') return 'Memenuhi Syarat';
+  if (item.conclusion === 'TIDAK_MEMENUHI_SYARAT') return 'Tidak Memenuhi';
+  if (item.conclusion) return item.conclusion.replace(/_/g, ' ');
+  if (item.inspection_status === 'DRAF') return 'Draf';
+  if (item.inspection_status === 'TERKIRIM') return 'Terkirim';
+  return item.inspection_status || '-';
+}
+
+function getConclusionTone(item) {
+  if (item.conclusion === 'TIDAK_MEMENUHI_SYARAT') return 'danger';
+  if (item.conclusion === 'MEMENUHI_SYARAT' || item.conclusion) return 'success';
+  if (item.inspection_status === 'TERKIRIM') return 'info';
+  return 'neutral';
+}
+
 export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
   return (
     <div className="space-y-4">
-      {/* Tampilan Mobile: Kartu Riwayat Pemeriksaan */}
-      <div className="sm:hidden space-y-3">
+      {/* Tampilan Mobile: Kartu Ringkas */}
+      <div className="md:hidden space-y-3">
         {items.map((item) => {
           const effectiveValidity =
             item.suket_valid_until ||
             item.next_inspection_date ||
             item.recommended_valid_until;
+          const inspectedDate = item.inspected_at || item.submitted_at;
+
           return (
             <div
               key={item.inspection_id}
-              className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3"
+              className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5"
             >
-              {/* Header: Tanggal & PO */}
-              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-black/[0.05] dark:border-white/[0.06]">
+              <div className="flex items-start justify-between gap-2 pb-2 border-b border-black/[0.05] dark:border-white/[0.06]">
                 <div className="min-w-0">
-                  <span className="font-mono font-bold text-sm text-[#C81E1E] dark:text-red-400 block truncate">
-                    PO: {item.po_number || item.order_no}
-                  </span>
-                  <span className="text-[10px] text-[#86868B] dark:text-[#8E8E93] block mt-0.5 font-mono">
-                    Tanggal: {formatDate(item.inspected_at || item.submitted_at)}
-                  </span>
+                  <p className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                    {item.object_name}
+                  </p>
+                  <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate mt-0.5">
+                    <span className="font-mono font-semibold text-[#C81E1E] dark:text-rose-400">
+                      {item.po_number || item.order_no}
+                    </span>{' '}
+                    · {item.client_name}
+                  </p>
                 </div>
-                <Badge
-                  tone={
-                    item.conclusion === 'TIDAK_MEMENUHI_SYARAT'
-                      ? 'danger'
-                      : item.conclusion
-                      ? 'success'
-                      : 'neutral'
-                  }
-                >
-                  {item.conclusion ? item.conclusion.replace(/_/g, ' ') : item.inspection_status}
+                <Badge tone={getConclusionTone(item)} size="xs" className="shrink-0">
+                  {getConclusionLabel(item)}
                 </Badge>
               </div>
 
-              {/* Info Unit Alat & Klien */}
-              <div className="space-y-1.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#6E6E73] dark:text-[#98989D]">Unit Alat:</span>
-                  <span className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7] text-right truncate max-w-[200px]">
-                    {item.object_name}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                  <span>Kategori &amp; SN:</span>
-                  <span className="font-mono text-[#1D1D1F] dark:text-[#E5E5EA]">
-                    {item.category_code} · SN: {item.serial_number}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#6E6E73] dark:text-[#98989D]">Klien:</span>
-                  <span className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7] text-right truncate max-w-[200px]">
-                    {item.client_name}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
-                  <span className="text-[#6E6E73] dark:text-[#98989D]">Inspector:</span>
-                  <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    {item.inspector_name}
-                  </span>
-                </div>
+              <div className="flex items-center justify-between text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                <span className="truncate">
+                  {SERVICE_TYPE_LABELS[item.service_type] || item.service_type} · {item.inspector_name}
+                </span>
+                {inspectedDate && (
+                  <span className="tabular-nums shrink-0 ml-2">{formatDate(inspectedDate)}</span>
+                )}
+              </div>
 
-                {/* Referensi Dokumen PDF */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/[0.05] dark:border-white/[0.06]">
+                <div className="flex items-center gap-1.5">
                   {item.bap_id && (
                     <Button
-                      variant="soft"
+                      variant="secondary"
                       size="xs"
-                      touchFriendly
                       icon={FilePdf}
                       onClick={() =>
                         downloadPdf(
@@ -92,16 +85,14 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                           `${(item.bap_no || 'BAP').replace(/\//g, '-')}.pdf`
                         )
                       }
-                      title="Pratinjau & Unduh BAP (PDF)"
                     >
-                      {item.bap_no}
+                      BAP
                     </Button>
                   )}
                   {item.lhpp_id && (
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="xs"
-                      touchFriendly
                       icon={FilePdf}
                       onClick={() =>
                         downloadPdf(
@@ -109,32 +100,24 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                           `${(item.lhpp_no || 'Draf-LHPP').replace(/\//g, '-')}.pdf`
                         )
                       }
-                      title="Pratinjau & Unduh LHPP (PDF)"
                     >
-                      {item.lhpp_no || 'LHPP'}
+                      LHPP
                     </Button>
+                  )}
+                  {!item.bap_id && !item.lhpp_id && (
+                    <span className="text-[11px] text-[#86868B]">
+                      {effectiveValidity ? `Berlaku s/d ${formatDate(effectiveValidity)}` : 'Belum ada dokumen'}
+                    </span>
                   )}
                 </div>
 
-                {effectiveValidity && (
-                  <div className="flex items-center justify-between pt-1 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px]">
-                    <span className="text-[#6E6E73] dark:text-[#98989D]">Masa Berlaku:</span>
-                    <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] font-mono tabular-nums">
-                      {formatDate(effectiveValidity)} {item.suket_no ? `(Suket: ${item.suket_no})` : ''}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Tombol Aksi Mobile */}
-              <div className="pt-2.5 border-t border-black/[0.05] dark:border-white/[0.06]">
                 <Button
-                  variant="secondary"
-                  size="touch"
+                  variant="ghost"
+                  size="xs"
+                  icon={Eye}
                   onClick={() => onSelectRecord(item)}
-                  className="w-full"
                 >
-                  Lihat Rincian &amp; Audit
+                  Detail
                 </Button>
               </div>
             </div>
@@ -142,18 +125,16 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
         })}
       </div>
 
-      {/* Tampilan Desktop & Tablet: Tabel Tabular Lengkap */}
-      <div className="hidden sm:block">
+      {/* Tampilan Desktop: 5 Kolom Ringkas & Lega */}
+      <div className="hidden md:block">
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader>Tanggal &amp; PO</TableCell>
-              <TableCell isHeader>Unit Alat &amp; Klien</TableCell>
-              <TableCell isHeader>Jenis &amp; Inspector</TableCell>
-              <TableCell isHeader>Hasil Pemeriksaan</TableCell>
-              <TableCell isHeader>Dokumen BAP &amp; LHPP</TableCell>
-              <TableCell isHeader>Masa Berlaku / Jadwal</TableCell>
-              <TableCell isHeader align="right">Detail</TableCell>
+              <TableCell isHeader className="min-w-[240px]">Unit Alat &amp; PO</TableCell>
+              <TableCell isHeader className="min-w-[170px]">Pemeriksaan</TableCell>
+              <TableCell isHeader className="w-[180px]">Hasil &amp; Masa Berlaku</TableCell>
+              <TableCell isHeader className="w-[155px]">Dokumen</TableCell>
+              <TableCell isHeader align="right" className="w-[90px]">Aksi</TableCell>
             </tr>
           </TableHead>
           <TableBody>
@@ -162,7 +143,7 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                 item.suket_valid_until ||
                 item.next_inspection_date ||
                 item.recommended_valid_until;
-              const delivered = Array.isArray(item.deliveries) && item.deliveries.length > 0;
+              const inspectedDate = item.inspected_at || item.submitted_at;
 
               return (
                 <TableRow
@@ -170,137 +151,108 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                   isClickable
                   onClick={() => onSelectRecord(item)}
                 >
+                  {/* Kolom 1: Unit Alat & PO */}
                   <TableCell className="text-xs">
-                    <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                      {formatDate(item.inspected_at || item.submitted_at)}
-                    </div>
-                    <div className="text-xs font-mono font-bold text-[#C81E1E]">
-                      PO: {item.po_number || item.order_no}
-                    </div>
-                    <div className="text-[11px] font-mono text-[#6E6E73] dark:text-[#98989D]">
-                      Order: {item.order_no}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    <div className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">{item.object_name}</div>
-                    <div className="text-xs text-[#6E6E73] dark:text-[#98989D]">
-                      {item.category_code} · SN: <span className="font-mono">{item.serial_number}</span>
-                    </div>
-                    <div className="text-xs text-[#86868B] dark:text-[#8E8E93]">{item.client_name}</div>
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    <div className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                      {SERVICE_TYPE_LABELS[item.service_type] || item.service_type}
-                    </div>
-                    <div className="text-xs text-[#6E6E73] dark:text-[#98989D]">
-                      Oleh: {item.inspector_name}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    <Badge
-                      tone={
-                        item.conclusion === 'TIDAK_MEMENUHI_SYARAT'
-                          ? 'danger'
-                          : item.conclusion
-                          ? 'success'
-                          : 'neutral'
-                      }
-                    >
-                      {item.conclusion
-                        ? item.conclusion.replace(/_/g, ' ')
-                        : item.inspection_status}
-                    </Badge>
-                    {item.findings?.length > 0 && (
-                      <div className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold mt-1">
-                        {item.findings.length} temuan tercatat
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-xs space-y-1">
-                    {item.bap_id ? (
-                      <div className="flex items-center gap-1.5 text-xs">
-                        <span className="font-mono font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                          {item.bap_no}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          icon={FilePdf}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            downloadPdf(
-                              `/bap/${item.bap_id}/pdf`,
-                              `${(item.bap_no || 'BAP').replace(/\//g, '-')}.pdf`
-                            );
-                          }}
-                          className="text-[#C81E1E] hover:text-[#A61717]"
-                        >
-                          PDF
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="text-xs text-[#86868B] dark:text-[#8E8E93]">BAP belum dibuat</div>
-                    )}
-
-                    {item.lhpp_id ? (
-                      <div className="flex items-center gap-1.5 text-xs">
-                        <span className="font-mono font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                          {item.lhpp_no || `LHPP (${item.lhpp_status})`}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          icon={FilePdf}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            downloadPdf(
-                              `/lhpp/${item.lhpp_id}/pdf`,
-                              `${(item.lhpp_no || 'Draf-LHPP').replace(/\//g, '-')}.pdf`
-                            );
-                          }}
-                          className="text-blue-600 dark:text-blue-400 hover:text-blue-700"
-                        >
-                          PDF
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="text-xs text-[#86868B] dark:text-[#8E8E93]">LHPP belum dibuat</div>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    {effectiveValidity ? (
-                      <div>
-                        <div className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] font-mono tabular-nums">
-                          {formatDate(effectiveValidity)}
-                        </div>
-                        {item.suket_no && (
-                          <div className="text-[11px] font-mono text-[#6E6E73] dark:text-[#98989D]">
-                            Suket: {item.suket_no}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <Badge tone="warning">Belum Ada Tanggal Masa Berlaku</Badge>
-                    )}
-                    <div className="mt-1">
-                      {delivered ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                          <Truck size={12} weight="bold" /> Diserahkan ke klien
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-[#86868B] dark:text-[#8E8E93]">
-                          Belum diserahkan
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[200px]">
+                        {item.object_name}
+                      </span>
+                      {item.category_code && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#F5F5F7] dark:bg-white/[0.06] text-[10px] font-semibold text-[#6E6E73] dark:text-[#98989D] shrink-0">
+                          {item.category_code}
                         </span>
                       )}
                     </div>
+                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[260px] mt-0.5">
+                      <span className="font-mono font-semibold text-[#C81E1E] dark:text-rose-400">
+                        {item.po_number || item.order_no}
+                      </span>{' '}
+                      · {item.client_name}
+                    </div>
+                    {item.serial_number && (
+                      <div className="text-[11px] font-mono text-[#86868B] dark:text-[#8E8E93] truncate max-w-[240px]">
+                        SN: {item.serial_number}
+                      </div>
+                    )}
                   </TableCell>
-                  <TableCell align="right" onClick={(e) => e.stopPropagation()}>
+
+                  {/* Kolom 2: Pemeriksaan & Inspector */}
+                  <TableCell className="text-xs">
+                    <div className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7] whitespace-nowrap">
+                      {SERVICE_TYPE_LABELS[item.service_type] || item.service_type}
+                    </div>
+                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[180px] mt-0.5">
+                      {item.inspector_name}
+                      {inspectedDate ? ` · ${formatDate(inspectedDate)}` : ''}
+                    </div>
+                  </TableCell>
+
+                  {/* Kolom 3: Hasil & Masa Berlaku */}
+                  <TableCell className="text-xs whitespace-nowrap">
+                    <Badge tone={getConclusionTone(item)} size="xs">
+                      {getConclusionLabel(item)}
+                    </Badge>
+                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] tabular-nums mt-1">
+                      {effectiveValidity ? (
+                        <>
+                          Berlaku: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{formatDate(effectiveValidity)}</strong>
+                        </>
+                      ) : (
+                        <span className="text-[#86868B] dark:text-[#8E8E93]">Belum ada tgl berlaku</span>
+                      )}
+                    </div>
+                  </TableCell>
+
+                  {/* Kolom 4: Dokumen PDF (Ringkas & Klik-Langsung) */}
+                  <TableCell className="text-xs whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-1.5">
+                      {item.bap_id && (
+                        <button
+                          type="button"
+                          title={`Pratinjau & Unduh ${item.bap_no || 'BAP'}`}
+                          onClick={() =>
+                            downloadPdf(
+                              `/bap/${item.bap_id}/pdf`,
+                              `${(item.bap_no || 'BAP').replace(/\//g, '-')}.pdf`
+                            )
+                          }
+                          className="inline-flex items-center gap-1 h-7 px-2 rounded-lg border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#1C1F2B] text-[11px] font-semibold text-[#C81E1E] dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                        >
+                          <FilePdf size={13} weight="bold" />
+                          <span>BAP</span>
+                        </button>
+                      )}
+                      {item.lhpp_id && (
+                        <button
+                          type="button"
+                          title={`Pratinjau & Unduh ${item.lhpp_no || 'LHPP'}`}
+                          onClick={() =>
+                            downloadPdf(
+                              `/lhpp/${item.lhpp_id}/pdf`,
+                              `${(item.lhpp_no || 'Draf-LHPP').replace(/\//g, '-')}.pdf`
+                            )
+                          }
+                          className="inline-flex items-center gap-1 h-7 px-2 rounded-lg border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#1C1F2B] text-[11px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-[#F5F5F7] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                        >
+                          <FilePdf size={13} weight="bold" />
+                          <span>LHPP</span>
+                        </button>
+                      )}
+                      {!item.bap_id && !item.lhpp_id && (
+                        <span className="text-[11px] text-[#86868B] dark:text-[#8E8E93]">Belum terbit</span>
+                      )}
+                    </div>
+                  </TableCell>
+
+                  {/* Kolom 5: Aksi */}
+                  <TableCell align="right" className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     <Button
                       variant="secondary"
                       size="xs"
+                      icon={Eye}
                       onClick={() => onSelectRecord(item)}
                     >
-                      Rincian
+                      Detail
                     </Button>
                   </TableCell>
                 </TableRow>

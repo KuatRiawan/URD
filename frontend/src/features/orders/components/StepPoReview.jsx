@@ -1,13 +1,11 @@
-import { formatDate, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 
 export function StepPoReview({
   createForm,
+  setCreateForm,
   clientMode,
-  clients,
-  inspectors,
-  user
+  clients
 }) {
-  const isMarketing = user?.role === 'MARKETING';
 
   return (
     <div className="space-y-4 text-xs">
@@ -64,27 +62,24 @@ export function StepPoReview({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="text-slate-400 text-[11px] font-semibold uppercase">Tim Ahli K3</div>
-            <div className="text-slate-700 dark:text-slate-300">
-              {isMarketing
-                ? 'Diproses oleh Admin Kantor (Verifikasi SKP & Penugasan Resmi)'
-                : createForm.inspectorIds.length > 0
-                  ? createForm.inspectorIds
-                      .map((id) => inspectors.find((i) => i.id === id)?.fullName)
-                      .filter(Boolean)
-                      .join(', ')
-                  : 'Belum ditentukan (dapat dijadwalkan kemudian)'}
-            </div>
-          </div>
-
-          <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="text-slate-400 text-[11px] font-semibold uppercase">Target Pelaksanaan</div>
-            <div className="text-slate-700 dark:text-slate-300">
-              {createForm.requestedDate ? formatDate(createForm.requestedDate) : 'Sesuai kesepakatan'}
-            </div>
-          </div>
+        <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1.5">
+          <label
+            htmlFor="po-notes"
+            className="block text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400"
+          >
+            Catatan Khusus PO / Instruksi Pelaksanaan (Opsional)
+          </label>
+          <textarea
+            id="po-notes"
+            rows={3}
+            value={createForm.notes || ''}
+            onChange={(e) =>
+              setCreateForm &&
+              setCreateForm((prev) => ({ ...prev, notes: e.target.value }))
+            }
+            placeholder="Instruksi khusus terkait APD wajib, izin safety induction, jam operasional pabrik, akses alat, PIC pendamping, dsb..."
+            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
+          />
         </div>
       </div>
     </div>

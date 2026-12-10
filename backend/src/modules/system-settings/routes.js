@@ -92,7 +92,7 @@ const DEFAULT_DOCUMENT_TEMPLATES = {
     code: 'ST',
     name: 'Surat Tugas Pemeriksaan & Pengujian (Ahli K3)',
     legal_basis: 'UU No. 1 Tahun 1970 & Permenaker RI No. Per.04/MEN/1995 tentang Perusahaan Jasa K3',
-    signatory_title: 'Direktur Operasional PJK3',
+    signatory_title: 'GENERAL MANAGER',
     footer_note: 'Dokumen resmi PT Upaya Riksa Daya - Wajib dibawa saat pelaksanaan riksa uji lapangan.',
     is_active: true
   },

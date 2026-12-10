@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle, Clock, FileText, MagnifyingGlass, Funnel, ArrowClockwise } from '@phosphor-icons/react';
+import { MagnifyingGlass, ArrowClockwise } from '@phosphor-icons/react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { LoadingState, ErrorState, EmptyState } from '../../components/feedback/StateViews.jsx';
@@ -430,39 +430,6 @@ export function BapPage() {
             : 'Berita Acara Riksa Uji per unit alat untuk penandatanganan digital klien & Inspector, pratinjau, dan penerbitan resmi.'
         }
       />
-
-      {/* Ringkasan Status Berita Acara (BAP) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#F5F5F7]">
-            <FileText size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Total Unit Alat (1 Unit = 1 BAP)</div>
-            <div className="text-lg font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">{stats.total} Dokumen</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
-            <Clock size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Perlu Tanda Tangan PIC</div>
-            <div className="text-lg font-bold tracking-tight text-amber-700 dark:text-amber-400">{stats.unsignedPic} Unit</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">BAP Disahkan &amp; Final</div>
-            <div className="text-lg font-bold tracking-tight text-emerald-700 dark:text-emerald-400">{stats.final} Selesai</div>
-          </div>
-        </div>
-      </div>
 
       {/* Filter Tabs & Search Bar */}
       <div className="bg-white dark:bg-[#151821] p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3.5">

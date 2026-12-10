@@ -200,15 +200,14 @@ export function ObjectsPage() {
   };
 
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
-  const activeObjCount = items.filter((item) => item.is_active !== false).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title={isPimpinan ? 'Basis Data Objek Uji K3' : 'Basis Objek Uji K3'}
         subtitle={
-          isPimpinan
-            ? 'Pengawasan populasi alat uji teknik, status operasional, dan riwayat sertifikasi keselamatan kerja.'
+          total > 0
+            ? `${total} unit alat terdaftar · Registri pesawat, alat, dan instalasi riksa uji K3.`
             : 'Registri alat, pesawat, dan instalasi riksa uji K3.'
         }
         actions={
@@ -252,46 +251,6 @@ export function ObjectsPage() {
           )
         }
       />
-
-      {/* Ringkasan Populasi Objek Uji K3 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Total Populasi Alat
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-1">
-            {total || items.length}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Unit alat &amp; pesawat terdaftar</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Bidang Regulasi K3
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-blue-600 dark:text-blue-400 tabular-nums mt-1">
-            {categories.length || 5}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Kategori Permenaker aktif</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Unit Ditampilkan Aktif
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">
-            {activeObjCount}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Siap dijadwalkan riksa uji</p>
-        </div>
-        <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-          <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-            Mitra Perusahaan
-          </p>
-          <p className="text-2xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-1">
-            {clients.length}
-          </p>
-          <p className="text-[11px] text-[#86868B] dark:text-[#8E8E93] mt-0.5">Klien pemilik objek uji</p>
-        </div>
-      </div>
 
       <ObjectFilterBar
         q={q}

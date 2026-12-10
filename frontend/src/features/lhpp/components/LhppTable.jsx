@@ -96,7 +96,7 @@ export function LhppTable({
 
             {/* Tombol Aksi Mobile */}
             <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-              {canUpload && !['FINAL', 'TERBIT'].includes(item.status) && (
+              {canUpload && ['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(item.status) && (
                 <Button
                   variant="primary"
                   size="sm"
@@ -208,7 +208,7 @@ export function LhppTable({
                 </TableCell>
                 <TableCell align="right" className="!px-3 whitespace-nowrap">
                   <div className="inline-flex items-center gap-1 justify-end">
-                    {canUpload && !['FINAL', 'TERBIT'].includes(item.status) && (
+                    {canUpload && ['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(item.status) && (
                       <Button
                         variant={item.source_file_id ? 'outline' : 'primary'}
                         size="xs"

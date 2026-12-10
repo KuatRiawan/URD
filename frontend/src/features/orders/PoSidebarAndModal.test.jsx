@@ -111,7 +111,7 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
     expect(dialog).toBeInTheDocument();
 
     // Header context & close button
-    expect(screen.getByText(/Langkah 1 dari 5: Info PO & Layanan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Langkah 1 dari 4: Info PO & Layanan/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Tutup dialog/i })).toBeInTheDocument();
 
     // Content fields are rendered
