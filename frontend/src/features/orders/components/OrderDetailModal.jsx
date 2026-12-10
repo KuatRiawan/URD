@@ -18,6 +18,7 @@ import {
 import { api } from '../../../lib/api/axios.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { ErrorBanner } from '../../../components/feedback/StateViews.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import {
@@ -347,25 +348,21 @@ export function OrderDetailModal({
                   )}
 
                   {canManage && activeOrder.status !== 'SELESAI' && activeOrder.status !== 'DIBATALKAN' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setEditingPo(!editingPo)}
-                        className="min-h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                      >
-                        <Pencil size={14} />
-                        <span>{editingPo ? 'Tutup Edit PO' : 'Ubah Data PO'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOpenCsvImport(activeOrder.id)}
-                        className="min-h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                      >
-                        <FileCsv size={14} />
-                        <span>Impor Unit CSV</span>
-                      </button>
-                    </>
+                    <ActionMenu
+                      label="Aksi PO"
+                      items={[
+                        {
+                          label: editingPo ? 'Tutup Edit PO' : 'Ubah Data PO',
+                          icon: Pencil,
+                          onClick: () => setEditingPo((current) => !current)
+                        },
+                        {
+                          label: 'Impor Unit CSV',
+                          icon: FileCsv,
+                          onClick: () => handleOpenCsvImport(activeOrder.id)
+                        }
+                      ]}
+                    />
                   )}
                 </div>
               </div>

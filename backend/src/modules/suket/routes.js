@@ -298,6 +298,30 @@ router.post(
       }
 
       const created = await withTransaction(async (db) => {
+        if (b.lhppId) {
+          const { rows: lhppRows } = await db.query(
+            `SELECT i.object_id, l.status
+             FROM lhpp_documents l
+             JOIN inspections i ON i.id = l.inspection_id
+             WHERE l.id = $1
+             FOR UPDATE OF l`,
+            [b.lhppId]
+          );
+          if (!lhppRows[0]) {
+            throw new AppError(400, 'INVALID_LHPP_ID', 'Referensi LHPP tidak ditemukan.');
+          }
+          if (lhppRows[0].object_id !== b.objectId) {
+            throw new AppError(400, 'SUKET_LHPP_OBJECT_MISMATCH', 'LHPP harus berasal dari objek yang dipilih.');
+          }
+          const existingSuket = await db.query(
+            'SELECT id FROM suket_documents WHERE lhpp_id = $1 LIMIT 1',
+            [b.lhppId]
+          );
+          if (existingSuket.rows.length) {
+            throw new AppError(409, 'SUKET_ALREADY_REGISTERED', 'LHPP ini sudah memiliki registrasi Suket.');
+          }
+        }
+
         const { rows } = await db.query(
           `INSERT INTO suket_documents
              (object_id, lhpp_id, suket_no, application_no, status, submitted_date, issued_date, valid_until,

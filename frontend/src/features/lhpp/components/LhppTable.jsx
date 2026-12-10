@@ -12,6 +12,26 @@ import {
 import { CONCLUSION_LABELS, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { STATUS_TONE } from '../lhppConstants.js';
 
+function getLhppAttention(item) {
+  switch (item.status) {
+    case 'MENUNGGU_REVIEW_ADMIN':
+      return { tone: 'danger', label: 'Perlu review Admin' };
+    case 'REVISI_INSPECTOR':
+    case 'DIKEMBALIKAN':
+    case 'PERLU_REVISI':
+      return { tone: 'danger', label: 'Perlu revisi Inspector' };
+    case 'MENUNGGU_PENGESAHAN_AK3':
+      return { tone: 'danger', label: 'Perlu pengesahan AK3' };
+    case 'MENUNGGU_DISTRIBUSI_ADMIN':
+      return { tone: 'warning', label: 'Siap didistribusikan' };
+    case 'DRAF':
+    case 'SIAP_PREVIEW':
+      return { tone: 'warning', label: 'Perlu dilengkapi & diunggah' };
+    default:
+      return null;
+  }
+}
+
 export function LhppTable({
   items,
   canUpload = false,
@@ -26,10 +46,18 @@ export function LhppTable({
     <div className="space-y-4">
       {/* Tampilan Mobile: Kartu Dokumen LHPP */}
       <div className="sm:hidden space-y-3">
-        {items.map((item) => (
+        {items.map((item) => {
+          const attention = getLhppAttention(item);
+          return (
           <div
             key={item.id}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3"
+            className={`rounded-2xl border p-4 shadow-xs space-y-3 ${
+              attention?.tone === 'danger'
+                ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-[#C81E1E] bg-rose-50/35 dark:bg-rose-950/15'
+                : attention?.tone === 'warning'
+                  ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-amber-500 bg-amber-50/35 dark:bg-amber-950/15'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+            }`}
           >
             {/* Header: Nomor LHPP & Status */}
             <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
@@ -45,6 +73,12 @@ export function LhppTable({
                 <span className="text-[10px] text-slate-400 block mt-0.5">
                   Revisi v{item.version || 1}
                 </span>
+                {attention && (
+                  <span className={`mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${attention.tone === 'danger' ? 'bg-[#C81E1E]' : 'bg-amber-500'}`} />
+                    {attention.label}
+                  </span>
+                )}
               </div>
               <div className="flex flex-col items-end gap-1 shrink-0">
                 <Badge tone={STATUS_TONE[item.status] || 'neutral'}>
@@ -148,7 +182,8 @@ export function LhppTable({
               />
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Tampilan Desktop & Tablet: Tabel Tabular Lengkap */}
@@ -165,9 +200,28 @@ export function LhppTable({
             </tr>
           </TableHead>
           <TableBody>
-            {items.map((item) => (
-              <TableRow key={item.id}>
-                <TableCell className="!px-3 font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+            {items.map((item) => {
+              const attention = getLhppAttention(item);
+              return (
+              <TableRow
+                key={item.id}
+                className={
+                  attention?.tone === 'danger'
+                    ? 'bg-rose-50/45 dark:bg-rose-950/15'
+                    : attention?.tone === 'warning'
+                      ? 'bg-amber-50/45 dark:bg-amber-950/15'
+                      : ''
+                }
+              >
+                <TableCell
+                  className={`!px-3 font-mono text-xs font-bold text-slate-900 dark:text-slate-100 ${
+                    attention?.tone === 'danger'
+                      ? 'border-l-[3px] border-l-[#C81E1E]'
+                      : attention?.tone === 'warning'
+                        ? 'border-l-[3px] border-l-amber-500'
+                        : ''
+                  }`}
+                >
                   <div>{item.lhpp_no || 'DRAF LHPP'}</div>
                   {item.bap_no && (
                     <div className="text-[11px] text-[#C81E1E] dark:text-red-400">BAP: {item.bap_no}</div>
@@ -175,6 +229,12 @@ export function LhppTable({
                   <div className="text-[11px] font-sans font-normal text-slate-500 dark:text-slate-400">
                     Revisi v{item.version || 1}
                   </div>
+                  {attention && (
+                    <div className={`mt-1 inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${attention.tone === 'danger' ? 'bg-[#C81E1E]' : 'bg-amber-500'}`} />
+                      {attention.label}
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="!px-3 text-xs max-w-[165px]">
                   <div className="font-bold text-slate-900 dark:text-slate-100 truncate">{item.client_name}</div>
@@ -259,7 +319,8 @@ export function LhppTable({
                   </div>
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </TableWrapper>
       </div>

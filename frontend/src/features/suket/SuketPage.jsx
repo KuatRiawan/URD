@@ -16,6 +16,20 @@ import { CreateSuketModal } from './components/CreateSuketModal.jsx';
 import { SuketDetailModal } from './components/SuketDetailModal.jsx';
 import { CertificateMonitoringView } from './components/CertificateMonitoringView.jsx';
 
+const INITIAL_CREATE_FORM = {
+  objectId: '',
+  lhppId: '',
+  applicationNo: '',
+  suketNo: '',
+  status: 'BERKAS_DISIAPKAN',
+  submittedDate: '',
+  issuedDate: '',
+  validUntil: '',
+  issuer: 'Disnakertrans Provinsi DKI Jakarta',
+  statusNotes: '',
+  requirementNotes: ''
+};
+
 export function SuketPage({ defaultView = 'list' }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -28,6 +42,10 @@ export function SuketPage({ defaultView = 'list' }) {
   const [items, setItems] = useState([]);
   const [objects, setObjects] = useState([]);
   const [lhppList, setLhppList] = useState([]);
+  const [pendingRegistrations, setPendingRegistrations] = useState([]);
+  const [pendingLoading, setPendingLoading] = useState(false);
+  const [pendingError, setPendingError] = useState('');
+  const [pendingRefreshKey, setPendingRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -43,7 +61,7 @@ export function SuketPage({ defaultView = 'list' }) {
   const urlView = (searchParams.get('view') || '').toLowerCase();
   const activeView = restrictToMonitoring
     ? 'monitoring'
-    : urlView === 'monitoring' || urlView === 'list'
+    : urlView === 'monitoring' || urlView === 'list' || urlView === 'register'
       ? urlView
       : defaultView;
   const [monitoringRefreshKey, setMonitoringRefreshKey] = useState(0);
@@ -79,19 +97,7 @@ export function SuketPage({ defaultView = 'list' }) {
   };
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [createForm, setCreateForm] = useState({
-    objectId: '',
-    lhppId: '',
-    applicationNo: '',
-    suketNo: '',
-    status: 'BERKAS_DISIAPKAN',
-    submittedDate: new Date().toISOString().slice(0, 10),
-    issuedDate: '',
-    validUntil: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
-    issuer: 'Disnakertrans Provinsi DKI Jakarta',
-    statusNotes: '',
-    requirementNotes: ''
-  });
+  const [createForm, setCreateForm] = useState(INITIAL_CREATE_FORM);
   const [submitting, setSubmitting] = useState(false);
 
   const [detailData, setDetailData] = useState(null);
@@ -149,6 +155,29 @@ export function SuketPage({ defaultView = 'list' }) {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (activeView !== 'register') return undefined;
+    let active = true;
+    setPendingLoading(true);
+    setPendingError('');
+    api
+      .get('/dashboard/work-queue')
+      .then((res) => {
+        if (active) {
+          setPendingRegistrations((res.data?.items || []).filter((item) => item.type === 'SUKET_RECORDING'));
+        }
+      })
+      .catch((err) => {
+        if (active) setPendingError(err.response?.data?.error?.message || 'Gagal memuat unit yang belum dicatat Suket.');
+      })
+      .finally(() => {
+        if (active) setPendingLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeView, pendingRefreshKey]);
+
   const handleCreateSuket = async (e) => {
     e.preventDefault();
     if (!createForm.objectId) {
@@ -172,7 +201,19 @@ export function SuketPage({ defaultView = 'list' }) {
         requirementNotes: createForm.requirementNotes
       });
       setCreateOpen(false);
+      setCreateForm(INITIAL_CREATE_FORM);
       setFeedback('Data pengajuan Suket K3 berhasil didaftarkan.');
+      if (activeView === 'register') {
+        setPendingLoading(true);
+        try {
+          const queueRes = await api.get('/dashboard/work-queue');
+          setPendingRegistrations((queueRes.data?.items || []).filter((item) => item.type === 'SUKET_RECORDING'));
+        } catch {
+          setPendingError('Data tersimpan, tetapi antrean belum dapat diperbarui. Coba muat ulang halaman.');
+        } finally {
+          setPendingLoading(false);
+        }
+      }
       setMonitoringRefreshKey((k) => k + 1);
       await loadData();
     } catch (err) {
@@ -298,14 +339,18 @@ export function SuketPage({ defaultView = 'list' }) {
     <div className="space-y-6">
       <PageHeader
         title={
-          activeView === 'monitoring'
+          activeView === 'register'
+            ? 'Suket Belum Dicatat'
+            : activeView === 'monitoring'
             ? 'Monitoring Pengajuan Sertifikat'
             : isPimpinan
               ? 'Monitoring Registri Suket K3'
               : 'Registri Suket K3'
         }
         subtitle={
-          activeView === 'monitoring'
+          activeView === 'register'
+            ? 'Pilih unit dengan LHPP yang lolos pengesahan untuk mencatat pengajuan ke Disnaker.'
+            : activeView === 'monitoring'
             ? 'Pantau progres pengajuan sertifikat & Suket K3 dari Disnaker hingga penerimaan dan distribusi kepada klien.'
             : isPimpinan
               ? 'Pengawasan pengesahan Disnaker, penerbitan sertifikasi unit, dan kedaluwarsa Suket.'
@@ -315,6 +360,19 @@ export function SuketPage({ defaultView = 'list' }) {
           <div className="flex flex-wrap items-center gap-2">
             {!restrictToMonitoring && (
               <div className="md:hidden inline-flex rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] p-0.5 text-xs font-semibold">
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveView('register')}
+                    className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                      activeView === 'register'
+                        ? 'bg-[#C81E1E] text-white'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    }`}
+                  >
+                    Belum Dicatat
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setActiveView('list')}
@@ -339,7 +397,7 @@ export function SuketPage({ defaultView = 'list' }) {
                 </button>
               </div>
             )}
-            {canManage && (
+            {canManage && activeView !== 'register' && (
               <Button
                 type="button"
                 variant="primary"
@@ -356,6 +414,66 @@ export function SuketPage({ defaultView = 'list' }) {
 
       {activeView === 'monitoring' ? (
         <CertificateMonitoringView key={monitoringRefreshKey} onOpenDetail={openDetail} />
+      ) : activeView === 'register' ? (
+        <section className="space-y-3" aria-label="Unit yang belum dicatat Suket">
+          {pendingLoading ? (
+            <LoadingState label="Memuat unit yang belum dicatat Suket..." />
+          ) : pendingError ? (
+            <ErrorBanner message={pendingError} onRetry={() => setPendingRefreshKey((key) => key + 1)} />
+          ) : pendingRegistrations.length === 0 ? (
+            <EmptyState
+              title="Tidak ada Suket yang perlu dicatat"
+              description="Semua LHPP yang lolos pengesahan sudah memiliki catatan pengajuan Suket."
+            />
+          ) : (
+            pendingRegistrations.map((task) => {
+              const isFocused = searchParams.get('lhppId') === task.lhppId;
+              return (
+                <article
+                  key={task.id}
+                  data-highlighted={isFocused ? 'true' : undefined}
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-4 bg-white dark:bg-[#151821] ${
+                    isFocused
+                      ? 'border-[#C81E1E] ring-2 ring-[#C81E1E]/20 bg-rose-50/50 dark:bg-rose-950/20'
+                      : 'border-black/[0.08] dark:border-white/[0.09]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">{task.title}</p>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{task.description}</p>
+                    {task.lhppId && (
+                      <p className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        LHPP: {task.lhppNo || task.lhppId}
+                      </p>
+                    )}
+                  </div>
+                  {canManage ? (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={loading || pendingLoading}
+                      onClick={() => {
+                        setCreateForm({
+                          ...INITIAL_CREATE_FORM,
+                          objectId: task.objectId || '',
+                          lhppId: task.lhppId || ''
+                        });
+                        setCreateOpen(true);
+                      }}
+                    >
+                      Catat Suket
+                    </Button>
+                  ) : (
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      Menunggu pencatatan Admin
+                    </span>
+                  )}
+                </article>
+              );
+            })
+          )}
+        </section>
       ) : (
         <>
 

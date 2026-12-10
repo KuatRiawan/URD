@@ -75,6 +75,7 @@ export const DISTRIBUTION_SUBMENUS = [
 ];
 
 export const SUKET_SUBMENUS = [
+  { to: '/app/suket?view=register', label: 'Belum Dicatat' },
   { to: '/app/suket', label: 'Registri Suket K3', isDefault: true },
   { to: '/app/suket?view=monitoring', label: 'Monitoring Sertifikat' },
   { to: '/app/suket?status=BERKAS_DISIAPKAN', label: 'Proses Berkas' },
@@ -204,7 +205,9 @@ export function attachSubmenus(item, role) {
     '/app/lhpp': LHPP_SUBMENUS,
     '/app/bap': BAP_SUBMENUS,
     '/app/distributions': DISTRIBUTION_SUBMENUS,
-    '/app/suket': SUKET_SUBMENUS,
+    '/app/suket': ['ADMIN_KANTOR', 'ADMIN_SISTEM'].includes(role)
+      ? SUKET_SUBMENUS
+      : SUKET_SUBMENUS.filter((submenu) => !submenu.to.includes('view=register')),
     '/app/reminders':
       role === 'MARKETING'
         ? REMINDER_SUBMENUS.filter((s) => !s.to.includes('tab=skp'))

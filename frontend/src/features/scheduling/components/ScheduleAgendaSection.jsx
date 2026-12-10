@@ -165,12 +165,28 @@ export function ScheduleAgendaSection({
               const activeAsgs = (sch.assignments || []).filter(
                 (a) => !['DIBATALKAN', 'DITOLAK'].includes(a.status)
               );
+              const needsAssignment = activeAsgs.length === 0;
               return (
-                <div key={sch.id} className="p-4 space-y-3">
+                <div
+                  key={sch.id}
+                  className={`p-4 space-y-3 ${
+                    needsAssignment
+                      ? 'border-l-4 border-l-[#C81E1E] bg-rose-50/35 dark:bg-rose-950/15'
+                      : ''
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-bold text-xs text-[#C81E1E] dark:text-rose-400">
-                      {sch.order_no}
-                    </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono font-bold text-xs text-[#C81E1E] dark:text-rose-400">
+                        {sch.order_no}
+                      </span>
+                      {needsAssignment && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C81E1E] dark:text-rose-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#C81E1E]" />
+                          Perlu penugasan
+                        </span>
+                      )}
+                    </div>
                     <Badge tone="info">
                       {ORDER_STATUS_LABELS[sch.order_status] || sch.order_status}
                     </Badge>
@@ -249,15 +265,27 @@ export function ScheduleAgendaSection({
                   const activeAsgs = (sch.assignments || []).filter(
                     (a) => !['DIBATALKAN', 'DITOLAK'].includes(a.status)
                   );
+                  const needsAssignment = activeAsgs.length === 0;
                   return (
-                    <TableRow key={sch.id}>
-                      <TableCell className="text-xs">
+                    <TableRow
+                      key={sch.id}
+                      className={needsAssignment ? 'bg-rose-50/45 dark:bg-rose-950/15' : ''}
+                    >
+                      <TableCell
+                        className={`text-xs ${needsAssignment ? 'border-l-[3px] border-l-[#C81E1E]' : ''}`}
+                      >
                         <div className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7] font-mono tabular-nums">
                           {formatDateTime(sch.start_at)}
                         </div>
                         <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                           s/d {formatDateTime(sch.end_at)}
                         </div>
+                        {needsAssignment && (
+                          <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C81E1E] dark:text-rose-400">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#C81E1E]" />
+                            Perlu penugasan
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell className="text-xs">
                         <div className="font-mono font-bold text-[#C81E1E] dark:text-red-400">

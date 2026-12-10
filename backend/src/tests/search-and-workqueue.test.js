@@ -244,6 +244,24 @@ describe('Search and Work Queue API Modules', () => {
           ]
         };
       }
+      if (sql.includes('LEFT JOIN suket_documents s')) {
+        return {
+          rows: [
+            {
+              lhpp_id: 'lhpp-pending-1',
+              lhpp_no: 'LHPP/2026/001',
+              object_id: 'object-pending-1',
+              serial_number: 'SN-1',
+              created_at: new Date().toISOString(),
+              object_name: 'Forklift',
+              client_name: 'PT Klien B',
+              order_no: 'ORD-002',
+              po_number: 'PO-002',
+              row_total: 1
+            }
+          ]
+        };
+      }
       return { rows: [] };
     });
 
@@ -252,14 +270,20 @@ describe('Search and Work Queue API Modules', () => {
       .set('Authorization', `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.total).toBe(4);
-    expect(res.body.shown).toBe(4);
+    expect(res.body.total).toBe(5);
+    expect(res.body.shown).toBe(5);
     expect(res.body.truncated).toBe(false);
     expect(res.body.items.some((i) => i.type === 'ORDER_SCHEDULING')).toBe(true);
     expect(res.body.items.some((i) => i.type === 'ASSIGNMENT_CONFIRMATION')).toBe(false);
     expect(res.body.items.some((i) => i.type === 'INSPECTION_DRAFT')).toBe(true);
     expect(res.body.items.some((i) => i.type === 'LHPP_REVIEW')).toBe(true);
     expect(res.body.items.some((i) => i.type === 'SUKET_EXPIRING')).toBe(true);
+    const pendingSuket = res.body.items.find((i) => i.type === 'SUKET_RECORDING');
+    expect(pendingSuket.objectId).toBe('object-pending-1');
+    expect(pendingSuket.lhppNo).toBe('LHPP/2026/001');
+    expect(pendingSuket.link).toBe(
+      '/app/suket?view=register&lhppId=lhpp-pending-1&objectId=object-pending-1'
+    );
 
     querySpy.mockRestore();
   });

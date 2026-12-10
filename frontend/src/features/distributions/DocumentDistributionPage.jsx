@@ -19,8 +19,9 @@ export function DocumentDistributionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawUrlStatus = searchParams.get('status');
   const urlStatus = rawUrlStatus === 'MENUNGGU_PENGIRIMAN' ? 'SIAP_DIKIRIM' : (rawUrlStatus || '');
+  const objectIdFilter = searchParams.get('objectId') || '';
 
-  const isMarketingOrAdmin = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
+  const canManageDistribution = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
   const isReadOnly = ['PIMPINAN', 'MANAGER'].includes(user?.role);
 
   const [distributions, setDistributions] = useState([]);
@@ -83,7 +84,8 @@ export function DocumentDistributionPage() {
         params: {
           q: searchQuery || undefined,
           targetDestination: targetFilter || undefined,
-          status: statusFilter || undefined
+          status: statusFilter || undefined,
+          objectId: objectIdFilter || undefined
         }
       });
 
@@ -94,7 +96,7 @@ export function DocumentDistributionPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [searchQuery, targetFilter, statusFilter]);
+  }, [searchQuery, targetFilter, statusFilter, objectIdFilter]);
 
   useEffect(() => {
     loadData();
@@ -102,7 +104,7 @@ export function DocumentDistributionPage() {
 
   const openUpdateModal = (item) => {
     setSelectedItem(item);
-    setUpdateStatus(item.status === 'SIAP_DIKIRIM' ? 'DIKIRIM' : 'DITERIMA');
+    setUpdateStatus(item.status === 'DIKIRIM' ? 'DITERIMA' : 'DIKIRIM');
     setDispatchMedia(item.dispatch_media || 'KURIR_FISIK');
     setTrackingNumber(item.tracking_reference || item.tracking_number || '');
     setDispatchNotes(item.notes || '');
@@ -205,21 +207,22 @@ export function DocumentDistributionPage() {
       />
 
       {/* Panduan Alur Singkat Distribusi -> Registri Suket */}
-      {!isReadOnly && (
+      {canManageDistribution && (
         <div className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5 text-[#6E6E73] dark:text-[#98989D]">
-            <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Alur Distribusi:</span>
-            <span>1. Perbarui status kirim &amp; resi</span>
+            <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Langkah distribusi:</span>
+            <span>1. Catat pengiriman dan buktinya</span>
             <span>→</span>
-            <span>2. Cetak BAST bila perlu</span>
+            <span>2. Konfirmasi diterima dengan bukti</span>
             <span>→</span>
-            <span>3. Setelah dikirim ke Disnaker, lanjutkan pendaftaran Suket</span>
+            <span>3. LHPP ke Disnaker berstatus dikirim: lanjut Catat Suket</span>
+            <span className="text-slate-400">BAST tersedia pada baris distribusi BAP.</span>
           </div>
           <Link
-            to="/app/suket"
+            to="/app/suket?view=register"
             className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline shrink-0"
           >
-            <span>Buka Registri Suket</span>
+            <span>Buka Suket Belum Dicatat</span>
             <ArrowRight size={13} weight="bold" />
           </Link>
         </div>
@@ -235,7 +238,16 @@ export function DocumentDistributionPage() {
         onReset={() => {
           setSearchQuery('');
           setTargetFilter('');
-          handleStatusChange('');
+          setStatusFilter('');
+          setSearchParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              next.delete('status');
+              next.delete('objectId');
+              return next;
+            },
+            { replace: true }
+          );
         }}
       />
 
@@ -252,7 +264,8 @@ export function DocumentDistributionPage() {
       ) : (
         <DistributionTable
           distributions={distributions}
-          isMarketingOrAdmin={isMarketingOrAdmin}
+          highlightObjectId={objectIdFilter}
+          canManageDistribution={canManageDistribution}
           onOpenUpdateModal={openUpdateModal}
           onPreviewBast={handlePreviewBast}
           onDownloadBast={handleDownloadBast}

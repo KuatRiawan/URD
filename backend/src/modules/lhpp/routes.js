@@ -427,7 +427,7 @@ router.get('/', async (req, res, next) => {
 
     params.push(limit, offset);
     const { rows } = await query(
-      `SELECT l.*, o.order_no, o.po_number, c.name AS client_name,
+      `SELECT l.*, i.object_id AS object_id, o.order_no, o.po_number, c.name AS client_name,
               t.name AS object_name, t.serial_number,
               oc.id AS category_id, oc.code AS category_code, oc.name AS category_name,
               COALESCE(itype.name, act.inspection_type_code, t.inspection_type_code) AS inspection_type_name,

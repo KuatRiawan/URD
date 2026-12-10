@@ -11,6 +11,19 @@ import {
 } from '../../../components/ui/TableWrapper.jsx';
 import { formatDate } from '../../../lib/utils/format.js';
 
+function getBapAttention(b, isPicSigned) {
+  if (b.status !== 'FINAL' && !isPicSigned) {
+    return { tone: 'warning', label: 'Menunggu TTD PIC & finalisasi' };
+  }
+  if (!isPicSigned) {
+    return { tone: 'warning', label: 'Belum TTD PIC' };
+  }
+  if (b.status !== 'FINAL') {
+    return { tone: 'warning', label: 'Perlu finalisasi BAP' };
+  }
+  return null;
+}
+
 export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx, onOpenDetail, onShareBap }) {
   return (
     <div className="space-y-4">
@@ -19,11 +32,16 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
         {bapList.map((b) => {
           const picName = b.client_signer_name || b.document_data?.contact_name || b.contact_name || 'Belum diisi';
           const isPicSigned = Boolean(b.client_signed_at || b.client_signature_file_id);
+          const attention = getBapAttention(b, isPicSigned);
 
           return (
             <div
               key={b.id}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151821] p-4 shadow-2xs space-y-3"
+              className={`rounded-2xl border p-4 shadow-2xs space-y-3 ${
+                attention
+                  ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-amber-500 bg-amber-50/35 dark:bg-amber-950/15'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151821]'
+              }`}
             >
               {/* Header: Nomor BAP & Status Dokumen */}
               <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
@@ -149,10 +167,14 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
             {bapList.map((b) => {
               const picName = b.client_signer_name || b.document_data?.contact_name || b.contact_name || 'Belum diisi';
               const isPicSigned = Boolean(b.client_signed_at || b.client_signature_file_id);
+              const attention = getBapAttention(b, isPicSigned);
 
               return (
-                <TableRow key={b.id}>
-                  <TableCell>
+                <TableRow
+                  key={b.id}
+                  className={attention ? 'bg-amber-50/45 dark:bg-amber-950/15' : ''}
+                >
+                  <TableCell className={attention ? 'border-l-[3px] border-l-amber-500' : ''}>
                     <div className="font-mono font-bold text-slate-900 dark:text-white">{b.bap_no}</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">
                       PO: <span className="font-mono font-semibold text-[#C81E1E] dark:text-red-400">{b.po_number || b.order_no}</span>
@@ -160,6 +182,12 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
                     <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                       Tgl BAP: {formatDate(b.inspection_date)}
                     </div>
+                    {attention && (
+                      <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                        {attention.label}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="font-semibold text-slate-900 dark:text-white">{b.client_name}</div>

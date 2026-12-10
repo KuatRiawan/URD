@@ -22,6 +22,23 @@ const STATUS_TONE = {
   PERLU_PERBAIKAN: 'danger'
 };
 
+function getSuketAttention(item) {
+  const days = item.days_remaining;
+  if (item.status === 'PERLU_PERBAIKAN') {
+    return { tone: 'danger', label: 'Perlu perbaikan berkas' };
+  }
+  if (days !== null && days !== undefined && days < 0) {
+    return { tone: 'danger', label: 'Sudah kedaluwarsa' };
+  }
+  if (item.status === 'BERKAS_DISIAPKAN') {
+    return { tone: 'warning', label: 'Siap diajukan' };
+  }
+  if (days !== null && days !== undefined && days <= 30) {
+    return { tone: 'warning', label: 'Segera jatuh tempo' };
+  }
+  return null;
+}
+
 export function SuketTable({ items, onOpenDetail }) {
   return (
     <div className="space-y-4">
@@ -29,10 +46,17 @@ export function SuketTable({ items, onOpenDetail }) {
       <div className="sm:hidden space-y-3">
         {items.map((item) => {
           const days = item.days_remaining;
+          const attention = getSuketAttention(item);
           return (
             <div
               key={item.id}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3"
+              className={`rounded-2xl border p-4 shadow-xs space-y-3 ${
+                attention?.tone === 'danger'
+                  ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-[#C81E1E] bg-rose-50/35 dark:bg-rose-950/15'
+                  : attention?.tone === 'warning'
+                    ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-amber-500 bg-amber-50/35 dark:bg-amber-950/15'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+              }`}
             >
               {/* Header: No Suket & Status */}
               <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
@@ -43,6 +67,12 @@ export function SuketTable({ items, onOpenDetail }) {
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
                     {item.issuer || '-'}
                   </span>
+                  {attention && (
+                    <span className={`mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${attention.tone === 'danger' ? 'bg-[#C81E1E]' : 'bg-amber-500'}`} />
+                      {attention.label}
+                    </span>
+                  )}
                 </div>
                 <Badge tone={STATUS_TONE[item.status] || 'neutral'}>
                   {SUKET_STATUS_LABELS[item.status] || item.status}
@@ -127,13 +157,37 @@ export function SuketTable({ items, onOpenDetail }) {
           <TableBody>
             {items.map((item) => {
               const days = item.days_remaining;
+              const attention = getSuketAttention(item);
               return (
-                <TableRow key={item.id}>
-                  <TableCell className="text-xs">
+                <TableRow
+                  key={item.id}
+                  className={
+                    attention?.tone === 'danger'
+                      ? 'bg-rose-50/45 dark:bg-rose-950/15'
+                      : attention?.tone === 'warning'
+                        ? 'bg-amber-50/45 dark:bg-amber-950/15'
+                        : ''
+                  }
+                >
+                  <TableCell
+                    className={`text-xs ${
+                      attention?.tone === 'danger'
+                        ? 'border-l-[3px] border-l-[#C81E1E]'
+                        : attention?.tone === 'warning'
+                          ? 'border-l-[3px] border-l-amber-500'
+                          : ''
+                    }`}
+                  >
                     <div className="font-mono font-bold text-slate-900 dark:text-slate-100">
                       {item.suket_no || 'Belum Terbit Nomor'}
                     </div>
                     <div className="text-slate-500 dark:text-slate-400">{item.issuer || '-'}</div>
+                    {attention && (
+                      <div className={`mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${attention.tone === 'danger' ? 'bg-[#C81E1E]' : 'bg-amber-500'}`} />
+                        {attention.label}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     {item.client_name}

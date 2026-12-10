@@ -870,6 +870,17 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
     it('mencatat Suket K3 yang akan kedaluwarsa, menjalankan pengingat tanpa duplikasi, dan membuat order perpanjangan', async () => {
       const in20Days = new Date(Date.now() + 20 * 86400 * 1000).toISOString().slice(0, 10);
 
+      const mismatchedSuket = await request(app)
+        .post('/api/v1/suket')
+        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .send({
+          objectId: '11111111-1111-4111-8111-111111111111',
+          lhppId,
+          status: 'BERKAS_DISIAPKAN'
+        });
+      expect(mismatchedSuket.status).toBe(400);
+      expect(mismatchedSuket.body.error.code).toBe('SUKET_LHPP_OBJECT_MISMATCH');
+
       const sukRes = await request(app)
         .post('/api/v1/suket')
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
@@ -885,6 +896,13 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         });
       expect(sukRes.status).toBe(201);
       suketId = sukRes.body.suket.id;
+
+      const duplicateSuket = await request(app)
+        .post('/api/v1/suket')
+        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .send({ objectId: objectPaaId, lhppId, status: 'BERKAS_DISIAPKAN' });
+      expect(duplicateSuket.status).toBe(409);
+      expect(duplicateSuket.body.error.code).toBe('SUKET_ALREADY_REGISTERED');
 
       // Jalankan dispatch pengingat pertama kali -> harus mengirim pengingat H30
       const disp1 = await request(app)
@@ -1335,6 +1353,13 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       expect(distList.body.items.length).toBeGreaterThanOrEqual(1);
 
       const firstDist = distList.body.items[0];
+      const skipDispatch = await request(app)
+        .patch(`/api/v1/distributions/${firstDist.id}/status`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .send({ status: 'DITERIMA', dispatchMedia: 'KURIR_FISIK', trackingReference: '', notes: '' });
+      expect(skipDispatch.status).toBe(400);
+      expect(skipDispatch.body.error.code).toBe('DELIVERY_EVIDENCE_REQUIRED');
+
       const updateDist = await request(app)
         .patch(`/api/v1/distributions/${firstDist.id}/status`)
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)

@@ -93,16 +93,29 @@ function LayoutShell() {
           const assignedPending = Array.isArray(data?.assignedUnits)
             ? data.assignedUnits.some((u) => !['FINAL', 'SELESAI'].includes(u.lhpp_status || u.status))
             : false;
-          setPendingDots({
+          setPendingDots((prev) => ({
+            ...prev,
             '/app/dashboard': assignedPending,
             '/app/orders': Number(m.newOrders || 0) > 0,
             '/app/schedule': Number(m.newOrders || 0) > 0 || Number(m.waitingInspectionUnits || 0) > 0,
             '/app/lhpp': Number(m.lhppWaitingReview || 0) > 0 || Number(m.revisionUnits || 0) > 0,
             '/app/bap': Number(m.bapDraft || 0) > 0,
-            '/app/distributions': Number(m.docsPendingDelivery || 0) > 0,
             '/app/issues': Number(m.openIssues || 0) > 0,
             '/app/reminders': Number(m.suketExpiring30d || 0) > 0
-          });
+          }));
+        })
+        .catch(() => {});
+
+      api
+        .get('/dashboard/work-queue', { signal: controller.signal })
+        .then(({ data }) => {
+          if (!active) return;
+          const types = new Set((data?.items || []).map((item) => item.type));
+          setPendingDots((prev) => ({
+            ...prev,
+            '/app/distributions': types.has('DOCUMENT_DISTRIBUTION'),
+            '/app/suket': types.has('SUKET_RECORDING') || types.has('SUKET_EXPIRING')
+          }));
         })
         .catch(() => {});
     };

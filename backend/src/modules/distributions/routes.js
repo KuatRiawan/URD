@@ -137,6 +137,10 @@ router.get('/', async (req, res, next) => {
               d.target_destination AS recipient_target,
               d.tracking_reference AS tracking_number,
               d.dispatch_date AS dispatched_at,
+              CASE WHEN d.document_type = 'LHPP'
+                THEN EXISTS (SELECT 1 FROM suket_documents s WHERE s.lhpp_id = d.document_id)
+                ELSE false
+              END AS suket_registered,
               CASE WHEN d.document_type = 'BAP' THEN d.document_no ELSE NULL END AS bap_no,
               CASE WHEN d.document_type = 'LHPP' THEN d.document_no ELSE NULL END AS lhpp_no,
               o.order_no, o.po_number,

@@ -1055,8 +1055,9 @@ router.get('/work-queue', async (req, res, next) => {
     // 8. Suket Disnaker belum dicatat untuk LHPP yang sudah terbit (Admin Kantor & Admin Sistem)
     if (isOperationalAdmin) {
       const { rows: pendingSuket } = await query(`
-        SELECT l.id AS lhpp_id, l.lhpp_no, l.created_at,
-               t.name AS object_name, c.name AS client_name, o.order_no, o.po_number,
+         SELECT l.id AS lhpp_id, l.lhpp_no, l.created_at,
+           t.id AS object_id, t.name AS object_name, t.serial_number,
+           c.name AS client_name, o.order_no, o.po_number,
                (count(*) OVER())::int AS row_total
         FROM lhpp_documents l
         JOIN inspections i ON i.id = l.inspection_id
@@ -1064,7 +1065,9 @@ router.get('/work-queue', async (req, res, next) => {
         JOIN clients c ON c.id = o.client_id
         JOIN test_objects t ON t.id = i.object_id
         LEFT JOIN suket_documents s ON s.lhpp_id = l.id
-        WHERE l.status IN ('FINAL', 'TERBIT') AND s.id IS NULL
+        WHERE l.status IN (
+          'FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'
+        ) AND s.id IS NULL
         ORDER BY l.created_at ASC
         LIMIT 10
       `).catch(() => ({ rows: [] }));
@@ -1075,10 +1078,13 @@ router.get('/work-queue', async (req, res, next) => {
           type: 'SUKET_RECORDING',
           urgency: 'SEDANG',
           title: `Suket Disnaker Belum Dicatat: ${r.object_name}`,
-          description: `LHPP ${r.lhpp_no || '-'} terbit tapi belum memiliki registrasi Suket (Klien: ${r.client_name})`,
+          description: `LHPP ${r.lhpp_no || '-'} siap diproses dan belum memiliki registrasi Suket (Klien: ${r.client_name})`,
           createdAt: r.created_at,
+          objectId: r.object_id,
+          lhppId: r.lhpp_id,
+          lhppNo: r.lhpp_no,
           actionLabel: isPimpinan ? 'Pantau Suket' : 'Catat Suket',
-          link: '/app/suket'
+          link: `/app/suket?view=register&lhppId=${encodeURIComponent(r.lhpp_id)}&objectId=${encodeURIComponent(r.object_id)}`
         });
       }
     }
@@ -1088,7 +1094,7 @@ router.get('/work-queue', async (req, res, next) => {
       const { rows: pendingDist } = await query(`
         SELECT d.id, d.document_type, d.document_no, d.status AS dist_status,
                d.recipient_name, d.target_destination, d.created_at,
-               t.name AS object_name, c.name AS client_name, o.po_number, o.order_no,
+               t.id AS object_id, t.name AS object_name, c.name AS client_name, o.po_number, o.order_no,
                (count(*) OVER())::int AS row_total
         FROM document_distributions d
         JOIN orders o ON o.id = d.order_id
@@ -1107,8 +1113,9 @@ router.get('/work-queue', async (req, res, next) => {
           title: `Dokumen Siap Dikirim: ${r.document_type} ${r.document_no}`,
           description: `Tujuan: ${r.target_destination} (${r.recipient_name}) · Klien: ${r.client_name}`,
           createdAt: r.created_at,
+          objectId: r.object_id,
           actionLabel: isPimpinan ? 'Pantau Distribusi' : 'Proses Kirim',
-          link: '/app/distributions'
+          link: `/app/distributions?status=${encodeURIComponent(r.dist_status)}&objectId=${encodeURIComponent(r.object_id)}`
         });
       }
     }

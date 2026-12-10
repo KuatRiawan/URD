@@ -86,6 +86,9 @@ export function UpdateDistributionModal({
               <option value="DIKIRIM">Dalam Pengiriman (DIKIRIM)</option>
               <option value="DITERIMA">Telah Diterima (DITERIMA)</option>
             </select>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              Pilih Diterima hanya setelah dokumen benar-benar diterima. Resi atau catatan penerima wajib dicantumkan.
+            </p>
           </div>
 
           <div>

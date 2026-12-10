@@ -770,11 +770,28 @@ export function LhppMonitoringView({ onOpenDetail }) {
         <div className="space-y-4">
           {/* Mobile Cards */}
           <div className="md:hidden space-y-3">
-            {items.map((row) => (
+            {items.map((row) => {
+              const isOverdue =
+                row.inspectorDuration?.color === 'red' ||
+                row.clientDistributionDuration?.color === 'red' ||
+                row.dinasDistributionDuration?.color === 'red';
+              const isActionable = [
+                'MENUNGGU_REVIEW_ADMIN',
+                'REVISI_INSPECTOR',
+                'MENUNGGU_PENGESAHAN_AK3',
+                'MENUNGGU_DISTRIBUSI_ADMIN'
+              ].includes(row.status);
+              return (
               <div
                 key={row.id}
                 onClick={() => setTimelineRow(row)}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151821] p-4 space-y-3 shadow-2xs cursor-pointer"
+                className={`rounded-2xl border p-4 space-y-3 shadow-2xs cursor-pointer ${
+                  isOverdue
+                    ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-[#C81E1E] bg-rose-50/35 dark:bg-rose-950/15'
+                    : isActionable
+                      ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-amber-500 bg-amber-50/30 dark:bg-amber-950/15'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151821]'
+                }`}
               >
                 <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                   <div className="min-w-0">
@@ -839,7 +856,8 @@ export function LhppMonitoringView({ onOpenDetail }) {
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Desktop 5-Column Pipeline Table */}
@@ -855,13 +873,38 @@ export function LhppMonitoringView({ onOpenDetail }) {
                 </tr>
               </TableHead>
               <TableBody>
-                {items.map((row) => (
+                {items.map((row) => {
+                  const isOverdue =
+                    row.inspectorDuration?.color === 'red' ||
+                    row.clientDistributionDuration?.color === 'red' ||
+                    row.dinasDistributionDuration?.color === 'red';
+                  const isActionable = [
+                    'MENUNGGU_REVIEW_ADMIN',
+                    'REVISI_INSPECTOR',
+                    'MENUNGGU_PENGESAHAN_AK3',
+                    'MENUNGGU_DISTRIBUSI_ADMIN'
+                  ].includes(row.status);
+                  return (
                   <TableRow
                     key={row.id}
                     onClick={() => setTimelineRow(row)}
-                    className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors"
+                    className={`cursor-pointer transition-colors ${
+                      isOverdue
+                        ? 'bg-rose-50/45 dark:bg-rose-950/15'
+                        : isActionable
+                          ? 'bg-amber-50/35 dark:bg-amber-950/10'
+                          : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.02]'
+                    }`}
                   >
-                    <TableCell className="py-3 max-w-[225px]">
+                    <TableCell
+                      className={`py-3 max-w-[225px] ${
+                        isOverdue
+                          ? 'border-l-[3px] border-l-[#C81E1E]'
+                          : isActionable
+                            ? 'border-l-[3px] border-l-amber-500'
+                            : ''
+                      }`}
+                    >
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-mono font-semibold text-xs text-slate-900 dark:text-white">
                           {row.po_number || row.order_no}
@@ -950,7 +993,8 @@ export function LhppMonitoringView({ onOpenDetail }) {
                       </div>
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </TableWrapper>
           </div>

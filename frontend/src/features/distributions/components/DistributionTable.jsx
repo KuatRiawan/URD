@@ -1,4 +1,5 @@
 import { Buildings, DownloadSimple, Eye, PaperPlaneTilt } from '@phosphor-icons/react';
+import { Link } from 'react-router';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
@@ -32,9 +33,37 @@ export const DISPATCH_MEDIA_OPTIONS = [
   { value: 'PORTAL', label: 'Unduhan Portal Klien' }
 ];
 
+function getSuketRegistrationPath(item, target) {
+  if (
+    item.document_type !== 'LHPP' ||
+    target !== 'DISNAKER' ||
+    !['DIKIRIM', 'DITERIMA'].includes(item.status) ||
+    item.suket_registered ||
+    !item.document_id ||
+    !item.object_id
+  ) {
+    return null;
+  }
+  return `/app/suket?view=register&lhppId=${encodeURIComponent(item.document_id)}&objectId=${encodeURIComponent(item.object_id)}`;
+}
+
+function getDistributionAttention(item, suketRegistrationPath) {
+  if (item.status === 'PERLU_KIRIM_ULANG') {
+    return { tone: 'danger', label: 'Perlu kirim ulang' };
+  }
+  if (['BELUM_DIKIRIM', 'SIAP_DIKIRIM'].includes(item.status)) {
+    return { tone: 'warning', label: 'Perlu dikirim' };
+  }
+  if (suketRegistrationPath) {
+    return { tone: 'warning', label: 'Siap catat Suket' };
+  }
+  return null;
+}
+
 export function DistributionTable({
   distributions,
-  isMarketingOrAdmin,
+  highlightObjectId = '',
+  canManageDistribution,
   onOpenUpdateModal,
   onPreviewBast,
   onDownloadBast
@@ -47,10 +76,23 @@ export function DistributionTable({
           const target = item.target_destination || item.recipient_target || 'KLIEN';
           const docNo = item.document_no || item.bap_no || item.lhpp_no;
           const trackingRef = item.tracking_reference || item.tracking_number;
+          const suketRegistrationPath = getSuketRegistrationPath(item, target);
+          const isHighlighted = highlightObjectId && item.object_id === highlightObjectId;
+          const attention = getDistributionAttention(item, suketRegistrationPath);
+          const hasBastAction = item.document_type === 'BAP';
           return (
             <div
               key={item.id}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3"
+              data-highlighted={isHighlighted ? 'true' : undefined}
+              className={`rounded-2xl border p-4 shadow-xs space-y-3 ${
+                isHighlighted
+                  ? 'border-[#C81E1E] ring-2 ring-[#C81E1E]/20 bg-rose-50/50 dark:bg-rose-950/20'
+                  : attention?.tone === 'danger'
+                    ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-[#C81E1E] bg-rose-50/35 dark:bg-rose-950/15'
+                    : attention?.tone === 'warning'
+                      ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-amber-500 bg-amber-50/35 dark:bg-amber-950/15'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+              }`}
             >
               {/* Header: Dokumen & Status */}
               <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
@@ -107,7 +149,7 @@ export function DistributionTable({
 
               {/* Tombol Aksi Mobile: Aksi Operasional + Pratinjau & ActionMenu */}
               <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                {isMarketingOrAdmin && item.status !== 'DITERIMA' && (
+                {canManageDistribution && ['BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG', 'DIKIRIM'].includes(item.status) && (
                   <Button
                     variant="primary"
                     size="sm"
@@ -119,7 +161,7 @@ export function DistributionTable({
                     Perbarui Status
                   </Button>
                 )}
-                {item.order_id && onPreviewBast && (
+                {item.order_id && hasBastAction && onPreviewBast && (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -131,7 +173,7 @@ export function DistributionTable({
                     Pratinjau BAST
                   </Button>
                 )}
-                {item.order_id && onDownloadBast && (
+                {item.order_id && hasBastAction && onDownloadBast && (
                   <ActionMenu
                     label="Dokumen BAST"
                     items={[
@@ -142,6 +184,14 @@ export function DistributionTable({
                       }
                     ]}
                   />
+                )}
+                {suketRegistrationPath && (
+                  <Link
+                    to={suketRegistrationPath}
+                    className="min-h-11 px-3 inline-flex items-center justify-center rounded-xl bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a11616] transition-colors"
+                  >
+                    Catat Suket
+                  </Link>
                 )}
               </div>
             </div>
@@ -167,9 +217,33 @@ export function DistributionTable({
               const docNo = item.document_no || item.bap_no || item.lhpp_no;
               const trackingRef = item.tracking_reference || item.tracking_number;
               const dispatchDate = item.dispatch_date || item.dispatched_at;
+              const suketRegistrationPath = getSuketRegistrationPath(item, target);
+              const isHighlighted = highlightObjectId && item.object_id === highlightObjectId;
+              const attention = getDistributionAttention(item, suketRegistrationPath);
+              const hasBastAction = item.document_type === 'BAP';
               return (
-                <TableRow key={item.id}>
-                  <TableCell>
+                <TableRow
+                  key={item.id}
+                  data-highlighted={isHighlighted ? 'true' : undefined}
+                  className={
+                    isHighlighted
+                      ? 'bg-rose-50/80 dark:bg-rose-950/30 ring-1 ring-inset ring-[#C81E1E]/40'
+                      : attention?.tone === 'danger'
+                        ? 'bg-rose-50/45 dark:bg-rose-950/15'
+                        : attention?.tone === 'warning'
+                          ? 'bg-amber-50/45 dark:bg-amber-950/15'
+                          : undefined
+                  }
+                >
+                  <TableCell
+                    className={
+                      !isHighlighted && attention?.tone === 'danger'
+                        ? 'border-l-[3px] border-l-[#C81E1E]'
+                        : !isHighlighted && attention?.tone === 'warning'
+                          ? 'border-l-[3px] border-l-amber-500'
+                          : ''
+                    }
+                  >
                     <div className="space-y-1">
                       <span className="font-bold text-slate-900 dark:text-white block">
                         {DISTRIBUTION_DOC_TYPE_LABELS[item.document_type] || item.document_type}
@@ -179,16 +253,24 @@ export function DistributionTable({
                           {docNo}
                         </span>
                       )}
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold ${
-                          target === 'DISNAKER'
-                            ? 'bg-rose-100 dark:bg-rose-950/60 text-[#C81E1E] dark:text-rose-400 border border-rose-200 dark:border-rose-900'
-                            : 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900'
-                        }`}
-                      >
-                        <Buildings size={12} weight="bold" />
-                        <span>{DISTRIBUTION_TARGET_LABELS[target] || target}</span>
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                            target === 'DISNAKER'
+                              ? 'bg-rose-100 dark:bg-rose-950/60 text-[#C81E1E] dark:text-rose-400 border border-rose-200 dark:border-rose-900'
+                              : 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900'
+                          }`}
+                        >
+                          <Buildings size={12} weight="bold" />
+                          <span>{DISTRIBUTION_TARGET_LABELS[target] || target}</span>
+                        </span>
+                        {attention && (
+                          <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${attention.tone === 'danger' ? 'bg-[#C81E1E]' : 'bg-amber-500'}`} />
+                            {attention.label}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>
@@ -233,7 +315,7 @@ export function DistributionTable({
                   </TableCell>
                   <TableCell align="right">
                     <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
-                      {isMarketingOrAdmin && item.status !== 'DITERIMA' ? (
+                      {canManageDistribution && ['BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG', 'DIKIRIM'].includes(item.status) ? (
                         <Button
                           variant="secondary"
                           size="xs"
@@ -247,7 +329,15 @@ export function DistributionTable({
                           {item.status === 'DITERIMA' ? 'Tuntas' : 'Monitoring'}
                         </span>
                       )}
-                      {item.order_id && (onPreviewBast || onDownloadBast) && (
+                      {suketRegistrationPath && (
+                        <Link
+                          to={suketRegistrationPath}
+                          className="min-h-8 px-2.5 inline-flex items-center justify-center rounded-lg bg-[#C81E1E] text-white text-[11px] font-bold hover:bg-[#a11616] transition-colors"
+                        >
+                          Catat Suket
+                        </Link>
+                      )}
+                      {item.order_id && hasBastAction && (onPreviewBast || onDownloadBast) && (
                         <ActionMenu
                           label="Dokumen BAST"
                           items={[

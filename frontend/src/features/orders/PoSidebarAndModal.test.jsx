@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { SidebarNav } from '../../components/layout/SidebarNav.jsx';
 import { getVisibleNav, PO_SUBMENUS } from '../../components/layout/navConfig.js';
+import { OrderDetailModal } from './components/OrderDetailModal.jsx';
 import { CreatePoWizardModal } from './components/CreatePoWizardModal.jsx';
 
 // Mock AuthProvider
@@ -53,6 +54,64 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
     // Clicking parent button again expands it
     fireEvent.click(parentBtn);
     expect(screen.getByRole('menuitem', { name: /Semua PO/i })).toBeInTheDocument();
+  });
+
+  it('shows the pending-work dot on the relevant sidebar section', () => {
+    render(
+      <MemoryRouter initialEntries={['/app/suket']}>
+        <SidebarNav items={getVisibleNav('ADMIN_KANTOR')} pendingDots={{ '/app/suket': true }} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText('Ada pekerjaan menunggu')).toBeInTheDocument();
+  });
+
+  it('groups secondary Admin PO actions while preserving the edit form', () => {
+    const activeOrder = {
+      id: 'order-1',
+      order_no: 'ORD-1',
+      po_number: 'PO-1',
+      client_name: 'PT Klien',
+      service_type: 'PEMERIKSAAN_BERKALA',
+      status: 'ORDER_BARU'
+    };
+    const handleOpenCsvImport = vi.fn();
+
+    render(
+      <MemoryRouter>
+        <OrderDetailModal
+          open
+          onClose={vi.fn()}
+          activeOrder={activeOrder}
+          detailData={{ order: activeOrder, objects: [], assignments: [], history: [], revisions: [] }}
+          unitProgress={{ totalUnits: 0, completed: 0 }}
+          canManage
+          canManageSchedule={false}
+          canManageStatus={false}
+          user={{ role: 'ADMIN_KANTOR' }}
+          inspectors={[]}
+          scheduleConflicts={[]}
+          scheduleForm={{ startAt: '', endAt: '', reason: '', notes: '' }}
+          setScheduleForm={vi.fn()}
+          selectedInspectorIds={[]}
+          setSelectedInspectorIds={vi.fn()}
+          statusNote=""
+          setStatusNote={vi.fn()}
+          submitting={false}
+          error=""
+          setError={vi.fn()}
+          handleOpenCsvImport={handleOpenCsvImport}
+        />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aksi PO' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ubah Data PO' }));
+    expect(screen.getByText('Ubah Rincian Purchase Order')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aksi PO' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Impor Unit CSV' }));
+    expect(handleOpenCsvImport).toHaveBeenCalledWith('order-1');
   });
 
   it('CreatePoWizardModal renders with centered modal hierarchy and accessible footer', () => {

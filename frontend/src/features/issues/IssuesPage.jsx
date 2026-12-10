@@ -246,8 +246,22 @@ export function IssuesPage() {
         <EmptyState icon={ClipboardText} title="Tidak ada kendala pada filter ini" description="Pilih tab filter status lain di atas untuk melihat laporan kendala." />
       ) : (
         <div className="space-y-3">
-          {displayedItems.map((issue) => (
-            <article key={issue.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 shadow-2xs">
+          {displayedItems.map((issue) => {
+            const isOpenUrgent =
+              !['SELESAI', 'DITUTUP'].includes(issue.status) &&
+              (issue.status === 'TERBUKA' || issue.status === 'BARU' || issue.priority === 'TINGGI');
+            const isInProgress = !['SELESAI', 'DITUTUP'].includes(issue.status) && !isOpenUrgent;
+            return (
+            <article
+              key={issue.id}
+              className={`rounded-xl border p-4 shadow-2xs ${
+                isOpenUrgent
+                  ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-[#C81E1E] bg-rose-50/35 dark:bg-rose-950/15'
+                  : isInProgress
+                    ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-amber-500 bg-amber-50/30 dark:bg-amber-950/15'
+                    : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+              }`}
+            >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -255,6 +269,12 @@ export function IssuesPage() {
                     <span className="text-xs font-mono font-bold text-slate-500">{issue.issue_no}</span>
                     <span className="rounded-md border border-slate-200 px-2 py-0.5 text-[11px] font-semibold dark:border-slate-700">{STATUS_LABELS[issue.status] || issue.status}</span>
                     {issue.priority === 'TINGGI' && <span className="text-xs font-bold text-red-700 dark:text-red-300">Prioritas tinggi</span>}
+                    {isOpenUrgent && (
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C81E1E] dark:text-rose-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#C81E1E]" />
+                        Perlu tindak lanjut
+                      </span>
+                    )}
                   </div>
                   <h2 className="mt-1.5 text-sm sm:text-base font-bold text-slate-900 dark:text-white">{issue.title}</h2>
                   <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">{TYPE_LABELS[issue.issue_type]} · {issue.client_name} · PO {issue.po_number || issue.order_no}</p>
@@ -275,7 +295,8 @@ export function IssuesPage() {
               </div>
               {selected?.id === issue.id && <IssueDetails issue={issue} canUpdate={canUpdate} saving={saving} onUpdate={updateIssue} />}
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
 

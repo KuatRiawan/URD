@@ -28,6 +28,18 @@ export function OrderTable({
   const isMarketing = user?.role === 'MARKETING';
   const detailLabel = 'Detail';
 
+  const getOrderAttention = (order) => {
+    if (['SELESAI', 'DIBATALKAN'].includes(order.status)) return null;
+    const hasAssignments = Array.isArray(order.assignments) && order.assignments.length > 0;
+    if (['ORDER_BARU', 'TERDAFTAR'].includes(order.status) || !order.start_at) {
+      return { tone: 'danger', label: 'Perlu dijadwalkan' };
+    }
+    if (!hasAssignments) {
+      return { tone: 'warning', label: 'Belum ada petugas' };
+    }
+    return null;
+  };
+
   return (
     <div className="space-y-4">
       {/* Tampilan Mobile: Kartu Responsif Touch-Friendly */}
@@ -36,11 +48,18 @@ export function OrderTable({
           const prog = order.unitProgress || {};
           const hasAssignments = Array.isArray(order.assignments) && order.assignments.length > 0;
           const isCompleted = order.status === 'SELESAI';
+          const attention = getOrderAttention(order);
           return (
             <div
               key={order.id}
               onClick={() => openOrderDetail(order.id)}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 active:scale-[0.99] transition-all cursor-pointer"
+              className={`rounded-2xl border p-4 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 active:scale-[0.99] transition-all cursor-pointer ${
+                attention?.tone === 'danger'
+                  ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-[#C81E1E] bg-rose-50/35 dark:bg-rose-950/15'
+                  : attention?.tone === 'warning'
+                    ? 'border-slate-200 dark:border-slate-800 border-l-4 border-l-amber-500 bg-amber-50/35 dark:bg-amber-950/15'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+              }`}
             >
               {/* Header Kartu: Nomor PO & Status */}
               <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
@@ -51,6 +70,12 @@ export function OrderTable({
                   <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                     Order: {order.order_no}
                   </span>
+                  {attention && (
+                    <span className={`mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${attention.tone === 'danger' ? 'bg-[#C81E1E]' : 'bg-amber-500'}`} />
+                      {attention.label}
+                    </span>
+                  )}
                 </div>
                 <Badge tone={STATUS_TONE[order.status] || 'neutral'}>
                   {ORDER_STATUS_LABELS[order.status] || order.status}
@@ -167,17 +192,39 @@ export function OrderTable({
               const prog = order.unitProgress || {};
               const hasAssignments = Array.isArray(order.assignments) && order.assignments.length > 0;
               const isCompleted = order.status === 'SELESAI';
+              const attention = getOrderAttention(order);
               return (
                 <TableRow
                   key={order.id}
                   isClickable
                   onClick={() => openOrderDetail(order.id)}
+                  className={
+                    attention?.tone === 'danger'
+                      ? 'bg-rose-50/45 dark:bg-rose-950/15'
+                      : attention?.tone === 'warning'
+                        ? 'bg-amber-50/45 dark:bg-amber-950/15'
+                        : ''
+                  }
                 >
-                  <TableCell className="font-mono text-xs whitespace-nowrap">
+                  <TableCell
+                    className={`font-mono text-xs whitespace-nowrap ${
+                      attention?.tone === 'danger'
+                        ? 'border-l-[3px] border-l-[#C81E1E]'
+                        : attention?.tone === 'warning'
+                          ? 'border-l-[3px] border-l-amber-500'
+                          : ''
+                    }`}
+                  >
                     <div className="font-bold text-[#C81E1E] dark:text-red-400">{order.po_number || order.order_no}</div>
                     <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5">
                       {order.order_no} · <span className="font-sans">{formatDate(order.po_date || order.requested_date)}</span>
                     </div>
+                    {attention && (
+                      <div className={`mt-1 inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${attention.tone === 'danger' ? 'bg-[#C81E1E]' : 'bg-amber-500'}`} />
+                        {attention.label}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="text-xs">
                     <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[220px]">
