@@ -243,11 +243,12 @@ router.get('/summary', async (req, res, next) => {
           [req.user.id]
         ),
         query(
-          `SELECT count(*) FILTER (WHERE l.status = 'DIKEMBALIKAN')::int AS returned_count,
-                  count(*) FILTER (WHERE l.status IN ('TERBIT', 'FINAL'))::int AS published_count
+          `SELECT count(*) FILTER (WHERE l.status IN ('DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'))::int AS returned_count,
+                  count(*) FILTER (WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3')::int AS waiting_ak3_count,
+                  count(*) FILTER (WHERE l.status IN ('TERBIT', 'FINAL', 'SELESAI_DISTRIBUSI'))::int AS published_count
            FROM lhpp_documents l
            JOIN inspections i ON i.id = l.inspection_id
-           WHERE i.inspector_id = $1`,
+           WHERE i.inspector_id = $1 OR l.specialist_ak3_id = $1`,
           [req.user.id]
         ),
         query(
@@ -316,7 +317,10 @@ router.get('/summary', async (req, res, next) => {
           submittedInspections: myInspections.rows[0].submitted_count,
           draftBap: myBap.rows[0].draft_bap_count,
           finalBap: myBap.rows[0].final_bap_count,
+          bapDraft: myBap.rows[0].draft_bap_count,
           returnedLhpp: myLhpp.rows[0].returned_count,
+          lhppReturned: myLhpp.rows[0].returned_count,
+          lhppWaitingAk3: myLhpp.rows[0].waiting_ak3_count || 0,
           publishedLhpp: myLhpp.rows[0].published_count
         },
         myAssignments: myAssignments.rows,
@@ -508,6 +512,9 @@ router.get('/summary', async (req, res, next) => {
       query(`
         SELECT count(*)::int AS total,
                count(*) FILTER (WHERE status IN ('SIAP_PREVIEW', 'MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'))::int AS ready_finalize,
+               count(*) FILTER (WHERE status IN ('SIAP_PREVIEW', 'MENUNGGU_REVIEW_ADMIN'))::int AS waiting_admin_review,
+               count(*) FILTER (WHERE status = 'MENUNGGU_PENGESAHAN_AK3')::int AS waiting_ak3,
+               count(*) FILTER (WHERE status = 'MENUNGGU_DISTRIBUSI_ADMIN')::int AS waiting_distribution,
                count(*) FILTER (WHERE status IN ('FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'))::int AS published,
                count(*) FILTER (WHERE status IN ('DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'))::int AS returned
         FROM lhpp_documents
@@ -631,9 +638,29 @@ router.get('/summary', async (req, res, next) => {
           (SELECT count(*)::int FROM lhpp_documents WHERE status = 'SIAP_PREVIEW') AS lhpp_ready_preview,
           (SELECT count(*)::int FROM lhpp_documents WHERE status IN ('FINAL', 'TERBIT')) AS lhpp_published,
           (SELECT count(*)::int FROM suket_documents WHERE status = 'TERBIT') AS suket_published,
-          (SELECT count(*)::int FROM document_distributions WHERE status IN ('BELUM_DIKIRIM', 'SIAP_DIKIRIM')) AS dist_pending,
+          (SELECT count(*)::int FROM suket_documents WHERE status IN ('BERKAS_DISIAPKAN', 'PERLU_PERBAIKAN')) AS suket_draft,
+          (SELECT count(*)::int FROM document_distributions WHERE status IN ('BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG')) AS dist_pending,
           (SELECT count(*)::int FROM document_distributions WHERE status = 'DIKIRIM') AS dist_dispatched,
-          (SELECT count(*)::int FROM document_distributions WHERE status = 'DITERIMA') AS dist_received
+          (SELECT count(*)::int FROM document_distributions WHERE status = 'DITERIMA') AS dist_received,
+          (SELECT count(*)::int
+           FROM schedules s
+           JOIN orders o ON o.id = s.order_id
+           WHERE o.status NOT IN ('SELESAI', 'DIBATALKAN')
+             AND NOT EXISTS (
+               SELECT 1 FROM assignments a
+               WHERE a.order_id = s.order_id AND a.status NOT IN ('DIBATALKAN', 'DITOLAK')
+             )
+          ) AS unassigned_schedules,
+          (SELECT count(*)::int
+           FROM document_distributions dd
+           WHERE dd.document_type = 'LHPP'
+             AND dd.recipient_target = 'DISNAKER'
+             AND dd.status IN ('DIKIRIM', 'DITERIMA')
+             AND NOT EXISTS (
+               SELECT 1 FROM suket_documents sk
+               WHERE sk.lhpp_id = dd.document_id OR (sk.object_id = dd.object_id AND sk.order_id = dd.order_id)
+             )
+          ) AS suket_unregistered
       `).catch(() => ({ rows: [{}] })),
       query(`
         SELECT
@@ -779,8 +806,16 @@ router.get('/summary', async (req, res, next) => {
           ? Number(orderCounts.rows[0].avg_completion_hours)
           : null,
         lhppWaitingReview: lhppCounts.rows[0].ready_finalize,
+        lhppWaitingAdminReview: lhppCounts.rows[0].waiting_admin_review || 0,
+        lhppWaitingAk3: lhppCounts.rows[0].waiting_ak3 || 0,
+        lhppWaitingDistribution: lhppCounts.rows[0].waiting_distribution || 0,
         lhppPublished: lhppCounts.rows[0].published,
         lhppReturned: lhppCounts.rows[0].returned,
+        bapDraft: documentPipelineRes?.rows?.[0]?.bap_draft || 0,
+        distPending: documentPipelineRes?.rows?.[0]?.dist_pending || 0,
+        suketDraft: documentPipelineRes?.rows?.[0]?.suket_draft || 0,
+        suketUnregistered: documentPipelineRes?.rows?.[0]?.suket_unregistered || 0,
+        unassignedSchedules: documentPipelineRes?.rows?.[0]?.unassigned_schedules || 0,
         suketExpiring30d: expiringCounts.rows[0].within_30_days,
         suketExpiring90d: expiringCounts.rows[0].within_90_days,
         overdueUnits,

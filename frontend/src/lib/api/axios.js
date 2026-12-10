@@ -70,7 +70,20 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = String(response?.config?.method || '').toLowerCase();
+    const url = String(response?.config?.url || '');
+    const isAuthMutation =
+      url.includes('/auth/login') || url.includes('/auth/refresh') || url.includes('/auth/logout');
+    if (
+      typeof window !== 'undefined' &&
+      ['post', 'put', 'patch', 'delete'].includes(method) &&
+      !isAuthMutation
+    ) {
+      window.dispatchEvent(new CustomEvent('urd:work-updated'));
+    }
+    return response;
+  },
   async (error) => {
     const original = error.config;
     const status = error.response?.status;

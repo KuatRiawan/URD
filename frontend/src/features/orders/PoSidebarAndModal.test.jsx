@@ -56,14 +56,36 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
     expect(screen.getByRole('menuitem', { name: /Semua PO/i })).toBeInTheDocument();
   });
 
-  it('shows the pending-work dot on the relevant sidebar section', () => {
-    render(
-      <MemoryRouter initialEntries={['/app/suket']}>
-        <SidebarNav items={getVisibleNav('ADMIN_KANTOR')} pendingDots={{ '/app/suket': true }} />
+  it('shows the pending-work dot on the relevant sidebar section and sub-page, and clears when resolved', () => {
+    const navItems = getVisibleNav('ADMIN_KANTOR');
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/app/orders?status=TERJADWAL']}>
+        <SidebarNav
+          items={navItems}
+          pendingDots={{ '/app/orders?status=ORDER_BARU': true }}
+        />
       </MemoryRouter>
     );
 
-    expect(screen.getByLabelText('Ada pekerjaan menunggu')).toBeInTheDocument();
+    // Parent menu + sub-page PO Baru keduanya menampilkan indikator pekerjaan menunggu
+    expect(screen.getAllByLabelText('Ada pekerjaan menunggu')).toHaveLength(2);
+    const poBaruItem = screen.getByRole('menuitem', { name: /PO Baru/i });
+    expect(poBaruItem.querySelector('[aria-label="Ada pekerjaan menunggu"]')).toBeInTheDocument();
+
+    // Submenu aktif tanpa pending work tidak menampilkan dot dekoratif
+    const terjadwalItem = screen.getByRole('menuitem', { name: /Terjadwal/i });
+    expect(terjadwalItem.querySelector('[aria-label="Ada pekerjaan menunggu"]')).not.toBeInTheDocument();
+
+    // Setelah pekerjaan diselesaikan (pendingDots menjadi false), semua dot hilang
+    rerender(
+      <MemoryRouter initialEntries={['/app/orders?status=TERJADWAL']}>
+        <SidebarNav
+          items={navItems}
+          pendingDots={{ '/app/orders?status=ORDER_BARU': false }}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.queryByLabelText('Ada pekerjaan menunggu')).not.toBeInTheDocument();
   });
 
   it('groups secondary Admin PO actions while preserving the edit form', () => {

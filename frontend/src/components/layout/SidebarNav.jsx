@@ -164,7 +164,15 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
             {group.items.map((item) => {
               const Icon = item.icon;
               const hasSubmenus = Array.isArray(item.submenus) && item.submenus.length > 0;
-              const hasPendingWork = Boolean(pendingDots[item.to]);
+              const hasChildPendingWork =
+                hasSubmenus &&
+                item.submenus.some(
+                  (sub) =>
+                    Boolean(pendingDots[sub.to]) ||
+                    (Array.isArray(sub.submenus) &&
+                      sub.submenus.some((nested) => Boolean(pendingDots[nested.to])))
+                );
+              const hasPendingWork = Boolean(pendingDots[item.to]) || hasChildPendingWork;
 
               // Menu dengan Submenu Expandable (seperti PO & Order Masuk)
               if (hasSubmenus && !collapsed) {
@@ -328,6 +336,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                                   >
                                     {sub.submenus.map((nested) => {
                                       const isNestedActive = activeNestedTo === nested.to;
+                                      const hasNestedPending = Boolean(pendingDots[nested.to]);
                                       return (
                                         <Link
                                           key={nested.to}
@@ -343,8 +352,14 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                                           }`}
                                         >
                                           <span className="truncate">{nested.label}</span>
-                                          {isNestedActive && (
-                                            <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0 ml-1.5" />
+                                          {hasNestedPending && (
+                                            <span
+                                              title="Ada pekerjaan menunggu ditindaklanjuti"
+                                              aria-label="Ada pekerjaan menunggu"
+                                              className={`h-1.5 w-1.5 rounded-full shrink-0 ml-1.5 ${
+                                                isNestedActive ? 'bg-white' : 'bg-[#C81E1E]'
+                                              }`}
+                                            />
                                           )}
                                         </Link>
                                       );
@@ -355,6 +370,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                             );
                           }
 
+                          const hasSubPending = Boolean(pendingDots[sub.to]);
                           return (
                             <Link
                               key={sub.to}
@@ -370,8 +386,14 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                               }`}
                             >
                               <span className="truncate">{sub.label}</span>
-                              {isSubActive && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0 ml-1.5" />
+                              {hasSubPending && (
+                                <span
+                                  title="Ada pekerjaan menunggu ditindaklanjuti"
+                                  aria-label="Ada pekerjaan menunggu"
+                                  className={`h-1.5 w-1.5 rounded-full shrink-0 ml-1.5 ${
+                                    isSubActive ? 'bg-white' : 'bg-[#C81E1E]'
+                                  }`}
+                                />
                               )}
                             </Link>
                           );

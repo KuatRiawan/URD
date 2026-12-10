@@ -72,10 +72,15 @@ function LayoutShell() {
     setUserMenuOpen(false);
   }, [location.pathname]);
 
-  // Ambil jumlah notifikasi secara berkala tanpa mengulang polling saat rute berubah.
+  // Ambil jumlah notifikasi dan indikator pekerjaan tertunda secara berkala,
+  // serta perbarui langsung ketika ada aksi/perubahan data atau perpindahan halaman.
+  const checkStatusRef = useRef(null);
+
   useEffect(() => {
     let active = true;
+    let debounceTimer = null;
     const controller = new AbortController();
+
     const checkNotifications = () => {
       if (document.visibilityState === 'hidden') return;
       api
@@ -85,43 +90,99 @@ function LayoutShell() {
         })
         .catch(() => {});
 
-      api
-        .get('/dashboard/summary', { signal: controller.signal })
-        .then(({ data }) => {
-          if (!active) return;
-          const m = data?.metrics || {};
-          const assignedPending = Array.isArray(data?.assignedUnits)
-            ? data.assignedUnits.some((u) => !['FINAL', 'SELESAI'].includes(u.lhpp_status || u.status))
-            : false;
-          setPendingDots((prev) => ({
-            ...prev,
-            '/app/dashboard': assignedPending,
-            '/app/orders': Number(m.newOrders || 0) > 0,
-            '/app/schedule': Number(m.newOrders || 0) > 0 || Number(m.waitingInspectionUnits || 0) > 0,
-            '/app/lhpp': Number(m.lhppWaitingReview || 0) > 0 || Number(m.revisionUnits || 0) > 0,
-            '/app/bap': Number(m.bapDraft || 0) > 0,
-            '/app/issues': Number(m.openIssues || 0) > 0,
-            '/app/reminders': Number(m.suketExpiring30d || 0) > 0
-          }));
-        })
-        .catch(() => {});
+      Promise.allSettled([
+        api.get('/dashboard/summary', { signal: controller.signal }),
+        api.get('/dashboard/work-queue', { signal: controller.signal })
+      ]).then(([summaryRes, queueRes]) => {
+        if (!active) return;
 
-      api
-        .get('/dashboard/work-queue', { signal: controller.signal })
-        .then(({ data }) => {
-          if (!active) return;
-          const types = new Set((data?.items || []).map((item) => item.type));
-          setPendingDots((prev) => ({
-            ...prev,
-            '/app/distributions': types.has('DOCUMENT_DISTRIBUTION'),
-            '/app/suket': types.has('SUKET_RECORDING') || types.has('SUKET_EXPIRING')
-          }));
-        })
-        .catch(() => {});
+        const summaryData = summaryRes.status === 'fulfilled' ? summaryRes.value?.data : null;
+        const queueData = queueRes.status === 'fulfilled' ? queueRes.value?.data : null;
+        if (!summaryData && !queueData) return;
+
+        const m = summaryData?.metrics || {};
+        const pipeline = m.documentPipeline || {};
+        const queueTypes = new Set((queueData?.items || []).map((item) => item.type));
+
+        const assignedPending = Array.isArray(summaryData?.assignedUnits)
+          ? summaryData.assignedUnits.some((u) => !['FINAL', 'SELESAI'].includes(u.lhpp_status || u.status))
+          : false;
+
+        const newOrders = Number(m.newOrders || 0) > 0;
+        const unassignedSchedules =
+          Number(m.unassignedSchedules ?? pipeline.unassigned_schedules ?? 0) > 0;
+        const skpAlert = Number(m.expiringSkpCount || 0) + Number(m.expiredSkpCount || 0) > 0;
+
+        const lhppAdminReview =
+          Number(m.lhppWaitingAdminReview ?? m.lhppWaitingReview ?? 0) > 0;
+        const lhppRevision = Number(m.lhppReturned ?? m.returnedLhpp ?? m.revisionUnits ?? 0) > 0;
+        const lhppAk3 = Number(m.lhppWaitingAk3 || 0) > 0;
+        const lhppDist = Number(m.lhppWaitingDistribution || 0) > 0;
+
+        const bapDraft = Number(m.bapDraft ?? m.draftBap ?? pipeline.bap_draft ?? 0) > 0;
+        const distPending =
+          Number(m.distPending ?? pipeline.dist_pending ?? 0) > 0 ||
+          queueTypes.has('DOCUMENT_DISTRIBUTION');
+        const suketUnregistered =
+          Number(m.suketUnregistered ?? pipeline.suket_unregistered ?? 0) > 0 ||
+          queueTypes.has('SUKET_RECORDING');
+        const suketDraft = Number(m.suketDraft ?? pipeline.suket_draft ?? 0) > 0;
+        const suketExpiring =
+          Number(m.suketExpiring30d || 0) > 0 ||
+          Number(m.pendingFollowups || 0) > 0 ||
+          queueTypes.has('SUKET_EXPIRING');
+
+        const openIssues = Number(m.openIssues || 0) > 0;
+        const highIssues = Number(m.highPriorityIssues || 0) > 0;
+
+        setPendingDots({
+          '/app/dashboard': assignedPending,
+          // PO & Order Masuk
+          '/app/orders': newOrders,
+          '/app/orders?status=ORDER_BARU': newOrders,
+          // Jadwal & Penugasan K3
+          '/app/schedule': unassignedSchedules || skpAlert,
+          '/app/schedule?status=UNASSIGNED': unassignedSchedules,
+          '/app/schedule?tab=skp': skpAlert,
+          // Dokumen LHPP
+          '/app/lhpp': lhppAdminReview || lhppRevision || lhppAk3 || lhppDist,
+          '/app/lhpp?status=MENUNGGU_REVIEW_ADMIN': lhppAdminReview,
+          '/app/lhpp?status=REVISI_INSPECTOR': lhppRevision,
+          '/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3': lhppAk3,
+          '/app/lhpp?status=MENUNGGU_DISTRIBUSI_ADMIN': lhppDist,
+          // Berita Acara (BAP)
+          '/app/bap': bapDraft,
+          '/app/bap?status=DRAF': bapDraft,
+          // Distribusi & BAST
+          '/app/distributions': distPending,
+          '/app/distributions?status=SIAP_DIKIRIM': distPending,
+          // Registri Suket Disnaker
+          '/app/suket': suketUnregistered || suketDraft || suketExpiring,
+          '/app/suket?view=register': suketUnregistered,
+          '/app/suket?status=BERKAS_DISIAPKAN': suketDraft,
+          '/app/suket?status=EXPIRING_SOON': suketExpiring,
+          // Kendala Operasional
+          '/app/issues': openIssues,
+          '/app/issues?tab=ACTION_NEEDED': openIssues,
+          '/app/issues?tab=HIGH_PRIORITY': highIssues,
+          // Pengingat Suket Klien
+          '/app/reminders': suketExpiring || skpAlert,
+          '/app/reminders?tab=expiring': suketExpiring,
+          '/app/reminders?tab=skp': skpAlert
+        });
+      });
     };
 
+    checkStatusRef.current = checkNotifications;
     checkNotifications();
     const interval = setInterval(checkNotifications, 30000);
+
+    const handleWorkUpdated = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        if (active) checkNotifications();
+      }, 250);
+    };
 
     const handleFocus = () => checkNotifications();
     const handleVisibility = () => {
@@ -129,16 +190,25 @@ function LayoutShell() {
     };
 
     window.addEventListener('focus', handleFocus);
+    window.addEventListener('urd:work-updated', handleWorkUpdated);
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       active = false;
       clearInterval(interval);
+      if (debounceTimer) clearTimeout(debounceTimer);
       controller.abort();
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('urd:work-updated', handleWorkUpdated);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
+
+  useEffect(() => {
+    if (checkStatusRef.current) {
+      checkStatusRef.current();
+    }
+  }, [location.pathname, location.search]);
 
   const handleLogout = async () => {
     setUserMenuOpen(false);
