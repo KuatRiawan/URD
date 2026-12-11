@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowClockwise,
   CheckCircle,
   Eye,
   Funnel,
@@ -12,6 +11,7 @@ import {
   X
 } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
+import { useAutoSync } from '../../../lib/hooks/useAutoSync.js';
 import { EmptyState, ErrorBanner, LoadingState } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
@@ -270,6 +270,8 @@ export function LhppMonitoringView({ onOpenDetail }) {
   useEffect(() => {
     loadMonitoring();
   }, [loadMonitoring]);
+
+  useAutoSync(loadMonitoring);
 
   const categoryOptions = useMemo(() => {
     const map = new Map();
@@ -562,16 +564,6 @@ export function LhppMonitoringView({ onOpenDetail }) {
                 Reset
               </Button>
             )}
-
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              icon={ArrowClockwise}
-              onClick={loadMonitoring}
-              aria-label="Segarkan data monitoring LHPP"
-              title="Segarkan"
-            />
           </div>
         </div>
 

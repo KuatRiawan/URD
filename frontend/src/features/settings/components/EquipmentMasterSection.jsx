@@ -2,7 +2,6 @@ import { useEffect, useState, useMemo } from 'react';
 import {
   Archive,
   ArrowBendDownRight,
-  ArrowsClockwise,
   CheckCircle,
   Clock,
   Cube,
@@ -89,7 +88,7 @@ export function EquipmentMasterSection({
   const [inspectionTypes, setInspectionTypes] = useState([]);
   const [equipmentTypes, setEquipmentTypes] = useState([]);
   const [localTools, setLocalTools] = useState(calibrationTools);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
 
   // Filters
   const [selectedDomainFilter, setSelectedDomainFilter] = useState('ALL');
@@ -579,15 +578,6 @@ export function EquipmentMasterSection({
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={ArrowsClockwise}
-                loading={loading}
-                onClick={fetchEquipmentMasterData}
-              >
-                Segarkan
-              </Button>
               {activeSection === 'EQUIPMENT_GROUPS' && (
                 <Button
                   variant="primary"

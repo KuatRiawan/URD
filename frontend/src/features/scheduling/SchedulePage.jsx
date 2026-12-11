@@ -8,6 +8,7 @@ import { Modal } from '../../components/ui/Modal.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { api } from '../../lib/api/axios.js';
+import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 import { ScheduleAgendaSection } from './components/ScheduleAgendaSection.jsx';
 import { InspectorCompetencySection } from './components/InspectorCompetencySection.jsx';
 import { ScheduleApprovalSection } from './components/ScheduleApprovalSection.jsx';
@@ -79,6 +80,8 @@ export function SchedulePage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useAutoSync(loadData);
 
   const setActiveTab = (nextTab) => {
     setSearchParams(

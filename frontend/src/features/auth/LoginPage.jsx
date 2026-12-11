@@ -13,6 +13,7 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle.jsx';
 import logoUrd from '../../assets/logo-urd.png';
 import k3LoginHero from '../../assets/k3-login-hero.jpg';
 import { extractErrorMessage } from '../../lib/utils/format.js';
+import { APP_COPYRIGHT, APP_VERSION } from '../../lib/constants/appMeta.js';
 
 const DEFAULT_WIDE_TRANSFORM = 'translate3d(0%, 0%, 0) scale(1.02)';
 
@@ -214,7 +215,7 @@ export function LoginPage() {
           </div>
 
           <p className="pt-2 text-xs text-white/70">
-            &copy; {new Date().getFullYear()} PT Upaya Riksa Daya
+            {APP_COPYRIGHT} &middot; <span className="font-mono">{APP_VERSION}</span>
           </p>
         </div>
       </aside>
@@ -392,7 +393,9 @@ export function LoginPage() {
 
         {/* Footer Mobile */}
         <footer className="lg:hidden px-4 py-3 text-center text-xs text-[#6E6E73] dark:text-[#98989D] space-x-2">
-          <span>&copy; {new Date().getFullYear()} PT Upaya Riksa Daya</span>
+          <span>{APP_COPYRIGHT}</span>
+          <span aria-hidden="true">&middot;</span>
+          <span className="font-mono">{APP_VERSION}</span>
           <span aria-hidden="true">&middot;</span>
           <Link to="/privacy" className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline">
             Privasi (UU PDP)

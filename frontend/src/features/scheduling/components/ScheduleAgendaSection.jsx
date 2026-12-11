@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
+  CalendarBlank,
+  ListBullets,
   MagnifyingGlass,
   UsersThree
 } from '@phosphor-icons/react';
@@ -19,6 +21,7 @@ import {
   ORDER_STATUS_LABELS,
   SERVICE_TYPE_LABELS
 } from '../../../lib/utils/format.js';
+import { ScheduleCalendarView } from './ScheduleCalendarView.jsx';
 
 export function ScheduleAgendaSection({
   schedules,
@@ -29,6 +32,7 @@ export function ScheduleAgendaSection({
   const urlStatus = (searchParams.get('status') || 'ALL').toUpperCase();
   const [filterStatus, setFilterStatus] = useState(urlStatus);
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState('list');
 
   useEffect(() => {
     setFilterStatus(urlStatus);
@@ -130,20 +134,61 @@ export function ScheduleAgendaSection({
           })}
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]" />
-          <input
-            type="search"
-            aria-label="Cari PO, Klien, atau Inspector"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari PO, Klien, atau Inspector..."
-            className="w-full h-9 pl-8 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
-          />
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]" />
+            <input
+              type="search"
+              aria-label="Cari PO, Klien, atau Inspector"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari PO, Klien, atau Inspector..."
+              className="w-full h-9 pl-8 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
+            />
+          </div>
+
+          <div
+            role="group"
+            aria-label="Mode tampilan jadwal"
+            className="inline-flex rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/70 dark:bg-white/[0.04] p-0.5 shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-white shadow-2xs'
+                  : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
+              }`}
+            >
+              <ListBullets size={14} weight="bold" />
+              <span>Daftar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('calendar')}
+              aria-pressed={viewMode === 'calendar'}
+              className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                viewMode === 'calendar'
+                  ? 'bg-white dark:bg-[#1C1F2B] text-[#C81E1E] dark:text-rose-400 shadow-2xs'
+                  : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
+              }`}
+            >
+              <CalendarBlank size={14} weight="bold" />
+              <span>Kalender</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {schedules.length === 0 ? (
+      {viewMode === 'calendar' ? (
+        <ScheduleCalendarView
+          schedules={filteredSchedules}
+          canManageSchedule={canManageSchedule}
+          onOpenAssignInspectors={onOpenAssignInspectors}
+        />
+      ) : schedules.length === 0 ? (
         <div className="p-6">
           <EmptyState
             title="Belum ada jadwal pemeriksaan"

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowClockwise,
   ClockCounterClockwise,
   Eye,
   Funnel,
@@ -8,6 +7,7 @@ import {
   X
 } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
+import { useAutoSync } from '../../../lib/hooks/useAutoSync.js';
 import { EmptyState, ErrorBanner, LoadingState } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
@@ -108,6 +108,8 @@ export function CertificateMonitoringView({ onOpenDetail }) {
   useEffect(() => {
     loadMonitoring();
   }, [loadMonitoring]);
+
+  useAutoSync(loadMonitoring);
 
   const inspectionTypes = useMemo(() => {
     const map = new Map();
@@ -261,15 +263,6 @@ export function CertificateMonitoringView({ onOpenDetail }) {
                 Reset
               </Button>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              icon={ArrowClockwise}
-              onClick={loadMonitoring}
-              aria-label="Segarkan data monitoring sertifikat"
-              title="Segarkan"
-            />
           </div>
         </div>
 

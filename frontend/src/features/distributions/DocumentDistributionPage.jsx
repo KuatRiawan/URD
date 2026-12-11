@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowClockwise, ArrowRight, ShareNetwork } from '@phosphor-icons/react';
+import { ArrowRight, ShareNetwork } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
-import { Button } from '../../components/ui/Button.jsx';
 import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
 import { api } from '../../lib/api/axios.js';
+import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 import { DISTRIBUTION_STATUS_LABELS } from '../../lib/utils/format.js';
 import { DistributionFilterBar } from './components/DistributionFilterBar.jsx';
 import { DistributionTable } from './components/DistributionTable.jsx';
@@ -27,7 +27,7 @@ export function DocumentDistributionPage() {
 
   const [distributions, setDistributions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
 
@@ -102,6 +102,8 @@ export function DocumentDistributionPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useAutoSync(() => loadData(true));
 
   const openUpdateModal = (item) => {
     setSelectedItem(item);
@@ -193,39 +195,26 @@ export function DocumentDistributionPage() {
         title={isReadOnly ? 'Monitoring Distribusi Dokumen K3' : 'Distribusi Dokumen K3'}
         subtitle="Pelacakan pengiriman BAP ke klien serta berkas LHPP ke Disnaker."
         actions={
-          <div className="flex items-center gap-2">
-            {canManageDistribution && (
-              <InfoHintButton
-                title="Panduan Distribusi & Suket"
-                label="Panduan Distribusi Dokumen"
-                items={[
-                  'Catat pengiriman dokumen (BAP/LHPP) beserta media dan nomor resi/bukti.',
-                  'Konfirmasi status Diterima setelah dokumen diterima klien atau Disnaker.',
-                  'Untuk LHPP ke Disnaker yang sudah dikirim, lanjutkan pencatatan di Registri Suket.'
-                ]}
-                footer={
-                  <Link
-                    to="/app/suket?view=register"
-                    className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
-                  >
-                    <span>Buka Suket Belum Dicatat</span>
-                    <ArrowRight size={13} weight="bold" />
-                  </Link>
-                }
-              />
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              icon={ArrowClockwise}
-              loading={refreshing}
-              disabled={refreshing}
-              onClick={() => loadData(true)}
-            >
-              Perbarui Data
-            </Button>
-          </div>
+          canManageDistribution ? (
+            <InfoHintButton
+              title="Panduan Distribusi & Suket"
+              label="Panduan Distribusi Dokumen"
+              items={[
+                'Catat pengiriman dokumen (BAP/LHPP) beserta media dan nomor resi/bukti.',
+                'Konfirmasi status Diterima setelah dokumen diterima klien atau Disnaker.',
+                'Untuk LHPP ke Disnaker yang sudah dikirim, lanjutkan pencatatan di Registri Suket.'
+              ]}
+              footer={
+                <Link
+                  to="/app/suket?view=register"
+                  className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
+                >
+                  <span>Buka Suket Belum Dicatat</span>
+                  <ArrowRight size={13} weight="bold" />
+                </Link>
+              }
+            />
+          ) : null
         }
       />
 

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import {
-  ArrowClockwise,
   ArrowRight,
   Article,
   Bell,
@@ -27,8 +26,8 @@ import { formatAuditAction, formatAuditSummary, groupConsecutiveAudit } from '..
 export function SuperAdminDashboardView({
   user: _user,
   data,
-  loadSummary,
-  refreshing
+  loadSummary: _loadSummary,
+  refreshing: _refreshing
 }) {
   const m = data?.metrics || {};
   const [_filterPeriod, _setFilterPeriod] = useState('ALL');
@@ -63,20 +62,6 @@ export function SuperAdminDashboardView({
                 Konfigurasi
               </Button>
             </Link>
-            <button
-              type="button"
-              onClick={() => loadSummary(true)}
-              disabled={refreshing}
-              title="Perbarui data"
-              aria-label="Perbarui data sistem"
-              className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-all shadow-2xs cursor-pointer"
-            >
-              <ArrowClockwise
-                size={15}
-                weight="bold"
-                className={refreshing ? 'animate-spin text-[#C81E1E]' : ''}
-              />
-            </button>
           </div>
         }
       />

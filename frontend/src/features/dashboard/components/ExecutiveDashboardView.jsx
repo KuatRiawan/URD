@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
-  ArrowClockwise,
   ArrowRight,
   ArrowUpRight,
   Briefcase,
@@ -131,7 +130,7 @@ export function ExecutiveDashboardView({
   _user,
   data,
   loadSummary,
-  refreshing,
+  refreshing: _refreshing,
   period,
   setPeriod
 }) {
@@ -249,20 +248,6 @@ export function ExecutiveDashboardView({
               <DownloadSimple size={15} weight="bold" aria-hidden="true" />
               <span className="hidden sm:inline">Unduh Rekap</span>
             </a>
-            <button
-              type="button"
-              onClick={() => loadSummary(true)}
-              disabled={refreshing}
-              title="Perbarui data operasional"
-              aria-label="Perbarui data operasional"
-              className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C1F2B] text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white hover:bg-[#F5F5F7] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
-            >
-              <ArrowClockwise
-                size={16}
-                weight="bold"
-                className={refreshing ? 'animate-spin text-[#C81E1E]' : ''}
-              />
-            </button>
           </div>
         }
       />

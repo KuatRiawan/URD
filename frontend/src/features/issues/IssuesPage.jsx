@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
-  ArrowClockwise,
   ArrowUpRight,
   Camera,
   ClipboardText,
@@ -14,6 +13,7 @@ import { Modal } from '../../components/ui/Modal.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { api } from '../../lib/api/axios.js';
+import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 
 const TYPE_LABELS = {
   UNIT_MISMATCH: 'Identitas unit berbeda dari PO', UNIT_UNAVAILABLE: 'Unit tidak tersedia',
@@ -111,6 +111,7 @@ export function IssuesPage() {
   }, [query, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
+  useAutoSync(load);
 
   useEffect(() => {
     const orderId = form.orderId;
@@ -233,7 +234,6 @@ export function IssuesPage() {
             {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <button type="button" onClick={load} aria-label="Muat ulang laporan" className="min-h-[44px] sm:h-9 self-stretch sm:self-auto px-3 inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-black/[0.10] text-xs font-semibold text-[#1D1D1F] hover:bg-black/[0.04] dark:border-white/[0.12] dark:text-[#F5F5F7] dark:hover:bg-white/[0.06] cursor-pointer"><ArrowClockwise size={16} aria-hidden="true" /><span className="sm:hidden">Muat Ulang</span></button>
       </div>
 
       {loading ? (
