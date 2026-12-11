@@ -13,7 +13,8 @@ import {
   ArrowLeft
 } from '@phosphor-icons/react';
 import { api } from '../../lib/api/axios.js';
-import { APP_COPYRIGHT, APP_VERSION } from '../../lib/constants/appMeta.js';
+import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
+import { AppVersionInfo } from '../../components/ui/AppVersionInfo.jsx';
 import { formatDate } from '../../lib/utils/format.js';
 import { TableWrapper } from '../../components/ui/TableWrapper.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
@@ -355,7 +356,7 @@ export function ClientPortalPage() {
       <footer className="border-t border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#11141C] px-4 sm:px-8 py-4 text-center text-[11px] text-[#6E6E73] dark:text-[#98989D] space-x-2">
         <span>{APP_COPYRIGHT}</span>
         <span aria-hidden="true">&middot;</span>
-        <span className="font-mono">{APP_VERSION}</span>
+        <AppVersionInfo />
         <span aria-hidden="true">&middot;</span>
         <Link to="/privacy" className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline">
           Pemberitahuan Privasi (UU PDP)

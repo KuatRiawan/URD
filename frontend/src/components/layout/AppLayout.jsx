@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
-import { APP_COPYRIGHT, APP_VERSION } from '../../lib/constants/appMeta.js';
+import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
+import { AppVersionInfo } from '../ui/AppVersionInfo.jsx';
 import { api } from '../../lib/api/axios.js';
 import { ErrorBoundary } from '../feedback/ErrorBoundary.jsx';
 import { FeedbackProvider, useConfirm } from '../ui/FeedbackProvider.jsx';
@@ -271,7 +272,7 @@ function LayoutShell() {
         {/* Footer Aplikasi Bergaya Enterprise */}
         <footer className="hidden lg:flex border-t border-black/[0.06] dark:border-white/[0.07] bg-white/60 dark:bg-[#151821]/60 px-6 py-3 text-[11px] text-[#6E6E73] dark:text-[#98989D] items-center justify-between gap-2 transition-colors">
           <span>{APP_COPYRIGHT}</span>
-          <span className="font-mono text-[11px] text-[#86868B] dark:text-[#8E8E93]">{APP_VERSION}</span>
+          <AppVersionInfo className="text-[11px] text-[#86868B] dark:text-[#8E8E93]" />
         </footer>
 
         <GlobalSearchDialog isOpen={searchOpen} onClose={() => setSearchOpen(false)} />

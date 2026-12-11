@@ -1,7 +1,8 @@
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ArrowLeft, ShieldCheck, LockKey, FileText, Scales, ClockCounterClockwise, EnvelopeSimple } from '@phosphor-icons/react';
 import { useOptionalAuth } from '../../app/providers/AuthProvider.jsx';
-import { APP_COPYRIGHT, APP_VERSION } from '../../lib/constants/appMeta.js';
+import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
+import { AppVersionInfo } from '../../components/ui/AppVersionInfo.jsx';
 import logoUrd from '../../assets/logo-urd.png';
 
 const SECTIONS = [
@@ -208,7 +209,7 @@ export function PrivacyNoticePage() {
       <footer className="border-t border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#11141C] px-4 sm:px-8 py-4 text-center text-[11px] text-[#6E6E73] dark:text-[#98989D] space-x-2">
         <span>{APP_COPYRIGHT}</span>
         <span aria-hidden="true">&middot;</span>
-        <span className="font-mono">{APP_VERSION}</span>
+        <span><AppVersionInfo /></span>
       </footer>
     </div>
   );

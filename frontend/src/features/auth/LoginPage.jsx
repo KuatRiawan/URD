@@ -13,7 +13,8 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle.jsx';
 import logoUrd from '../../assets/logo-urd.png';
 import k3LoginHero from '../../assets/k3-login-hero.jpg';
 import { extractErrorMessage } from '../../lib/utils/format.js';
-import { APP_COPYRIGHT, APP_VERSION } from '../../lib/constants/appMeta.js';
+import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
+import { AppVersionInfo } from '../../components/ui/AppVersionInfo.jsx';
 
 const DEFAULT_WIDE_TRANSFORM = 'translate3d(0%, 0%, 0) scale(1.02)';
 
@@ -215,7 +216,7 @@ export function LoginPage() {
           </div>
 
           <p className="pt-2 text-xs text-white/70">
-            {APP_COPYRIGHT} &middot; <span className="font-mono">{APP_VERSION}</span>
+            {APP_COPYRIGHT} &middot; <AppVersionInfo className="text-white/80 hover:text-white" />
           </p>
         </div>
       </aside>
@@ -395,7 +396,7 @@ export function LoginPage() {
         <footer className="lg:hidden px-4 py-3 text-center text-xs text-[#6E6E73] dark:text-[#98989D] space-x-2">
           <span>{APP_COPYRIGHT}</span>
           <span aria-hidden="true">&middot;</span>
-          <span className="font-mono">{APP_VERSION}</span>
+          <AppVersionInfo />
           <span aria-hidden="true">&middot;</span>
           <Link to="/privacy" className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline">
             Privasi (UU PDP)

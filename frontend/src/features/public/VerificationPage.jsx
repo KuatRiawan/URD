@@ -13,7 +13,8 @@ import {
   ArrowLeft
 } from '@phosphor-icons/react';
 import { api } from '../../lib/api/axios.js';
-import { APP_COPYRIGHT, APP_VERSION } from '../../lib/constants/appMeta.js';
+import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
+import { AppVersionInfo } from '../../components/ui/AppVersionInfo.jsx';
 import { formatDate } from '../../lib/utils/format.js';
 import { Badge } from '../../components/ui/Badge.jsx';
 import logoUrd from '../../assets/logo-urd.png';
@@ -251,7 +252,7 @@ export function VerificationPage() {
       <footer className="max-w-2xl w-full mx-auto text-center text-[11px] text-[#6E6E73] dark:text-[#98989D] py-4 border-t border-black/[0.06] dark:border-white/[0.08] space-x-2">
         <span>{APP_COPYRIGHT}</span>
         <span aria-hidden="true">&middot;</span>
-        <span className="font-mono">{APP_VERSION}</span>
+        <AppVersionInfo />
       </footer>
     </div>
   );
