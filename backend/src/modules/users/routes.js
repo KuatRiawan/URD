@@ -12,24 +12,48 @@ const router = Router();
 
 router.use(authenticate, authorize('ADMIN_SISTEM'));
 
+const STRONG_PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,128}$/;
+const USERNAME_REGEX = /^[a-zA-Z0-9._-]{3,60}$/;
+
+function deriveUsernameFromEmail(email) {
+  const prefix = String(email || '')
+    .split('@')[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '');
+  return prefix.length >= 3 ? prefix.slice(0, 60) : `user_${Date.now().toString(36)}`;
+}
+
 const createUserSchema = Joi.object({
   email: Joi.string().email().required(),
+  username: Joi.string().trim().pattern(USERNAME_REGEX).allow('', null).messages({
+    'string.pattern.base': 'Username 3–60 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).'
+  }),
   fullName: Joi.string().min(2).max(120).required(),
   role: Joi.string()
     .valid('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'INSPECTOR', 'AHLI_K3', 'PIMPINAN')
     .required(),
   phone: Joi.string().allow('', null),
-  password: Joi.string().min(8).max(128).required(),
+  password: Joi.string().pattern(STRONG_PASSWORD_REGEX).required().messages({
+    'string.pattern.base': 'Kata sandi minimal 8 karakter dan wajib mengandung kombinasi huruf, angka, dan simbol.'
+  }),
+  employeeId: Joi.string().max(60).allow('', null),
   employeeNo: Joi.string().max(100).allow('', null)
 });
 
 const updateUserSchema = Joi.object({
   fullName: Joi.string().min(2).max(120),
+  username: Joi.string().trim().pattern(USERNAME_REGEX).messages({
+    'string.pattern.base': 'Username 3–60 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).'
+  }),
+  email: Joi.string().trim().email(),
   role: Joi.string().valid('ADMIN_SISTEM', 'MARKETING', 'INSPECTOR', 'PIMPINAN', 'ADMIN_KANTOR', 'AHLI_K3'),
   phone: Joi.string().allow('', null),
+  employeeId: Joi.string().max(60).allow('', null),
   employeeNo: Joi.string().max(100).allow('', null),
   isActive: Joi.boolean(),
-  password: Joi.string().min(8).max(128)
+  password: Joi.string().pattern(STRONG_PASSWORD_REGEX).allow('', null).messages({
+    'string.pattern.base': 'Kata sandi minimal 8 karakter dan wajib mengandung kombinasi huruf, angka, dan simbol.'
+  })
 }).min(1);
 
 router.get('/', async (req, res, next) => {
@@ -43,7 +67,7 @@ router.get('/', async (req, res, next) => {
     const params = [];
     if (search) {
       params.push(`%${search.toLowerCase()}%`);
-      conds.push(`(lower(u.full_name) LIKE $${params.length} OR lower(u.email::text) LIKE $${params.length} OR lower(COALESCE(i.employee_no, '')) LIKE $${params.length})`);
+      conds.push(`(lower(u.full_name) LIKE $${params.length} OR lower(u.email::text) LIKE $${params.length} OR lower(COALESCE(u.username, '')) LIKE $${params.length} OR lower(COALESCE(u.employee_id, i.employee_no, '')) LIKE $${params.length})`);
     }
     if (role) {
       if (role === 'AHLI_K3' || role === 'INSPECTOR') {
@@ -66,9 +90,10 @@ router.get('/', async (req, res, next) => {
     );
     params.push(limit, offset);
     const { rows } = await query(
-      `SELECT u.id, u.email, u.full_name AS "fullName", u.role, u.phone, u.is_active AS "isActive",
+      `SELECT u.id, u.email, u.username, COALESCE(u.employee_id, i.employee_no) AS "employeeId",
+              u.full_name AS "fullName", u.role, u.phone, u.is_active AS "isActive",
               u.avatar_url AS "avatarUrl",
-              i.employee_no AS "employeeNo",
+              COALESCE(u.employee_id, i.employee_no) AS "employeeNo",
               (SELECT count(*)::int FROM inspector_competencies ic WHERE ic.inspector_id = u.id) AS "skpCount",
               (SELECT count(*)::int FROM inspector_competencies ic WHERE ic.inspector_id = u.id AND ic.valid_until < CURRENT_DATE) AS "expiredSkpCount",
               u.last_login_at AS "lastLoginAt", u.created_at AS "createdAt"
@@ -112,24 +137,27 @@ router.get('/:id/activity', async (req, res, next) => {
 
 router.post('/', validate(createUserSchema), async (req, res, next) => {
   try {
-    const { email, fullName, role, phone, password, employeeNo } = req.body;
+    const { email, username, fullName, role, phone, password, employeeId, employeeNo } = req.body;
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanUsername = username && username.trim() ? username.trim().toLowerCase() : deriveUsernameFromEmail(cleanEmail);
+    const cleanEmployeeId = (employeeId ?? employeeNo ?? '').trim() || null;
     const passwordHash = await bcrypt.hash(password, 10);
 
     const created = await withTransaction(async (client) => {
       const { rows } = await client.query(
-        `INSERT INTO users (email, full_name, role, phone, password_hash)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING id, email, full_name AS "fullName", role, phone, is_active AS "isActive", created_at AS "createdAt"`,
-        [email.trim(), fullName.trim(), role, phone || null, passwordHash]
+        `INSERT INTO users (email, username, employee_id, full_name, role, phone, password_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id, email, username, employee_id AS "employeeId", full_name AS "fullName", role, phone, is_active AS "isActive", created_at AS "createdAt"`,
+        [cleanEmail, cleanUsername, cleanEmployeeId, fullName.trim(), role, phone || null, passwordHash]
       );
       const user = rows[0];
+      user.employeeNo = user.employeeId || null;
       if (['AHLI_K3', 'INSPECTOR'].includes(role)) {
         await client.query(
           `INSERT INTO inspectors (user_id, employee_no)
            VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET employee_no = COALESCE(EXCLUDED.employee_no, inspectors.employee_no)`,
-          [user.id, employeeNo ? employeeNo.trim() : null]
+          [user.id, cleanEmployeeId]
         );
-        user.employeeNo = employeeNo ? employeeNo.trim() : null;
       }
       await recordAudit(
         {
@@ -139,9 +167,10 @@ router.post('/', validate(createUserSchema), async (req, res, next) => {
           entityId: user.id,
           summary: {
             email: user.email,
+            username: user.username,
             fullName: user.fullName,
             role: user.role,
-            employeeNo: user.employeeNo || null
+            employeeId: user.employeeId || null
           },
           ip: req.ip
         },
@@ -159,7 +188,8 @@ router.post('/', validate(createUserSchema), async (req, res, next) => {
 router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { fullName, role, phone, employeeNo, isActive, password } = req.body;
+    const { fullName, username, email, role, phone, employeeId, employeeNo, isActive, password } = req.body;
+    const effectiveEmployeeIdInput = employeeId !== undefined ? employeeId : employeeNo;
 
     if (id === req.user.id && isActive === false) {
       throw new AppError(400, 'SELF_DEACTIVATE', 'Anda tidak dapat menonaktifkan akun sendiri.');
@@ -174,17 +204,28 @@ router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
         throw new AppError(404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
       }
       const cur = existingRows[0];
-      const nextHash = password ? await bcrypt.hash(password, 10) : cur.password_hash;
+      const nextHash = password && password.trim() ? await bcrypt.hash(password, 10) : cur.password_hash;
       const nextRole = role ?? cur.role;
       const nextActive = isActive ?? cur.is_active;
+      const nextUsername = username !== undefined ? username.trim().toLowerCase() : cur.username;
+      const nextEmail = email !== undefined ? email.trim().toLowerCase() : cur.email;
+      const nextEmployeeId =
+        effectiveEmployeeIdInput !== undefined
+          ? effectiveEmployeeIdInput
+            ? effectiveEmployeeIdInput.trim()
+            : null
+          : cur.employee_id;
 
       const { rows } = await client.query(
         `UPDATE users
-         SET full_name = $1, role = $2, phone = $3, is_active = $4, password_hash = $5, updated_at = now()
-         WHERE id = $6
-         RETURNING id, email, full_name AS "fullName", role, phone, is_active AS "isActive", updated_at AS "updatedAt"`,
+         SET full_name = $1, username = $2, email = $3, employee_id = $4, role = $5, phone = $6, is_active = $7, password_hash = $8, updated_at = now()
+         WHERE id = $9
+         RETURNING id, email, username, employee_id AS "employeeId", full_name AS "fullName", role, phone, is_active AS "isActive", updated_at AS "updatedAt"`,
         [
           fullName ? fullName.trim() : cur.full_name,
+          nextUsername,
+          nextEmail,
+          nextEmployeeId,
           nextRole,
           phone !== undefined ? phone || null : cur.phone,
           nextActive,
@@ -193,9 +234,8 @@ router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
         ]
       );
 
-      let savedEmployeeNo = null;
-      if (['AHLI_K3', 'INSPECTOR'].includes(nextRole) || employeeNo !== undefined) {
-        const empNoVal = employeeNo !== undefined ? (employeeNo ? employeeNo.trim() : null) : null;
+      let savedEmployeeNo = nextEmployeeId || null;
+      if (['AHLI_K3', 'INSPECTOR'].includes(nextRole) || effectiveEmployeeIdInput !== undefined) {
         const { rows: insRows } = await client.query(
           `INSERT INTO inspectors (user_id, employee_no)
            VALUES ($1, $2)
@@ -203,9 +243,9 @@ router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
            DO UPDATE SET
              employee_no = CASE WHEN $3::boolean THEN $2 ELSE inspectors.employee_no END
            RETURNING employee_no`,
-          [id, empNoVal, employeeNo !== undefined]
+          [id, nextEmployeeId, effectiveEmployeeIdInput !== undefined]
         );
-        savedEmployeeNo = insRows[0]?.employee_no || null;
+        savedEmployeeNo = insRows[0]?.employee_no || nextEmployeeId || null;
       }
       if (!nextActive) {
         await client.query(
@@ -232,14 +272,15 @@ router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
           entity: 'users',
           entityId: id,
           summary: {
-            email: cur.email,
+            email: rows[0].email,
+            username: rows[0].username,
             fullName: rows[0].fullName,
             previousRole: cur.role,
             role: nextRole,
             previousActive: cur.is_active,
             isActive: nextActive,
             passwordReset: Boolean(password),
-            employeeNo: savedEmployeeNo
+            employeeId: savedEmployeeNo
           },
           ip: req.ip
         },

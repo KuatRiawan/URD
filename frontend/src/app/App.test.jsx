@@ -79,7 +79,7 @@ describe('PT Upaya Riksa Daya Frontend Routing, Auth & Guard', () => {
     fireEvent.click(submitBtn);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /Masukkan alamat email kerja yang valid/i
+      /Masukkan username akun Anda/i
     );
 
     const passwordInput = screen.getByLabelText(/Kata Sandi/i, { selector: 'input' });

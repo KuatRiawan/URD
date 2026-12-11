@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
+import { isStrongPassword } from '../../components/ui/PasswordStrengthIndicator.jsx';
 import { api } from '../../lib/api/axios.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
@@ -47,6 +48,8 @@ export function SettingsPage() {
   // State Profil
   const [profileForm, setProfileForm] = useState({
     fullName: user?.fullName || '',
+    username: user?.username || '',
+    email: user?.email || '',
     phone: user?.phone || '',
     avatarUrl: user?.avatarUrl || '',
     signerTitle: user?.signerTitle || ''
@@ -92,6 +95,8 @@ export function SettingsPage() {
           setMeData(data.user);
           setProfileForm({
             fullName: data.user.fullName || '',
+            username: data.user.username || '',
+            email: data.user.email || '',
             phone: data.user.phone || '',
             avatarUrl: data.user.avatarUrl || '',
             signerTitle: data.user.signerTitle || ''
@@ -145,6 +150,8 @@ export function SettingsPage() {
     try {
       const { data } = await api.put('/auth/profile', {
         fullName: profileForm.fullName,
+        username: profileForm.username?.trim() || undefined,
+        email: profileForm.email?.trim() || undefined,
         phone: profileForm.phone,
         avatarUrl: profileForm.avatarUrl || null,
         signerTitle: profileForm.signerTitle || null
@@ -167,6 +174,8 @@ export function SettingsPage() {
     setProfileError(null);
     setProfileForm({
       fullName: source?.fullName || '',
+      username: source?.username || '',
+      email: source?.email || '',
       phone: source?.phone || '',
       avatarUrl: source?.avatarUrl || '',
       signerTitle: source?.signerTitle || ''
@@ -239,8 +248,8 @@ export function SettingsPage() {
       return;
     }
 
-    if (passwordForm.newPassword.length < 8) {
-      const msg = 'Kata sandi baru minimal 8 karakter.';
+    if (!isStrongPassword(passwordForm.newPassword)) {
+      const msg = 'Kata sandi baru minimal 8 karakter dan wajib mengandung kombinasi huruf, angka, dan simbol.';
       setPasswordError(msg);
       toast(msg, 'error');
       setPasswordLoading(false);

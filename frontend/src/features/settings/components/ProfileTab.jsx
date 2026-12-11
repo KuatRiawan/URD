@@ -66,20 +66,44 @@ export function ProfileTab({
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="usernameDisabled"
-              className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-1.5"
-            >
-              Username
-            </label>
-            <input
-              id="usernameDisabled"
-              type="text"
-              disabled
-              value={user?.email || ''}
-              className="w-full h-10 px-3.5 text-sm rounded-xl border border-black/[0.08] dark:border-white/[0.10] bg-[#F5F5F7] dark:bg-white/[0.04] text-[#6E6E73] dark:text-[#98989D] cursor-not-allowed"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="usernameProfile"
+                className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-1.5"
+              >
+                Username
+              </label>
+              <input
+                id="usernameProfile"
+                type="text"
+                required
+                minLength={3}
+                maxLength={60}
+                value={profileForm.username || ''}
+                onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
+                className="w-full h-10 px-3.5 text-sm font-mono rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/25 focus:border-[#C81E1E]"
+                placeholder="nama.pengguna"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="emailProfile"
+                className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-1.5"
+              >
+                Email
+              </label>
+              <input
+                id="emailProfile"
+                type="email"
+                required
+                value={profileForm.email || ''}
+                onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                className="w-full h-10 px-3.5 text-sm rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/25 focus:border-[#C81E1E]"
+                placeholder="nama@upayariksadaya.com"
+              />
+            </div>
           </div>
 
           <div>

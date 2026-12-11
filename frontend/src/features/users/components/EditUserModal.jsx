@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { Eye, EyeSlash, ShieldCheck, User, WarningCircle } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import {
+  isStrongPassword,
+  PasswordStrengthIndicator
+} from '../../../components/ui/PasswordStrengthIndicator.jsx';
 import { ROLE_LABELS, ROLE_OPTIONS } from '../../../lib/utils/format.js';
 
 export function EditUserModal({
@@ -43,7 +47,7 @@ export function EditUserModal({
         form="edit-user-form"
         variant="primary"
         size="md"
-        disabled={submitting}
+        disabled={submitting || (Boolean(editForm.password?.trim()) && !isStrongPassword(editForm.password))}
         loading={submitting}
       >
         Simpan Perubahan
@@ -90,13 +94,47 @@ export function EditUserModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Alamat Email (Akun Tetap)
+                Username *
               </label>
               <input
                 type="text"
-                disabled
-                value={editUser?.email || ''}
-                className="w-full min-h-10 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs text-slate-500 dark:text-slate-400 font-mono cursor-not-allowed"
+                required
+                minLength={3}
+                maxLength={60}
+                value={editForm.username || ''}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, username: e.target.value }))}
+                placeholder="nama.pengguna"
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-mono focus:border-[#C81E1E] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                ID Karyawan (Manual)
+              </label>
+              <input
+                type="text"
+                maxLength={60}
+                value={editForm.employeeId || ''}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, employeeId: e.target.value }))}
+                placeholder="Contoh: URD-2026-001"
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-mono focus:border-[#C81E1E] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Alamat Email *
+              </label>
+              <input
+                type="email"
+                required
+                value={editForm.email || ''}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, email: e.target.value }))}
+                placeholder="nama@upayariksadaya.com"
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-mono focus:border-[#C81E1E] focus:outline-none"
               />
             </div>
 
@@ -158,21 +196,6 @@ export function EditUserModal({
           <div className="p-2 rounded-md bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
             <strong className="text-slate-800 dark:text-slate-200">Kewenangan Peran:</strong> {roleDescriptions[editForm.role] || 'Hak akses sesuai konfigurasi sistem.'}
           </div>
-
-          {['INSPECTOR', 'AHLI_K3'].includes(editForm.role) && (
-            <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Nomor Induk Pegawai (NIP) / KTA Ahli K3
-              </label>
-              <input
-                type="text"
-                value={editForm.employeeNo || ''}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, employeeNo: e.target.value }))}
-                placeholder="Contoh: URD-AK3-009"
-                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-mono focus:border-[#C81E1E] focus:outline-none"
-              />
-            </div>
-          )}
         </div>
 
         {/* Seksi 3: Reset Kata Sandi Baru */}
@@ -186,7 +209,7 @@ export function EditUserModal({
               minLength={8}
               value={editForm.password}
               onChange={(e) => setEditForm((prev) => ({ ...prev, password: e.target.value }))}
-              placeholder="Masukkan sandi baru jika ingin reset..."
+              placeholder="Kombinasi huruf, angka, dan simbol..."
               className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 pr-10 py-2 text-xs text-slate-800 dark:text-slate-100 font-mono focus:border-[#C81E1E] focus:outline-none"
             />
             <button
@@ -198,9 +221,7 @@ export function EditUserModal({
               {showPassword ? <EyeSlash size={16} /> : <Eye size={16} />}
             </button>
           </div>
-          <span className="text-[10px] text-slate-400 block">
-            Bila diisi, sandi lama akan diganti dan pengguna dapat langsung masuk dengan sandi baru ini.
-          </span>
+          <PasswordStrengthIndicator password={editForm.password} />
         </div>
       </form>
     </Modal>

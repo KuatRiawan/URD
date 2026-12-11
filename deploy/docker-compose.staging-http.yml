@@ -39,7 +39,6 @@ services:
       MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-25}
       STORAGE_DIR: /app/storage/uploads
       CLIENT_REMINDER_ENABLED: ${CLIENT_REMINDER_ENABLED:-false}
-      SEED_DEFAULT_PASSWORD: ${SEED_DEFAULT_PASSWORD:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - urd_uploads:/app/storage/uploads

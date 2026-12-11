@@ -50,19 +50,22 @@ export function UsersPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState({
     fullName: '',
+    username: '',
     email: '',
     role: 'MARKETING',
     phone: '',
-    employeeNo: '',
+    employeeId: '',
     password: ''
   });
 
   const [editUser, setEditUser] = useState(null);
   const [editForm, setEditForm] = useState({
     fullName: '',
+    username: '',
+    email: '',
     role: 'MARKETING',
     phone: '',
-    employeeNo: '',
+    employeeId: '',
     isActive: true,
     password: ''
   });
@@ -95,14 +98,18 @@ export function UsersPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await api.post('/users', createForm);
+      await api.post('/users', {
+        ...createForm,
+        employeeNo: createForm.employeeId || undefined
+      });
       setCreateOpen(false);
       setCreateForm({
         fullName: '',
+        username: '',
         email: '',
         role: 'MARKETING',
         phone: '',
-        employeeNo: '',
+        employeeId: '',
         password: ''
       });
       toast('Akun pengguna baru berhasil ditambahkan.', 'success');
@@ -118,9 +125,11 @@ export function UsersPage() {
     setEditUser(u);
     setEditForm({
       fullName: u.fullName,
+      username: u.username || '',
+      email: u.email || '',
       role: u.role,
       phone: u.phone || '',
-      employeeNo: u.employeeNo || '',
+      employeeId: u.employeeId || u.employeeNo || '',
       isActive: u.isActive,
       password: ''
     });
@@ -144,13 +153,14 @@ export function UsersPage() {
     try {
       const payload = {
         fullName: editForm.fullName,
+        username: editForm.username?.trim() || undefined,
+        email: editForm.email?.trim() || undefined,
         role: editForm.role,
         phone: editForm.phone,
+        employeeId: editForm.employeeId,
+        employeeNo: editForm.employeeId,
         isActive: editForm.isActive
       };
-      if (['INSPECTOR', 'AHLI_K3'].includes(editForm.role) || editForm.employeeNo !== undefined) {
-        payload.employeeNo = editForm.employeeNo;
-      }
       if (editForm.password.trim()) {
         payload.password = editForm.password;
       }

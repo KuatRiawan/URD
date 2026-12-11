@@ -156,18 +156,14 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       expect(onView).toHaveBeenCalledWith(mockUsers[0]);
     });
 
-    it('RbacMatrixTab renders 5 roles across operational modules with security notices', () => {
+    it('RbacMatrixTab renders 5 roles across operational modules cleanly', () => {
       render(<RbacMatrixTab />);
 
-      expect(screen.getByText(/Arsitektur Keamanan Peran & Hak Akses/i)).toBeDefined();
-      expect(screen.getByText(/Integritas Keamanan Server-Side:/i)).toBeDefined();
-      expect(screen.getByText(/Matriks Distribusi Hak Akses Antarmodul/i)).toBeDefined();
-
-      // Check module categories & items
-      expect(screen.getByText(/Operasional Lapangan & PO/i)).toBeDefined();
-      expect(screen.getByText(/PO & Order Pemeriksaan/i)).toBeDefined();
-      expect(screen.getByText(/Dokumen LHPP \(Laporan Riksa Uji\)/i)).toBeDefined();
-      expect(screen.getByText(/Registri Suket K3 Disnaker/i)).toBeDefined();
+      expect(screen.getByText(/Matriks Peran & Hak Akses/i)).toBeDefined();
+      expect(screen.getByText(/Operasional & Lapangan/i)).toBeDefined();
+      expect(screen.getByText(/PO & Order Masuk/i)).toBeDefined();
+      expect(screen.getByText(/Dokumen LHPP/i)).toBeDefined();
+      expect(screen.getByText(/Registri Suket K3/i)).toBeDefined();
     });
 
     it('InspectorCompetencyTab loads inspectors from API, renders SKP list, and opens modal', async () => {

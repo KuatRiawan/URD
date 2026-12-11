@@ -62,15 +62,18 @@ export async function seedDatabase({ password } = {}) {
 
     const userByEmail = {};
     for (const acc of accounts) {
+      const derivedUsername = acc.username || acc.email.split('@')[0].toLowerCase();
       const { rows } = await db.query(
-        `INSERT INTO users (email, full_name, role, phone, password_hash, is_active)
-         VALUES ($1, $2, $3, $4, $5, true)
+        `INSERT INTO users (email, username, employee_id, full_name, role, phone, password_hash, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, true)
          ON CONFLICT (email) DO UPDATE SET
+           username = COALESCE(users.username, EXCLUDED.username),
+           employee_id = COALESCE(users.employee_id, EXCLUDED.employee_id),
            full_name = EXCLUDED.full_name,
            role = EXCLUDED.role,
            password_hash = EXCLUDED.password_hash
          RETURNING *`,
-        [acc.email, acc.fullName, acc.role, acc.phone, passwordHash]
+        [acc.email, derivedUsername, acc.employeeNo || null, acc.fullName, acc.role, acc.phone, passwordHash]
       );
       userByEmail[acc.email] = rows[0];
       if (acc.role === 'INSPECTOR' || acc.role === 'AHLI_K3') {

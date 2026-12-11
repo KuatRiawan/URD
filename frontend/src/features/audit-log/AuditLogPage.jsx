@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
+import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import {
@@ -115,14 +116,24 @@ export function AuditLogPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-5">
       <PageHeader
         title="Log Audit Operasional"
-        subtitle={`Rekam jejak perubahan data, otentikasi sesi, dan dokumen resmi (${total} entri).`}
+        subtitle={`Riwayat aktivitas dan perubahan data sistem (${total} entri).`}
         actions={
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-            <ShieldCheck size={16} weight="bold" />
-            <span>Jejak Audit Terverifikasi (Permanen / Tak Terubah)</span>
+          <div className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#151821] px-2.5 py-1.5 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <ShieldCheck size={14} weight="fill" className="text-emerald-600 dark:text-emerald-400" />
+              <span>Log Permanen</span>
+            </span>
+            <InfoHintButton
+              title="Tentang Log Audit"
+              label="Informasi Log Audit"
+              items={[
+                'Setiap aktivitas penting (login, perubahan data, dan penerbitan dokumen) dicatat otomatis.',
+                'Catatan audit bersifat permanen dan tidak dapat diubah atau dihapus.'
+              ]}
+            />
           </div>
         }
       />
@@ -139,7 +150,7 @@ export function AuditLogPage() {
               type="search"
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              placeholder="Cari kode aksi sistem (contoh: LOGIN_SUCCESS, ORDER_CREATED, SYSTEM_SETTING_UPDATE)..."
+              placeholder="Cari aktivitas, pengguna, atau kode aksi..."
               className="w-full h-9 pl-9 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] focus:outline-none transition-colors"
             />
           </div>
@@ -150,14 +161,14 @@ export function AuditLogPage() {
             onChange={(e) => setEntityFilter(e.target.value)}
             className="h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] font-medium focus:border-[#C81E1E] focus:outline-none transition-colors cursor-pointer"
           >
-            <option value="">Semua Modul Entitas</option>
-            <option value="users">Pengguna (users)</option>
-            <option value="inspectors">Profil Ahli K3 (inspectors)</option>
-            <option value="inspector_competencies">SKP & Kompetensi K3 (inspector_competencies)</option>
-            <option value="master_categories">Master Kategori K3 (master_categories)</option>
-            <option value="calibration_tools">Alat Kalibrasi (calibration_tools)</option>
-            <option value="inspection_template_versions">Versi Template Ceklis (inspection_template_versions)</option>
-            <option value="inspection_template_items">Item Template Ceklis (inspection_template_items)</option>
+            <option value="">Semua Modul</option>
+            <option value="users">Pengguna</option>
+            <option value="inspectors">Profil Ahli K3</option>
+            <option value="inspector_competencies">SKP &amp; Kompetensi K3</option>
+            <option value="master_categories">Kategori Alat K3</option>
+            <option value="calibration_tools">Alat Kalibrasi</option>
+            <option value="inspection_template_versions">Template Pemeriksaan</option>
+            <option value="inspection_template_items">Item Template</option>
             <option value="clients">Klien (clients)</option>
             <option value="inspection_objects">Objek Uji K3 (inspection_objects)</option>
             <option value="orders">Purchase Order (orders)</option>

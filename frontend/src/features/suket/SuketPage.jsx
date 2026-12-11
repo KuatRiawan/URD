@@ -9,6 +9,7 @@ import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
+import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
 import { api } from '../../lib/api/axios.js';
 import { SUKET_STATUS_LABELS } from '../../lib/utils/format.js';
 import { SuketTable } from './components/SuketTable.jsx';
@@ -398,15 +399,26 @@ export function SuketPage({ defaultView = 'list' }) {
               </div>
             )}
             {canManage && activeView !== 'register' && (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                icon={Plus}
-                onClick={() => setCreateOpen(true)}
-              >
-                Daftarkan Pengajuan Suket
-              </Button>
+              <>
+                <InfoHintButton
+                  title="Panduan Registri Suket K3"
+                  label="Panduan Registri Suket K3"
+                  items={[
+                    'Klik Daftarkan Pengajuan Suket lalu pilih unit dan LHPP yang sudah disahkan.',
+                    'Perbarui status pengajuan selama proses di Disnaker.',
+                    'Saat Suket terbit, input nomor Suket, masa berlaku, dan unggah berkas PDF.'
+                  ]}
+                />
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  icon={Plus}
+                  onClick={() => setCreateOpen(true)}
+                >
+                  Daftarkan Pengajuan Suket
+                </Button>
+              </>
             )}
           </div>
         }
@@ -476,19 +488,6 @@ export function SuketPage({ defaultView = 'list' }) {
         </section>
       ) : (
         <>
-
-      {/* Panduan 3 Langkah Singkat Registri Suket */}
-      {canManage && (
-        <div className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
-          <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Langkah Suket:</span>
-          <span>1. Klik <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">Daftarkan Pengajuan Suket</strong> (pilih unit &amp; LHPP final)</span>
-          <span>→</span>
-          <span>2. Perbarui status saat diproses Disnaker</span>
-          <span>→</span>
-          <span>3. Saat terbit, input No. Suket, masa berlaku &amp; unggah PDF</span>
-        </div>
-      )}
-
       <div className="flex flex-col sm:flex-row gap-2.5 bg-white dark:bg-[#151821] p-3.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="relative flex-1">
           <MagnifyingGlass

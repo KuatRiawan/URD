@@ -6,6 +6,7 @@ import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
+import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
 import { api } from '../../lib/api/axios.js';
 import { DISTRIBUTION_STATUS_LABELS } from '../../lib/utils/format.js';
 import { DistributionFilterBar } from './components/DistributionFilterBar.jsx';
@@ -192,41 +193,41 @@ export function DocumentDistributionPage() {
         title={isReadOnly ? 'Monitoring Distribusi Dokumen K3' : 'Distribusi Dokumen K3'}
         subtitle="Pelacakan pengiriman BAP ke klien serta berkas LHPP ke Disnaker."
         actions={
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            icon={ArrowClockwise}
-            loading={refreshing}
-            disabled={refreshing}
-            onClick={() => loadData(true)}
-          >
-            Perbarui Data
-          </Button>
+          <div className="flex items-center gap-2">
+            {canManageDistribution && (
+              <InfoHintButton
+                title="Panduan Distribusi & Suket"
+                label="Panduan Distribusi Dokumen"
+                items={[
+                  'Catat pengiriman dokumen (BAP/LHPP) beserta media dan nomor resi/bukti.',
+                  'Konfirmasi status Diterima setelah dokumen diterima klien atau Disnaker.',
+                  'Untuk LHPP ke Disnaker yang sudah dikirim, lanjutkan pencatatan di Registri Suket.'
+                ]}
+                footer={
+                  <Link
+                    to="/app/suket?view=register"
+                    className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
+                  >
+                    <span>Buka Suket Belum Dicatat</span>
+                    <ArrowRight size={13} weight="bold" />
+                  </Link>
+                }
+              />
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              icon={ArrowClockwise}
+              loading={refreshing}
+              disabled={refreshing}
+              onClick={() => loadData(true)}
+            >
+              Perbarui Data
+            </Button>
+          </div>
         }
       />
-
-      {/* Panduan Alur Singkat Distribusi -> Registri Suket */}
-      {canManageDistribution && (
-        <div className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5 text-[#6E6E73] dark:text-[#98989D]">
-            <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Langkah distribusi:</span>
-            <span>1. Catat pengiriman dan buktinya</span>
-            <span>→</span>
-            <span>2. Konfirmasi diterima dengan bukti</span>
-            <span>→</span>
-            <span>3. LHPP ke Disnaker berstatus dikirim: lanjut Catat Suket</span>
-            <span className="text-slate-400">BAST tersedia pada baris distribusi BAP.</span>
-          </div>
-          <Link
-            to="/app/suket?view=register"
-            className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline shrink-0"
-          >
-            <span>Buka Suket Belum Dicatat</span>
-            <ArrowRight size={13} weight="bold" />
-          </Link>
-        </div>
-      )}
 
       <DistributionFilterBar
         searchQuery={searchQuery}

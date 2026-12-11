@@ -13,15 +13,20 @@ import { AppError } from '../../utils/http.js';
 
 const router = Router();
 
+const STRONG_PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,128}$/;
+const USERNAME_REGEX = /^[a-zA-Z0-9._-]{3,60}$/;
+
 const loginSchema = Joi.object({
-  email: Joi.string().email().required().messages({
-    'string.email': 'Format email tidak valid.',
-    'any.required': 'Email wajib diisi.'
-  }),
+  username: Joi.string().trim().min(2).max(160),
+  email: Joi.string().trim().min(2).max(160),
   password: Joi.string().min(6).max(128).required().messages({
     'any.required': 'Kata sandi wajib diisi.'
   })
-});
+})
+  .or('username', 'email')
+  .messages({
+    'object.missing': 'Username wajib diisi.'
+  });
 
 function hashToken(raw) {
   return crypto.createHash('sha256').update(raw).digest('hex');
@@ -63,21 +68,24 @@ function clearAuthCookies(res) {
 
 router.post('/login', validate(loginSchema), async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const identifier = String(req.body.username || req.body.email || '').trim();
+    const { password } = req.body;
     const { rows } = await query(
-      `SELECT id, email, full_name, role, phone, password_hash, is_active,
+      `SELECT id, email, username, employee_id, full_name, role, phone, password_hash, is_active,
               avatar_url, signature_url, signer_title
-       FROM users WHERE email = $1`,
-      [email.trim()]
+       FROM users
+       WHERE lower(username) = lower($1) OR lower(email::text) = lower($1)
+       LIMIT 1`,
+      [identifier]
     );
     const user = rows[0];
     if (!user || !user.is_active) {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'Email atau kata sandi tidak sesuai.');
+      throw new AppError(401, 'INVALID_CREDENTIALS', 'Username atau kata sandi tidak sesuai.');
     }
 
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) {
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'Email atau kata sandi tidak sesuai.');
+      throw new AppError(401, 'INVALID_CREDENTIALS', 'Username atau kata sandi tidak sesuai.');
     }
 
     const rawRefresh = crypto.randomBytes(40).toString('hex');
@@ -113,6 +121,8 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
       user: {
         id: user.id,
         email: user.email,
+        username: user.username,
+        employeeId: user.employee_id || null,
         fullName: user.full_name,
         role: user.role,
         phone: user.phone,
@@ -135,7 +145,7 @@ router.post('/refresh', async (req, res, next) => {
     const tokenHash = hashToken(rawRefresh);
     const rotated = await withTransaction(async (client) => {
       const { rows } = await client.query(
-        `SELECT rs.*, u.email, u.full_name, u.role, u.phone, u.is_active,
+        `SELECT rs.*, u.email, u.username, u.employee_id, u.full_name, u.role, u.phone, u.is_active,
                 u.avatar_url, u.signature_url, u.signer_title
          FROM refresh_sessions rs
          JOIN users u ON u.id = rs.user_id
@@ -189,6 +199,8 @@ router.post('/refresh', async (req, res, next) => {
         user: {
           id: session.user_id,
           email: session.email,
+          username: session.username,
+          employee_id: session.employee_id,
           full_name: session.full_name,
           role: session.role,
           phone: session.phone,
@@ -214,6 +226,8 @@ router.post('/refresh', async (req, res, next) => {
       user: {
         id: user.id,
         email: user.email,
+        username: user.username,
+        employeeId: user.employee_id || null,
         fullName: user.full_name,
         role: user.role,
         phone: user.phone,
@@ -250,6 +264,12 @@ const updateProfileSchema = Joi.object({
     'string.max': 'Nama lengkap maksimal 120 karakter.',
     'any.required': 'Nama lengkap wajib diisi.'
   }),
+  username: Joi.string().trim().pattern(USERNAME_REGEX).optional().messages({
+    'string.pattern.base': 'Username 3–60 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).'
+  }),
+  email: Joi.string().trim().email().optional().messages({
+    'string.email': 'Format alamat email tidak valid.'
+  }),
   phone: Joi.string().allow('', null),
   avatarUrl: Joi.string().max(2000000).allow('', null),
   signerTitle: Joi.string().max(160).allow('', null).optional()
@@ -259,9 +279,8 @@ const changePasswordSchema = Joi.object({
   currentPassword: Joi.string().required().messages({
     'any.required': 'Kata sandi saat ini wajib diisi.'
   }),
-  newPassword: Joi.string().min(8).max(128).required().messages({
-    'string.min': 'Kata sandi baru minimal 8 karakter.',
-    'string.max': 'Kata sandi baru maksimal 128 karakter.',
+  newPassword: Joi.string().pattern(STRONG_PASSWORD_REGEX).required().messages({
+    'string.pattern.base': 'Kata sandi baru minimal 8 karakter dan wajib mengandung kombinasi huruf, angka, dan simbol.',
     'any.required': 'Kata sandi baru wajib diisi.'
   })
 });
@@ -269,7 +288,7 @@ const changePasswordSchema = Joi.object({
 router.get('/me', authenticate, async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT id, email, full_name AS "fullName", role, phone, is_active AS "isActive",
+      `SELECT id, email, username, employee_id AS "employeeId", full_name AS "fullName", role, phone, is_active AS "isActive",
               avatar_url AS "avatarUrl", signature_url AS "signatureUrl", signer_title AS "signerTitle",
               last_login_at AS "lastLoginAt", created_at AS "createdAt"
        FROM users WHERE id = $1`,
@@ -329,19 +348,45 @@ router.get('/me', authenticate, async (req, res, next) => {
 
 router.put('/profile', authenticate, validate(updateProfileSchema), async (req, res, next) => {
   try {
-    const { fullName, phone, avatarUrl, signerTitle } = req.body;
+    const { fullName, username, email, phone, avatarUrl, signerTitle } = req.body;
+    const cleanUsername = username !== undefined ? username.trim().toLowerCase() : null;
+    const cleanEmail = email !== undefined ? email.trim().toLowerCase() : null;
+
+    if (cleanUsername) {
+      const { rows: dupU } = await query(
+        'SELECT id FROM users WHERE lower(username) = lower($1) AND id <> $2 LIMIT 1',
+        [cleanUsername, req.user.id]
+      );
+      if (dupU.length) {
+        throw new AppError(409, 'USERNAME_TAKEN', 'Username tersebut sudah digunakan akun lain.');
+      }
+    }
+    if (cleanEmail) {
+      const { rows: dupE } = await query(
+        'SELECT id FROM users WHERE lower(email::text) = lower($1) AND id <> $2 LIMIT 1',
+        [cleanEmail, req.user.id]
+      );
+      if (dupE.length) {
+        throw new AppError(409, 'EMAIL_TAKEN', 'Alamat email tersebut sudah digunakan akun lain.');
+      }
+    }
+
     const { rows } = await query(
       `UPDATE users
        SET full_name = $1,
-           phone = $2,
-           avatar_url = CASE WHEN $3::text IS NOT NULL THEN $3::text ELSE avatar_url END,
-           signer_title = CASE WHEN $4::text IS NOT NULL THEN $4::text ELSE signer_title END,
+           username = COALESCE($2, username),
+           email = COALESCE($3, email),
+           phone = $4,
+           avatar_url = CASE WHEN $5::text IS NOT NULL THEN $5::text ELSE avatar_url END,
+           signer_title = CASE WHEN $6::text IS NOT NULL THEN $6::text ELSE signer_title END,
            updated_at = now()
-       WHERE id = $5
-       RETURNING id, email, full_name AS "fullName", role, phone, is_active AS "isActive",
+       WHERE id = $7
+       RETURNING id, email, username, employee_id AS "employeeId", full_name AS "fullName", role, phone, is_active AS "isActive",
                  avatar_url AS "avatarUrl", signature_url AS "signatureUrl", signer_title AS "signerTitle"`,
       [
         fullName.trim(),
+        cleanUsername,
+        cleanEmail,
         phone ? phone.trim() : null,
         avatarUrl !== undefined ? avatarUrl : null,
         signerTitle !== undefined ? (signerTitle ? signerTitle.trim() : '') : null,
@@ -354,7 +399,14 @@ router.put('/profile', authenticate, validate(updateProfileSchema), async (req, 
       action: 'USER_UPDATE_PROFILE',
       entity: 'users',
       entityId: req.user.id,
-      summary: { fullName: fullName.trim(), phone: phone || null, hasAvatar: Boolean(rows[0]?.avatarUrl), signerTitle },
+      summary: {
+        fullName: fullName.trim(),
+        username: rows[0]?.username,
+        email: rows[0]?.email,
+        phone: phone || null,
+        hasAvatar: Boolean(rows[0]?.avatarUrl),
+        signerTitle
+      },
       ip: req.ip
     });
 

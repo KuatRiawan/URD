@@ -22,10 +22,14 @@ const ROLE_DIVISIONS = {
 };
 
 function getEmployeeCode(user, meData) {
-  const raw = String(meData?.id || user?.id || '0000').replace(/[^a-zA-Z0-9]/g, '');
-  const short = raw.slice(-6).toUpperCase().padStart(6, '0');
-  const year = meData?.createdAt ? new Date(meData.createdAt).getFullYear() : new Date().getFullYear();
-  return `URD-${year}-${short}`;
+  const manual = (
+    meData?.employeeId ||
+    user?.employeeId ||
+    meData?.inspector?.employeeNo ||
+    user?.employeeNo ||
+    ''
+  ).trim();
+  return manual || 'Belum ditetapkan';
 }
 
 function getInitials(name) {
@@ -755,9 +759,6 @@ export function IdCardTab({ user, meData, profileForm }) {
             <h2 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
               ID Card Karyawan
             </h2>
-            <p className="text-xs text-[#6E6E73] dark:text-[#98989D]">
-              Standar CR80 (54 × 85,6 mm · 300 DPI), otomatis sinkron dengan profil Anda.
-            </p>
           </div>
         </div>
 

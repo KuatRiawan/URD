@@ -45,8 +45,13 @@ export function UserTable({ users, onViewUser, onEditUser, onToggleActive }) {
                   {u.fullName}
                 </h3>
                 <p className="text-[11px] font-mono text-[#6E6E73] dark:text-[#98989D] mt-0.5">
-                  {u.email}
+                  @{u.username || u.email} · {u.email}
                 </p>
+                {(u.employeeId || u.employeeNo) && (
+                  <p className="text-[10px] font-mono font-semibold text-[#C81E1E] dark:text-rose-400 mt-0.5">
+                    ID: {u.employeeId || u.employeeNo}
+                  </p>
+                )}
               </div>
               <Badge tone={u.isActive ? 'success' : 'danger'}>
                 {u.isActive ? 'Aktif' : 'Nonaktif'}
@@ -113,7 +118,7 @@ export function UserTable({ users, onViewUser, onEditUser, onToggleActive }) {
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader>Nama Lengkap &amp; Email</TableCell>
+              <TableCell isHeader>Nama, Username &amp; ID</TableCell>
               <TableCell isHeader>Peran Sistem (RBAC)</TableCell>
               <TableCell isHeader>Telepon</TableCell>
               <TableCell isHeader>Login Terakhir</TableCell>
@@ -130,8 +135,15 @@ export function UserTable({ users, onViewUser, onEditUser, onToggleActive }) {
                       {u.fullName?.slice(0, 2).toUpperCase() || 'US'}
                     </span>
                     <span>{u.fullName}</span>
+                    {(u.employeeId || u.employeeNo) && (
+                      <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/[0.04] dark:bg-white/[0.07] text-[#6E6E73] dark:text-[#98989D]">
+                        {u.employeeId || u.employeeNo}
+                      </span>
+                    )}
                   </div>
-                  <div className="font-mono text-[#6E6E73] dark:text-[#98989D] pl-8">{u.email}</div>
+                  <div className="font-mono text-[11px] text-[#6E6E73] dark:text-[#98989D] pl-8">
+                    @{u.username || u.email} · {u.email}
+                  </div>
                 </TableCell>
                 <TableCell className="text-xs">
                   <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${getRoleBadge(u.role)}`}>

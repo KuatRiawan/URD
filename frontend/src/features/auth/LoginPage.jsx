@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import {
-  EnvelopeSimple,
   Eye,
   EyeSlash,
   LockKey,
-  LockSimple
+  LockSimple,
+  User
 } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { Notice } from '../../components/ui/Notice.jsx';
@@ -78,7 +78,7 @@ export function LoginPage() {
   const location = useLocation();
 
   const [activeScope, setActiveScope] = useState(null);
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -96,9 +96,9 @@ export function LoginPage() {
     e.preventDefault();
     setErrorMsg('');
 
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setErrorMsg('Masukkan alamat email kerja yang valid.');
+    const cleanUsername = username.trim();
+    if (!cleanUsername || cleanUsername.length < 2) {
+      setErrorMsg('Masukkan username akun Anda.');
       return;
     }
     if (!password || password.length < 6) {
@@ -108,12 +108,12 @@ export function LoginPage() {
 
     try {
       setSubmitting(true);
-      await login(cleanEmail, password);
+      await login(cleanUsername, password);
       const target = location.state?.from?.pathname || '/app/dashboard';
       navigate(target, { replace: true });
     } catch (err) {
       setErrorMsg(
-        extractErrorMessage(err, 'Email atau kata sandi tidak sesuai. Silakan periksa kembali.')
+        extractErrorMessage(err, 'Username atau kata sandi tidak sesuai. Silakan periksa kembali.')
       );
     } finally {
       setSubmitting(false);
@@ -300,26 +300,28 @@ export function LoginPage() {
               >
                 <div>
                   <label
-                    htmlFor="login-email"
+                    htmlFor="login-username"
                     className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#E5E5EA] mb-1.5"
                   >
-                    Alamat Email Karyawan
+                    Username
                   </label>
                   <div className="relative flex items-center">
-                    <EnvelopeSimple
+                    <User
                       size={17}
                       className="pointer-events-none absolute left-3.5 text-[#6E6E73] dark:text-[#98989D]"
                       aria-hidden="true"
                     />
                     <input
-                      id="login-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
+                      id="login-username"
+                      name="username"
+                      type="text"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
                       required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="nama@upayariksadaya.com"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="Masukkan username Anda"
                       className="w-full min-h-[44px] rounded-[11px] border border-black/[0.12] dark:border-white/[0.14] bg-white/90 dark:bg-[#1C212E]/90 pl-10 pr-3.5 text-sm text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#71717A] dark:placeholder:text-[#8E8E93] focus:outline-hidden focus:border-[#C81E1E] focus:ring-3 focus:ring-[#C81E1E]/16 transition-all"
                     />
                   </div>

@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { Eye, EyeSlash, ShieldCheck, User, WarningCircle } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
-import { ROLE_OPTIONS, ROLE_LABELS } from '../../../lib/utils/format.js';
+import {
+  isStrongPassword,
+  PasswordStrengthIndicator
+} from '../../../components/ui/PasswordStrengthIndicator.jsx';
+import { ROLE_OPTIONS } from '../../../lib/utils/format.js';
 
 export function CreateUserModal({
   open,
@@ -39,7 +43,7 @@ export function CreateUserModal({
         form="create-user-form"
         variant="primary"
         size="md"
-        disabled={submitting}
+        disabled={submitting || !isStrongPassword(createForm.password)}
         loading={submitting}
       >
         Buat Akun Pengguna
@@ -82,6 +86,38 @@ export function CreateUserModal({
               placeholder="Contoh: Ir. Budi Santoso, ST, MT"
               className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-medium focus:border-[#C81E1E] focus:outline-none"
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Username (untuk Login) *
+              </label>
+              <input
+                type="text"
+                required
+                minLength={3}
+                maxLength={60}
+                value={createForm.username || ''}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, username: e.target.value }))}
+                placeholder="contoh: budi.santoso"
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-mono focus:border-[#C81E1E] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                ID Karyawan (Manual)
+              </label>
+              <input
+                type="text"
+                maxLength={60}
+                value={createForm.employeeId || ''}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, employeeId: e.target.value }))}
+                placeholder="Contoh: URD-2026-001"
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-mono focus:border-[#C81E1E] focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -136,33 +172,16 @@ export function CreateUserModal({
                 </option>
               ))}
             </select>
-            <div className="mt-1.5 p-2 rounded-md bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
+          <div className="mt-1.5 p-2 rounded-md bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
               <strong className="text-slate-800 dark:text-slate-200">Kewenangan:</strong> {roleDescriptions[createForm.role] || 'Hak akses sesuai konfigurasi sistem.'}
             </div>
           </div>
-
-          {['INSPECTOR', 'AHLI_K3'].includes(createForm.role) && (
-            <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Nomor Induk Pegawai (NIP) / KTA Ahli K3
-              </label>
-              <input
-                type="text"
-                value={createForm.employeeNo}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, employeeNo: e.target.value }))
-                }
-                placeholder="Contoh: URD-AK3-009"
-                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-mono focus:border-[#C81E1E] focus:outline-none"
-              />
-            </div>
-          )}
         </div>
 
         {/* Seksi 3: Kata Sandi Awal */}
         <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            Kata Sandi Awal (Minimal 8 Karakter) *
+            Kata Sandi Awal *
           </label>
           <div className="relative">
             <input
@@ -171,7 +190,7 @@ export function CreateUserModal({
               minLength={8}
               value={createForm.password}
               onChange={(e) => setCreateForm((prev) => ({ ...prev, password: e.target.value }))}
-              placeholder="••••••••••••"
+              placeholder="Kombinasi huruf, angka, dan simbol"
               className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 pr-10 py-2 text-xs text-slate-800 dark:text-slate-100 font-mono focus:border-[#C81E1E] focus:outline-none"
             />
             <button
@@ -183,9 +202,7 @@ export function CreateUserModal({
               {showPassword ? <EyeSlash size={16} /> : <Eye size={16} />}
             </button>
           </div>
-          <span className="text-[10px] text-slate-400 block">
-            Pengguna dapat memperbarui kata sandi mandiri melalui Pengaturan Akun setelah masuk pertama kali.
-          </span>
+          <PasswordStrengthIndicator password={createForm.password} showWhenEmpty />
         </div>
       </form>
     </Modal>

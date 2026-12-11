@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { Eye, EyeSlash, WarningCircle } from '@phosphor-icons/react';
 import { Button } from '../../../components/ui/Button.jsx';
+import {
+  isStrongPassword,
+  PasswordStrengthIndicator
+} from '../../../components/ui/PasswordStrengthIndicator.jsx';
 
 export function SecurityTab({
   passwordForm,
@@ -21,7 +25,7 @@ export function SecurityTab({
       <div>
         <h2 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Ganti Kata Sandi</h2>
         <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5">
-          Gunakan kata sandi baru minimal 8 karakter.
+          Minimal 8 karakter dengan kombinasi huruf, angka, dan simbol.
         </p>
       </div>
 
@@ -116,8 +120,16 @@ export function SecurityTab({
         </div>
       </div>
 
+      <PasswordStrengthIndicator password={passwordForm.newPassword} showWhenEmpty />
+
       <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.07] flex items-center gap-2.5">
-        <Button type="submit" variant="primary" size="sm" loading={passwordLoading}>
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          loading={passwordLoading}
+          disabled={passwordLoading || !isStrongPassword(passwordForm.newPassword)}
+        >
           Perbarui Kata Sandi
         </Button>
       </div>
