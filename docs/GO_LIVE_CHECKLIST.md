@@ -1,5 +1,7 @@
 # Daftar Periksa Go-Live Produksi (Final Acceptance Criteria) — URD
 
+> **Status diperbarui:** snapshot di bawah bertanggal 9 Desember 2026 dan merupakan catatan historis. Untuk keputusan deploy yang lebih baru, gunakan [Audit Pra-Deploy 14 Desember 2026](PRE_DEPLOYMENT_AUDIT_2026-12-14.md), yang memblokir deploy eksternal sampai Docker/host staging serta verifikasi eksternal tersedia.
+
 Status evaluasi terkini pada branch `release/production-hardening` (9 Desember 2026):
 
 - **Staging Readiness (Siap Deploy ke Server Staging Eksternal):** **READY (DENGAN CATATAN BLOCKER EKSTERNAL)**

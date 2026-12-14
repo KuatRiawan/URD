@@ -44,6 +44,9 @@ export const env = {
   enableHsts: process.env.ENABLE_HSTS === 'true',
   allowInsecureOriginInProd: process.env.ALLOW_INSECURE_ORIGIN_IN_PROD === 'true',
   allowSimulationInProd: process.env.ALLOW_SIMULATION_IN_PROD === 'true',
+  appBaseUrl: String(process.env.APP_BASE_URL || (isProd ? '' : 'http://localhost:5173'))
+    .trim()
+    .replace(/\/+$/, ''),
   corsOrigin: process.env.CORS_ORIGIN || (isProd ? '' : 'http://localhost:5173'),
   rawDatabaseUrl: process.env.DATABASE_URL || '',
   databaseUrl: isTest
@@ -133,6 +136,22 @@ export function validateProductionEnv(cfg = env, { strict = false } = {}) {
 
   if (cfg.seedDefaultPassword) {
     errors.push('SEED_DEFAULT_PASSWORD tidak boleh disetel pada production.');
+  }
+
+  const appBaseUrl = String(cfg.appBaseUrl || '').trim();
+  let parsedAppBaseUrl;
+  try {
+    parsedAppBaseUrl = new URL(appBaseUrl);
+  } catch {
+    errors.push('APP_BASE_URL wajib berupa URL aplikasi yang valid pada production.');
+  }
+  if (parsedAppBaseUrl) {
+    if (!['https:', 'http:'].includes(parsedAppBaseUrl.protocol) || parsedAppBaseUrl.username || parsedAppBaseUrl.password) {
+      errors.push('APP_BASE_URL harus menggunakan URL HTTP(S) tanpa kredensial.');
+    }
+    if (!cfg.allowInsecureOriginInProd && parsedAppBaseUrl.protocol !== 'https:') {
+      errors.push('APP_BASE_URL pada production wajib menggunakan HTTPS.');
+    }
   }
 
   if (strict && errors.length > 0) {

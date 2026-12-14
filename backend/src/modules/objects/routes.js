@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import Joi from 'joi';
 import QRCode from 'qrcode';
+import { env } from '../../config/env.js';
 import { query, withTransaction } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
@@ -357,7 +358,7 @@ router.get('/:id/qr', async (req, res, next) => {
       [id]
     );
     if (!rows[0]) throw new AppError(404, 'OBJECT_NOT_FOUND', 'Objek uji tidak ditemukan.');
-    const targetUrl = `${req.headers.origin || 'http://localhost:5173'}/app/objects/${id}`;
+    const targetUrl = `${env.appBaseUrl}/app/objects/${id}`;
     const dataUrl = await QRCode.toDataURL(targetUrl, { width: 240, margin: 1 });
     return res.json({ qrDataUrl: dataUrl, targetUrl, object: rows[0] });
   } catch (err) {

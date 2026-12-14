@@ -6,8 +6,10 @@ import { pool, withTransaction } from '../src/database/pool.js';
 import { dispatchDueReminders } from '../src/modules/reminders/routes.js';
 
 export async function seedDatabase({ password } = {}) {
-  if (env.isProd && !password && !env.seedDefaultPassword) {
-    throw new Error('SEED_DEFAULT_PASSWORD wajib disetel untuk menjalankan seed di produksi.');
+  if (env.isProd) {
+    throw new Error(
+      'Seeder contoh dilarang dijalankan di production. Gunakan npm run bootstrap:production untuk bootstrap admin pertama.'
+    );
   }
 
   const seedPassword =
@@ -291,7 +293,7 @@ export async function seedDatabase({ password } = {}) {
   return { seedPassword };
 }
 
-async function seedOfficialLhppTemplates(db, adminUserId) {
+export async function seedOfficialLhppTemplates(db, adminUserId) {
   const templates = [
     {
       code: 'TPL-LHPP-PAPA-CRANE',

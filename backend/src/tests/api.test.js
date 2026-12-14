@@ -328,6 +328,13 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`);
       expect(qrRes.status).toBe(200);
       expect(qrRes.body.qrDataUrl).toMatch(/^data:image\/png;base64,/);
+      expect(qrRes.body.targetUrl).toBe(`http://localhost:5173/app/objects/${objectPaaId}`);
+
+      const originHeaderRes = await request(app)
+        .get(`/api/v1/objects/${objectPaaId}/qr`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Origin', 'http://localhost:5173');
+      expect(originHeaderRes.body.targetUrl).toBe(`http://localhost:5173/app/objects/${objectPaaId}`);
     });
   });
 

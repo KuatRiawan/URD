@@ -35,6 +35,7 @@ services:
       ALLOW_SIMULATION_IN_PROD: "false"
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL wajib diisi}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi minimal 32 karakter}
+      APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL URL staging wajib diisi}
       CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN wajib diisi}
       MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-25}
       STORAGE_DIR: /app/storage/uploads
@@ -56,7 +57,7 @@ services:
     restart: unless-stopped
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.9-alpine3.24
     container_name: urd-nginx
     restart: unless-stopped
     depends_on:

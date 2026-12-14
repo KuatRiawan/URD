@@ -3435,7 +3435,7 @@ function categoryOptions(report, data) {
 export async function generateLhppPdfBuffer(data, options = {}) {
   const report = buildLhppReportContent(data);
   const qrText = data.verification_code
-    ? `https://upayariksadaya.com/verifikasi/${data.verification_code}`
+    ? `${env.appBaseUrl}/verifikasi/${data.verification_code}`
     : `PT UPAYA RIKSA DAYA | LHPP: ${data.lhpp_no || 'DRAF'} | BAP: ${data.bap_no || '-'}`;
   const qrBuffer = await QRCode.toBuffer(qrText, { width: 96, margin: 1 });
 

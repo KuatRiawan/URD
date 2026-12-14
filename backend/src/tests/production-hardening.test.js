@@ -32,6 +32,7 @@ describe('Production Hardening Controls', () => {
       rawDatabaseUrl: '',
       databaseUrl: 'postgres://urd:urd_local_dev_pw@localhost:5433/urd_dev',
       corsOrigin: 'http://app.example.com,*',
+      appBaseUrl: 'http://app.example.com',
       allowInsecureOriginInProd: false,
       seedDefaultPassword: 'SecretDevPassword'
     });
@@ -43,6 +44,7 @@ describe('Production Hardening Controls', () => {
     expect(res.errors.join(' ')).toContain('wildcard');
     expect(res.errors.join(' ')).toContain('HTTPS');
     expect(res.errors.join(' ')).toContain('SEED_DEFAULT_PASSWORD');
+    expect(res.errors.join(' ')).toContain('APP_BASE_URL');
 
     expect(() =>
       validateProductionEnv(
@@ -51,12 +53,28 @@ describe('Production Hardening Controls', () => {
           jwtSecret: 'super_strong_random_production_secret_over_32_chars_long_123',
           rawDatabaseUrl: 'postgres://urd:prod_secret@db.internal:5432/urd_prod',
           corsOrigin: 'https://app.upayariksadaya.com',
+          appBaseUrl: 'https://app.upayariksadaya.com',
           allowInsecureOriginInProd: false,
           seedDefaultPassword: null
         },
         { strict: true }
       )
     ).not.toThrow();
+  });
+
+  it('menolak APP_BASE_URL HTTP publik pada production dan menerima HTTP untuk staging internal', () => {
+    const base = {
+      isProd: true,
+      jwtSecret: 'super_strong_random_production_secret_over_32_chars_long_123',
+      rawDatabaseUrl: 'postgres://urd:prod_secret@db.internal:5432/urd_prod',
+      corsOrigin: 'https://app.upayariksadaya.com',
+      appBaseUrl: 'http://app.upayariksadaya.com',
+      allowInsecureOriginInProd: false,
+      seedDefaultPassword: null
+    };
+
+    expect(validateProductionEnv(base).errors.join(' ')).toContain('APP_BASE_URL');
+    expect(validateProductionEnv({ ...base, allowInsecureOriginInProd: true }).errors).toHaveLength(0);
   });
 
   it('redactSensitive menyembunyikan secret, token, password, dan URL kredensial DB', () => {

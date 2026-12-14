@@ -50,9 +50,9 @@ Aplikasi **tidak boleh** langsung dinyatakan siap produksi penuh sebelum seluruh
 
 ### A. Deployment Checklist
 - [ ] Tarik kode rilis dari branch `main` terverifikasi dan jalankan `npm run setup`.
-- [ ] Siapkan `backend/.env` produksi (`NODE_ENV=production`, `MAX_UPLOAD_SIZE_MB=25`, `JWT_SECRET`, `DATABASE_URL`, `STORAGE_DIR`).
+- [ ] Siapkan environment produksi (`NODE_ENV=production`, `MAX_UPLOAD_SIZE_MB=25`, `JWT_SECRET`, `DATABASE_URL`, `APP_BASE_URL`, `CORS_ORIGIN`, `STORAGE_DIR`).
 - [ ] Ambil backup penuh database produksi sebelum migrasi (`pg_dump -Fc ...`).
-- [ ] Jalankan `npm --prefix backend run migrate` (pastikan migrasi hingga `041_lhpp_template_docx_file.sql` sukses tanpa error).
+- [ ] Jalankan `npm --prefix backend run migrate` dan pastikan seluruh migrasi yang tersedia pada rilis sukses diterapkan (saat audit 14 Desember 2026: sampai `046_user_username_and_employee_id.sql`).
 - [ ] Jalankan `npm --prefix frontend run build` dan arahkan root statis Nginx ke `frontend/dist`.
 - [ ] Nyalakan backend via process manager (PM2/systemd) dan verifikasi `GET /api/v1/health` mengembalikan `{"status":"ok"}` dengan header `X-Request-Id`.
 

@@ -11,6 +11,7 @@
     "db:status": "pg_ctl -D ../.local/pgdata status",
     "migrate": "node src/database/migrate.js",
     "seed": "node seeds/seed.js",
+    "bootstrap:production": "node seeds/production-bootstrap.js",
     "db:clear-demo": "node scripts/clear-demo-data.js",
     "lint": "eslint src seeds",
     "test": "vitest run --fileParallelism=false"
@@ -39,6 +40,6 @@
     "globals": "^17.13.0",
     "puppeteer-core": "^25.16.0",
     "supertest": "^7.1.0",
-    "vitest": "^3.2.0"
+    "vitest": "^4.1.12"
   }
 }
