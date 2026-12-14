@@ -38,7 +38,7 @@ Validasi otomatis dijalankan saat `node src/server.js` start melalui `validatePr
    - Pastikan database target bersih/terverifikasi (jangan pernah me-restore database `urd_dev` ke staging/produksi).
    - Jalankan `npm --prefix backend run migrate` satu kali sebelum menyalakan container API baru (atau melalui one-off job).
 4. **Sertifikat TLS (Pertama Kali / Pembaruan):**
-   - Pasang sertifikat Let's Encrypt / Certbot untuk domain resmi (`upayariksadaya.id`), lalu uji koneksi `https://upayariksadaya.id/api/v1/ready`.
+   - Pasang sertifikat Let's Encrypt / Certbot untuk domain aplikasi (`app.upayariksadaya.id`), lalu uji koneksi `https://app.upayariksadaya.id/api/v1/ready`.
    - Setelah HTTPS stabil, setel `ENABLE_HSTS=true` dan aktifkan baris `Strict-Transport-Security` pada `deploy/nginx/urd.conf`.
 5. **Verifikasi Startup & Readiness:**
    - Cek `GET https://<domain>/api/v1/health` → `200 OK`.

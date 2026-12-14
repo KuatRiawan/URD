@@ -1,10 +1,10 @@
 # Deploy URD ke Hostinger VPS
 
-Runbook untuk VPS Ubuntu 26.04 LTS dengan domain `upayariksadaya.id`.
+Runbook untuk VPS Ubuntu 26.04 LTS dengan domain aplikasi `app.upayariksadaya.id`.
 
 ## Kondisi DNS yang diketahui
 
-Pada 14 Desember 2026, A record `upayariksadaya.id` masih menunjuk ke `202.10.43.21`, bukan VPS URD. Karena aplikasi dipasang di domain utama sesuai keputusan pemilik, ubah A record `@` ke alamat IPv4 VPS sebelum meminta sertifikat TLS. Perubahan ini memindahkan situs web yang saat ini memakai domain utama. Jangan ubah record MX/TXT email.
+Domain utama `upayariksadaya.id` saat ini menunjuk ke `202.10.43.21` dan tidak perlu diubah. Tambahkan A record `app` yang menunjuk ke IPv4 VPS `189.30.160.160`; jangan ubah record domain utama maupun MX/TXT email.
 
 ## 1. Persiapan VPS
 
@@ -13,7 +13,7 @@ Hostinger menyediakan Ubuntu 26.04; Docker Engine mendukung Ubuntu Resolute 26.0
 Setelah domain diarahkan ke VPS, verifikasi:
 
 ```bash
-dig +short A upayariksadaya.id
+dig +short A app.upayariksadaya.id
 ```
 
 Output harus sama dengan IP VPS sebelum lanjut.
@@ -30,8 +30,8 @@ POSTGRES_USER=urd
 POSTGRES_PASSWORD=<random-hex-32-bytes>
 DATABASE_URL=postgresql://urd:<password-yang-sama>@postgres:5432/urd_prod
 JWT_SECRET=<random-hex-32-bytes-yang-berbeda>
-APP_BASE_URL=https://upayariksadaya.id
-CORS_ORIGIN=https://upayariksadaya.id
+APP_BASE_URL=https://app.upayariksadaya.id
+CORS_ORIGIN=https://app.upayariksadaya.id
 ENABLE_HSTS=false
 CLIENT_REMINDER_ENABLED=false
 ALLOW_SIMULATION_IN_PROD=false
@@ -80,7 +80,7 @@ read -r -p 'Email untuk pemberitahuan sertifikat: ' CERTBOT_EMAIL
 docker run --rm --volume urd_letsencrypt_certs:/etc/letsencrypt \
   --volume urd_certbot_www:/var/www/certbot certbot/certbot \
   certonly --webroot --webroot-path /var/www/certbot --non-interactive \
-  --agree-tos --email "$CERTBOT_EMAIL" -d upayariksadaya.id
+  --agree-tos --email "$CERTBOT_EMAIL" -d app.upayariksadaya.id
 docker stop urd-acme-bootstrap
 unset CERTBOT_EMAIL
 ```
@@ -92,7 +92,7 @@ docker compose --env-file .env.production --project-name urd --file deploy/docke
 docker compose --env-file .env.production --project-name urd --file deploy/docker-compose.prod.yml ps
 ```
 
-Verifikasi `https://upayariksadaya.id/api/v1/ready` memberi HTTP 200 dan database/storage berstatus `ok`; pastikan login admin berfungsi. Jangan aktifkan HSTS sampai HTTPS terverifikasi.
+Verifikasi `https://app.upayariksadaya.id/api/v1/ready` memberi HTTP 200 dan database/storage berstatus `ok`; pastikan login admin berfungsi. Jangan aktifkan HSTS sampai HTTPS terverifikasi.
 
 ## 5. Perpanjangan sertifikat
 

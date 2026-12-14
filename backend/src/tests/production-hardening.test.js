@@ -52,8 +52,8 @@ describe('Production Hardening Controls', () => {
           isProd: true,
           jwtSecret: 'super_strong_random_production_secret_over_32_chars_long_123',
           rawDatabaseUrl: 'postgres://urd:prod_secret@db.internal:5432/urd_prod',
-          corsOrigin: 'https://app.upayariksadaya.com',
-          appBaseUrl: 'https://app.upayariksadaya.com',
+          corsOrigin: 'https://app.upayariksadaya.id',
+          appBaseUrl: 'https://app.upayariksadaya.id',
           allowInsecureOriginInProd: false,
           seedDefaultPassword: null
         },
@@ -67,8 +67,8 @@ describe('Production Hardening Controls', () => {
       isProd: true,
       jwtSecret: 'super_strong_random_production_secret_over_32_chars_long_123',
       rawDatabaseUrl: 'postgres://urd:prod_secret@db.internal:5432/urd_prod',
-      corsOrigin: 'https://app.upayariksadaya.com',
-      appBaseUrl: 'http://app.upayariksadaya.com',
+      corsOrigin: 'https://app.upayariksadaya.id',
+      appBaseUrl: 'http://app.upayariksadaya.id',
       allowInsecureOriginInProd: false,
       seedDefaultPassword: null
     };
