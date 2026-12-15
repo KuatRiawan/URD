@@ -13,6 +13,7 @@ import { Modal } from '../../components/ui/Modal.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { api } from '../../lib/api/axios.js';
+import { compressImage } from '../../lib/utils/image.js';
 import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 
 const TYPE_LABELS = {
@@ -153,8 +154,9 @@ export function IssuesPage() {
       });
       const issue = response.data.issue;
       if (form.evidence) {
+        const preparedEvidence = await compressImage(form.evidence);
         const data = new FormData();
-        data.append('file', form.evidence);
+        data.append('file', preparedEvidence);
         await api.post(`/issues/${issue.id}/evidence`, data, { headers: { 'Content-Type': 'multipart/form-data' } });
       }
       setCreateOpen(false);

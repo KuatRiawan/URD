@@ -12,6 +12,7 @@ import { Button } from '../../components/ui/Button.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { api } from '../../lib/api/axios.js';
 import { extractErrorMessage } from '../../lib/utils/format.js';
+import { compressImage } from '../../lib/utils/image.js';
 import { ObjectFilterBar } from './components/ObjectFilterBar.jsx';
 import { ObjectTable } from './components/ObjectTable.jsx';
 import { CreateObjectModal } from './components/CreateObjectModal.jsx';
@@ -172,8 +173,9 @@ export function ObjectsPage() {
     if (!file || !detailData?.object?.id) return;
     try {
       setUploadingFile(true);
+      const preparedFile = await compressImage(file);
       const fd = new FormData();
-      fd.append('file', file);
+      fd.append('file', preparedFile);
       await api.post(`/objects/${detailData.object.id}/attachments`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
