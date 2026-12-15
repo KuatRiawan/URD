@@ -1,5 +1,5 @@
 export const APP_VERSION = 'v1.0.0';
-export const APP_COPYRIGHT = '© 2026 PT Upaya Riksa Patra';
+export const APP_COPYRIGHT = '© 2026 PT Upaya Riksa Daya';
 export const APP_NAME = 'URD — Sistem Riksa Uji K3';
 export const APP_DESCRIPTION =
   'Sistem informasi operasional PJK3 untuk mengelola alur riksa uji K3 secara terpadu: PO, penjadwalan dan penugasan Ahli K3, dokumentasi lapangan, BAP, LHPP, pengesahan, distribusi dokumen, hingga registri Suket Disnaker.';

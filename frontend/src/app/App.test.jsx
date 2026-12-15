@@ -51,6 +51,8 @@ describe('PT Upaya Riksa Daya Frontend Routing, Auth & Guard', () => {
       screen.getByText(/Masuk ke Portal Resmi PT Upaya Riksa Daya/i)
     ).toBeInTheDocument();
     expect(screen.getByAltText(/Logo Resmi PT Upaya Riksa Daya/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/© 2026 PT Upaya Riksa Daya/i)).toHaveLength(2);
+    expect(screen.queryByText(/© 2026 PT Upaya Riksa Patra/i)).not.toBeInTheDocument();
 
     // Ensure forbidden product name SIRUK3 never appears
     expect(screen.queryByText(/SIRUK3/i)).not.toBeInTheDocument();

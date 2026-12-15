@@ -1,8 +1,9 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { Document, Packer, Paragraph, TextRun } from 'docx';
 import { app } from '../app.js';
 import { query } from '../database/pool.js';
+import { logger } from '../services/logger.js';
 import { saveUploadedFile, validateFileMagicBytes } from '../storage/file-storage.js';
 
 const TINY_PNG = Buffer.from(
@@ -177,6 +178,7 @@ describe('QA Security, IDOR, Upload Integrity & Error Contract Regression', () =
   });
 
   it('DEF-003 & DEF-005: Returns 400 INVALID_ID for malformed UUIDs and includes X-Request-Id header', async () => {
+    const logError = vi.spyOn(logger, 'error');
     const rOrders = await request(app)
       .get('/api/v1/orders/not-a-valid-uuid')
       .set('Authorization', `Bearer ${adminKantorToken}`);
@@ -189,6 +191,8 @@ describe('QA Security, IDOR, Upload Integrity & Error Contract Regression', () =
       .set('Authorization', `Bearer ${adminKantorToken}`);
     expect(rFiles.status).toBe(400);
     expect(rFiles.body?.error?.code).toBe('INVALID_ID');
+    expect(logError).not.toHaveBeenCalledWith('http.unhandled_error', expect.anything());
+    logError.mockRestore();
   });
 
   it('RBAC Role Separation: Blocks Pimpinan from finalizing LHPP and blocks Admin from uploading LHPP source document', async () => {

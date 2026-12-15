@@ -3,9 +3,14 @@ import { logger, sendOperationalAlert } from '../services/logger.js';
 
 export function errorHandler(err, req, res, _next) {
   const requestId = req?.requestId || null;
-  const status = err?.status || 500;
+  const databaseErrorStatus = {
+    '22P02': 400,
+    '23505': 409,
+    '23503': 400
+  };
+  const status = err?.status || databaseErrorStatus[err?.code] || 500;
 
-  if (!err?.status || status >= 500) {
+  if (status >= 500) {
     logger.error('http.unhandled_error', {
       requestId,
       method: req?.method,
