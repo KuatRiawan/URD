@@ -1,0 +1,12 @@
+[Unit]
+Description=URD Automated Encrypted Backup (PostgreSQL + Uploads)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/urd
+EnvironmentFile=/opt/urd/.env.production
+ExecStart=/opt/urd/scripts/backup-urd.sh
+StandardOutput=journal
+StandardError=journal

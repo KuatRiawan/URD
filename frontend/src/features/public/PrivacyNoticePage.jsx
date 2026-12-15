@@ -43,7 +43,7 @@ const SECTIONS = [
     items: [
       'Sistem hanya menggunakan cookie sesi autentikasi esensial (HttpOnly) untuk menjaga keamanan login dan tidak menggunakan pelacak iklan pihak ketiga.',
       'Kata sandi disimpan menggunakan hashing kriptografis satu arah, dan setiap perubahan data kritikal dicatat pada jejak audit terproteksi.',
-      'Permintaan penghapusan data pribadi diproses sesuai ketentuan UU PDP; namun data yang melekat pada arsip BAP, LHPP, Suket K3, atau catatan audit dapat tetap disimpan selama masa wajib retensi hukum, kontrak, dan pembuktian K3 ([PERLU KONFIRMASI LEGAL URD: penetapan durasi tahun retensi resmi]).'
+      'Permintaan penghapusan data pribadi diproses sesuai ketentuan UU PDP; namun data yang melekat pada arsip BAP, LHPP, Suket K3, atau catatan audit tetap disimpan minimal 5 (lima) tahun sejak tanggal penerbitan dokumen sesuai kebutuhan pembuktian hukum, kontrak, dan kepatuhan K3.'
     ]
   },
   {

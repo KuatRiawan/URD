@@ -242,8 +242,8 @@ export function LhppMonitoringView({ onOpenDetail }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [timelineRow]);
 
-  const loadMonitoring = useCallback(async () => {
-    setLoading(true);
+  const loadMonitoring = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const params = { page, limit };
@@ -271,7 +271,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
     loadMonitoring();
   }, [loadMonitoring]);
 
-  useAutoSync(loadMonitoring);
+  useAutoSync(() => loadMonitoring(true));
 
   const categoryOptions = useMemo(() => {
     const map = new Map();

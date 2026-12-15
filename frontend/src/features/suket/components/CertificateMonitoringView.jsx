@@ -82,8 +82,8 @@ export function CertificateMonitoringView({ onOpenDetail }) {
     };
   }, []);
 
-  const loadMonitoring = useCallback(async () => {
-    setLoading(true);
+  const loadMonitoring = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const params = { page, limit };
@@ -109,7 +109,7 @@ export function CertificateMonitoringView({ onOpenDetail }) {
     loadMonitoring();
   }, [loadMonitoring]);
 
-  useAutoSync(loadMonitoring);
+  useAutoSync(() => loadMonitoring(true));
 
   const inspectionTypes = useMemo(() => {
     const map = new Map();

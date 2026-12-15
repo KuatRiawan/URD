@@ -1,0 +1,10 @@
+[Unit]
+Description=Run URD Automated Encrypted Backup daily at 02:00 WIB (19:00 UTC)
+
+[Timer]
+OnCalendar=*-*-* 19:00:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

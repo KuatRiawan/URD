@@ -93,8 +93,8 @@ export function IssuesPage() {
     });
   }, [items, quickTab]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const [issueRes, orderRes] = await Promise.all([
@@ -111,7 +111,7 @@ export function IssuesPage() {
   }, [query, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
-  useAutoSync(load);
+  useAutoSync(() => load(true));
 
   useEffect(() => {
     const orderId = form.orderId;

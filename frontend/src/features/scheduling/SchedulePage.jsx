@@ -58,8 +58,8 @@ export function SchedulePage() {
     }
   }, [feedback, toast]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const [schedRes, inspRes, catRes] = await Promise.all([
@@ -81,7 +81,7 @@ export function SchedulePage() {
     loadData();
   }, [loadData]);
 
-  useAutoSync(loadData);
+  useAutoSync(() => loadData(true));
 
   const setActiveTab = (nextTab) => {
     setSearchParams(
