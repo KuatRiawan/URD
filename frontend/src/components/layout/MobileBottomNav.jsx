@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
+import { prefetchRoute } from '../../app/router.jsx';
 import { SquaresFour } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { getMobileNavConfig, attachSubmenus } from './navConfig.js';
@@ -63,6 +64,8 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
                 key={item.to}
                 to={item.to}
                 end={item.to === '/app/dashboard'}
+                onPointerEnter={() => prefetchRoute(item.to)}
+                onTouchStart={() => prefetchRoute(item.to)}
                 className={({ isActive }) =>
                   `flex flex-col items-center justify-center py-1 px-1 rounded-2xl transition-all min-h-[48px] select-none cursor-pointer ${
                     isActive

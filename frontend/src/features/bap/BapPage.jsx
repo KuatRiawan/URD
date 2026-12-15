@@ -65,25 +65,30 @@ export function BapPage() {
     setShareBapTarget(bap);
   };
 
+  const scopesLoadedRef = useRef(false);
+
   const fetchBapList = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const params = { limit: 100 };
-      if (statusFilter) params.status = statusFilter;
+      const params = { limit: 200 };
       if (search.trim()) params.q = search.trim();
-      const [listRes, scopesRes] = await Promise.all([
-        api.get('/bap', { params }),
-        api.get('/bap/scopes')
-      ]);
+      const requests = [api.get('/bap', { params })];
+      if (!scopesLoadedRef.current) {
+        requests.push(api.get('/bap/scopes'));
+      }
+      const [listRes, scopesRes] = await Promise.all(requests);
       setBapList(listRes.data.items || []);
-      setScopeCatalog(scopesRes.data.scopes || []);
+      if (scopesRes) {
+        setScopeCatalog(scopesRes.data.scopes || []);
+        scopesLoadedRef.current = true;
+      }
     } catch (err) {
       setError(err.response?.data?.error?.message || 'Gagal memuat daftar Berita Acara Riksa Uji.');
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, search]);
+  }, [search]);
 
   useEffect(() => {
     fetchBapList();
@@ -394,14 +399,23 @@ export function BapPage() {
     return bapList.find((b) => b.id === previewingBapId) || selectedBap;
   }, [previewingBapId, bapList, selectedBap]);
 
+  const isBapPicSigned = (b) => Boolean(b?.client_signed_at || b?.client_signature_file_id);
+
   const stats = useMemo(() => {
     const total = bapList.length;
     const draft = bapList.filter((b) => b.status === 'DRAF').length;
     const final = bapList.filter((b) => b.status === 'FINAL').length;
-    const unsignedPic = bapList.filter((b) => !b.client_sig_file_id).length;
-    const signedPic = bapList.filter((b) => Boolean(b.client_sig_file_id)).length;
+    const unsignedPic = bapList.filter((b) => !isBapPicSigned(b)).length;
+    const signedPic = bapList.filter((b) => isBapPicSigned(b)).length;
     return { total, draft, final, unsignedPic, signedPic };
   }, [bapList]);
+
+  const filteredBapList = useMemo(() => {
+    if (!statusFilter) return bapList;
+    if (statusFilter === 'BELUM_TTD_PIC') return bapList.filter((b) => !isBapPicSigned(b));
+    if (statusFilter === 'SUDAH_TTD_PIC') return bapList.filter((b) => isBapPicSigned(b));
+    return bapList.filter((b) => b.status === statusFilter);
+  }, [bapList, statusFilter]);
 
   const FILTER_TABS = [
     { key: '', label: 'Semua BAP', count: stats.total },
@@ -510,14 +524,18 @@ export function BapPage() {
         <LoadingState message="Memuat dokumen Berita Acara Riksa Uji..." />
       ) : error ? (
         <ErrorState message={error} onRetry={fetchBapList} />
-      ) : bapList.length === 0 ? (
+      ) : filteredBapList.length === 0 ? (
         <EmptyState
-          title="Belum Ada Berita Acara Riksa Uji"
-          description="BAP dibuat otomatis untuk setiap unit alat pada PO yang aktif (1 Unit = 1 BAP). Pastikan unit alat sudah ditambahkan pada menu PO & Order Masuk."
+          title={statusFilter ? 'Tidak Ada BAP Pada Kategori Ini' : 'Belum Ada Berita Acara Riksa Uji'}
+          description={
+            statusFilter
+              ? 'Semua Berita Acara pada kategori filter ini sudah selesai atau belum tersedia.'
+              : 'BAP dibuat otomatis untuk setiap unit alat pada PO yang aktif (1 Unit = 1 BAP). Pastikan unit alat sudah ditambahkan pada menu PO & Order Masuk.'
+          }
         />
       ) : (
         <BapTable
-          bapList={bapList}
+          bapList={filteredBapList}
           onPreviewPdf={handlePreviewPdf}
           onDownloadPdf={handleDownloadPdf}
           onDownloadDocx={handleDownloadDocx}

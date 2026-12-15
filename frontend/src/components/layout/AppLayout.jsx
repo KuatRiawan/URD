@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
+import { prefetchCoreRoutes } from '../../app/router.jsx';
 import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
 import { AppVersionInfo } from '../ui/AppVersionInfo.jsx';
 import { api } from '../../lib/api/axios.js';
@@ -177,40 +178,62 @@ function LayoutShell() {
 
     checkStatusRef.current = checkNotifications;
     checkNotifications();
-    const interval = setInterval(checkNotifications, 30000);
+    let lastCheckedAt = Date.now();
+    const interval = setInterval(() => {
+      lastCheckedAt = Date.now();
+      checkNotifications();
+    }, 45000);
 
     const handleWorkUpdated = () => {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        if (active) checkNotifications();
+        if (active) {
+          lastCheckedAt = Date.now();
+          checkNotifications();
+        }
       }, 250);
     };
 
-    const handleFocus = () => checkNotifications();
+    const handleFocus = () => {
+      if (Date.now() - lastCheckedAt >= 15000) {
+        lastCheckedAt = Date.now();
+        checkNotifications();
+      }
+    };
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') checkNotifications();
+      if (document.visibilityState === 'visible' && Date.now() - lastCheckedAt >= 15000) {
+        lastCheckedAt = Date.now();
+        checkNotifications();
+      }
     };
 
     window.addEventListener('focus', handleFocus);
     window.addEventListener('urd:work-updated', handleWorkUpdated);
     document.addEventListener('visibilitychange', handleVisibility);
 
+    // Prefetch chunk halaman utama saat browser idle agar klik navigasi terasa instan
+    let idleHandle = null;
+    if (typeof window.requestIdleCallback === 'function') {
+      idleHandle = window.requestIdleCallback(() => prefetchCoreRoutes(), { timeout: 2500 });
+    } else {
+      idleHandle = setTimeout(() => prefetchCoreRoutes(), 1500);
+    }
+
     return () => {
       active = false;
       clearInterval(interval);
       if (debounceTimer) clearTimeout(debounceTimer);
+      if (typeof window.cancelIdleCallback === 'function' && idleHandle !== null) {
+        window.cancelIdleCallback(idleHandle);
+      } else if (idleHandle !== null) {
+        clearTimeout(idleHandle);
+      }
       controller.abort();
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('urd:work-updated', handleWorkUpdated);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
-
-  useEffect(() => {
-    if (checkStatusRef.current) {
-      checkStatusRef.current();
-    }
-  }, [location.pathname, location.search]);
 
   const handleLogout = async () => {
     setUserMenuOpen(false);

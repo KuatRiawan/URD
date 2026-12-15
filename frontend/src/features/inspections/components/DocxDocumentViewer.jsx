@@ -39,11 +39,17 @@ export function DocxDocumentViewer({
   const syncNaturalDimensions = useCallback(() => {
     const host = hostRef.current;
     if (!host) return { width: 794, height: 1123, pages: 0 };
-    const pages = host.querySelectorAll('section.urd-docx');
+    const pages = Array.from(host.querySelectorAll('section.urd-docx'));
     const wrapper = host.querySelector('.urd-docx-wrapper') || host;
-    const firstPageWidth = pages[0]?.offsetWidth || wrapper.scrollWidth || 794;
-    const width = Math.max(firstPageWidth, wrapper.scrollWidth || 794);
-    const height = Math.max(wrapper.scrollHeight || host.scrollHeight || 1123, 400);
+    const maxPageWidth = pages.reduce((max, el) => Math.max(max, el.offsetWidth || 0), 0);
+    const totalPagesHeight = pages.reduce((sum, el) => sum + (el.offsetHeight || 0) + 18, 32);
+    const width = Math.max(maxPageWidth || 794, wrapper.offsetWidth || 794);
+    const height = Math.max(
+      pages.length > 0 ? totalPagesHeight : 0,
+      wrapper.scrollHeight || 0,
+      host.scrollHeight || 0,
+      600
+    );
     return { width, height, pages: pages.length };
   }, []);
 
@@ -118,8 +124,13 @@ export function DocxDocumentViewer({
 
   const handleFitWidth = () => {
     const dims = syncNaturalDimensions();
-    setNaturalSize({ width: dims.width, height: dims.height });
-    setScale(calculateAutoFitScale(dims.width));
+    const safeWidth = Math.max(dims.width, naturalSize.width || 794);
+    const safeHeight = Math.max(dims.height, naturalSize.height || 600);
+    setNaturalSize({ width: safeWidth, height: safeHeight });
+    setScale(calculateAutoFitScale(safeWidth));
+    if (viewportRef.current) {
+      viewportRef.current.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    }
   };
 
   const handleZoomIn = () => setScale((s) => Math.min(2.0, Number((s + 0.12).toFixed(2))));
@@ -210,7 +221,7 @@ export function DocxDocumentViewer({
       {/* Kontainer Render Halaman DOCX */}
       <div
         ref={viewportRef}
-        className="flex-1 min-h-0 overflow-auto p-2.5 sm:p-5 overscroll-contain touch-pan-x touch-pan-y bg-slate-800/80"
+        className="flex-1 min-h-0 overflow-auto p-2.5 sm:p-5 overscroll-contain touch-auto [-webkit-overflow-scrolling:touch] bg-slate-800/80"
       >
         {loading && (
           <div className="flex flex-col items-center justify-center py-20 text-slate-300 gap-3">

@@ -554,7 +554,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       setPhotoFile(null);
       setPhotoCaption('');
       setFeedback('Foto dokumentasi berhasil diunggah.');
-      await openDetail(activeDetail.inspection.id);
+      await refreshDocData(activeDetail.inspection.id);
       if (onSaved) onSaved();
     } catch (err) {
       setError(
@@ -594,7 +594,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setFeedback('Foto dokumentasi berhasil diunggah.');
-      await openDetail(activeDetail.inspection.id);
+      await refreshDocData(activeDetail.inspection.id);
       if (onSaved) onSaved();
     } catch (err) {
       setError(
@@ -994,7 +994,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setFeedback('Foto nameplate unit berhasil diunggah.');
-      await openDetail(activeDetail.inspection.id);
+      await refreshDocData(activeDetail.inspection.id);
       if (onSaved) onSaved();
     } catch (err) {
       setError(

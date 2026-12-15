@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { prefetchRoute } from '../../app/router.jsx';
 import { CaretDown, SignOut } from '@phosphor-icons/react';
 import logoUrd from '../../assets/logo-urd.png';
 import { resolveActiveSubmenu } from './navConfig.js';
@@ -410,6 +411,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                   key={item.to}
                   to={item.to}
                   onClick={onNavigate}
+                  onPointerEnter={() => prefetchRoute(item.to)}
                   title={collapsed ? item.label : undefined}
                   className={({ isActive }) =>
                     `group relative flex items-center rounded-[10px] transition-all duration-150 ${

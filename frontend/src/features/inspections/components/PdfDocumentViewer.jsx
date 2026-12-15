@@ -336,7 +336,7 @@ export function PdfDocumentViewer({
       {/* Kontainer Render Lembar Dokumen: Mendukung scroll vertikal & horizontal saat diperbesar */}
       <div
         ref={containerRef}
-        className="flex-1 min-h-0 overflow-auto p-2.5 sm:p-4 overscroll-contain touch-pan-x touch-pan-y"
+        className="flex-1 min-h-0 overflow-auto p-2.5 sm:p-4 overscroll-contain touch-auto [-webkit-overflow-scrolling:touch]"
       >
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-slate-400 gap-3">

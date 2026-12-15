@@ -6,30 +6,81 @@ import { LoadingState } from '../components/feedback/StateViews.jsx';
 
 import { LoginPage } from '../features/auth/LoginPage.jsx';
 
+const ROUTE_LOADERS = {
+  '/verifikasi': () => import('../features/public/VerificationPage.jsx'),
+  '/portal': () => import('../features/public/ClientPortalPage.jsx'),
+  '/privacy': () => import('../features/public/PrivacyNoticePage.jsx'),
+  '/forbidden': () => import('../features/auth/ForbiddenPage.jsx'),
+  '/app/dashboard': () => import('../features/dashboard/DashboardPage.jsx'),
+  '/app/clients': () => import('../features/clients/ClientsPage.jsx'),
+  '/app/objects': () => import('../features/objects/ObjectsPage.jsx'),
+  '/app/orders': () => import('../features/orders/OrdersPage.jsx'),
+  '/app/schedule': () => import('../features/scheduling/SchedulePage.jsx'),
+  '/app/inspections': () => import('../features/inspections/InspectionsPage.jsx'),
+  '/app/bap': () => import('../features/bap/BapPage.jsx'),
+  '/app/lhpp': () => import('../features/lhpp/LhppPage.jsx'),
+  '/app/history': () => import('../features/history/HistoryPage.jsx'),
+  '/app/suket': () => import('../features/suket/SuketPage.jsx'),
+  '/app/reminders': () => import('../features/reminders/RemindersPage.jsx'),
+  '/app/users': () => import('../features/users/UsersPage.jsx'),
+  '/app/notifications': () => import('../features/notifications/NotificationsPage.jsx'),
+  '/app/audit-log': () => import('../features/audit-log/AuditLogPage.jsx'),
+  '/app/settings': () => import('../features/settings/SettingsPage.jsx'),
+  '/app/distributions': () => import('../features/distributions/DocumentDistributionPage.jsx'),
+  '/app/issues': () => import('../features/issues/IssuesPage.jsx')
+};
+
+const prefetchedRoutes = new Set();
+
+export function prefetchRoute(to) {
+  if (!to || typeof window === 'undefined') return;
+  const basePath = String(to).split('?')[0];
+  if (prefetchedRoutes.has(basePath)) return;
+  const loader = ROUTE_LOADERS[basePath];
+  if (!loader) return;
+  prefetchedRoutes.add(basePath);
+  loader().catch(() => {
+    prefetchedRoutes.delete(basePath);
+  });
+}
+
+export function prefetchCoreRoutes() {
+  const corePaths = [
+    '/app/dashboard',
+    '/app/orders',
+    '/app/schedule',
+    '/app/inspections',
+    '/app/bap',
+    '/app/lhpp',
+    '/app/suket'
+  ];
+  corePaths.forEach((p) => prefetchRoute(p));
+}
+
 const loadPage = (importPage, exportName) =>
   lazy(() => importPage().then((module) => ({ default: module[exportName] })));
 
-const VerificationPage = loadPage(() => import('../features/public/VerificationPage.jsx'), 'VerificationPage');
-const ClientPortalPage = loadPage(() => import('../features/public/ClientPortalPage.jsx'), 'ClientPortalPage');
-const PrivacyNoticePage = loadPage(() => import('../features/public/PrivacyNoticePage.jsx'), 'PrivacyNoticePage');
-const ForbiddenPage = loadPage(() => import('../features/auth/ForbiddenPage.jsx'), 'ForbiddenPage');
-const DashboardPage = loadPage(() => import('../features/dashboard/DashboardPage.jsx'), 'DashboardPage');
-const ClientsPage = loadPage(() => import('../features/clients/ClientsPage.jsx'), 'ClientsPage');
-const ObjectsPage = loadPage(() => import('../features/objects/ObjectsPage.jsx'), 'ObjectsPage');
-const OrdersPage = loadPage(() => import('../features/orders/OrdersPage.jsx'), 'OrdersPage');
-const SchedulePage = loadPage(() => import('../features/scheduling/SchedulePage.jsx'), 'SchedulePage');
-const InspectionsPage = loadPage(() => import('../features/inspections/InspectionsPage.jsx'), 'InspectionsPage');
-const BapPage = loadPage(() => import('../features/bap/BapPage.jsx'), 'BapPage');
-const LhppPage = loadPage(() => import('../features/lhpp/LhppPage.jsx'), 'LhppPage');
-const HistoryPage = loadPage(() => import('../features/history/HistoryPage.jsx'), 'HistoryPage');
-const SuketPage = loadPage(() => import('../features/suket/SuketPage.jsx'), 'SuketPage');
-const RemindersPage = loadPage(() => import('../features/reminders/RemindersPage.jsx'), 'RemindersPage');
-const UsersPage = loadPage(() => import('../features/users/UsersPage.jsx'), 'UsersPage');
-const NotificationsPage = loadPage(() => import('../features/notifications/NotificationsPage.jsx'), 'NotificationsPage');
-const AuditLogPage = loadPage(() => import('../features/audit-log/AuditLogPage.jsx'), 'AuditLogPage');
-const SettingsPage = loadPage(() => import('../features/settings/SettingsPage.jsx'), 'SettingsPage');
-const DocumentDistributionPage = loadPage(() => import('../features/distributions/DocumentDistributionPage.jsx'), 'DocumentDistributionPage');
-const IssuesPage = loadPage(() => import('../features/issues/IssuesPage.jsx'), 'IssuesPage');
+const VerificationPage = loadPage(ROUTE_LOADERS['/verifikasi'], 'VerificationPage');
+const ClientPortalPage = loadPage(ROUTE_LOADERS['/portal'], 'ClientPortalPage');
+const PrivacyNoticePage = loadPage(ROUTE_LOADERS['/privacy'], 'PrivacyNoticePage');
+const ForbiddenPage = loadPage(ROUTE_LOADERS['/forbidden'], 'ForbiddenPage');
+const DashboardPage = loadPage(ROUTE_LOADERS['/app/dashboard'], 'DashboardPage');
+const ClientsPage = loadPage(ROUTE_LOADERS['/app/clients'], 'ClientsPage');
+const ObjectsPage = loadPage(ROUTE_LOADERS['/app/objects'], 'ObjectsPage');
+const OrdersPage = loadPage(ROUTE_LOADERS['/app/orders'], 'OrdersPage');
+const SchedulePage = loadPage(ROUTE_LOADERS['/app/schedule'], 'SchedulePage');
+const InspectionsPage = loadPage(ROUTE_LOADERS['/app/inspections'], 'InspectionsPage');
+const BapPage = loadPage(ROUTE_LOADERS['/app/bap'], 'BapPage');
+const LhppPage = loadPage(ROUTE_LOADERS['/app/lhpp'], 'LhppPage');
+const HistoryPage = loadPage(ROUTE_LOADERS['/app/history'], 'HistoryPage');
+const SuketPage = loadPage(ROUTE_LOADERS['/app/suket'], 'SuketPage');
+const RemindersPage = loadPage(ROUTE_LOADERS['/app/reminders'], 'RemindersPage');
+const UsersPage = loadPage(ROUTE_LOADERS['/app/users'], 'UsersPage');
+const NotificationsPage = loadPage(ROUTE_LOADERS['/app/notifications'], 'NotificationsPage');
+const AuditLogPage = loadPage(ROUTE_LOADERS['/app/audit-log'], 'AuditLogPage');
+const SettingsPage = loadPage(ROUTE_LOADERS['/app/settings'], 'SettingsPage');
+const DocumentDistributionPage = loadPage(ROUTE_LOADERS['/app/distributions'], 'DocumentDistributionPage');
+const IssuesPage = loadPage(ROUTE_LOADERS['/app/issues'], 'IssuesPage');
 
 const ROLE_ALIASES = {
   AHLI_K3: 'INSPECTOR',

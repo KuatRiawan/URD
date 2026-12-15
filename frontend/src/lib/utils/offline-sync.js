@@ -265,19 +265,27 @@ export async function performAutoSync(apiInstance, trigger = 'AUTO') {
     }
 
     const photos = await listOfflinePhotos();
-    for (const p of photos) {
-      try {
-        const fd = new FormData();
-        fd.append('photo', p.file);
-        fd.append('caption', p.caption || 'Foto Riksa Uji Lapangan');
-        await apiInstance.post(`/inspections/${p.inspectionId}/photos`, fd, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
-        await removeOfflinePhoto(p.id);
-        syncedPhotos += 1;
-      } catch (err) {
-        errors.push({ type: 'photo', id: p.id, error: err?.message });
-      }
+    const PHOTO_CONCURRENCY = 3;
+    for (let i = 0; i < photos.length; i += PHOTO_CONCURRENCY) {
+      const batch = photos.slice(i, i + PHOTO_CONCURRENCY);
+      await Promise.all(
+        batch.map(async (p) => {
+          try {
+            const fd = new FormData();
+            fd.append('photo', p.file);
+            fd.append('caption', p.caption || 'Foto Riksa Uji Lapangan');
+            if (p.docCategory) fd.append('docCategory', p.docCategory);
+            if (p.docCategoryId) fd.append('docCategoryId', String(p.docCategoryId));
+            await apiInstance.post(`/inspections/${p.inspectionId}/photos`, fd, {
+              headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            await removeOfflinePhoto(p.id);
+            syncedPhotos += 1;
+          } catch (err) {
+            errors.push({ type: 'photo', id: p.id, error: err?.message });
+          }
+        })
+      );
     }
 
     // Jika ada data yang berhasil disinkronisasi, pancarkan event global
