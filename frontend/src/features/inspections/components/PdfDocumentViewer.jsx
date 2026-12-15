@@ -12,9 +12,10 @@ import {
   WarningCircle
 } from '@phosphor-icons/react';
 
-// Daftarkan worker pdfjs sekali di level modul
+// Daftarkan worker pdfjs sekali di level modul (dengan cache-buster agar browser seluler tidak memakai cache MIME lama)
 if (typeof window !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
+  const sep = String(pdfWorker).includes('?') ? '&' : '?';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `${pdfWorker}${sep}v=20261215`;
 }
 
 /**
