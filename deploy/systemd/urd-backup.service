@@ -7,6 +7,8 @@ Requires=docker.service
 Type=oneshot
 WorkingDirectory=/opt/urd
 EnvironmentFile=/opt/urd/.env.production
+Environment=DOCKER_POSTGRES_CONTAINER=urd-postgres-1
+Environment=DOCKER_BACKEND_CONTAINER=urd-backend-1
 ExecStart=/opt/urd/scripts/backup-urd.sh
 StandardOutput=journal
 StandardError=journal

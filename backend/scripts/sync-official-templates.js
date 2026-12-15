@@ -40,10 +40,12 @@ async function syncTemplates() {
     const paaCat = paaRows[0];
     if (paaCat) {
       const { rows: forkNameRows } = await db.query(
-        `SELECT en.id AS equipment_name_id, en.equipment_type_id, et.equipment_group_id
-         FROM equipment_names en
-         LEFT JOIN equipment_types et ON et.id = en.equipment_type_id
-         WHERE lower(en.name) LIKE '%forklift%'
+        `SELECT en.id AS equipment_name_id,
+                en.parent_id AS equipment_type_id,
+                COALESCE(en.group_id, et.group_id) AS equipment_group_id
+         FROM equipment_types en
+         LEFT JOIN equipment_types et ON et.id = en.parent_id
+         WHERE en.parent_id IS NOT NULL AND lower(en.name) LIKE '%forklift%'
          ORDER BY en.created_at ASC
          LIMIT 1`
       );

@@ -31,10 +31,26 @@ mkdir -p "$OUT_DIR"
 umask 077
 
 echo "[1/5] Menjalankan pg_dump format custom..."
-pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" -f "$OUT_DIR/db.dump"
+USE_DOCKER_PG="false"
+if [ -n "${DOCKER_POSTGRES_CONTAINER:-}" ]; then
+  USE_DOCKER_PG="true"
+elif ! command -v pg_dump >/dev/null 2>&1 && command -v docker >/dev/null 2>&1; then
+  DOCKER_POSTGRES_CONTAINER="urd-postgres-1"
+  USE_DOCKER_PG="true"
+fi
+
+if [ "$USE_DOCKER_PG" = "true" ]; then
+  PG_USER="${POSTGRES_USER:-urd_app}"
+  PG_DB="${POSTGRES_DB:-urd_prod}"
+  docker exec -i "$DOCKER_POSTGRES_CONTAINER" pg_dump --format=custom --no-owner --no-privileges -U "$PG_USER" -d "$PG_DB" > "$OUT_DIR/db.dump"
+else
+  pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" -f "$OUT_DIR/db.dump"
+fi
 
 echo "[2/5] Mengarsipkan storage dokumen ($STORAGE_DIR)..."
-if [ -d "$STORAGE_DIR" ]; then
+if [ -n "${DOCKER_BACKEND_CONTAINER:-}" ]; then
+  docker exec "$DOCKER_BACKEND_CONTAINER" sh -c 'mkdir -p /app/storage/uploads && tar -czf - -C /app/storage/uploads .' > "$OUT_DIR/uploads.tar.gz"
+elif [ -d "$STORAGE_DIR" ]; then
   tar -czf "$OUT_DIR/uploads.tar.gz" -C "$STORAGE_DIR" .
 else
   mkdir -p "$OUT_DIR/.empty_storage"
@@ -63,9 +79,17 @@ echo "[4/5] Membuat manifest SHA-256 & metadata..."
   fi
 )
 
-TABLE_COUNT="$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" 2>/dev/null || echo "0")"
-MIGRATION_COUNT="$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM schema_migrations;" 2>/dev/null || echo "0")"
-SOURCE_DB_NAME="$(psql "$DATABASE_URL" -Atc "SELECT current_database();" 2>/dev/null || echo "unknown")"
+if [ "$USE_DOCKER_PG" = "true" ]; then
+  TABLE_COUNT="$(docker exec "$DOCKER_POSTGRES_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" 2>/dev/null || echo "0")"
+  MIGRATION_COUNT="$(docker exec "$DOCKER_POSTGRES_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -Atc "SELECT count(*) FROM schema_migrations;" 2>/dev/null || echo "0")"
+  SOURCE_DB_NAME="$(docker exec "$DOCKER_POSTGRES_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" -Atc "SELECT current_database();" 2>/dev/null || echo "$PG_DB")"
+  PG_DUMP_VERSION="$(docker exec "$DOCKER_POSTGRES_CONTAINER" pg_dump --version 2>/dev/null | head -n1 || echo "docker-pg_dump")"
+else
+  TABLE_COUNT="$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" 2>/dev/null || echo "0")"
+  MIGRATION_COUNT="$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM schema_migrations;" 2>/dev/null || echo "0")"
+  SOURCE_DB_NAME="$(psql "$DATABASE_URL" -Atc "SELECT current_database();" 2>/dev/null || echo "unknown")"
+  PG_DUMP_VERSION="$(pg_dump --version | head -n1)"
+fi
 cat > "$OUT_DIR/metadata.json" <<EOF
 {
   "timestampUtc": "$STAMP",
@@ -74,7 +98,7 @@ cat > "$OUT_DIR/metadata.json" <<EOF
   "tableCount": $TABLE_COUNT,
   "migrationCount": $MIGRATION_COUNT,
   "retentionDays": $RETENTION_DAYS,
-  "pgDumpVersion": "$(pg_dump --version | head -n1)"
+  "pgDumpVersion": "$PG_DUMP_VERSION"
 }
 EOF
 
