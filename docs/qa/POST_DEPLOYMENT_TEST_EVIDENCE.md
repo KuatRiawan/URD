@@ -1,5 +1,25 @@
 # Bukti pengujian URD · 15 Desember 2026 WIB
 
+## Paket Word LHPP dan pratinjau · 16 Desember 2026
+
+Delapan template Word diunggah melalui API HTTPS produksi sebagai template nonaktif, diperiksa, lalu diaktifkan pada jenis alat masing-masing. Template sebelumnya tetap tersedia sebagai cadangan. Nilai pratinjau adalah data sintetis. Tidak ada hasil pemeriksaan contoh yang dituliskan sebagai hasil unit baru.
+
+|Jenis alat|Kode pemetaan|Placeholder|Waktu respons pratinjau termasuk unduh (ms)|
+|---|---|---:|---:|
+|Gantry Crane|CRANE_GANTRY|36|222|
+|Air Pressure Tank|BEJANA_TEKAN|33|115|
+|Mesin Produksi|MESIN_PRODUKSI|28|86|
+|Motor Diesel|MOTOR_DIESEL|26|58|
+|Penyalur Petir|PENYALUR_PETIR|32|97|
+|Instalasi Listrik|INSTALASI_LISTRIK|28|46|
+|Fire Alarm|FIRE_ALARM|27|69|
+|Lift Penumpang|PASSENGER_ELEVATOR|28|29|
+
+- PASS. Semua unggahan 201 dan pratinjau 200. XML tidak memuat token tersisa. Renderer Chrome membuka delapan pratinjau produksi. Tujuh menyertakan dua halaman SKP contoh. Mesin Produksi memakai halaman 51–52 dari PDF acuan dan Motor Diesel memakai halaman 13–14. Lift menggunakan pola tabel URD dan belum memiliki acuan maupun SKP.
+- PASS. Viewer pada 390 dan 1280 piksel menampilkan lima bagian halaman pratinjau Fire Alarm, gambar SKP berhasil didekode dan lebar halaman aplikasi sama dengan viewport. Pengujian ini menggunakan Chrome pada Mac dengan lebar layar simulasi.
+- PASS. Frontend `5681605` memuat paket pratinjau Word sekitar 51,6 kB gzip saat diperlukan dan menampilkan peringatan jika ada placeholder yang tidak dikenali. Lint, build dan 62 tes frontend lulus. Pemeriksaan kedua domain setelah rilis memberi 200 pada halaman masuk dan endpoint kesiapan.
+- Template adalah rekonstruksi Word dengan tabel yang bisa diedit. Detail tata letak dan pengelompokan dapat berbeda dari PDF sumber. Checklist dan hasil khusus tanpa data terstruktur disediakan untuk diisi di Word. Lampiran SKP merupakan contoh. Cocokkan dengan penugasan yang berlaku sebelum penerbitan.
+
 ## Rilis produksi `6d54d9f` · 16 Desember 2026
 
 - PASS backup terenkripsi sebelum rilis, termasuk checksum database dan arsip unggahan. Skema produksi sudah pada 49 migrasi.
