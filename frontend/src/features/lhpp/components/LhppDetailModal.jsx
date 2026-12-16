@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   ArrowCounterClockwise,
+  ArrowRight,
   CheckCircle,
   Eye,
   FileDoc,
@@ -61,6 +63,7 @@ export function LhppDetailModal({
   handleRefreshDetail
 }) {
   const toast = useToast();
+  const navigate = useNavigate();
   const published = ['FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'].includes(detailLhpp?.status);
   const [returnMode, setReturnMode] = useState(false);
   const [returnNote, setReturnNote] = useState('');
@@ -253,6 +256,98 @@ export function LhppDetailModal({
     >
       {detailLhpp && (
         <div className="space-y-6 text-sm text-slate-800 dark:text-slate-200">
+          {/* Progress 5 Tahap & Panduan Langkah Berikutnya */}
+          {(() => {
+            const st = detailLhpp.status;
+            const stageIdx =
+              st === 'SELESAI_DISTRIBUSI'
+                ? 4
+                : ['MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'FINAL', 'TERBIT'].includes(st)
+                  ? 3
+                  : st === 'MENUNGGU_PENGESAHAN_AK3'
+                    ? 2
+                    : st === 'MENUNGGU_REVIEW_ADMIN'
+                      ? 1
+                      : 0;
+            const steps = [
+              '1. Kirim LHPP',
+              '2. Review Admin',
+              '3. Sahkan AK3',
+              '4. Distribusi',
+              '5. Suket Disnaker'
+            ];
+            const nextHint =
+              stageIdx === 0
+                ? 'Langkah berikutnya (Inspector): Unduh draf Word, lengkapi Bab II–VII, unggah kembali berkasnya, lalu klik "Kirim ke Admin".'
+                : stageIdx === 1
+                  ? 'Langkah berikutnya (Admin Kantor): Periksa berkas unggahan Inspector, lalu setujui & teruskan ke Ahli K3 Spesialis (atau kembalikan revisi).'
+                  : stageIdx === 2
+                    ? 'Langkah berikutnya (Ahli K3 Spesialis): Tinjau berkas hasil review Admin lalu klik "Sahkan LHPP" untuk menerbitkan nomor resmi.'
+                    : stageIdx === 3
+                      ? 'LHPP sudah disahkan AK3. Langkah berikutnya (Admin Kantor): Catat pengiriman ke Klien & Dinas di bawah, lalu lanjut daftarkan pengajuan Suket Disnaker.'
+                      : 'Distribusi LHPP selesai. Pastikan pengajuan Suket Disnaker sudah terdaftar & diperbarui hingga terbit.';
+
+            return (
+              <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#151821] p-3.5 space-y-2.5 shadow-2xs">
+                <div className="grid grid-cols-5 gap-1.5">
+                  {steps.map((label, idx) => {
+                    const isDone = idx < stageIdx;
+                    const isCurrent = idx === stageIdx;
+                    return (
+                      <div
+                        key={label}
+                        className={`rounded-lg px-2 py-1.5 text-center text-[10px] sm:text-[11px] font-semibold truncate border ${
+                          isDone
+                            ? 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                            : isCurrent
+                              ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
+                              : 'bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 border-slate-200/80 dark:border-slate-700/70'
+                        }`}
+                        title={label}
+                      >
+                        {label}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{nextHint}</p>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {canManage && published && detailLhpp.object_id && (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="xs"
+                        icon={ArrowRight}
+                        onClick={() => {
+                          onClose?.();
+                          navigate(
+                            `/app/suket?action=create&objectId=${encodeURIComponent(detailLhpp.object_id)}&lhppId=${encodeURIComponent(detailLhpp.id)}`
+                          );
+                        }}
+                      >
+                        Ajukan Suket Disnaker
+                      </Button>
+                    )}
+                    {canManage && detailLhpp.bap_id && detailLhpp.bap_status !== 'FINAL' && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => {
+                          onClose?.();
+                          navigate(`/app/bap?bapId=${encodeURIComponent(detailLhpp.bap_id)}`);
+                        }}
+                      >
+                        Buka BAP ({detailLhpp.bap_status || 'DRAF'})
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-md border border-slate-200 dark:border-slate-700">
             <div>
               <div className="flex flex-wrap items-center gap-2">

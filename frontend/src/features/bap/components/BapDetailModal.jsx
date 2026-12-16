@@ -172,7 +172,15 @@ export function BapDetailModal({
     'UNIT ALAT K3'
   ).toUpperCase();
 
-  const isPicSigned = Boolean(selectedBap.client_sig_file_id);
+  const isPicSigned = Boolean(
+    selectedBap.client_signed_at || selectedBap.client_signature_file_id || selectedBap.client_sig_file_id
+  );
+  const isInspectorSigned = Boolean(
+    selectedBap.inspector_signed_at ||
+      selectedBap.inspector_signature_file_id ||
+      selectedBap.inspector_sig_file_id ||
+      selectedBap.inspector_saved_signature_file_id
+  );
 
   return (
     <Modal
@@ -196,6 +204,67 @@ export function BapDetailModal({
         <LoadingState message="Memuat lembar Berita Acara Riksa Uji..." />
       ) : (
         <div className="space-y-5">
+          {/* PANDUAN LANGKAH BERIKUTNYA & AKSI CEPAT BAP */}
+          <div
+            className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              selectedBap.status === 'FINAL'
+                ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/25'
+                : isPicSigned && isInspectorSigned
+                  ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/60 dark:bg-emerald-950/20'
+                  : 'border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/20'
+            }`}
+          >
+            <div className="text-xs leading-relaxed">
+              <p className="font-bold text-slate-900 dark:text-slate-100">
+                {selectedBap.status === 'FINAL'
+                  ? 'BAP Sudah Final'
+                  : isPicSigned && isInspectorSigned
+                    ? 'Siap Difinalisasi — Kedua Tanda Tangan Sudah Lengkap'
+                    : !isInspectorSigned
+                      ? 'Menunggu Tanda Tangan Inspector'
+                      : 'Menunggu Tanda Tangan PIC Perusahaan'}
+              </p>
+              <p className="text-slate-600 dark:text-slate-300 mt-0.5">
+                {selectedBap.status === 'FINAL'
+                  ? 'Dokumen BAP sudah terkunci dan siap diunduh/dibagikan. Lanjutkan proses penyusunan & pengesahan LHPP.'
+                  : isPicSigned && isInspectorSigned
+                    ? canFinalize
+                      ? 'Klik "Finalisasi BAP Sekarang" untuk mengesahkan dan mengunci Berita Acara ini.'
+                      : 'TTD Inspector & PIC sudah masuk. Menunggu Admin Kantor melakukan Finalisasi BAP.'
+                    : !isInspectorSigned
+                      ? 'Inspector perlu menyimpan tanda tangan digital di menu Pengaturan Akun terlebih dahulu.'
+                      : 'Gulir ke bagian Tanda Tangan di bawah untuk meminta TTD PIC di layar, atau bagikan ke klien.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {canFinalize && selectedBap.status !== 'FINAL' && isPicSigned && isInspectorSigned && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={SealCheck}
+                  loading={submitting}
+                  onClick={handleFinalizeBap}
+                >
+                  Finalisasi BAP Sekarang
+                </Button>
+              )}
+              {selectedBap.status === 'FINAL' && navigate && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    onClose?.();
+                    navigate('/app/lhpp');
+                  }}
+                >
+                  Lanjut ke LHPP →
+                </Button>
+              )}
+            </div>
+          </div>
+
           {/* AREA 1: IDENTITAS ALAT & STATUS BAP */}
           <div className="border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 bg-white dark:bg-slate-900 shadow-2xs space-y-4">
             <div className="space-y-1 min-w-0">

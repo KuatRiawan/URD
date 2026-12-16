@@ -156,6 +156,33 @@ export function SuketPage({ defaultView = 'list' }) {
     loadData();
   }, [loadData]);
 
+  // Pintasan 1-klik dari detail LHPP: buka otomatis modal registrasi Suket dengan objek & LHPP sudah terisi
+  useEffect(() => {
+    if (!canManage || loading) return;
+    if (searchParams.get('action') !== 'create') return;
+    const preObjectId = searchParams.get('objectId') || '';
+    const preLhppId = searchParams.get('lhppId') || '';
+    setCreateForm((prev) => ({
+      ...INITIAL_CREATE_FORM,
+      ...prev,
+      objectId: preObjectId || prev.objectId,
+      lhppId: preLhppId || prev.lhppId,
+      status: 'DIAJUKAN',
+      submittedDate: new Date().toISOString().slice(0, 10)
+    }));
+    setCreateOpen(true);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('action');
+        next.delete('objectId');
+        next.delete('lhppId');
+        return next;
+      },
+      { replace: true }
+    );
+  }, [canManage, loading, searchParams, setSearchParams]);
+
   useEffect(() => {
     if (activeView !== 'register') return undefined;
     let active = true;
