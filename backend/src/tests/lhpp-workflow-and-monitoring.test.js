@@ -357,11 +357,12 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       else if (idx === 1) act2Id = actId;
       else act3Id = actId;
 
+      // Manager murni monitoring (read-only), tidak ada aksi persetujuan jadwal
       const mgrRes = await request(app)
         .post(`/api/v1/orders/${orderId}/activities/${actId}/approval`)
         .set('Authorization', `Bearer ${managerToken}`)
         .send({ decision: 'DISETUJUI' });
-      expect(mgrRes.status).toBe(200);
+      expect(mgrRes.status).toBe(403);
 
       const asgRes = await request(app)
         .post(`/api/v1/orders/${orderId}/activities/${actId}/assign`)

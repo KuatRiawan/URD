@@ -969,6 +969,25 @@ router.post(
           db
         );
 
+        // Sesuai aturan operasional URD: begitu BAP ditandatangani PIC Perusahaan (dan syarat TTD Inspector + ruang lingkup + kesimpulan lengkap), otomatis dianggap selesai (FINAL).
+        if (signerRole === 'PERWAKILAN_KLIEN' && rows[0]?.status !== 'FINAL') {
+          const fullAfter = await fetchFullBapContext(db, id);
+          const hasScopes = Array.isArray(fullAfter?.scope_items) && fullAfter.scope_items.length > 0;
+          if (
+            fullAfter &&
+            hasScopes &&
+            fullAfter.conclusion &&
+            fullAfter.inspector_signature_file_id &&
+            fullAfter.inspector_signer_name &&
+            fullAfter.client_signature_file_id &&
+            fullAfter.client_signer_name
+          ) {
+            return await finalizeBapDocumentInTx(db, fullAfter, req, {
+              reason: 'BAP otomatis selesai (FINAL) setelah ditandatangani PIC Perusahaan'
+            });
+          }
+        }
+
         return rows[0];
       });
 
@@ -979,9 +998,128 @@ router.post(
   }
 );
 
+async function finalizeBapDocumentInTx(db, cur, req, { reason = 'BAP difinalisasi dan siap dicetak' } = {}) {
+  const id = cur.id;
+
+  // Pastikan aset tanda tangan tersimpan terpatri secara permanen pada record BAP jika sebelumnya mengacu pada profil
+  await db.query(
+    `UPDATE bap_documents
+     SET inspector_signature_file_id = COALESCE(inspector_signature_file_id, $1),
+         inspector_signer_name = COALESCE(inspector_signer_name, $2),
+         inspector_signer_title = COALESCE(inspector_signer_title, $3),
+         inspector_signed_at = COALESCE(inspector_signed_at, now())
+     WHERE id = $4`,
+    [cur.inspector_signature_file_id, cur.inspector_signer_name, cur.inspector_signer_title, id]
+  );
+
+  const verificationCode = cur.verification_code || `URD-BAP-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+  const pdfBuffer = await generateBapPdfBuffer({ ...cur, status: 'FINAL', verification_code: verificationCode });
+  const docHash = crypto.createHash('sha256').update(pdfBuffer).digest('hex');
+  const savedPdf = await saveUploadedFile(
+    {
+      buffer: pdfBuffer,
+      originalName: `${cur.bap_no.replace(/\//g, '-')}.pdf`,
+      mimeType: 'application/pdf',
+      ownerType: 'BAP_PDF',
+      ownerId: id,
+      caption: `Berita Acara Riksa Uji ${cur.bap_no}`,
+      uploadedBy: req.user.id
+    },
+    db
+  );
+
+  const { rows: bapRows } = await db.query(
+    `UPDATE bap_documents
+     SET status = 'FINAL',
+         verification_code = $1,
+         document_hash = $2,
+         pdf_file_id = $3,
+         finalized_by = $4,
+         finalized_at = now(),
+         updated_at = now()
+     WHERE id = $5
+     RETURNING *`,
+    [verificationCode, docHash, savedPdf.id, req.user.id, id]
+  );
+
+  await db.query(
+    `INSERT INTO bap_revisions (bap_id, version, action, reason, snapshot, actor_id)
+     VALUES ($1, $2, 'FINALIZED', $3, $4, $5)`,
+    [
+      id,
+      cur.version,
+      reason,
+      {
+        bap_no: cur.bap_no,
+        scope_items: cur.scope_items,
+        conclusion: cur.conclusion,
+        inspector_signer_name: cur.inspector_signer_name,
+        client_signer_name: cur.client_signer_name
+      },
+      req.user.id
+    ]
+  );
+
+  // Status unit setelah BAP difinalisasi menjadi SIAP_DISTRIBUSI
+  await syncOrderUnitStatus(db, {
+    orderId: cur.order_id,
+    objectId: cur.object_id,
+    unitStatus: 'SIAP_DISTRIBUSI',
+    actorId: req.user.id
+  });
+
+  // Daftarkan otomatis antrean distribusi dokumen wajib:
+  // 1. BAP ke Klien
+  await db.query(
+    `INSERT INTO document_distributions
+       (document_type, document_id, document_no, order_id, object_id,
+        target_destination, recipient_name, dispatch_date, dispatch_media, status, dispatched_by)
+     SELECT 'BAP', $1, $2, $3, $4, 'KLIEN', $5, NULL, 'PORTAL', 'SIAP_DIKIRIM', $6
+     WHERE NOT EXISTS (SELECT 1 FROM document_distributions WHERE document_id=$1 AND target_destination='KLIEN')
+     ON CONFLICT DO NOTHING`,
+    [id, cur.bap_no, cur.order_id, cur.object_id, cur.client_name, req.user.id]
+  );
+
+  // 2. BAP ke Disnaker
+  await db.query(
+    `INSERT INTO document_distributions
+       (document_type, document_id, document_no, order_id, object_id,
+        target_destination, recipient_name, dispatch_date, dispatch_media, status, dispatched_by)
+     SELECT 'BAP', $1, $2, $3, $4, 'DISNAKER', 'Seksi Pengawasan K3 Disnaker', NULL, 'KURIR_FISIK', 'SIAP_DIKIRIM', $5
+     WHERE NOT EXISTS (SELECT 1 FROM document_distributions WHERE document_id=$1 AND target_destination='DISNAKER')
+     ON CONFLICT DO NOTHING`,
+    [id, cur.bap_no, cur.order_id, cur.object_id, req.user.id]
+  );
+
+  await notifyRoles(
+    {
+      roles: ['MARKETING', 'ADMIN_KANTOR'],
+      type: 'BAP_FINALIZED',
+      title: `BAP Selesai Difinalisasi: ${cur.bap_no}`,
+      body: `Dokumen BAP untuk unit ${cur.object_name} (${cur.client_name}) siap dicetak dan didistribusikan.`,
+      link: `/app/bap`
+    },
+    db
+  );
+
+  await recordAudit(
+    {
+      userId: req.user.id,
+      action: 'BAP_FINALIZE',
+      entity: 'bap_documents',
+      entityId: id,
+      summary: { bapNo: cur.bap_no, lhppId: cur.lhpp_id },
+      ip: req.ip
+    },
+    db
+  );
+
+  return bapRows[0];
+}
+
 router.post(
   '/:id/finalize',
-  authorize('ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  authorize('ADMIN_KANTOR', 'ADMIN_SISTEM', 'AHLI_K3', 'INSPECTOR'),
   async (req, res, next) => {
     try {
       const { id } = req.params;
@@ -994,7 +1132,7 @@ router.post(
           throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat memfinalisasi BAP penugasan Anda.');
         }
         if (cur.status === 'FINAL') {
-          throw new AppError(400, 'BAP_ALREADY_FINAL', 'Dokumen BAP sudah berstatus FINAL.');
+          return { bap: cur, alreadyFinal: true };
         }
 
         const scopes = Array.isArray(cur.scope_items) ? cur.scope_items : [];
@@ -1027,119 +1165,8 @@ router.post(
           );
         }
 
-        // Pastikan aset tanda tangan tersimpan terpatri secara permanen pada record BAP jika sebelumnya mengacu pada profil
-        await db.query(
-          `UPDATE bap_documents
-           SET inspector_signature_file_id = COALESCE(inspector_signature_file_id, $1),
-               inspector_signer_name = COALESCE(inspector_signer_name, $2),
-               inspector_signer_title = COALESCE(inspector_signer_title, $3),
-               inspector_signed_at = COALESCE(inspector_signed_at, now())
-           WHERE id = $4`,
-          [cur.inspector_signature_file_id, cur.inspector_signer_name, cur.inspector_signer_title, id]
-        );
-
-        const verificationCode = cur.verification_code || `URD-BAP-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-        const pdfBuffer = await generateBapPdfBuffer({ ...cur, status: 'FINAL', verification_code: verificationCode });
-        const docHash = crypto.createHash('sha256').update(pdfBuffer).digest('hex');
-        const savedPdf = await saveUploadedFile(
-          {
-            buffer: pdfBuffer,
-            originalName: `${cur.bap_no.replace(/\//g, '-')}.pdf`,
-            mimeType: 'application/pdf',
-            ownerType: 'BAP_PDF',
-            ownerId: id,
-            caption: `Berita Acara Riksa Uji ${cur.bap_no}`,
-            uploadedBy: req.user.id
-          },
-          db
-        );
-
-        const { rows: bapRows } = await db.query(
-          `UPDATE bap_documents
-           SET status = 'FINAL',
-               verification_code = $1,
-               document_hash = $2,
-               pdf_file_id = $3,
-               finalized_by = $4,
-               finalized_at = now(),
-               updated_at = now()
-           WHERE id = $5
-           RETURNING *`,
-          [verificationCode, docHash, savedPdf.id, req.user.id, id]
-        );
-
-        await db.query(
-          `INSERT INTO bap_revisions (bap_id, version, action, reason, snapshot, actor_id)
-           VALUES ($1, $2, 'FINALIZED', 'BAP difinalisasi dan siap dicetak', $3, $4)`,
-          [
-            id,
-            cur.version,
-            {
-              bap_no: cur.bap_no,
-              scope_items: cur.scope_items,
-              conclusion: cur.conclusion,
-              inspector_signer_name: cur.inspector_signer_name,
-              client_signer_name: cur.client_signer_name
-            },
-            req.user.id
-          ]
-        );
-
-        // Status unit setelah BAP difinalisasi menjadi SIAP_DISTRIBUSI
-        await syncOrderUnitStatus(db, {
-          orderId: cur.order_id,
-          objectId: cur.object_id,
-          unitStatus: 'SIAP_DISTRIBUSI',
-          actorId: req.user.id
-        });
-
-        // Daftarkan otomatis antrean distribusi dokumen wajib:
-        // 1. BAP ke Klien
-        await db.query(
-          `INSERT INTO document_distributions
-             (document_type, document_id, document_no, order_id, object_id,
-              target_destination, recipient_name, dispatch_date, dispatch_media, status, dispatched_by)
-           SELECT 'BAP', $1, $2, $3, $4, 'KLIEN', $5, NULL, 'PORTAL', 'SIAP_DIKIRIM', $6
-           WHERE NOT EXISTS (SELECT 1 FROM document_distributions WHERE document_id=$1 AND target_destination='KLIEN')
-           ON CONFLICT DO NOTHING`,
-          [id, cur.bap_no, cur.order_id, cur.object_id, cur.client_name, req.user.id]
-        );
-
-        // 2. BAP ke Disnaker
-        await db.query(
-          `INSERT INTO document_distributions
-             (document_type, document_id, document_no, order_id, object_id,
-              target_destination, recipient_name, dispatch_date, dispatch_media, status, dispatched_by)
-           SELECT 'BAP', $1, $2, $3, $4, 'DISNAKER', 'Seksi Pengawasan K3 Disnaker', NULL, 'KURIR_FISIK', 'SIAP_DIKIRIM', $5
-           WHERE NOT EXISTS (SELECT 1 FROM document_distributions WHERE document_id=$1 AND target_destination='DISNAKER')
-           ON CONFLICT DO NOTHING`,
-          [id, cur.bap_no, cur.order_id, cur.object_id, req.user.id]
-        );
-
-        await notifyRoles(
-          {
-            roles: ['MARKETING', 'ADMIN_KANTOR'],
-            type: 'BAP_FINALIZED',
-            title: `BAP Selesai Difinalisasi: ${cur.bap_no}`,
-            body: `Dokumen BAP untuk unit ${cur.object_name} (${cur.client_name}) siap dicetak dan didistribusikan.`,
-            link: `/app/bap`
-          },
-          db
-        );
-
-        await recordAudit(
-          {
-            userId: req.user.id,
-            action: 'BAP_FINALIZE',
-            entity: 'bap_documents',
-            entityId: id,
-            summary: { bapNo: cur.bap_no, lhppId: cur.lhpp_id },
-            ip: req.ip
-          },
-          db
-        );
-
-        return { bap: bapRows[0] };
+        const finalized = await finalizeBapDocumentInTx(db, cur, req);
+        return { bap: finalized };
       });
 
       return res.json(result);

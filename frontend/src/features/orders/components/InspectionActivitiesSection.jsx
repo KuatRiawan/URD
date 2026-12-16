@@ -402,31 +402,7 @@ export function InspectionActivitiesSection({
                     </button>
                   )}
 
-                  {isManager && activity.schedule_status === 'DIUSULKAN' && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busy === `approve-${activityId}`}
-                        onClick={() => decide(activityId, 'DISETUJUI')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-xl text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
-                      >
-                        <CheckCircle size={13} />
-                        <span>Setujui Jadwal</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRejecting(rejecting === activityId ? null : activityId);
-                          setRejectReason('');
-                          setError('');
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-xl text-xs font-bold border border-rose-300 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
-                      >
-                        <X size={13} />
-                        <span>Tolak</span>
-                      </button>
-                    </>
-                  )}
+                  {/* Role Manager/Pimpinan bersifat murni monitoring lapangan tanpa aksi persetujuan jadwal */}
 
                   {canAssign && scheduleApproved && !closed && (
                     <button

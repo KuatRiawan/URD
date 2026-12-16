@@ -158,8 +158,8 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
       .set(auth(marketingToken))
       .send(activityPayload(unitB.id, 'BERKALA', '2026-03-12T08:00:00.000Z', '2026-03-12T16:00:00.000Z'));
     expect(second.status).toBe(201);
-    expect(second.body.activity.schedule_status).toBe('DIUSULKAN');
-    expect(second.body.activity.status).toBe('MENUNGGU_PERSETUJUAN');
+    expect(second.body.activity.schedule_status).toBe('DISETUJUI');
+    expect(second.body.activity.status).toBe('TERJADWAL');
 
     const third = await request(app)
       .post(`/api/v1/orders/${orderId}/activities`)
@@ -212,31 +212,33 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     expect(changed.note).toContain('PIC klien');
   });
 
-  it('Manager hanya dapat menyetujui/menolak jadwal dan wajib memberi alasan penolakan', async () => {
+  it('Manager murni monitoring (read-only) tanpa aksi persetujuan jadwal; Admin Kantor dapat mengelola status jadwal', async () => {
     const berkala = (await activityByType(orderId, 'BERKALA'))[0];
+
+    // Manager murni monitoring (read-only) — dilarang melakukan mutasi persetujuan jadwal
+    const managerAttempt = await request(app)
+      .post(`/api/v1/orders/${orderId}/activities/${berkala.id}/approval`)
+      .set(auth(pimpinanToken))
+      .send({ decision: 'DISETUJUI' });
+    expect(managerAttempt.status).toBe(403);
 
     const noReason = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${berkala.id}/approval`)
-      .set(auth(pimpinanToken))
+      .set(auth(adminKantorToken))
       .send({ decision: 'DITOLAK' });
     expect(noReason.status).toBe(400);
 
     const rejected = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${berkala.id}/approval`)
-      .set(auth(pimpinanToken))
+      .set(auth(adminKantorToken))
       .send({ decision: 'DITOLAK', reason: 'Unit belum siap dioperasikan pada tanggal tersebut' });
     expect(rejected.status).toBe(200);
     expect(rejected.body.activity.schedule_status).toBe('DITOLAK');
     expect(rejected.body.activity.rejection_reason).toContain('belum siap');
 
     const khusus = (await activityByType(orderId, 'KHUSUS'))[0];
-    const approved = await request(app)
-      .post(`/api/v1/orders/${orderId}/activities/${khusus.id}/approval`)
-      .set(auth(pimpinanToken))
-      .send({ decision: 'DISETUJUI' });
-    expect(approved.status).toBe(200);
-    expect(approved.body.activity.schedule_status).toBe('DISETUJUI');
-    expect(approved.body.activity.status).toBe('TERJADWAL');
+    expect(khusus.schedule_status).toBe('DISETUJUI');
+    expect(khusus.status).toBe('TERJADWAL');
 
     const inspectorAttempt = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${khusus.id}/approval`)
@@ -272,7 +274,7 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     expect(new Set(activeStatuses).size).toBeGreaterThan(1);
   });
 
-  it('penugasan Ahli K3 hanya setelah jadwal disetujui dan bukan oleh Marketing', async () => {
+  it('penugasan Ahli K3 langsung aktif begitu jadwal ditetapkan dan bukan oleh Marketing', async () => {
     const khusus = (await activityByType(orderId, 'KHUSUS'))[0];
 
     const marketingAssign = await request(app)
@@ -280,14 +282,6 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
       .set(auth(marketingToken))
       .send({ inspectorId });
     expect(marketingAssign.status).toBe(403);
-
-    const pending = (await activityByType(orderId, 'PERTAMA'))[0];
-    const beforeApproval = await request(app)
-      .post(`/api/v1/orders/${orderId}/activities/${pending.id}/assign`)
-      .set(auth(adminKantorToken))
-      .send({ inspectorId });
-    expect(beforeApproval.status).toBe(409);
-    expect(beforeApproval.body.error.code).toBe('SCHEDULE_NOT_APPROVED');
 
     const assigned = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${khusus.id}/assign`)

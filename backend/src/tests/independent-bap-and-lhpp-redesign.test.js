@@ -17,12 +17,18 @@ describe('URD Independent BAP & Inspector LHPP Workflow Redesign', () => {
     expect(adminLogin.status).toBe(200);
     adminToken = adminLogin.body.accessToken;
 
-    // 2. Find an active order with test objects directly from database
+    // 2. Find an active order with test objects that has no published LHPP/Suket
     const objRes = await query(
       `SELECT oo.order_id, oo.object_id 
        FROM order_objects oo
        JOIN orders o ON o.id = oo.order_id
        JOIN test_objects t ON t.id = oo.object_id
+       WHERE NOT EXISTS (
+         SELECT 1 FROM inspections i
+         JOIN lhpp_documents l ON l.inspection_id = i.id
+         WHERE i.order_id = oo.order_id AND i.object_id = oo.object_id
+           AND l.status IN ('FINAL', 'DISERAHKAN', 'DISETUJUI_AK3')
+       )
        LIMIT 1`
     );
     expect(objRes.rows.length).toBeGreaterThan(0);

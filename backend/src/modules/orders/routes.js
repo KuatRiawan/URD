@@ -4,7 +4,7 @@ import { Router } from 'express';
 import Joi from 'joi';
 import { query, withTransaction } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
-import { authorize, authorizeScheduleApproval } from '../../middleware/authorize.js';
+import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
 import { recordOrderRevision } from '../../services/order-revisions.js';
@@ -2371,15 +2371,15 @@ router.post(
           [unit.id]
         );
 
-        const activityStatus = hasSchedule ? 'MENUNGGU_PERSETUJUAN' : 'BELUM_DIJADWALKAN';
-        const scheduleStatus = hasSchedule ? 'DIUSULKAN' : 'BELUM_DIUSULKAN';
+        const activityStatus = hasSchedule ? 'TERJADWAL' : 'BELUM_DIJADWALKAN';
+        const scheduleStatus = hasSchedule ? 'DISETUJUI' : 'BELUM_DIUSULKAN';
 
         const { rows } = await db.query(
           `INSERT INTO inspection_activities
              (order_id, order_object_id, object_id, inspection_type_code, sequence_no,
               planned_start_at, planned_end_at, schedule_status, proposed_by, proposed_at,
-              inspector_id, status, notes, created_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+              approved_by, approved_at, inspector_id, status, notes, created_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
            RETURNING *`,
           [
             id,
@@ -2390,6 +2390,8 @@ router.post(
             b.plannedStartAt || null,
             b.plannedEndAt || null,
             scheduleStatus,
+            hasSchedule ? req.user.id : null,
+            hasSchedule ? new Date() : null,
             hasSchedule ? req.user.id : null,
             hasSchedule ? new Date() : null,
             b.inspectorId || null,
@@ -2527,13 +2529,13 @@ router.patch(
           `UPDATE inspection_activities
            SET planned_start_at = $1,
                planned_end_at = $2,
-               schedule_status = 'DIUSULKAN',
+               schedule_status = 'DISETUJUI',
                rejection_reason = NULL,
                proposed_by = $3,
                proposed_at = now(),
-               approved_by = NULL,
-               approved_at = NULL,
-               status = 'MENUNGGU_PERSETUJUAN',
+               approved_by = $3,
+               approved_at = now(),
+               status = CASE WHEN inspector_id IS NOT NULL THEN 'DITUGASKAN' ELSE 'TERJADWAL' END,
                updated_at = now()
            WHERE id = $4
            RETURNING *`,
@@ -2544,9 +2546,9 @@ router.patch(
           activityId,
           action: cur.planned_start_at ? 'SCHEDULE_CHANGED' : 'SCHEDULE_PROPOSED',
           fromStatus: cur.status,
-          toStatus: 'MENUNGGU_PERSETUJUAN',
-          scheduleStatus: 'DIUSULKAN',
-          note: reason?.trim() || 'Jadwal diajukan untuk persetujuan Manager',
+          toStatus: rows[0].status,
+          scheduleStatus: 'DISETUJUI',
+          note: reason?.trim() || 'Jadwal pemeriksaan ditetapkan oleh Admin Kantor',
           snapshot: {
             previous: { startAt: cur.planned_start_at, endAt: cur.planned_end_at },
             proposed: { startAt, endAt }
@@ -2557,9 +2559,9 @@ router.patch(
         await notifyRoles(
           {
             roles: ['PIMPINAN'],
-            type: 'SCHEDULE_APPROVAL_REQUESTED',
-            title: `Persetujuan Jadwal: ${order.po_number || order.order_no}`,
-            body: `Jadwal ${cur.inspection_type_name} untuk unit ${cur.object_name} diajukan dan menunggu persetujuan Manager.`,
+            type: 'SCHEDULE_UPDATED',
+            title: `Jadwal Lapangan Ditetapkan: ${order.po_number || order.order_no}`,
+            body: `Jadwal ${cur.inspection_type_name} untuk unit ${cur.object_name} telah ditetapkan oleh Admin Kantor.`,
             link: '/app/schedules'
           },
           db
@@ -2597,7 +2599,7 @@ router.patch(
 // untuk jadwal, bukan persetujuan teknis atau finalisasi dokumen.
 router.post(
   '/:id/activities/:activityId/approval',
-  authorizeScheduleApproval('PIMPINAN'),
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'),
   validate(activityApprovalSchema),
   async (req, res, next) => {
     try {
@@ -2606,8 +2608,8 @@ router.post(
 
       const updated = await withTransaction(async (db) => {
         const cur = await loadActivityContext(db, id, activityId);
-        if (cur.schedule_status !== 'DIUSULKAN') {
-          throw new AppError(409, 'SCHEDULE_NOT_PROPOSED', 'Tidak ada usulan jadwal yang menunggu persetujuan untuk aktivitas ini.');
+        if (!['DIUSULKAN', 'DISETUJUI'].includes(cur.schedule_status)) {
+          throw new AppError(409, 'SCHEDULE_NOT_PROPOSED', 'Tidak ada jadwal aktif atau usulan jadwal untuk aktivitas ini.');
         }
         if (['SELESAI', 'DIBATALKAN'].includes(cur.status)) {
           throw new AppError(400, 'ACTIVITY_CLOSED', 'Aktivitas yang selesai/dibatalkan tidak dapat disetujui jadwalnya.');
@@ -2697,8 +2699,8 @@ router.post(
 
       const updated = await withTransaction(async (db) => {
         const cur = await loadActivityContext(db, id, activityId);
-        if (cur.schedule_status !== 'DISETUJUI' || !cur.planned_start_at) {
-          throw new AppError(409, 'SCHEDULE_NOT_APPROVED', 'Jadwal aktivitas harus disetujui Manager sebelum penugasan Ahli K3.');
+        if (!cur.planned_start_at) {
+          throw new AppError(409, 'SCHEDULE_REQUIRED', 'Jadwal aktivitas wajib ditetapkan sebelum penugasan Ahli K3.');
         }
         if (['SELESAI', 'DIBATALKAN'].includes(cur.status)) {
           throw new AppError(400, 'ACTIVITY_CLOSED', 'Aktivitas yang selesai/dibatalkan tidak dapat ditugaskan.');

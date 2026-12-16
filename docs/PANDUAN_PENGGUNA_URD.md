@@ -10,11 +10,11 @@ Dokumen ini menggambarkan **alur proses aktual yang berjalan di aplikasi saat in
 ```mermaid
 flowchart TD
     A["1. Marketing\nInput Klien, Objek Alat & PO\n(1 PO bisa banyak unit & bidang)"] --> B["2. Admin Kantor\nVerifikasi PO, Buat Jadwal\n& Tugaskan Inspector + Cetak Surat Tugas"]
-    B --> C["3. Manager / Pimpinan\nPantau Beban Kerja &\nPersetujuan Jadwal Lapangan"]
-    C --> D["4. Inspector (HP / Offline-First)\nIsi Data Umum & Foto Dokumentasi\nLalu Submit Inspeksi"]
+    B --> D["3. Inspector (HP / Offline-First)\nIsi Data Umum & Foto Dokumentasi\nLalu Submit Inspeksi"]
+    B -. "Monitoring Lapangan\n(Read-Only)" .-> C["Manager / Pimpinan\nPantau Jadwal, Progres,\nBeban Kerja & Durasi"]
 
-    D --> E1["5A. BAP (1 Unit = 1 BAP)\nTTD Inspector + TTD PIC Klien\n→ Admin Finalisasi BAP"]
-    D --> E2["5B. Inspector Susun LHPP\nUnduh Word (.docx) → Isi Bab II–VII\n→ Unggah Word → Kirim ke Admin"]
+    D --> E1["4A. BAP (1 Unit = 1 BAP)\nTTD Inspector + TTD PIC Klien\n→ Otomatis FINAL / Finalisasi Inspector"]
+    D --> E2["4B. Inspector Susun LHPP\nUnduh Word (.docx) → Isi Bab II–VII\n→ Unggah Word → Kirim ke Admin"]
 
     E2 --> F{"6. Admin Kantor\nReview Dokumen LHPP\n(MENUNGGU_REVIEW_ADMIN)"}
     F -- "Perlu Revisi" --> E2
@@ -34,7 +34,7 @@ flowchart TD
 | **Marketing** | Komersial, Klien, PO | Dasbor Komersial, PO & Order Masuk, Data Klien & PIC, Basis Objek Uji K3, Pengingat Suket Klien, Monitoring LHPP & Sertifikat | Tidak bisa review/mengesahkan LHPP atau ubah penugasan teknis |
 | **Admin Kantor** | Operasional, QC Dokumen, Distribusi & Disnaker | Dasbor Operasional, PO & Order Masuk, Jadwal & Penugasan K3, Dokumen LHPP (QC), Berita Acara (BAP), Distribusi & BAST, Registri Suket Disnaker | **Tidak bisa** mengesahkan LHPP langsung tanpa Ahli K3 Spesialis |
 | **Inspector / Ahli K3** | Kerja Lapangan, BAP, Penyusunan LHPP *(+ Pengesahan LHPP jika punya SKP aktif sesuai bidang)* | Tugas Saya (Dasbor), Pemeriksaan Lapangan, Berita Acara (BAP), Dokumen LHPP, Kendala Lapangan | Hanya melihat tugas miliknya; hanya AK3 ber-SKP aktif yang bisa mengesahkan LHPP bidangnya |
-| **Manager / Pimpinan** | Monitoring Lapangan & Persetujuan Jadwal | Dasbor Monitoring Lapangan, Jadwal & Penugasan, Monitoring LHPP, Monitoring Sertifikat, Kendala Operasional | **Read-only** untuk dokumen LHPP, distribusi, dan Suket (tidak ikut approval teknis LHPP) |
+| **Manager / Pimpinan** | Monitoring Lapangan (100% Read-Only) | Dasbor Monitoring Lapangan, Jadwal & Penugasan, Monitoring LHPP, Monitoring Sertifikat, Kendala Operasional | **Murni monitoring** — tidak ada tombol persetujuan jadwal, tidak review/mengesahkan LHPP, distribusi, atau Suket |
 | **Super Admin (Admin Sistem)** | Konfigurasi, User, SKP, Template & Audit | Manajemen Pengguna & SKP, Pengaturan Sistem, Template LHPP, Jejak Audit, Backup | Mengelola lisensi SKP/sertifikat AK3 & template `.docx` resmi |
 
 ---
@@ -63,14 +63,13 @@ flowchart TD
 
 ---
 
-### Tahap 2 — Verifikasi PO, Jadwal & Penugasan (`ADMIN KANTOR` + `MANAGER`)
+### Tahap 2 — Verifikasi PO, Jadwal & Penugasan (`ADMIN KANTOR`)
 1. **Admin Kantor** buka **PO & Order Masuk** → klik detail PO → verifikasi kelengkapan PO.
 2. Buka **Jadwal & Penugasan K3** (atau langsung dari detail PO):
-   - Tentukan tanggal & jam pemeriksaan per unit/aktivitas *(tiap unit dalam 1 PO boleh punya jadwal berbeda)*.
+   - Tentukan tanggal & jam pemeriksaan per unit/aktivitas *(jadwal langsung aktif tanpa perlu persetujuan Manager; tiap unit dalam 1 PO boleh punya jadwal berbeda)*.
    - Tugaskan **1 atau beberapa Inspector** *(penugasan lapangan tidak mewajibkan SKP spesialis; sistem otomatis memeriksa bentrok jadwal)*.
    - **Unduh / Pratinjau Surat Tugas** — penandatangan otomatis **GENERAL MANAGER** (diambil dari akun Manager aktif pertama) dan kolom jabatan tampil **`INSPECTOR`** (tanpa nomor SKP).
-3. **Manager / Pimpinan** (jika jadwal perlu persetujuan):
-   - Buka **Jadwal & Penugasan** → tinjau jadwal & beban kerja Inspector → klik **Setujui Jadwal**.
+3. **Manager / Pimpinan** memantau jadwal, progres, dan beban kerja Inspector secara real-time (mode monitoring).
 - **Hasil:** Inspector menerima notifikasi (in-app & push HP) dan tugas langsung muncul di dasbor Inspector.
 
 ---
@@ -91,13 +90,13 @@ flowchart TD
 
 ---
 
-### Tahap 4 — Berita Acara Pemeriksaan / BAP (`INSPECTOR` → `ADMIN KANTOR`)
+### Tahap 4 — Berita Acara Pemeriksaan / BAP (`INSPECTOR`)
 > Aturan: **1 Unit Alat = 1 BAP** (otomatis dibuat dari data PO, tanpa tombol "Tambah BAP" manual, dan **tanpa QR Code**). BAP dapat diproses sebelum maupun sesudah inspeksi selesai.
 
 1. Buka menu **Berita Acara (BAP)** → klik unit terkait.
 2. **Tanda Tangan Inspector:** diambil otomatis dari Tanda Tangan Digital tersimpan di Profil Inspector.
-3. **Tanda Tangan PIC Perusahaan:** kumpulkan tanda tangan PIC klien langsung di layar HP / modal BAP (atau bagikan tautan/pratinjau).
-4. **Admin Kantor** memeriksa kelengkapan BAP → klik **Finalisasi BAP** (`FINAL`).
+3. **Tanda Tangan PIC Perusahaan:** kumpulkan tanda tangan PIC klien langsung di layar HP / modal BAP (atau bagikan ke PIC).
+4. **Selesai Otomatis (`FINAL`):** begitu PIC menandatangani BAP (dan TTD Inspector, ruang lingkup, serta kesimpulan sudah lengkap), status BAP **otomatis menjadi `FINAL`**. Inspector juga dapat menekan tombol **Finalisasi BAP Sekarang** secara langsung.
 5. BAP final dapat diunduh sebagai **PDF / DOCX** dan dibagikan ke klien.
 
 ---

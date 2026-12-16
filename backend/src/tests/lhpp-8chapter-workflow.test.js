@@ -422,11 +422,12 @@ describe('8-Chapter LHPP DOCX Generation (Template-First & Dynamic BAB VIII)', (
       expect(actCreate.status, JSON.stringify(actCreate.body)).toBe(201);
       const activityId = actCreate.body.activity.id;
 
+      // Manager read-only (403) dan jadwal langsung aktif tanpa persetujuan Manager
       const approveRes = await request(app)
         .post(`/api/v1/orders/${orderId}/activities/${activityId}/approval`)
         .set({ Authorization: `Bearer ${pimpToken}` })
         .send({ decision: 'DISETUJUI' });
-      expect(approveRes.status).toBe(200);
+      expect(approveRes.status).toBe(403);
 
       const assignRes = await request(app)
         .post(`/api/v1/orders/${orderId}/activities/${activityId}/assign`)

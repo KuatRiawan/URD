@@ -20,7 +20,7 @@ export function BapPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlStatus = searchParams.get('status') || '';
   const canManage = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR'].includes(user?.role);
-  const canFinalize = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+  const canFinalize = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR'].includes(user?.role);
 
   const [bapList, setBapList] = useState([]);
   const [scopeCatalog, setScopeCatalog] = useState([]);

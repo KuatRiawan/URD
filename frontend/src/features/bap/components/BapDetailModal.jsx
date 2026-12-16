@@ -230,10 +230,10 @@ export function BapDetailModal({
                   : isPicSigned && isInspectorSigned
                     ? canFinalize
                       ? 'Klik "Finalisasi BAP Sekarang" untuk mengesahkan dan mengunci Berita Acara ini.'
-                      : 'TTD Inspector & PIC sudah masuk. Menunggu Admin Kantor melakukan Finalisasi BAP.'
+                      : 'TTD Inspector & PIC sudah masuk.'
                     : !isInspectorSigned
                       ? 'Inspector perlu menyimpan tanda tangan digital di menu Pengaturan Akun terlebih dahulu.'
-                      : 'Gulir ke bagian Tanda Tangan di bawah untuk meminta TTD PIC di layar, atau bagikan ke klien.'}
+                      : 'Gulir ke bagian Tanda Tangan di bawah untuk meminta TTD PIC di layar — BAP otomatis selesai (FINAL) setelah PIC tanda tangan.'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">

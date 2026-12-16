@@ -1312,13 +1312,21 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
           dataUrl: onePxPng
         });
       expect(sigClient.status).toBe(201);
+      // Begitu PIC menandatangani BAP (dan TTD Inspector + ruang lingkup + kesimpulan lengkap), BAP otomatis FINAL
+      expect(sigClient.body.bap.status).toBe('FINAL');
+
+      // Marketing tetap dilarang memfinalisasi BAP; Inspector & Admin Kantor boleh (idempoten jika sudah FINAL)
+      const marketingFinalizeBap = await request(app)
+        .post(`/api/v1/bap/${unit1BapId}/finalize`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`);
+      expect(marketingFinalizeBap.status).toBe(403);
 
       const inspectorFinalizeBap = await request(app)
         .post(`/api/v1/bap/${unit1BapId}/finalize`)
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`);
-      expect(inspectorFinalizeBap.status).toBe(403);
+      expect(inspectorFinalizeBap.status).toBe(200);
+      expect(inspectorFinalizeBap.body.bap.status).toBe('FINAL');
 
-      // Marketing memfinalisasi BAP -> mengunci dokumen dan menambahkan antrean distribusi
       const finRes = await request(app)
         .post(`/api/v1/bap/${unit1BapId}/finalize`)
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`);

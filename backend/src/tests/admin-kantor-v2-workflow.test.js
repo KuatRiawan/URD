@@ -392,13 +392,15 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
       });
     expect(updBap.status).toBe(200);
 
-    // Inspector tidak boleh memfinalisasi BAP (403)
+    // Inspector yang ditugaskan dapat langsung memfinalisasi BAP (200)
     const inspFinBap = await request(app)
       .post(`/api/v1/bap/${bap1Id}/finalize`)
       .set('Authorization', `Bearer ${inspectorToken}`);
-    expect(inspFinBap.status).toBe(403);
+    expect(inspFinBap.status).toBe(200);
+    expect(inspFinBap.body.bap.status).toBe('FINAL');
+    expect(inspFinBap.body.bap.document_hash).toBeTruthy();
 
-    // Admin Kantor memfinalisasi BAP
+    // Admin Kantor memanggil finalize pada BAP yang sudah FINAL bersifat idempoten (200)
     const finBap = await request(app)
       .post(`/api/v1/bap/${bap1Id}/finalize`)
       .set('Authorization', `Bearer ${adminKantorToken}`);

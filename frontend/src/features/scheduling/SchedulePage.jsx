@@ -11,7 +11,6 @@ import { api } from '../../lib/api/axios.js';
 import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 import { ScheduleAgendaSection } from './components/ScheduleAgendaSection.jsx';
 import { InspectorCompetencySection } from './components/InspectorCompetencySection.jsx';
-import { ScheduleApprovalSection } from './components/ScheduleApprovalSection.jsx';
 import { AddCompetencyModal } from './components/AddCompetencyModal.jsx';
 
 export function SchedulePage() {
@@ -218,7 +217,6 @@ export function SchedulePage() {
   };
 
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
-  const canReviewSchedule = isPimpinan || ['ADMIN_KANTOR', 'ADMIN_SISTEM'].includes(user?.role);
 
   const tabs = [
     { key: 'agenda', label: 'Agenda & Penugasan', icon: CalendarCheck },
@@ -269,8 +267,6 @@ export function SchedulePage() {
         />
       ) : (
         <div className="space-y-5">
-          {canReviewSchedule && <ScheduleApprovalSection canApprove={isPimpinan} />}
-
           <ScheduleAgendaSection
             schedules={schedules}
             canManageSchedule={canManageSchedule}
