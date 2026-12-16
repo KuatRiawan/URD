@@ -1,19 +1,100 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Bell, Check, Checks } from '@phosphor-icons/react';
+import { Bell, BellRinging, BellSlash, Check, Checks, PaperPlaneTilt } from '@phosphor-icons/react';
 import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
+import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { api } from '../../lib/api/axios.js';
 import { formatDateTime } from '../../lib/utils/format.js';
+import {
+  getCurrentPushSubscription,
+  getNotificationPermission,
+  isIosBrowserNeedingInstall,
+  isPushSupported,
+  subscribeDevicePush,
+  unsubscribeDevicePush
+} from '../../lib/utils/web-push.js';
 
 export function NotificationsPage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [pushState, setPushState] = useState({
+    supported: isPushSupported(),
+    iosNeedsInstall: isIosBrowserNeedingInstall(),
+    permission: getNotificationPermission(),
+    serverEnabled: false,
+    subscribed: false,
+    busy: false
+  });
+
+  const refreshPushState = useCallback(async () => {
+    const supported = isPushSupported();
+    const iosNeedsInstall = isIosBrowserNeedingInstall();
+    const permission = getNotificationPermission();
+    try {
+      const [cfgRes, currentSub] = await Promise.all([
+        api.get('/notifications/push/config').catch(() => ({ data: { enabled: false } })),
+        supported ? getCurrentPushSubscription() : Promise.resolve(null)
+      ]);
+      setPushState({
+        supported,
+        iosNeedsInstall,
+        permission,
+        serverEnabled: Boolean(cfgRes.data?.enabled),
+        subscribed: Boolean(currentSub) && permission === 'granted',
+        busy: false
+      });
+    } catch {
+      setPushState((prev) => ({ ...prev, supported, iosNeedsInstall, permission, busy: false }));
+    }
+  }, []);
+
+  const handleEnablePush = async () => {
+    setPushState((prev) => ({ ...prev, busy: true }));
+    try {
+      await subscribeDevicePush(api);
+      toast('Notifikasi perangkat berhasil diaktifkan.', 'success');
+      try {
+        localStorage.setItem('urd_push_prompt_dismissed', '1');
+      } catch {
+        // ignore storage error
+      }
+      await refreshPushState();
+    } catch (err) {
+      toast(err?.response?.data?.error?.message || err?.message || 'Gagal mengaktifkan notifikasi perangkat.', 'error');
+      await refreshPushState();
+    }
+  };
+
+  const handleDisablePush = async () => {
+    setPushState((prev) => ({ ...prev, busy: true }));
+    try {
+      await unsubscribeDevicePush(api);
+      toast('Notifikasi perangkat dinonaktifkan.', 'info');
+      await refreshPushState();
+    } catch {
+      toast('Gagal menonaktifkan notifikasi perangkat.', 'error');
+      await refreshPushState();
+    }
+  };
+
+  const handleTestPush = async () => {
+    setPushState((prev) => ({ ...prev, busy: true }));
+    try {
+      const res = await api.post('/notifications/push/test');
+      toast(res.data?.message || 'Notifikasi uji dikirim.', 'success');
+    } catch (err) {
+      toast(err?.response?.data?.error?.message || 'Gagal mengirim notifikasi uji.', 'error');
+    } finally {
+      setPushState((prev) => ({ ...prev, busy: false }));
+    }
+  };
 
   const loadNotifications = useCallback(async () => {
     setLoading(true);
@@ -31,7 +112,8 @@ export function NotificationsPage() {
 
   useEffect(() => {
     loadNotifications();
-  }, [loadNotifications]);
+    refreshPushState();
+  }, [loadNotifications, refreshPushState]);
 
   const handleMarkRead = async (id, link) => {
     try {
@@ -75,6 +157,95 @@ export function NotificationsPage() {
           )
         }
       />
+
+      {/* Pengaturan Push Notifikasi Perangkat (HP / Desktop) */}
+      <div className="bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08] p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex items-start gap-3 min-w-0">
+          <div
+            className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+              pushState.subscribed
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'
+                : 'bg-[#C81E1E]/10 text-[#C81E1E] dark:text-rose-400'
+            }`}
+          >
+            {pushState.subscribed ? (
+              <BellRinging size={20} weight="fill" />
+            ) : pushState.permission === 'denied' ? (
+              <BellSlash size={20} weight="bold" />
+            ) : (
+              <Bell size={20} weight="bold" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                Notifikasi Push ke HP &amp; Browser
+              </p>
+              <Badge tone={pushState.subscribed ? 'success' : pushState.permission === 'denied' ? 'danger' : 'neutral'}>
+                {pushState.subscribed
+                  ? 'Aktif di Perangkat Ini'
+                  : pushState.permission === 'denied'
+                  ? 'Diblokir Browser'
+                  : 'Belum Aktif'}
+              </Badge>
+            </div>
+            <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5 leading-relaxed">
+              {pushState.iosNeedsInstall
+                ? 'Untuk iPhone/iPad: tekan tombol Bagikan (Share) → "Tambah ke Layar Utama", lalu buka aplikasi dari Layar Utama untuk mengaktifkan notifikasi.'
+                : pushState.permission === 'denied'
+                ? 'Izin notifikasi diblokir pada browser ini. Buka Pengaturan Situs (ikon gembok di address bar) lalu ubah Notifikasi ke Izinkan.'
+                : pushState.subscribed
+                ? 'Tugas baru, review LHPP, dan pengesahan AK3 akan langsung masuk ke perangkat ini meski browser ditutup.'
+                : 'Aktifkan agar penugasan baru, revisi LHPP, dan pembaruan operasional langsung muncul sebagai notifikasi di HP Anda.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {pushState.subscribed ? (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                touchFriendly
+                icon={PaperPlaneTilt}
+                loading={pushState.busy}
+                onClick={handleTestPush}
+              >
+                Uji Notif
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                touchFriendly
+                disabled={pushState.busy}
+                onClick={handleDisablePush}
+              >
+                Nonaktifkan
+              </Button>
+            </>
+          ) : (
+            pushState.supported &&
+            pushState.serverEnabled &&
+            !pushState.iosNeedsInstall &&
+            pushState.permission !== 'denied' && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                touchFriendly
+                icon={BellRinging}
+                loading={pushState.busy}
+                onClick={handleEnablePush}
+              >
+                Aktifkan Notifikasi HP
+              </Button>
+            )
+          )}
+        </div>
+      </div>
 
       {loading ? (
         <LoadingState label="Memuat notifikasi..." />

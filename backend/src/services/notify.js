@@ -1,4 +1,5 @@
 import { query } from '../database/pool.js';
+import { sendWebPushToUser } from './web-push.js';
 
 export async function createNotification(
   { userId, type, title, body = null, link = null },
@@ -11,6 +12,19 @@ export async function createNotification(
      RETURNING *`,
     [userId, type, title, body, link]
   );
+
+  // Kirim Web Push ke perangkat terdaftar secara asinkron tanpa menghambat transaksi bisnis
+  if (process.env.NODE_ENV !== 'test') {
+    setImmediate(() => {
+      sendWebPushToUser(userId, {
+        title,
+        body: body || title,
+        url: link || '/app/notifications',
+        tag: type || 'urd-notification'
+      }).catch(() => {});
+    });
+  }
+
   return rows[0];
 }
 

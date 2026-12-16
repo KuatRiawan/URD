@@ -1,10 +1,104 @@
 import { Router } from 'express';
+import Joi from 'joi';
 import { query } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
+import { validate } from '../../middleware/validate.js';
+import { AppError } from '../../utils/errors.js';
 import { parsePagination } from '../../utils/http.js';
+import {
+  countUserPushSubscriptions,
+  getPublicVapidKey,
+  isWebPushConfigured,
+  removePushSubscription,
+  savePushSubscription,
+  sendWebPushToUser
+} from '../../services/web-push.js';
 
 const router = Router();
 router.use(authenticate);
+
+const subscribePushSchema = Joi.object({
+  endpoint: Joi.string().uri({ scheme: ['https'] }).max(2000).required(),
+  keys: Joi.object({
+    p256dh: Joi.string().min(10).max(500).required(),
+    auth: Joi.string().min(6).max(500).required()
+  }).required()
+});
+
+const unsubscribePushSchema = Joi.object({
+  endpoint: Joi.string().uri({ scheme: ['https'] }).max(2000).required()
+});
+
+router.get('/push/config', async (req, res, next) => {
+  try {
+    const enabled = isWebPushConfigured();
+    const subscribedDevices = enabled ? await countUserPushSubscriptions(req.user.id) : 0;
+    return res.json({
+      enabled,
+      publicKey: enabled ? getPublicVapidKey() : null,
+      subscribedDevices
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/push/subscribe', validate(subscribePushSchema), async (req, res, next) => {
+  try {
+    if (!isWebPushConfigured()) {
+      throw new AppError(503, 'PUSH_NOT_CONFIGURED', 'Layanan push notifikasi belum dikonfigurasi di server.');
+    }
+    const { endpoint, keys } = req.body;
+    const subscription = await savePushSubscription({
+      userId: req.user.id,
+      endpoint,
+      p256dh: keys.p256dh,
+      auth: keys.auth,
+      userAgent: String(req.headers['user-agent'] || '').slice(0, 300) || null
+    });
+    return res.status(201).json({
+      message: 'Notifikasi perangkat berhasil diaktifkan.',
+      subscription
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/push/unsubscribe', validate(unsubscribePushSchema), async (req, res, next) => {
+  try {
+    await removePushSubscription({
+      userId: req.user.id,
+      endpoint: req.body.endpoint
+    });
+    return res.json({ message: 'Notifikasi perangkat dinonaktifkan.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/push/test', async (req, res, next) => {
+  try {
+    if (!isWebPushConfigured()) {
+      throw new AppError(503, 'PUSH_NOT_CONFIGURED', 'Layanan push notifikasi belum dikonfigurasi di server.');
+    }
+    const result = await sendWebPushToUser(req.user.id, {
+      title: 'Notifikasi URD Aktif',
+      body: 'Notifikasi tugas lapangan, review LHPP, dan pengesahan akan langsung masuk ke perangkat ini.',
+      url: '/app/notifications',
+      tag: 'urd-push-test'
+    });
+    return res.json({
+      message:
+        result.sent > 0
+          ? `Notifikasi uji berhasil dikirim ke ${result.sent} perangkat.`
+          : 'Belum ada perangkat aktif yang berlangganan notifikasi pada akun ini.',
+      ...result
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
 
 router.get('/', async (req, res, next) => {
   try {

@@ -45,6 +45,9 @@ services:
       WA_API_TOKEN: ${WA_API_TOKEN:-}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:developer.urd@gmail.com}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - urd_uploads:/app/storage/uploads
