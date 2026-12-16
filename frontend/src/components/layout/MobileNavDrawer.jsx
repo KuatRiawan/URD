@@ -44,28 +44,25 @@ export function MobileNavDrawer({
   useEffect(() => {
     if (!open) return;
     const currentLocation = { pathname: location.pathname, search: location.search };
-    setMobileExpandedKeys((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      moreGroups.forEach((group) => {
-        group.items.forEach((item) => {
-          if (item.submenus && currentLocation.pathname.startsWith(item.to)) {
-            if (!prev[item.to]) {
-              next[item.to] = true;
-              changed = true;
+    const next = {};
+    for (const group of moreGroups) {
+      let matched = false;
+      for (const item of group.items) {
+        if (item.submenus && currentLocation.pathname.startsWith(item.to)) {
+          next[item.to] = true;
+          const activeSubTo = resolveActiveSubmenu(item.submenus, currentLocation);
+          item.submenus.forEach((sub) => {
+            if (sub.submenus?.length && activeSubTo === sub.to) {
+              next[sub.to] = true;
             }
-            const activeSubTo = resolveActiveSubmenu(item.submenus, currentLocation);
-            item.submenus.forEach((sub) => {
-              if (sub.submenus?.length && activeSubTo === sub.to && !prev[sub.to]) {
-                next[sub.to] = true;
-                changed = true;
-              }
-            });
-          }
-        });
-      });
-      return changed ? next : prev;
-    });
+          });
+          matched = true;
+          break;
+        }
+      }
+      if (matched) break;
+    }
+    setMobileExpandedKeys(next);
   }, [open, location.pathname, location.search, moreGroups]);
 
   // Daftar submenu bisa panjang: gulirkan drawer ke submenu yang sedang aktif.
@@ -180,10 +177,7 @@ export function MobileNavDrawer({
                         <button
                           type="button"
                           onClick={() =>
-                            setMobileExpandedKeys((prev) => ({
-                              ...prev,
-                              [item.to]: !prev[item.to]
-                            }))
+                            setMobileExpandedKeys((prev) => (prev[item.to] ? {} : { [item.to]: true }))
                           }
                           aria-expanded={isExpanded}
                           className={`flex items-center justify-between px-3.5 py-2.5 transition-all select-none min-h-[46px] cursor-pointer ${

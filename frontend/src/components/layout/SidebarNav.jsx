@@ -99,29 +99,23 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
   });
   const navRef = useRef(null);
 
-  // Otomatis buka parent dropdown jika rute saat ini berada di dalam menu tersebut
+  // Otomatis buka hanya 1 parent dropdown yang sesuai rute aktif (accordion agar navigasi tidak menumpuk)
   useEffect(() => {
     const currentLocation = { pathname: location.pathname, search: location.search };
-    setExpandedKeys((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const item of items) {
-        if (item.submenus && currentLocation.pathname.startsWith(item.to)) {
-          if (!prev[item.to]) {
-            next[item.to] = true;
-            changed = true;
-          }
-          const activeSubTo = resolveActiveSubmenu(item.submenus, currentLocation);
-          for (const sub of item.submenus) {
-            if (sub.submenus?.length && activeSubTo === sub.to && !prev[sub.to]) {
-              next[sub.to] = true;
-              changed = true;
-            }
+    const next = {};
+    for (const item of items) {
+      if (item.submenus && currentLocation.pathname.startsWith(item.to)) {
+        next[item.to] = true;
+        const activeSubTo = resolveActiveSubmenu(item.submenus, currentLocation);
+        for (const sub of item.submenus) {
+          if (sub.submenus?.length && activeSubTo === sub.to) {
+            next[sub.to] = true;
           }
         }
+        break;
       }
-      return changed ? next : prev;
-    });
+    }
+    setExpandedKeys(next);
   }, [location.pathname, location.search, items]);
 
   // Daftar submenu bisa lebih panjang dari tinggi sidebar: pastikan submenu yang
@@ -184,7 +178,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                 const toggleSubmenu = (e) => {
                   e.preventDefault();
                   if (!isParentActive) {
-                    setExpandedKeys((prev) => ({ ...prev, [item.to]: true }));
+                    setExpandedKeys({ [item.to]: true });
                     const defaultSub =
                       item.submenus.find((s) => s.isDefault && !s.header) ||
                       item.submenus.find((s) => s.to && !s.header);
@@ -192,7 +186,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                     if (onNavigate) onNavigate();
                     return;
                   }
-                  setExpandedKeys((prev) => ({ ...prev, [item.to]: !prev[item.to] }));
+                  setExpandedKeys((prev) => (prev[item.to] ? {} : { [item.to]: true }));
                 };
 
                 return (
