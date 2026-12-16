@@ -8,7 +8,7 @@
 |URD-11 · Penyelesaian PO|PASS pada skenario dua unit dan tiga aktivitas. BAP final lebih awal tidak menutup PO. Pengesahan LHPP terakhir menutup PO dengan distribusi masih menunggu. BAST memuat ketiga nomor dan tiap unit muncul sekali.|
 |URD-12 · Pemeriksaan Suket|PASS untuk filter, Admin menyalakan dan menyelesaikan penanda, Manager ditolak dan perubahan identik tidak menggandakan histori. Status pengajuan dipertahankan.|
 |URD-03 · Sumber dokumen|PASS pada akses arsip sesuai izin dan penolakan unduhan ketika berkas berubah setelah pengesahan. DECISION REQUIRED untuk waktu alokasi nomor LHPP.|
-|Kesesuaian tampilan LHPP|FAIL terhadap target 1:1. Format isi masih berbeda pada beberapa bidang. Checklist dan tabel teknis Word tetap tersedia untuk pengisian sesuai SOP.|
+|Kesesuaian tampilan LHPP|FAIL terhadap target 1:1. Perbandingan sesudah koreksi IPP, LIS dan Fire Alarm masih menunjukkan perbedaan. Uji khusus lulus untuk pemetaan daya/tegangan serta pencegahan status, jarak dan pembacaan buatan pada keluaran.|
 |Gateway produksi|BLOCKED untuk pembuktian WA dan SMTP karena konfigurasi produksi belum lengkap saat audit. Web Push aktual belum diuji pada perangkat dan domain produksi.|
 
 Tabel berikut menyimpan kronologi temuan awal.

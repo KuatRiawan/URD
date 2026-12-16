@@ -1031,7 +1031,7 @@ export function buildLhppReportContent(inputData) {
       { key: 'sumber_listrik', label: 'Sumber Tenaga Listrik' },
       { key: 'tahun_instalasi', label: 'Tahun Instalasi' },
       { key: 'instalatir', label: 'Instalatir Pemasang' },
-      { key: 'tegangan_sistem', label: 'Tenaga Listrik dari PLN' },
+      { key: 'daya_pln', label: 'Tenaga Listrik dari PLN' },
       { key: 'jenis_arus', label: 'Jenis Arus / Tegangan Kerja' },
       { key: 'daya_tenaga', label: 'Jumlah Daya Tenaga' },
       { key: 'daya_penerangan', label: 'Jumlah Daya Penerangan' }
@@ -1046,7 +1046,8 @@ export function buildLhppReportContent(inputData) {
   const technicalRows = technicalSchema.map((field) => {
     technicalKeys.add(field.key);
     technicalLabels.add(field.label);
-    const value = technicalData[field.key] ?? technicalData[field.label];
+    const value = technicalData[field.key] ?? technicalData[field.label] ??
+      (categoryCode === 'LIS' && field.key === 'jenis_arus' ? technicalData.tegangan_sistem : undefined);
     return {
       label: field.label,
       value: hasRecordedReportValue(value) ? String(value) : 'Belum diisi'
@@ -1539,10 +1540,10 @@ function drawKeyValueTable(c, rows, spec = {}) {
     c.ensure(h, spec.onNewPage);
     const y = c.y;
     if (numberW) {
-      c.cell(x0, y, numberW, h, String(index + 1), { size, align: 'center', padTop: spec.padTop });
+      c.cell(x0, y, numberW, h, String(index + 1), { size, align: 'center', padTop: spec.padTop, border: spec.border });
     }
-    c.cell(labelX0, y, labelW, h, '', { size });
-    c.cell(valueX0, y, x1 - valueX0, h, '', { size });
+    c.cell(labelX0, y, labelW, h, '', { size, border: spec.border });
+    c.cell(valueX0, y, x1 - valueX0, h, '', { size, border: spec.border });
     const first = spec.firstTop ? spec.firstTop(lines) : (spec.padTop ?? 2.0);
     labelLines.forEach((line, i) => c.txt(line, labelX0 + padX, y + (spec.labelMid ? (h - labelLines.length * pitch) / 2 : first) + i * pitch, { size, bold: ro.labelBold }));
     if (colonW) c.txt(':', valueX0 + padX, y + first, { size });
@@ -2818,8 +2819,10 @@ function renderGeneric(c, report, data, ctx, o) {
   // Halaman 2: judul + data umum
   c.newPage();
   drawTitleBlock(c, o.titleLines, o.titleSpec);
+  if (o.beforeIdentity) o.beforeIdentity(c, report, data, td);
   if (o.dataUmumHeading) o.dataUmumHeading(c);
-  drawKeyValueTable(c, report.identityRows, o.identitySpec);
+  if (o.identity) o.identity(c, report, data);
+  else drawKeyValueTable(c, report.identityRows, o.identitySpec);
 
   // Data teknis
   if (o.technical) {
@@ -3107,12 +3110,76 @@ function drawPtpMeasurements(c, report, data, td) {
 // ----------------------------------------------------------------------------
 // IPP: tahanan pembumian
 // ----------------------------------------------------------------------------
-function drawIppTests(c, _report, data, _td) {
+function drawIppIdentity(c, _report, data) {
+  const f = (...keys) => fieldOf(data, ...keys);
+  drawKeyValueTable(c, [
+    ['NAMA PEMILIK / GEDUNG', f('client_name')],
+    ['ALAMAT', f('client_address')],
+    ['JENIS PERALATAN', f('object_name')],
+    ['JENIS RIKSA / UJI', f('inspection_type', 'inspection_type_code')],
+    ['TANGGAL RIKSA / UJI', formatIndoDate(data.inspection_date)]
+  ], { labelW: 210, colonInValue: true, border: false });
+  c.y += 14;
+  const labels = [
+    ['Jenis / Type', f('jenis_penyalur', 'jenis_air_terminal', 'jenis_penangkal')],
+    ['Item No', f('item_no')],
+    ['Nomor Seri', f('serial_number')],
+    ['Asal Negara Pembuat', f('negara_pembuat')],
+    ['Jumlah Alat', f('jumlah_alat')],
+    ['Tinggi Tiang', f('tinggi_tiang')],
+    ['Jumlah Hantaran Penyalur', f('jumlah_hantaran')],
+    ['Sambungan Ukur (Joint Test)', f('sambungan_ukur')],
+    ['Luas Penampang Hantaran Penyalur', f('luas_penampang')],
+    ['Jumlah Elektroda Tanah', f('jumlah_elektroda')],
+    ['Tahanan Sebaran', f('hasil_tahanan_tanah', 'grounding_petir')],
+    ['Luas Bangunan', f('luas_bangunan')],
+    ['Tinggi Bangunan', f('tinggi_bangunan')],
+    ['Radius Proteksi', f('radius_proteksi')],
+    ['Nomor Izin Pemakaian', f('previous_permit_no')],
+    ['Tanggal Pemeriksaan', formatIndoDate(data.inspection_date)],
+    ['Diperiksa Oleh', f('inspector_name')]
+  ];
+  drawSimpleTable(c, ['No.', 'URAIAN', 'KETERANGAN'], labels.map(([label, value], i) => [i + 1, label, value]),
+    [c.left, c.left + 32, c.left + 268, c.right], { size: 11, rowMin: 20.4, aligns: ['center', 'left', 'left'] });
+}
+
+function drawIppTechnical(c, _report, data) {
+  const f = (...keys) => fieldOf(data, ...keys);
+  const groups = [
+    ['I. PEMERIKSAAN DOKUMEN', [
+      ['Gambar Instalasi Penyalur Petir', f('gambar_instalasi')],
+      ['Spesifikasi', f('dokumen_spesifikasi')],
+      ['Laporan Pengujian Instalasi', f('laporan_pengujian')],
+      ['Laporan Inspeksi Terdahulu', f('laporan_inspeksi')],
+      ['Laporan Perbaikan Terdahulu', f('laporan_perbaikan')],
+      ['Pengesahan Pemakaian Instalasi', f('previous_permit_no')]
+    ]],
+    ['II. ALAT UKUR', [
+      ['Merk Alat Ukur', f('merek_alat_ukur', 'alat_ukur')],
+      ['Metode Pengukuran', f('metode_pengukuran')]
+    ]],
+    ['III. HASIL INSPEKSI VISUAL', [
+      ['Jenis Air Terminal', f('jenis_air_terminal', 'jenis_penangkal')],
+      ['Jarak / Radius Proteksi', f('radius_proteksi')],
+      ['Tinggi Tiang Air Terminal', f('tinggi_tiang')],
+      ['Jumlah dan Jarak', f('jumlah_air_terminal')],
+      ['Keadaan Visual Air Terminal', f('kondisi_air_terminal')]
+    ]]
+  ];
+  for (const [heading, rows] of groups) {
+    drawBigHeading(c, heading);
+    drawKeyValueTable(c, rows, { labelW: 218, colonInValue: true, border: false });
+    c.y += 14;
+  }
+}
+
+function drawIppTests(c, _report, data, td) {
   c.newPage();
   c.cell(c.left, c.y, c.width, 28.2, 'V.    PEMERIKSAAN UMUM', { size: 14, bold: true, padX: 14, vAlign: 'middle' });
   c.y += 28.2;
   const r = fieldOf(data, 'hasil_tahanan_tanah', 'grounding_petir');
-  drawSimpleTable(c, ['NO', 'KONDISI MATERIAL', 'HASIL', 'KET.'], [['1', 'SISTEM JARINGAN INSTALASI', 'BAIK', r === '-' ? '-' : `${r} Ω`]],
+  const resistance = r === '-' || /Ω|ohm/i.test(r) ? r : `${r} Ω`;
+  drawSimpleTable(c, ['NO', 'KONDISI MATERIAL', 'HASIL', 'KET.'], [['1', 'SISTEM JARINGAN INSTALASI', td.kondisi_jaringan ?? '-', resistance]],
     [c.left, c.left + 34, c.left + 234, c.left + 334, c.right], { size: 11, rowMin: 16.7 });
   c.y += 30;
   c.txt('DIAGRAM RANGKAIAN', 0, c.y, { size: 14, bold: true, width: c.doc.page.width, align: 'center' });
@@ -3121,15 +3188,15 @@ function drawIppTests(c, _report, data, _td) {
   const y = c.y + 40;
   [['E', cx - 140], ['P', cx + 20], ['C', cx + 160]].forEach(([n, px]) => { c.vline(px, y - 20, y + 30, 2); c.txt(n, px + 4, y - 22, { size: 10, bold: true }); });
   c.doc.moveTo(cx - 140, y - 20).lineTo(cx + 160, y - 20).lineWidth(0.7).strokeColor(LHPP_INK).stroke();
-  c.txt('10 m', cx - 70, y + 4, { size: 10 });
-  c.txt('20 m', cx - 20, y + 36, { size: 10 });
+  c.txt(td.jarak_ep ?? '', cx - 70, y + 4, { size: 10 });
+  c.txt(td.jarak_ec ?? '', cx - 20, y + 36, { size: 10 });
   c.y = y + 70;
-  drawSimpleTable(c, ['NO', 'E - C', 'E – P', 'NILAI R ( Ω )', 'KET.'], [['1', '2', '3', r === '-' ? '-' : `${r} Ω`, '5']],
+  drawSimpleTable(c, ['NO', 'E - C', 'E – P', 'NILAI R ( Ω )', 'KET.'], [['1', td.jarak_ec ?? '-', td.jarak_ep ?? '-', resistance, td.catatan_pembumian ?? '-']],
     [c.left, c.left + 60, c.left + 170, c.left + 280, c.left + 380, c.right], { size: 12, rowMin: 20.4, headerH: 40 });
   c.y += 24;
   c.cell(c.left, c.y, c.width, 28, 'VI.    HASIL PENGUJIAN', { size: 14, bold: true, padX: 14, vAlign: 'middle' });
   c.y += 28;
-  drawSimpleTable(c, ['NO', 'KONDISI MATERIAL', 'BAIK', 'HASIL PENGUKURAN', 'KET.'], [['1', 'PENGUJIAN TAHANAN PEMBUMIAN', '√', r === '-' ? '-' : `R = ${r} Ω`, 'Standar < 5 Ω']],
+  drawSimpleTable(c, ['NO', 'KONDISI MATERIAL', 'HASIL', 'HASIL PENGUKURAN', 'KET.'], [['1', 'PENGUJIAN TAHANAN PEMBUMIAN', td.status_pembumian ?? '-', resistance, td.acuan_pembumian ?? '-']],
     [c.left, c.left + 34, c.left + 200, c.left + 280, c.left + 380, c.right], { size: 11, rowMin: 28, headerH: 28 });
 }
 
@@ -3168,6 +3235,14 @@ function drawLisThermal(c, report, data, td) {
   c.txt('TEMPERATUR MAKSIMUM YANG DIIJINKAN', 0, c.y, { size: 12, bold: true, width: c.doc.page.width, align: 'center' });
   c.y += 20;
   drawSimpleTable(c, [], THERMAL_LIMITS, [c.left + 14, c.left + 40, c.left + 300, c.left + 380, c.right - 14], { size: 11, rowMin: 21.1, aligns: ['center', 'left', 'center', 'left'] });
+  const grounding = asArray(td.grounding_measurements);
+  if (grounding.length) {
+    c.y += 20;
+    drawBigHeading(c, 'HASIL PENGUKURAN TAHANAN PEMBUMIAN');
+    drawSimpleTable(c, ['No.', 'Titik Pengukuran', 'Tahanan (Ω)', 'Keterangan'],
+      grounding.map((row, i) => [i + 1, row.location, row.resistance, row.note]),
+      [c.left, c.left + 36, c.left + 230, c.left + 372, c.right], { size: 11, aligns: ['center', 'left', 'center', 'left'] });
+  }
   // Grid thermal: 3 panel per halaman (thermal | foto)
   let panels = asArray(td.thermal_panels);
   if (!panels.length) {
@@ -3201,52 +3276,92 @@ function drawLisThermal(c, report, data, td) {
 function drawIpkMatrix(c, title, zones) {
   // 11 kolom: Lantai | Lokasi | Zona | ROR | Fixed | Smoke | TPM | Fl.Sw | Bell | Lamp | Status
   const xs = [78.0, 129.0, 205.6, 248.2, 283.6, 319.0, 361.6, 397.0, 432.4, 460.9, 496.3, 552.9];
-  c.ensure(120);
-  c.txt(title, 0, c.y + 2.0, { size: 14, bold: true, width: c.doc.page.width, align: 'center' });
-  c.y += 24;
-  const y0 = c.y;
   const h1 = 21.2;
   const cell = (a, b, y, h, t, o = {}) => c.cell(xs[a], y, xs[b] - xs[a], h, t, { size: 12, align: 'center', vAlign: 'middle', bold: true, ...o });
-  cell(0, 1, y0, h1 * 2, 'Lantai'); cell(1, 2, y0, h1 * 2, 'Lokasi'); cell(2, 3, y0, h1 * 2, 'Zona');
-  cell(3, 8, y0, h1, 'DETEKTOR'); cell(8, 10, y0, h1, 'ALARM'); cell(10, 11, y0, h1 * 2, 'STATUS');
-  ['ROR', 'Fixed', 'Smoke', 'TPM', 'Fl.Sw', 'Bell', 'Lamp'].forEach((t, i) => cell(3 + i, 4 + i, y0 + h1, h1, t, { size: 11 }));
-  c.y = y0 + h1 * 2;
+  const drawHeader = () => {
+    c.txt(title, 0, c.y + 2, { size: 14, bold: true, width: c.doc.page.width, align: 'center' });
+    c.y += 24;
+    const y = c.y;
+    cell(0, 1, y, h1 * 2, 'Lantai'); cell(1, 2, y, h1 * 2, 'Lokasi'); cell(2, 3, y, h1 * 2, 'Zona');
+    cell(3, 8, y, h1, 'DETEKTOR'); cell(8, 10, y, h1, 'ALARM'); cell(10, 11, y, h1 * 2, 'STATUS');
+    ['ROR', 'Fixed', 'Smoke', 'TPM', 'Fl.Sw', 'Bell', 'Lamp'].forEach((t, i) => cell(3 + i, 4 + i, y + h1, h1, t, { size: 11 }));
+    c.y += h1 * 2;
+  };
+  c.ensure(120);
+  drawHeader();
   const keys = ['ror', 'fixed', 'smoke', 'tpm', 'flsw', 'bell', 'lamp'];
   const tot = Object.fromEntries(keys.map((k) => [k, 0]));
   zones.forEach((z) => {
-    const h = z.height ?? 21.2;
-    c.ensure(h);
-    const vals = [z.floor, z.location, z.zone, ...keys.map((k) => z[k] || '-'), z.status || 'Baik'];
+    const vals = [z.floor, z.location, z.zone, ...keys.map((k) => z[k] ?? '-'), z.status ?? '-'];
+    const lines = Math.max(...vals.map((value, i) => c.wrap(value, xs[i + 1] - xs[i] - 10.8, 11).length));
+    const h = Math.max(21.2, lines * 12.65 + 5);
+    c.ensure(h, drawHeader);
     vals.forEach((v, i) => c.cell(xs[i], c.y, xs[i + 1] - xs[i], h, v ?? '-', { size: 11, align: 'center', vAlign: 'middle' }));
     keys.forEach((k) => { tot[k] += Number(z[k]) || 0; });
     c.y += h;
   });
+  c.ensure(h1, drawHeader);
   c.cell(xs[0], c.y, xs[3] - xs[0], h1, 'Total', { size: 12, bold: true, align: 'center', vAlign: 'middle' });
   keys.forEach((k, i) => c.cell(xs[3 + i], c.y, xs[4 + i] - xs[3 + i], h1, tot[k] || '-', { size: 12, bold: true, align: 'center', vAlign: 'middle' }));
   c.cell(xs[10], c.y, xs[11] - xs[10], h1, '', {});
   c.y += h1;
 }
 
+function drawIpkExaminer(c, _report, data, td) {
+  const references = asArray(td.dasar_hukum);
+  drawBigHeading(c, 'I. DASAR HUKUM PEMERIKSAAN DAN PENGUJIAN');
+  const base = references.length ? references : [fieldOf(data, 'standard_ref')];
+  drawSimpleTable(c, [], base.map((reference, i) => [i + 1, reference]),
+    [c.left, c.left + 28, c.right], { size: 11, aligns: ['center', 'left'] });
+  c.y += 16;
+  drawBigHeading(c, 'II. DATA PEMERIKSA DAN PENGUJI');
+  drawKeyValueTable(c, [
+    ['Nama Perusahaan', 'PT. UPAYA RIKSA DAYA'],
+    ['Alamat Perusahaan', 'Jl. Pondasi No. 50B Kampung Ambon, Jakarta Timur'],
+    ['No. SKP Perusahaan', fieldOf(data, 'skp_pjk3')],
+    ['Tanggal SKP Perusahaan', fieldOf(data, 'tanggal_skp_pjk3')],
+    ['Nama Ahli K3', fieldOf(data, 'inspector_name')],
+    ['No. SKP Ahli K3', fieldOf(data, 'skp_ahli_k3', 'inspector_skp_no')],
+    ['Tanggal SKP Ahli K3', fieldOf(data, 'tanggal_skp_ahli_k3')]
+  ], { numberW: 28, labelW: 172, colonW: 10, minH: 21.2, size: 11 });
+  c.y += 14;
+}
+
 function drawIpkSpecific(c, report, data, td) {
   const f = (...k) => fieldOf(data, ...k);
   const zones = asArray(td.ipk_zones);
   const tested = asArray(td.ipk_tested_zones);
-  c.newPage();
   c.txt('IV. DATA BANGUNAN', c.left - 14, c.y + 4.2, { size: 14, bold: true });
   c.y += 28;
   const b = [['Luas Lahan', f('luas_lahan')], ['Luas Bangunan Total', f('luas_bangunan')], ['Konstruksi Bangunan', f('konstruksi_bangunan')],
     ['Tinggi Bangunan', f('tinggi_bangunan')], ['Jumlah Lantai', f('jumlah_lantai')], ['Dibangun Tahun', f('tahun_bangunan')],
     ['Klasifikasi Risiko Kebakaran', f('klasifikasi_risiko')]];
-  b.forEach(([l, v], i) => {
-    c.txt(String(i + 1), c.left + 4, c.y, { size: 12 }); c.txt(l, c.left + 22, c.y, { size: 12 });
-    c.txt(`: ${v}`, c.left + 190, c.y, { size: 12 }); c.y += 22;
-  });
+  drawKeyValueTable(c, b, { numberW: 22, labelW: 168, colonW: 10, minH: 22, border: false });
   c.y += 10;
   c.txt('V. JENIS PEMERIKSAAN DAN PENGUJIAN', c.left - 14, c.y, { size: 14, bold: true });
   c.y += 28;
-  ['( √ ) Pemeriksaan Dokumen.', '( √ ) Pemeriksaan Visual.', '( √ ) Pengujian Peralatan / Instalasi.'].forEach((t, i) => {
-    c.txt(`${i + 1}. ${t}`, c.left + 4, c.y, { size: 12 }); c.y += 22;
-  });
+  drawKeyValueTable(c, [
+    ['Pemeriksaan Dokumen', f('pemeriksaan_dokumen')],
+    ['Pemeriksaan Visual', f('pemeriksaan_visual')],
+    ['Pengujian Peralatan / Instalasi', f('pengujian_peralatan')]
+  ], { numberW: 22, labelW: 240, colonW: 10, minH: 22, border: false });
+  c.newPage();
+  drawBigHeading(c, '1. PEMERIKSAAN DOKUMEN');
+  const documents = asArray(td.ipk_documents);
+  const documentRows = documents.length ? documents : [
+    { name: 'Gambar Layout Gedung / Perusahaan' },
+    { name: 'Gambar Instalasi' },
+    { name: 'Dokumen Spesifikasi Peralatan' },
+    { name: 'Dokumen Pemeliharaan' }
+  ];
+  drawSimpleTable(c, ['No.', 'JENIS DOKUMEN', 'HASIL', 'KETERANGAN'],
+    documentRows.map((row, i) => [i + 1, row.name, row.result ?? '-', row.note ?? '-']),
+    [c.left, c.left + 28, c.left + 230, c.left + 315, c.right], { size: 11, aligns: ['center', 'left', 'center', 'left'] });
+  c.y += 18;
+  drawBigHeading(c, '2. PEMERIKSAAN VISUAL DAN PENGUJIAN PERALATAN');
+  drawSimpleTable(c, ['No.', 'PERALATAN', 'MERK / MODEL', 'JUMLAH', 'STATUS', 'KETERANGAN'],
+    asArray(td.ipk_equipment).map((row, i) => [i + 1, row.name, row.model, row.quantity, row.status, row.note]),
+    [c.left, c.left + 28, c.left + 160, c.left + 245, c.left + 305, c.left + 375, c.right], { size: 11, headerH: 28 });
   if (zones.length) { c.newPage(); drawIpkMatrix(c, 'DATA PEMASANGAN INSTALASI ALARM', zones); }
   if (tested.length) { c.newPage(); drawIpkMatrix(c, 'PEMERIKSAAN DAN PENGUJIAN INSTALASI FIRE ALARM', tested); }
 }
@@ -3330,19 +3445,16 @@ function categoryOptions(report, data) {
       const cols = [63.9, 97.8, 283.6, 340.4, 397.0, 553.0];
       return {
         ...base,
-        titleLines: ['LAPORAN HASIL PEMERIKSAAN PERTAMA', 'JENIS PERALATAN : INSTALASI PENYALUR PETIR', `No. Reg : ${data.lhpp_no || '-'}`],
+          titleLines: [`LAPORAN HASIL PEMERIKSAAN DAN PENGUJIAN ${fieldOf(data, 'inspection_type') === '-' ? '' : fieldOf(data, 'inspection_type').toUpperCase()}`.trim(), 'JENIS PERALATAN : INSTALASI PENYALUR PETIR', `No. Reg : ${lhppNo}`],
         titleSpec: { box: false, x0: 63.9, x1: 553, firstTop: 58.8, pitch: 17.4, endY: 120 },
-        identitySpec: { x0: 63.9, x1: 553, numberW: 31.4, labelW: 217.1, minH: 27.2, pitch: 13.8, padTop: 6.5 },
-        technical: null,
+        identity: drawIppIdentity,
+        technical: drawIppTechnical,
         checklist: {
           cols, roles: ['no', 'label', 'ok', 'bad', 'note'], mode: 'flat-heading', rowMin: 20.4,
-          heading: (c) => { c.txt('III. HASIL INSPEKSI VISUAL', c.left + 7, c.y + 2, { size: 14, bold: true }); c.y += 26; },
+          heading: (c) => drawBigHeading(c, 'IV. KONDISI PEMASANGAN SAMBUNGAN'),
           header: makeCondHeader(cols, ['NO', 'KONDISI MATERIAL', 'BAIK', 'BURUK', 'KET.', 'HASIL'], { first: 40, cont: 40, size: 11 })
         },
-        afterChecklist: (c, rep, d, td) => {
-          drawKeyValueTable(c, rep.technicalRows.map((r) => [r.label, r.value]), { x0: 63.9, x1: 553, numberW: 31.4, labelW: 217.1, minH: 20.4, pitch: 13.8, padTop: 3 });
-          drawIppTests(c, rep, d, td);
-        },
+        afterChecklist: drawIppTests,
         conclusion: { no: 'VII', heading: 'VII. KESIMPULAN DAN SYARAT :', rulesHeading: 'SYARAT' },
         photoHeading: 'VIII. DOKUMENTASI'
       };
@@ -3351,12 +3463,14 @@ function categoryOptions(report, data) {
       const cols = [69.6, 99.4, 333.2, 397.1, 461.0, 560.1];
       return {
         ...base,
+        technicalNewPage: false,
         titleLines: ['LAPORAN HASIL PEMERIKSAAN DAN PENGUJIAN', 'INSTALASI LISTRIK', `No. ${lhppNo}`],
-        titleSpec: { box: false, x0: 56.7, x1: 586.1, firstTop: 86.8, pitch: 18.5, endY: 150 },
+        titleSpec: { box: true, x0: 71.1, x1: 586.1, y0: 65, y1: 145, firstTop: 76, pitch: 18.5 },
         dataUmumHeading: (c) => { c.txt('I. DATA UMUM', c.left + 14, c.y + 2, { size: 14, bold: true }); c.y += 26; },
-        identitySpec: { x0: 71.1, x1: 673 - 87, numberW: 37, labelW: 189, minH: 28.1, pitch: 13.8, padTop: 6.5 },
+        identitySpec: { x0: 71.1, x1: 586.1, numberW: 37, labelW: 189, minH: 28.1, pitch: 13.8, padTop: 6.5 },
         technical: (c, rep) => {
-          c.txt('II. DATA TEKNIS', c.left + 14, c.y + 2, { size: 14, bold: true }); c.y += 26;
+          c.y += 17;
+          drawBigHeading(c, 'II. DATA TEKNIS', { x: c.left + 14 });
           drawKeyValueTable(c, rep.technicalRows.map((r) => [r.label, r.value]), { x0: 71.1, x1: 586.1, numberW: 37, labelW: 189, minH: 24.5, pitch: 13.8, padTop: 5 });
         },
         checklist: {
@@ -3375,6 +3489,7 @@ function categoryOptions(report, data) {
         ...base,
         titleLines: ['LAPORAN HASIL PEMERIKSAAN & PENGUJIAN BERKALA', 'INSTALASI PROTEKSI KEBAKARAN', `Nomor : ${lhppNo}`],
         titleSpec: { box: false, x0: 78, x1: 552.9, firstTop: 53.7, pitch: 16.1, endY: 112 },
+        beforeIdentity: drawIpkExaminer,
         dataUmumHeading: (c) => { c.txt('III. DATA UMUM', c.left, c.y + 2, { size: 14, bold: true }); c.y += 26; },
         identitySpec: { x0: 78, x1: 552.9, numberW: 28, labelW: 150, colonW: 10, minH: 21.2, pitch: 13.8, padTop: 3 },
         technical: drawIpkSpecific,

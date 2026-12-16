@@ -1,5 +1,17 @@
 # Audit operasional pascadeploy URD
 
+## Verifikasi staging lokal · 16 Desember 2026
+
+Docker dengan PostgreSQL 16.16 dan Nginx berjalan pada loopback Mac. Basis data sintetis menerima 49 migrasi. Halaman masuk dan endpoint kesehatan merespons 200. Akses LHPP tanpa sesi ditolak 401. Ini menutup kendala ketersediaan staging lokal. Pemeriksaan HTTPS dan pengiriman melalui penyedia sungguhan memerlukan lingkungan yang terhubung ke penyedia.
+
+- IPP menampilkan identitas dan bagian alat ukur. Hasil serta jarak pembumian memakai data rekaman.
+- Instalasi Listrik menyatukan Data Umum dan Data Teknis seperti acuan. Daya PLN dan tegangan berada pada kolom yang sesuai. Pengukuran pembumian muncul jika titik ukur diisi.
+- Fire Alarm memiliki blok pemeriksa, dokumen dan peralatan. Matriks zona mengulang header saat pindah halaman dan mengosongkan status yang belum dicatat.
+- Chrome memuat PDF sintetis 54 halaman sampai akhir pada lebar 390 dan 1280 piksel. Canvas terdapat pada halaman di sekitar area tampilan. Pengukuran singkat masih menunjukkan jeda dan belum mewakili ponsel fisik.
+- Status penerimaan visual tetap terbuka. Perbandingan masih menunjukkan perbedaan jarak, ketebalan garis, susunan isi dan kelengkapan data per bidang. Kolom baru dengan sumber kosong tidak boleh diisi memakai angka atau hasil dari laporan contoh.
+
+Rilis produksi tetap menunggu persetujuan, hasil penerimaan dokumen per bidang, keputusan waktu penomoran, dan verifikasi kanal yang wajib untuk operasional.
+
 ## Pembaruan Tahap 2 · 16 Desember 2026
 
 **PRODUCTION AT RISK.** Kandidat mencakup migrasi 047–049. Produksi terakhir diperiksa pada commit `bb7c655` dengan 46 migrasi. Kedua domain merespons 200 untuk halaman masuk dan endpoint kesiapan saat pemeriksaan baca saja. Hasil tersebut berlaku untuk versi yang sedang berjalan.

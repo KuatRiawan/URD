@@ -21,14 +21,29 @@ if (typeof window !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
 /**
  * Komponen individual untuk merender satu halaman PDF ke canvas beresolusi tinggi (Retina-ready)
  */
-function PdfPageCanvas({ pdfDoc, pageNumber, scale, numPages }) {
+function PdfPageCanvas({ pdfDoc, pageNumber, scale, numPages, containerRef, firstPageSize }) {
+  const pageRef = useRef(null);
   const canvasRef = useRef(null);
+  const [nearViewport, setNearViewport] = useState(() => !window.IntersectionObserver || pageNumber === 1);
+  const [pageSize, setPageSize] = useState(null);
   const [rendering, setRendering] = useState(true);
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (!window.IntersectionObserver || !pageRef.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setNearViewport(entry.isIntersecting),
+      { root: containerRef.current, rootMargin: '550px 0px' }
+    );
+    observer.observe(pageRef.current);
+    return () => observer.disconnect();
+  }, [containerRef]);
+
+  useEffect(() => {
+    if (!nearViewport) return;
     let cancelRender = false;
     let currentRenderTask = null;
+    let loadedPage;
 
     async function renderPage() {
       if (!pdfDoc) return;
@@ -37,9 +52,12 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale, numPages }) {
         setError(false);
         const page = await pdfDoc.getPage(pageNumber);
         if (cancelRender) return;
+        loadedPage = page;
+        const { width, height } = page.getViewport({ scale: 1 });
+        setPageSize({ width, height });
 
-        // Dapatkan rasio piksel perangkat untuk ketajaman teks & tabel (maksimal 2x untuk hemat memori ponsel)
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cssArea = width * height * scale ** 2;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(6_000_000 / cssArea));
         const viewport = page.getViewport({ scale: scale * dpr });
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -74,24 +92,20 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale, numPages }) {
 
     return () => {
       cancelRender = true;
-      if (currentRenderTask) {
-        try {
-          currentRenderTask.cancel();
-        } catch {
-          // ignore cancel error
-        }
-      }
+      currentRenderTask?.cancel();
+      loadedPage?.cleanup();
     };
-  }, [pdfDoc, pageNumber, scale]);
+  }, [pdfDoc, pageNumber, scale, nearViewport]);
 
+  const { width, height } = pageSize || firstPageSize;
   return (
-    <div className="flex flex-col items-center shrink-0 w-fit max-w-none">
+    <div ref={pageRef} className="flex flex-col items-center shrink-0 w-fit max-w-none">
       {/* Kartu Lembar Halaman PDF */}
       <div className="relative bg-white text-slate-900 rounded-lg shadow-md border border-slate-200/90 dark:border-slate-700/80 overflow-hidden transition-shadow">
         {/* Indikator Halaman di sudut atas */}
         <div className="flex items-center justify-between px-2.5 sm:px-3 py-1 bg-slate-100/95 dark:bg-slate-800/95 border-b border-slate-200 dark:border-slate-700 text-[11px] font-mono font-medium text-slate-600 dark:text-slate-300">
           <span>Halaman {pageNumber} dari {numPages}</span>
-          {rendering && (
+          {nearViewport && rendering && (
             <span className="flex items-center gap-1 text-[#C81E1E]">
               <CircleNotch size={12} className="animate-spin" />
               <span>Memuat...</span>
@@ -100,15 +114,15 @@ function PdfPageCanvas({ pdfDoc, pageNumber, scale, numPages }) {
         </div>
 
         {/* Canvas render */}
-        <div className="p-0.5 sm:p-2 flex justify-center bg-white min-h-[160px]">
-          {error ? (
+        <div className="p-0.5 sm:p-2 box-content flex justify-center bg-white"
+          style={{ width: Math.floor(width * scale), height: Math.floor(height * scale) }}>
+          {nearViewport && error && (
             <div className="flex flex-col items-center justify-center p-8 text-center text-rose-600 text-xs gap-2">
               <WarningCircle size={24} weight="bold" />
               <span>Gagal memuat visual halaman {pageNumber}.</span>
             </div>
-          ) : (
-            <canvas ref={canvasRef} className="block mx-auto shadow-2xs max-w-none" />
           )}
+          {nearViewport && <canvas ref={canvasRef} className={error ? 'hidden' : 'block mx-auto shadow-2xs max-w-none'} />}
         </div>
       </div>
     </div>
@@ -134,6 +148,7 @@ export function PdfDocumentViewer({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [scale, setScale] = useState(1);
+  const [firstPageSize, setFirstPageSize] = useState({ width: 595.28, height: 841.89 });
   const containerRef = useRef(null);
 
   // Hitung skala otomatis agar pas dengan lebar layar kontainer (Fit-to-Width)
@@ -176,7 +191,9 @@ export function PdfDocumentViewer({
 
         try {
           const firstPage = await doc.getPage(1);
+          if (!active) return;
           const baseViewport = firstPage.getViewport({ scale: 1 });
+          setFirstPageSize({ width: baseViewport.width, height: baseViewport.height });
           const initialScale = calculateAutoFitScale(baseViewport.width);
           setScale(initialScale);
         } catch {
@@ -343,7 +360,6 @@ export function PdfDocumentViewer({
             <CircleNotch size={32} className="animate-spin text-[#C81E1E]" />
             <div className="text-center">
               <p className="text-xs font-semibold text-slate-200">Merender Dokumen Resmi di Aplikasi...</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Memuat seluruh halaman secara beresolusi tinggi</p>
             </div>
           </div>
         ) : error ? (
@@ -364,11 +380,13 @@ export function PdfDocumentViewer({
           <div className="flex flex-col items-center gap-4 w-full min-w-fit">
             {Array.from({ length: numPages }, (_, i) => i + 1).map((pageNumber) => (
               <PdfPageCanvas
-                key={pageNumber}
+                key={`${pdfUrl}-${pageNumber}`}
                 pdfDoc={pdfDoc}
                 pageNumber={pageNumber}
                 scale={scale}
                 numPages={numPages}
+                containerRef={containerRef}
+                firstPageSize={firstPageSize}
               />
             ))}
           </div>

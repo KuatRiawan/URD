@@ -8,6 +8,24 @@ import {
 } from '../services/pdf-generator.js';
 import { generateLhppDocxBuffer } from '../services/docx-generator.js';
 
+async function readLhppPdfPages(data) {
+  const { getDocument } = await import('../../../frontend/node_modules/pdfjs-dist/legacy/build/pdf.mjs');
+  const pdf = await generateLhppPdfBuffer(data);
+  const task = getDocument({ data: new Uint8Array(pdf), verbosity: 0 });
+  try {
+    const document = await task.promise;
+    const pages = [];
+    for (let i = 1; i <= document.numPages; i += 1) {
+      const page = await document.getPage(i);
+      const { items } = await page.getTextContent();
+      pages.push(items.map((item) => item.str).join(' ').replace(/\s+/g, ' '));
+    }
+    return pages;
+  } finally {
+    await task.destroy();
+  }
+}
+
 const reportData = {
   category_code: 'PAA',
   category_name: 'Pesawat Angkat dan Pesawat Angkut',
@@ -228,6 +246,56 @@ describe('LHPP PDF template output', () => {
 
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pageCount).toBeGreaterThanOrEqual(2);
+  });
+
+  it('renders IPP identity and measurement sections using recorded values only', async () => {
+    const pages = await readLhppPdfPages({
+      category_code: 'IPP',
+      object_name: 'Instalasi Penyalur Petir',
+      po_number: 'PO-EXAMPLE',
+      general_data: { item_no: 'IPP-ITEM-01' },
+      technical_data: { grounding_petir: '2,47 Ohm', jarak_ep: '7,5 m', jarak_ec: '17,5 m' }
+    });
+    expect(pages[1]).toContain('IPP-ITEM-01');
+    expect(pages[1]).not.toContain('PO-EXAMPLE');
+    expect(pages[2]).toContain('II. ALAT UKUR');
+    const measurement = pages.find((page) => page.includes('DIAGRAM RANGKAIAN'));
+    expect(measurement).toContain('17,5 m');
+    expect(measurement).toContain('2,47 Ohm');
+    expect(measurement).not.toMatch(/\bBAIK\b|20 m|10 m/);
+  });
+
+  it('keeps LIS identity and technical data together and separates power from voltage', async () => {
+    const pages = await readLhppPdfPages({
+      category_code: 'LIS',
+      technical_data: {
+        daya_pln: '430 kVA',
+        tegangan_sistem: '220 V',
+        grounding_measurements: [{ location: 'Titik QA', resistance: 2.4 }]
+      }
+    });
+    expect(pages[1]).toContain('I. DATA UMUM');
+    expect(pages[1]).toContain('II. DATA TEKNIS');
+    expect(pages[1]).toContain('Tenaga Listrik dari PLN 430 kVA');
+    expect(pages[1]).toContain('Jenis Arus / Tegangan Kerja 220 V');
+    expect(pages.join(' ')).toContain('Titik QA');
+  });
+
+  it('repeats Fire Alarm zone headers and leaves unrecorded zone statuses blank', async () => {
+    const pages = await readLhppPdfPages({
+      category_code: 'IPK',
+      technical_data: {
+        ipk_zones: Array.from({ length: 40 }, (_, index) => ({
+          floor: 1, location: 'Lokasi QA', zone: `Z${index + 1}`, ror: 0, smoke: 1
+        }))
+      }
+    });
+    expect(pages[1]).toContain('II. DATA PEMERIKSA DAN PENGUJI');
+    expect(pages.some((page) => page.includes('JENIS DOKUMEN'))).toBe(true);
+    const matrices = pages.filter((page) => page.includes('DATA PEMASANGAN INSTALASI ALARM'));
+    expect(matrices.length).toBeGreaterThan(1);
+    expect(matrices.at(-1)).toContain('Z40');
+    expect(matrices.join(' ')).not.toMatch(/\bBaik\b/i);
   });
 
   describe('Official PRD Document Generators (BAST, QR Sticker, Recommendation Letter)', () => {

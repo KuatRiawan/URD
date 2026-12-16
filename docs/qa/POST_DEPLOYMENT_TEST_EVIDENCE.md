@@ -1,5 +1,16 @@
 # Bukti pengujian URD · 15 Desember 2026 WIB
 
+## PostgreSQL 16 dan pratinjau LHPP · 16 Desember 2026
+
+|Pemeriksaan|Hasil|
+|---|---|
+|Docker staging HTTP lokal|PASS pada PostgreSQL 16.16, 49 migrasi. Nginx, frontend dan backend berhasil dibangun. Halaman masuk, kesehatan dan kesiapan 200. LHPP tanpa sesi 401.|
+|Regresi backend dengan DB staging PostgreSQL 16.16|PASS 305 dari 305 pada 30 berkas. Suite PDF 17 dari 17 diulang setelah koreksi akhir judul dan susunan.|
+|PDF IPP, LIS dan Fire Alarm|PASS 17 dari 17, termasuk tiga uji untuk hasil rekaman, satuan PLN dan paginasi zona. FAIL pada kesamaan visual 1:1.|
+|Frontend|PASS 62 dari 62. Lint backend dan frontend lulus.|
+|Chrome headless, 54 halaman sintetis|PASS untuk akses ke halaman 54 dengan 1 canvas saat awal dan 1–3 canvas setelah scroll. Pada gulir otomatis 60 langkah, p95 jeda frame 267 ms pada 390 piksel dan 133 ms pada 1280 piksel selama build berjalan. Hasil menunjukkan batas jumlah canvas. Kelancaran gulir pada perangkat fisik belum terverifikasi.|
+|Produksi dan layanan luar|Endpoint kesiapan kedua domain 200. Pengiriman nyata WA, SMTP dan Web Push serta pemulihan snapshot VPS belum dijalankan.|
+
 ## Tahap 2 · 16 Desember 2026 WIB
 
 |Pemeriksaan|Bukti|
