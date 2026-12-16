@@ -1,5 +1,12 @@
 # Bukti pengujian URD · 15 Desember 2026 WIB
 
+## Rilis produksi `6d54d9f` · 16 Desember 2026
+
+- PASS backup terenkripsi sebelum rilis, termasuk checksum database dan arsip unggahan. Skema produksi sudah pada 49 migrasi.
+- PASS rilis backend dan frontend di Hostinger pada 14.27 WIB. Nginx menerima konfigurasi VPS yang sudah aktif. Halaman masuk dan endpoint kesiapan merespons 200 pada kedua domain.
+- PASS uji lewat HTTPS produksi menggunakan akun Admin Sistem dan template sintetis nonaktif. Login 200, unggah Word 201, lima placeholder dikenali, pratinjau aktual 200. Pemeriksaan XML Word menunjukkan nama pemilik, Item No, nomor PO dan nomor LHPP sesuai data contoh. Kolom teknis kosong pada pratinjau tanpa data ukur. Pengisian contoh 380 V diuji langsung pada generator dalam container produksi.
+- PASS pembersihan template, sesi, dan berkas uji. Akun uji dinonaktifkan, dengan histori audit dipertahankan. Template operasional tidak berubah. Uji ini melalui API dan pemeriksaan isi Word, dengan penerimaan tata letak dilakukan untuk setiap template operasional yang diunggah.
+
 ## Template Word dengan placeholder
 
 - PASS 20 tes terfokus DOCX dan PDF. Kasus terbaru memeriksa Item No terpisah dari PO, placeholder yang terpecah di beberapa segmen Word, nilai teknis, dan kolom kosong.

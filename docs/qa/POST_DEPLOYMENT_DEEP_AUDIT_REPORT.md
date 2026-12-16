@@ -1,5 +1,9 @@
 # Audit operasional pascadeploy URD
 
+## Rilis produksi · 16 Desember 2026
+
+Aplikasi `6d54d9f` telah dirilis ke VPS dengan persetujuan pengguna. Kedua domain sehat dalam pemeriksaan pascarilis. Alur unggah dan pengisian placeholder Word oleh Admin Sistem lulus uji melalui HTTPS produksi. Bagian historis di bawah mencatat status sebelum rilis. Layanan pengiriman eksternal dan penerimaan template operasional per bidang memiliki bukti terpisah.
+
 ## Strategi template LHPP yang disepakati
 
 Admin Sistem mengunggah Word per bidang atau jenis alat. Template Word menentukan layout draf. Sistem mengisi placeholder identitas, data teknis yang tercatat, dan media yang didukung. Admin dapat menyertakan halaman SKP yang relevan di file Word. Jika hasil akhir diperlukan dalam PDF, ekspor dari Word dan unggah berkas tersebut untuk ditinjau sebelum pengesahan. Generator PDF bawaan tetap tersedia sebagai jalur terpisah.
