@@ -1,5 +1,18 @@
 # Register temuan URD · 15 Desember 2026
 
+## Tindak lanjut Tahap 2 · 16 Desember 2026
+
+|Temuan|Status dan bukti lokal|
+|---|---|
+|URD-10 · Distribusi|PASS untuk antrean Klien dan Dinas terpisah, retry tanpa histori ganda, tanggal WIB dan koreksi dengan alasan. Antrean aktif mengikuti status dokumen.|
+|URD-11 · Penyelesaian PO|PASS pada skenario dua unit dan tiga aktivitas. BAP final lebih awal tidak menutup PO. Pengesahan LHPP terakhir menutup PO dengan distribusi masih menunggu. BAST memuat ketiga nomor dan tiap unit muncul sekali.|
+|URD-12 · Pemeriksaan Suket|PASS untuk filter, Admin menyalakan dan menyelesaikan penanda, Manager ditolak dan perubahan identik tidak menggandakan histori. Status pengajuan dipertahankan.|
+|URD-03 · Sumber dokumen|PASS pada akses arsip sesuai izin dan penolakan unduhan ketika berkas berubah setelah pengesahan. DECISION REQUIRED untuk waktu alokasi nomor LHPP.|
+|Kesesuaian tampilan LHPP|FAIL terhadap target 1:1. Format isi masih berbeda pada beberapa bidang. Checklist dan tabel teknis Word tetap tersedia untuk pengisian sesuai SOP.|
+|Gateway produksi|BLOCKED untuk pembuktian WA dan SMTP karena konfigurasi produksi belum lengkap saat audit. Web Push aktual belum diuji pada perangkat dan domain produksi.|
+
+Tabel berikut menyimpan kronologi temuan awal.
+
 Lingkungan reproduksi adalah LOCAL dengan data sintetis. P1 tinggi, P2 sedang, P3 rendah. Bukti kode produksi tidak membuktikan kejadian pada klien. Kolom hasil berlaku untuk lingkup uji lokal saja. Semua perubahan perlu review sebelum rilis. ID E merujuk ke [bukti](POST_DEPLOYMENT_TEST_EVIDENCE.md).
 
 |ID · prioritas · modul/peran|Langkah reproduksi dan dampak awal|Harapan dan penyebab|Perbaikan, risiko regresi, hasil|

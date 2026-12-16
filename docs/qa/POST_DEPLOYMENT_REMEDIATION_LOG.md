@@ -1,5 +1,15 @@
 # Log remediasi lokal · 15 Desember 2026
 
+## Kandidat Tahap 2 · 16 Desember 2026
+
+- Migrasi 047 menambah penanda pemeriksaan Suket dan memungkinkan antrean memiliki tanggal kirim kosong. Migrasi 048 menambah view antrean aktif. Commit lanjutan membawa migrasi 049 untuk langganan Web Push.
+- Penyelesaian PO memakai kelengkapan dokumen pada semua aktivitas aktif per unit. Dashboard, daftar PO dan validasi penutupan manual memakai kriteria tersebut. BAST menggabungkan seluruh LHPP sah per unit.
+- Word dan PDF bawaan memakai sumber lampiran SKP contoh per bidang. Nomor PO, Item No dan nomor LHPP dipisahkan. Berkas yang telah disahkan diunduh dari sumber aslinya dengan pemeriksaan hash.
+- Simulasi backup terenkripsi membuktikan pemulihan DB dan storage bersama. Siapkan backup versi produksi yang telah diverifikasi sebelum rilis. Jika ada kegagalan setelah migrasi, hentikan penulisan dan nilai kompatibilitas skema sebelum rollback aplikasi. Pemulihan penuh ke snapshot dapat menghilangkan transaksi setelah waktu backup.
+- Persetujuan rilis tetap mengikuti mandat audit. Validasi kandidat di staging dengan Docker dan PostgreSQL 16, periksa konfigurasi gateway, jalankan uji penerimaan dokumen, lalu bandingkan kedua domain dan endpoint kesiapan setelah rilis.
+
+Catatan berikut menyimpan lingkup perbaikan audit awal.
+
 Cabang codex/urd-operational-audit, dasar 9b4d3b6102d48b1c7576b5744394d4cdf304f36f. Cabang dibuat selama audit setelah koreksi awal lokal, mempertahankan perubahan working tree. Tidak ada push, deploy, migrasi atau perubahan layanan produksi.
 
 ## SAFE · perubahan lokal

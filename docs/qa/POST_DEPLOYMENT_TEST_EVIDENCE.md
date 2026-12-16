@@ -1,5 +1,22 @@
 # Bukti pengujian URD · 15 Desember 2026 WIB
 
+## Tahap 2 · 16 Desember 2026 WIB
+
+|Pemeriksaan|Bukti|
+|---|---|
+|Regresi backend pada basis `c3e078c` dengan koreksi label Word|PASS 302 dari 302, 30 berkas, 91,79 detik. Skenario pengingat memakai simulasi dengan kredensial gateway kosong.|
+|Frontend pada commit `c3e078c`|PASS 62 dari 62, 16 berkas. Build Vite PASS dengan peringatan ukuran paket PDF.js.|
+|Migrasi dan pemulihan lokal versi 049|PASS. Upgrade 048 → 049 berhasil. Arsip terenkripsi dipulihkan ke DB terpisah. 49 migrasi, 171 FK, 193 indeks, 0 FK yatim, 8 hitungan tabel cocok dan 11 lampiran aktif tervalidasi.|
+|API Web Push lokal|PASS untuk autentikasi, konfigurasi, retry, isolasi kepemilikan dan pencabutan dengan kunci sintetis. Pengiriman ke perangkat belum diuji.|
+|Lint|PASS backend dan frontend. Git diff --check PASS.|
+|Alur dokumen di API|PASS untuk dua unit, tiga aktivitas aktif, BAP final sebelum semua LHPP, penolakan penutupan dini, BAST, penanda Suket dan dua tujuan distribusi.|
+|Browser internal lokal|PASS untuk masuk dan keluar enam peran. Admin menguji penanda Suket pada lebar 1280 dan 390 piksel, filter dan status Terbit. Pemeriksaan visual bukan UAT menyeluruh untuk enam peran.|
+|Visual tujuh acuan|PASS untuk ukuran halaman sampul. FAIL untuk kesamaan isi. LE belum punya PDF acuan. Latensi gulir LHPP panjang belum diukur.|
+|Produksi sebelum rilis kandidat|PASS untuk cek baca saja halaman masuk dan kesiapan kedua domain. Aplikasi berjalan pada `bb7c655` dengan 46 migrasi saat diperiksa.|
+|Staging PostgreSQL 16 dan kanal sungguhan|BLOCKED untuk staging setara produksi. NOT RUN untuk pesan WA/email, push perangkat dan restore backup VPS.|
+
+Bagian di bawah menyimpan bukti audit awal.
+
 ## Batas pengujian
 
 PRODUCTION hanya pemeriksaan publik dan agregat baca saja. STAGING BLOCKED karena belum tersedia target staging terverifikasi. LOCAL memakai proses PostgreSQL 18.3 baru, socket Unix privat port 56271, storage sementara terpisah dan data sintetis. Notifikasi simulasi. Tidak ada kredensial, arsip klien maupun dump produksi dalam dokumen ini.

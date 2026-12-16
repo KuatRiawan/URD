@@ -300,7 +300,7 @@ export function buildEquipmentDocxDocument(
       ['Nomor Seri Unit', serialNo],
       ['Merk / Model', brandModel],
       ['Tahun', yearStr],
-      ['Kapasitas Angkat', capacityStr],
+      [tplKey === 'PAA_CRANE' ? 'Kapasitas Angkat' : 'Kapasitas', capacityStr],
       ['Standard yang dipakai', standardUsed],
       ['Digunakan untuk', usagePurpose],
       ['Tanggal diperiksa', inspDateStr],

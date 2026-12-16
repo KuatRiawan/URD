@@ -107,7 +107,7 @@ flowchart TD
    - **Bab I:** Data Umum *(terisi otomatis)*
    - **Bab II–VII:** Tabel teknis sesuai template resmi *(siap diisi manual di Microsoft Word)*
    - **Bab VIII:** Dokumentasi foto 2 kolom + caption *(terisi otomatis)*
-   - **Lampiran:** SKP PJK3 & tanda tangan tersimpan.
+   - **Lampiran:** SKP contoh mengikuti bidang jika tersedia. Periksa dan ganti dengan SKP yang sesuai penugasan sebelum dokumen dipakai secara resmi.
 3. Lengkapi **Bab II–VII** di Microsoft Word pada komputer/laptop.
 4. Kembali ke detail LHPP → **Unggah File LHPP (.docx / .pdf)** yang sudah lengkap → klik **Kirim ke Admin**.
 - **Hasil:** Status berubah menjadi `MENUNGGU_REVIEW_ADMIN`. **Perhitungan durasi pengerjaan Inspector berhenti** di sini.
@@ -133,11 +133,13 @@ flowchart TD
   - Nomor resmi LHPP, hash SHA-256 berkas, dan kode verifikasi QR terbit otomatis.
   - Dokumen **terkunci permanen** (tidak bisa diubah/ditimpa).
   - Status berubah menjadi **`MENUNGGU_DISTRIBUSI_ADMIN`** dan kembali ke antrean **Admin Kantor**.
+  - PO menjadi **Selesai** saat seluruh aktivitas aktif memiliki LHPP sah dan seluruh unit aktif memiliki BAP final. Antrean pengiriman tetap dipantau per tujuan.
 
 ---
 
 ### Tahap 8 — Distribusi Dokumen ke Klien & Dinas (`ADMIN KANTOR`)
 1. Buka detail LHPP (status `MENUNGGU_DISTRIBUSI_ADMIN`) atau menu **Distribusi & BAST**.
+   Cocokkan nomor di isi berkas dengan nomor pada registri sebelum pengiriman. Jika berbeda, minta pemeriksaan Admin dan AK3.
 2. Catat pengiriman **secara terpisah** untuk masing-masing tujuan yang wajib:
    - **Pengiriman ke Klien:** input tanggal kirim aktual, nomor surat/resi, bukti kirim, dan perbarui status (`BELUM_DIKIRIM` → `DIKIRIM` → `DITERIMA`).
    - **Pengiriman ke Dinas (Disnaker):** input tanggal kirim aktual, nomor referensi, bukti kirim, dan perbarui status secara terpisah.
@@ -152,10 +154,10 @@ flowchart TD
 1. Buka menu **Registri Suket Disnaker** → klik **Daftarkan Pengajuan Suket**.
 2. Pilih unit alat & LHPP yang sudah disahkan AK3, isi instansi tujuan (Disnaker) dan tanggal pengajuan.
 3. Perbarui progres selama proses di instansi:
-   `BERKAS_DISIAPKAN` → `DIAJUKAN` → `PROSES_DISNAKER` → *(jika ada koreksi: `PERLU_PERBAIKAN` / tandai `perlu_dicek`)* → **`TERBIT`**.
+   `BERKAS_DISIAPKAN` → `DIAJUKAN` → `PROSES_DISNAKER` → *(jika ada koreksi: `PERLU_PERBAIKAN`)* → **`TERBIT`**.
+   Gunakan penanda **Perlu Dicek** untuk pemeriksaan internal. Admin dapat menyelesaikan penanda itu selama status pengajuan tetap berjalan.
 4. Saat Suket terbit: input **Nomor Suket**, **Tanggal Terbit**, **Masa Berlaku**, dan **Unggah Scan PDF Suket**.
 - **Hasil:**
-  - Status unit & PO otomatis diperbarui menjadi selesai jika seluruh unit/aktivitas pada PO sudah tuntas.
   - Masa berlaku Suket otomatis masuk ke menu **Pengingat Suket Klien** (H-30 / H-14 / H-7) dan dapat dilihat klien melalui **Portal Klien**.
 
 ---

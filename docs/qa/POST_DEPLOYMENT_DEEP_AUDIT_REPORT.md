@@ -1,5 +1,17 @@
 # Audit operasional pascadeploy URD
 
+## Pembaruan Tahap 2 · 16 Desember 2026
+
+**PRODUCTION AT RISK.** Kandidat mencakup migrasi 047–049. Produksi terakhir diperiksa pada commit `bb7c655` dengan 46 migrasi. Kedua domain merespons 200 untuk halaman masuk dan endpoint kesiapan saat pemeriksaan baca saja. Hasil tersebut berlaku untuk versi yang sedang berjalan.
+
+- PO selesai setelah setiap aktivitas aktif memiliki LHPP sah dan setiap unit aktif memiliki BAP final. Distribusi dipantau per tujuan, sehingga dokumen yang belum dikirim tetap muncul setelah PO selesai.
+- Admin dapat menandai dan menyelesaikan pemeriksaan ulang Suket. Penanda `perlu_dicek` dapat difilter dan dicatat dalam riwayat. Status pengajuan tetap mengikuti alurnya sendiri.
+- **DECISION REQUIRED** untuk waktu alokasi nomor LHPP. Alokasi saat pengesahan AK3 masih berlaku. Pastikan nomor pada isi berkas cocok dengan nomor registri sebelum distribusi.
+- Persetujuan visual LHPP masih terbuka. Sampul memiliki ukuran halaman yang cocok untuk tujuh acuan. Perbedaan isi IPP, LIS dan Fire Alarm masih terlihat. Referensi LE dan lampiran SKP resmi yang sesuai dengan penugasan perlu dikonfirmasi.
+- Rilis produksi memerlukan persetujuan sesuai mandat audit. UAT staging PostgreSQL 16, pengiriman WA/email dan Web Push sungguhan, serta pemulihan backup produksi belum dibuktikan.
+
+Bagian A dan seterusnya menyimpan hasil audit awal. Gunakan pembaruan ini dan bukti Tahap 2 untuk status terkini.
+
 15 Desember 2026 · PT Upaya Riksa Daya · **PRODUCTION AT RISK**
 
 [Register temuan](POST_DEPLOYMENT_DEFECT_REGISTER.md) · [Log perbaikan dan rollback](POST_DEPLOYMENT_REMEDIATION_LOG.md) · [Bukti dan inventaris](POST_DEPLOYMENT_TEST_EVIDENCE.md)

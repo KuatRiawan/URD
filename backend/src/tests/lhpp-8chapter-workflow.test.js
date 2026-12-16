@@ -300,6 +300,9 @@ describe('8-Chapter LHPP DOCX Generation (Template-First & Dynamic BAB VIII)', (
       expect(xml).toContain('TAG-UNIT-01');
       expect(xml).toContain('NO. DRAF');
       expect(xml).not.toContain('NO. PO-TEST-8BAB');
+      if (c.payload.category_code !== 'PAA') {
+        expect(xml).not.toContain('>Kapasitas Angkat<');
+      }
       if (c.payload.category_code !== 'LE') {
         expect(xml).toContain('SKP ' + c.payload.category_code + ' 1');
         expect(xml).toContain('SKP ' + c.payload.category_code + ' 2');
