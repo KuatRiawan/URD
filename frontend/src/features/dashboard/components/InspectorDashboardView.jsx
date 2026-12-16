@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle,
   ClipboardText,
+  CloudArrowDown,
   MagnifyingGlass,
   Plus,
   SquaresFour,
@@ -62,8 +63,95 @@ export function InspectorDashboardView({
     }
   }, [actionError, toast]);
 
-  // Modal Detail Tugas
+  // Modal Detail Tugas & Persiapan Offline
   const [selectedDetailUnit, setSelectedDetailUnit] = useState(null);
+  const [preparingOffline, setPreparingOffline] = useState(false);
+
+  // Auto-prefetch detail inspeksi aktif ke localStorage saat online agar langsung siap dibuka offline
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return undefined;
+    const activeIds = assignedUnits
+      .filter((u) => u.inspection_id && !['SELESAI', 'DIBATALKAN'].includes(u.unit_status))
+      .map((u) => u.inspection_id)
+      .slice(0, 15);
+    if (!activeIds.length) return undefined;
+
+    let cancelled = false;
+    (async () => {
+      for (const id of activeIds) {
+        if (cancelled) break;
+        const cacheKey = `urd_offline_inspection_${id}`;
+        try {
+          const existing = localStorage.getItem(cacheKey);
+          if (existing) {
+            const parsed = JSON.parse(existing);
+            if (parsed?.cachedAt && Date.now() - parsed.cachedAt < 5 * 60 * 1000) continue;
+          }
+          const res = await api.get(`/inspections/${id}`);
+          if (!cancelled && res?.data) {
+            localStorage.setItem(cacheKey, JSON.stringify({ data: res.data, cachedAt: Date.now() }));
+          }
+        } catch {
+          // Abaikan kegagalan prefetch latar belakang
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assignedUnits]);
+
+  const handlePrepareOffline = async () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      toast('Perangkat sedang offline. Sambungkan internet terlebih dahulu untuk mengunduh data tugas.', 'error');
+      return;
+    }
+    const activeUnits = assignedUnits
+      .filter((u) => !['SELESAI', 'DIBATALKAN'].includes(u.unit_status))
+      .slice(0, 15);
+    if (!activeUnits.length) {
+      toast('Tidak ada unit tugas aktif yang perlu disiapkan untuk mode offline.', 'info');
+      return;
+    }
+    setPreparingOffline(true);
+    let readyCount = 0;
+    try {
+      for (const u of activeUnits) {
+        try {
+          let inspId = u.inspection_id;
+          if (!inspId) {
+            const started = await api.post('/inspections/start', {
+              orderId: u.order_id,
+              objectId: u.object_id
+            });
+            inspId = started.data?.inspection?.id;
+          }
+          if (inspId) {
+            const detailRes = await api.get(`/inspections/${inspId}`);
+            if (detailRes?.data) {
+              localStorage.setItem(
+                `urd_offline_inspection_${inspId}`,
+                JSON.stringify({ data: detailRes.data, cachedAt: Date.now() })
+              );
+              readyCount += 1;
+            }
+          }
+        } catch {
+          // Lanjut ke unit berikutnya
+        }
+      }
+      if (loadSummary) await loadSummary(true);
+      toast(
+        readyCount > 0
+          ? `${readyCount} unit tugas siap dikerjakan 100% tanpa sinyal (Mode Offline).`
+          : 'Gagal menyiapkan data offline. Periksa koneksi internet Anda.',
+        readyCount > 0 ? 'success' : 'error'
+      );
+    } finally {
+      setPreparingOffline(false);
+    }
+  };
 
   // Pulihkan sesi inspeksi jika halaman di-reload oleh browser mobile saat mengambil foto (hanya pada initial mount)
   useEffect(() => {
@@ -109,6 +197,12 @@ export function InspectorDashboardView({
           return next;
         },
         { replace: true }
+      );
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setActionError(
+        'Unit ini belum disiapkan untuk mode offline. Klik "Siapkan Offline" di Dasbor saat masih ada sinyal sebelum masuk area tanpa jaringan.'
       );
       return;
     }
@@ -196,6 +290,16 @@ export function InspectorDashboardView({
               Tugas Riksa Uji
             </h1>
           </div>
+          <button
+            type="button"
+            disabled={preparingOffline}
+            onClick={handlePrepareOffline}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 cursor-pointer shrink-0 shadow-2xs"
+            title="Unduh semua formulir tugas aktif agar siap dikerjakan tanpa internet"
+          >
+            <CloudArrowDown size={15} weight="bold" className="text-[#C81E1E]" />
+            <span>{preparingOffline ? 'Menyiapkan…' : 'Siapkan Offline'}</span>
+          </button>
         </div>
 
         {/* 2. Floating Search Bar */}
@@ -403,13 +507,25 @@ export function InspectorDashboardView({
           title="Dasbor Lapangan Inspector"
           subtitle="Pelaksanaan riksa uji lapangan, pengisian Data Umum & Dokumentasi LHPP, serta Berita Acara (BAP)."
           actions={
-            <Link
-              to="/app/bap"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C81E1E] px-4 min-h-[44px] text-xs sm:text-sm font-bold text-white hover:bg-[#a61717] active:scale-[0.98] transition-all shadow-xs"
-            >
-              <ClipboardText size={16} weight="bold" aria-hidden="true" />
-              <span>Berita Acara (BAP)</span>
-            </Link>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={preparingOffline}
+                onClick={handlePrepareOffline}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 min-h-[44px] text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-all cursor-pointer shadow-2xs"
+                title="Unduh semua formulir tugas aktif agar siap dikerjakan tanpa internet"
+              >
+                <CloudArrowDown size={16} weight="bold" className="text-[#C81E1E]" aria-hidden="true" />
+                <span>{preparingOffline ? 'Menyiapkan Offline…' : 'Siapkan Offline'}</span>
+              </button>
+              <Link
+                to="/app/bap"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C81E1E] px-4 min-h-[44px] text-xs sm:text-sm font-bold text-white hover:bg-[#a61717] active:scale-[0.98] transition-all shadow-xs"
+              >
+                <ClipboardText size={16} weight="bold" aria-hidden="true" />
+                <span>Berita Acara (BAP)</span>
+              </Link>
+            </div>
           }
         />
 

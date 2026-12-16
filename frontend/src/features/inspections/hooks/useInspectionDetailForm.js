@@ -661,14 +661,25 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
 
   const handleCreateCategory = async (title) => {
     if (!activeDetail?.inspection?.id || !title?.trim()) return false;
+    const cleanTitle = title.trim();
+    if (!online) {
+      setDocCategories((prev) => {
+        if (prev.some((c) => String(c.title || '').toLowerCase() === cleanTitle.toLowerCase())) {
+          return prev;
+        }
+        return [...prev, { id: `offline-${Date.now()}`, title: cleanTitle, offline: true }];
+      });
+      setFeedback(`Kategori "${cleanTitle}" ditambahkan secara offline.`);
+      return true;
+    }
     setSubmitting(true);
     setError('');
     try {
       await api.post(`/inspections/${activeDetail.inspection.id}/doc-categories`, {
-        title: title.trim()
+        title: cleanTitle
       });
       await refreshDocData(activeDetail.inspection.id);
-      setFeedback(`Kategori "${title.trim()}" berhasil dibuat.`);
+      setFeedback(`Kategori "${cleanTitle}" berhasil dibuat.`);
       if (onSaved) onSaved();
       return true;
     } catch (err) {
