@@ -21,6 +21,7 @@ import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { ErrorBanner } from '../../../components/feedback/StateViews.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
+import { useFeedback } from '../../../components/ui/FeedbackProvider.jsx';
 import {
   formatDate,
   formatDateTime,
@@ -69,6 +70,7 @@ export function OrderDetailModal({
   handleUpdateOrderUnit,
   openOrderDetail
 }) {
+  const { confirm } = useFeedback();
   const [activeTab, setActiveTab] = useState('UNITS');
   const [showPerUnitActivities, setShowPerUnitActivities] = useState(false);
   const canManageSchedule = propCanManageSchedule ?? ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
@@ -275,19 +277,17 @@ export function OrderDetailModal({
               >
                 Jadwal &amp; Tim K3
               </button>
-              {(nextStatuses?.length > 0 || user?.role === 'AHLI_K3') && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('STATUS')}
-                  className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                    activeTab === 'STATUS'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                  }`}
-                >
-                  Status &amp; Riwayat
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setActiveTab('STATUS')}
+                className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                  activeTab === 'STATUS'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                }`}
+              >
+                Status &amp; Riwayat
+              </button>
             </div>
           )}
 
@@ -962,7 +962,7 @@ export function OrderDetailModal({
                           )}
                         </div>
 
-                        {(canManage || user?.role === 'AHLI_K3') && editingUnitId !== obj.id && (
+                        {(canManage || ['AHLI_K3', 'INSPECTOR'].includes(user?.role)) && editingUnitId !== obj.id && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1268,7 +1268,18 @@ export function OrderDetailModal({
                           key={st}
                           type="button"
                           disabled={submitting}
-                          onClick={() => handleStatusChange(st)}
+                          onClick={async () => {
+                            if (st === 'DIBATALKAN') {
+                              const ok = await confirm({
+                                title: 'Batalkan PO Pemeriksaan?',
+                                message: 'PO yang dibatalkan akan menghentikan seluruh proses riksa uji pada order ini. Pastikan catatan alasan pembatalan sudah diisi.',
+                                confirmLabel: 'Ya, Batalkan PO',
+                                tone: 'danger'
+                              });
+                              if (!ok) return;
+                            }
+                            handleStatusChange(st);
+                          }}
                           className={`min-h-10 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer ${
                             st === 'DIBATALKAN'
                               ? 'bg-red-700 hover:bg-red-800'

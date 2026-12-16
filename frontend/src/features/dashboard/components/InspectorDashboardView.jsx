@@ -2,15 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   ArrowRight,
-  ArrowsClockwise,
   CheckCircle,
   ClipboardText,
   MagnifyingGlass,
   Plus,
   SquaresFour,
   Table,
-  WifiHigh,
-  WifiSlash,
   X
 } from '@phosphor-icons/react';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
@@ -22,9 +19,7 @@ import { InspectorUnitTable } from './InspectorUnitTable.jsx';
 import { AssignmentDetailModal } from './AssignmentDetailModal.jsx';
 import { InspectionDetailModal } from '../../inspections/components/InspectionDetailModal.jsx';
 import { PdfPreviewModal } from '../../inspections/components/PdfPreviewModal.jsx';
-import { OfflineSyncDrawer } from '../../inspections/components/OfflineSyncDrawer.jsx';
 import { api } from '../../../lib/api/axios.js';
-import { getPendingSyncSummary } from '../../../lib/utils/offline-sync.js';
 
 const TITLE_PREFIXES = new Set(['ir', 'ir.', 'dr', 'dr.', 'drs', 'drs.', 'h', 'h.', 'hj', 'hj.', 'prof', 'prof.', 'st', 'st.', 'mt', 'mt.']);
 function getGreetingName(fullName) {
@@ -67,36 +62,8 @@ export function InspectorDashboardView({
     }
   }, [actionError, toast]);
 
-  // Modal Detail Tugas & Drawer Offline
+  // Modal Detail Tugas
   const [selectedDetailUnit, setSelectedDetailUnit] = useState(null);
-  const [offlineDrawerOpen, setOfflineDrawerOpen] = useState(false);
-  const [pendingSyncCount, setPendingSyncCount] = useState(0);
-  const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
-
-  // Monitor status offline & pending sync
-  useEffect(() => {
-    const checkSync = async () => {
-      try {
-        const sum = await getPendingSyncSummary();
-        setPendingSyncCount(sum.totalPending || 0);
-      } catch {
-        setPendingSyncCount(0);
-      }
-    };
-    checkSync();
-    const interval = setInterval(checkSync, 15000);
-
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, []);
 
   // Pulihkan sesi inspeksi jika halaman di-reload oleh browser mobile saat mengambil foto (hanya pada initial mount)
   useEffect(() => {
@@ -229,38 +196,6 @@ export function InspectorDashboardView({
               Tugas Riksa Uji
             </h1>
           </div>
-
-          {/* Tombol Status Offline / Sync */}
-          <button
-            type="button"
-            onClick={() => setOfflineDrawerOpen(true)}
-            aria-label="Status koneksi dan antrean sinkronisasi"
-            className={`inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-full text-xs font-bold transition-all shadow-2xs border ${
-              !isOnline
-                ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-800'
-                : pendingSyncCount > 0
-                ? 'bg-rose-50 text-[#C81E1E] border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-900'
-                : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-            }`}
-            title="Buka panel status penyimpanan offline &amp; antrean sinkronisasi"
-          >
-            {!isOnline ? (
-              <>
-                <WifiSlash size={14} weight="bold" />
-                <span>Offline</span>
-              </>
-            ) : pendingSyncCount > 0 ? (
-              <>
-                <ArrowsClockwise size={14} weight="bold" className="animate-spin" />
-                <span>{pendingSyncCount} Antrean</span>
-              </>
-            ) : (
-              <>
-                <WifiHigh size={14} weight="bold" />
-                <span>Online</span>
-              </>
-            )}
-          </button>
         </div>
 
         {/* 2. Floating Search Bar */}
@@ -468,40 +403,13 @@ export function InspectorDashboardView({
           title="Dasbor Lapangan Inspector"
           subtitle="Pelaksanaan riksa uji lapangan, pengisian Data Umum & Dokumentasi LHPP, serta Berita Acara (BAP)."
           actions={
-            <div className="flex items-center gap-2">
-              {/* Tombol Antrean Offline Desktop */}
-              <button
-                type="button"
-                onClick={() => setOfflineDrawerOpen(true)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-all shadow-2xs ${
-                  !isOnline
-                    ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-800'
-                    : pendingSyncCount > 0
-                    ? 'bg-rose-50 text-[#C81E1E] border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-900'
-                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {!isOnline ? (
-                  <>
-                    <WifiSlash size={16} weight="bold" />
-                    <span>Mode Offline</span>
-                  </>
-                ) : (
-                  <>
-                    <WifiHigh size={16} weight="bold" className={pendingSyncCount > 0 ? 'text-[#C81E1E]' : 'text-emerald-500'} />
-                    <span>Sinkronisasi {pendingSyncCount > 0 ? `(${pendingSyncCount})` : ''}</span>
-                  </>
-                )}
-              </button>
-
-              <Link
-                to="/app/bap"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C81E1E] px-4 min-h-[44px] text-xs sm:text-sm font-bold text-white hover:bg-[#a61717] active:scale-[0.98] transition-all shadow-xs"
-              >
-                <ClipboardText size={16} weight="bold" aria-hidden="true" />
-                <span>Berita Acara (BAP)</span>
-              </Link>
-            </div>
+            <Link
+              to="/app/bap"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C81E1E] px-4 min-h-[44px] text-xs sm:text-sm font-bold text-white hover:bg-[#a61717] active:scale-[0.98] transition-all shadow-xs"
+            >
+              <ClipboardText size={16} weight="bold" aria-hidden="true" />
+              <span>Berita Acara (BAP)</span>
+            </Link>
           }
         />
 
@@ -701,18 +609,6 @@ export function InspectorDashboardView({
           onPreviewPdf={handlePreviewPdf}
         />
       )}
-
-      {/* Drawer Penyimpanan Offline & Antrean Sinkronisasi */}
-      <OfflineSyncDrawer
-        isOpen={offlineDrawerOpen}
-        onClose={() => {
-          setOfflineDrawerOpen(false);
-          getPendingSyncSummary().then((s) => setPendingSyncCount(s.totalPending || 0)).catch(() => {});
-        }}
-        onSyncComplete={() => {
-          if (loadSummary) loadSummary(true);
-        }}
-      />
 
       {/* Modal Pratinjau Dokumen PDF Resmi */}
       {pdfPreviewModalOpen && (

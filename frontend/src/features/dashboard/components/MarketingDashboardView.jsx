@@ -226,7 +226,7 @@ export function MarketingDashboardView({
           </div>
           <span className="hidden md:inline text-slate-300 dark:text-slate-700">·</span>
           <span className="text-slate-600 dark:text-slate-400">
-            Follow-Up Tertunda: <strong className="text-amber-600 dark:text-amber-400">{metrics.pendingFollowupsCount ?? 0}</strong>
+            Tindak Lanjut Tertunda: <strong className="text-amber-600 dark:text-amber-400">{metrics.pendingFollowupsCount ?? 0}</strong>
           </span>
           <span className="hidden md:inline text-slate-300 dark:text-slate-700">·</span>
           <span className="text-slate-600 dark:text-slate-400">

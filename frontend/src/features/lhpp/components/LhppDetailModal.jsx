@@ -15,7 +15,7 @@ import {
   WarningOctagon
 } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
-import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
+import { useFeedback } from '../../../components/ui/FeedbackProvider.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
@@ -62,7 +62,7 @@ export function LhppDetailModal({
   handleRecordDelivery,
   handleRefreshDetail
 }) {
-  const toast = useToast();
+  const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
   const published = ['FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'].includes(detailLhpp?.status);
   const [returnMode, setReturnMode] = useState(false);
@@ -289,26 +289,28 @@ export function LhppDetailModal({
 
             return (
               <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#151821] p-3.5 space-y-2.5 shadow-2xs">
-                <div className="grid grid-cols-5 gap-1.5">
-                  {steps.map((label, idx) => {
-                    const isDone = idx < stageIdx;
-                    const isCurrent = idx === stageIdx;
-                    return (
-                      <div
-                        key={label}
-                        className={`rounded-lg px-2 py-1.5 text-center text-[10px] sm:text-[11px] font-semibold truncate border ${
-                          isDone
-                            ? 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                            : isCurrent
-                              ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
-                              : 'bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 border-slate-200/80 dark:border-slate-700/70'
-                        }`}
-                        title={label}
-                      >
-                        {label}
-                      </div>
-                    );
-                  })}
+                <div className="overflow-x-auto -mx-1 px-1 pb-0.5">
+                  <div className="grid grid-cols-5 gap-1.5 min-w-[460px]">
+                    {steps.map((label, idx) => {
+                      const isDone = idx < stageIdx;
+                      const isCurrent = idx === stageIdx;
+                      return (
+                        <div
+                          key={label}
+                          className={`rounded-lg px-2 py-1.5 text-center text-[10px] sm:text-[11px] font-semibold truncate border ${
+                            isDone
+                              ? 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              : isCurrent
+                                ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
+                                : 'bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 border-slate-200/80 dark:border-slate-700/70'
+                          }`}
+                          title={label}
+                        >
+                          {label}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{nextHint}</p>
@@ -738,6 +740,13 @@ export function LhppDetailModal({
                       return;
                     }
                     setAdminError('');
+                    const ok = await confirm({
+                      title: 'Kembalikan LHPP ke Inspector?',
+                      message: 'Status LHPP akan kembali menjadi Revisi Inspector beserta catatan perbaikan Anda.',
+                      confirmLabel: 'Ya, Kembalikan',
+                      tone: 'warning'
+                    });
+                    if (!ok) return;
                     await handleAdminReview?.({ decision: 'RETURN', note: adminNote.trim() });
                   }}
                 >
@@ -809,6 +818,13 @@ export function LhppDetailModal({
                         return;
                       }
                       setAk3Error('');
+                      const ok = await confirm({
+                        title: 'Kembalikan LHPP untuk Perbaikan?',
+                        message: 'Dokumen akan dikembalikan untuk direvisi sebelum dapat disahkan.',
+                        confirmLabel: 'Ya, Kembalikan',
+                        tone: 'warning'
+                      });
+                      if (!ok) return;
                       await handleAk3Return?.(ak3Note.trim());
                     }}
                   >
@@ -821,7 +837,16 @@ export function LhppDetailModal({
                     icon={CheckCircle}
                     disabled={submitting}
                     loading={submitting}
-                    onClick={() => handleAk3Approve?.(ak3Note.trim())}
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: 'Sahkan & Kunci LHPP Permanen?',
+                        message: 'Setelah disahkan, nomor resmi LHPP & hash SHA-256 akan diterbitkan dan dokumen terkunci permanen.',
+                        confirmLabel: 'Ya, Sahkan LHPP',
+                        tone: 'warning'
+                      });
+                      if (!ok) return;
+                      await handleAk3Approve?.(ak3Note.trim());
+                    }}
                   >
                     Sahkan LHPP
                   </Button>
@@ -1187,113 +1212,28 @@ export function LhppDetailModal({
             </div>
           )}
 
-          {/* Visual Stepper: Pipeline Penerbitan Dokumen (LHPP -> BAP -> Distribusi) */}
-          <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
-              Alur Penerbitan Dokumen K3 Terpadu
+          {/* Ringkasan Tautan BAP Terkait */}
+          {detailLhpp.bap_id && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 px-4 py-3 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-bold text-slate-900 dark:text-white">Berita Acara (BAP):</span>
+                <span className="font-mono text-slate-600 dark:text-slate-300 truncate">
+                  {detailLhpp.bap_no || '-'}
+                </span>
+                <Badge tone={detailLhpp.bap_status === 'FINAL' ? 'success' : 'warning'}>
+                  {detailLhpp.bap_status === 'FINAL' ? 'BAP Final' : 'Draf BAP'}
+                </Badge>
+              </div>
+              <button
+                type="button"
+                onClick={() => handlePreviewBapPdf(detailLhpp.bap_id, detailLhpp.bap_no)}
+                className="min-h-[36px] text-xs font-semibold px-3 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Eye size={14} />
+                <span>Pratinjau &amp; Unduh BAP</span>
+              </button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {/* Tahap 1: LHPP */}
-              <div
-                className={`p-3 rounded-lg border ${
-                  published
-                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20'
-                    : 'border-blue-300 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/20'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 inline-flex items-center justify-center text-[11px] font-bold">
-                      1
-                    </span>
-                    <span>Laporan LHPP</span>
-                  </span>
-                  <Badge tone={STATUS_TONE[detailLhpp.status] || 'neutral'}>
-                    {LHPP_STATUS_LABELS[detailLhpp.status] || detailLhpp.status}
-                  </Badge>
-                </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                  {published
-                    ? `Telah difinalisasi resmi: ${detailLhpp.lhpp_no}`
-                    : canManage && !isInspector
-                      ? 'Setelah Inspector mengirim berkas, teruskan ke Ahli K3 atau minta revisi.'
-                      : 'Unduh draf Word 8 bab di atas, lengkapi BAB II–VII di kantor, lalu unggah kembali untuk QC.'}
-                </div>
-              </div>
-
-              {/* Tahap 2: BAP */}
-              <div
-                className={`p-3 rounded-lg border ${
-                  detailLhpp.bap_no
-                    ? detailLhpp.bap_status === 'FINAL'
-                      ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20'
-                      : 'border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 opacity-75'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 inline-flex items-center justify-center text-[11px] font-bold">
-                      2
-                    </span>
-                    <span>Berita Acara (BAP)</span>
-                  </span>
-                  {detailLhpp.bap_no ? (
-                    <Badge tone={detailLhpp.bap_status === 'FINAL' ? 'success' : 'warning'}>
-                      {detailLhpp.bap_status === 'FINAL' ? 'BAP Final' : 'Draf BAP'}
-                    </Badge>
-                  ) : (
-                    <Badge tone="neutral">Menunggu LHPP</Badge>
-                  )}
-                </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                  {detailLhpp.bap_no
-                    ? `Nomor BAP: ${detailLhpp.bap_no}`
-                    : 'Periksa tanda tangan dan status BAP di menu Berita Acara.'}
-                </div>
-                {detailLhpp.bap_id && (
-                  <div className="mt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handlePreviewBapPdf(detailLhpp.bap_id, detailLhpp.bap_no)}
-                      className="min-h-[36px] sm:min-h-[30px] text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Eye size={13} />
-                      <span>Pratinjau &amp; Unduh BAP</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Tahap 3: Distribusi Dokumen */}
-              <div
-                className={`p-3 rounded-lg border ${
-                  (detailLhpp.deliveries || []).length > 0
-                    ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 inline-flex items-center justify-center text-[11px] font-bold">
-                      3
-                    </span>
-                    <span>Distribusi & Serah Terima</span>
-                  </span>
-                  <Badge tone={(detailLhpp.deliveries || []).length > 0 ? 'success' : 'neutral'}>
-                    {(detailLhpp.deliveries || []).length > 0
-                      ? `${detailLhpp.deliveries.length} Log Terkirim`
-                      : 'Belum Dikirim'}
-                  </Badge>
-                </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                  {(detailLhpp.deliveries || []).length > 0
-                    ? 'Tercatat pengiriman ke Klien & tembusan Disnaker.'
-                    : 'Kirimkan berkas final ke Klien & laporkan ke Disnaker.'}
-                </div>
-              </div>
-            </div>
-          </div>
+          )}
 
           {isPimpinan && (
             <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300 flex items-center gap-2">
@@ -1340,15 +1280,17 @@ export function LhppDetailModal({
             </div>
           )}
 
-          {/* Pencatatan Distribusi Dokumen LHPP */}
-          <LhppDeliverySection
-            detailLhpp={detailLhpp}
-            canDeliver={canDeliver && !isPimpinan && !isMarketing}
-            deliveryForm={deliveryForm}
-            setDeliveryForm={setDeliveryForm}
-            submitting={submitting}
-            handleRecordDelivery={handleRecordDelivery}
-          />
+          {/* Pencatatan Distribusi Dokumen LHPP (hanya setelah LHPP disahkan) */}
+          {published && (
+            <LhppDeliverySection
+              detailLhpp={detailLhpp}
+              canDeliver={canDeliver && !isPimpinan && !isMarketing}
+              deliveryForm={deliveryForm}
+              setDeliveryForm={setDeliveryForm}
+              submitting={submitting}
+              handleRecordDelivery={handleRecordDelivery}
+            />
+          )}
         </div>
       )}
     </Modal>

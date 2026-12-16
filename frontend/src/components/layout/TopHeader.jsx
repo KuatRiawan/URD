@@ -49,7 +49,12 @@ export function TopHeader({
   const [notifItems, setNotifItems] = useState([]);
   const [notifLoading, setNotifLoading] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const notifMenuRef = useRef(null);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatarUrl]);
 
   const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
   const [offlineDrawerOpen, setOfflineDrawerOpen] = useState(false);
@@ -458,17 +463,12 @@ export function TopHeader({
             className="h-10 w-10 sm:h-8.5 sm:w-auto p-0.5 sm:pl-1.5 sm:pr-2.5 inline-flex items-center justify-center gap-2 rounded-full sm:rounded-[10px] border border-transparent sm:border-black/[0.08] dark:sm:border-white/[0.09] bg-transparent sm:bg-white/80 dark:sm:bg-white/[0.05] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors sm:shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
           >
             <span className="h-9 w-9 sm:h-6.5 sm:w-6.5 inline-flex items-center justify-center rounded-full bg-[#C81E1E] text-xs sm:text-[11px] font-bold text-white shadow-xs overflow-hidden">
-              {user?.avatarUrl ? (
+              {user?.avatarUrl && !avatarFailed ? (
                 <img
                   src={user.avatarUrl}
                   alt={user.fullName}
                   className="h-full w-full object-cover"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                    if (e.currentTarget.parentElement) {
-                      e.currentTarget.parentElement.innerText = getInitials(user?.fullName || 'User');
-                    }
-                  }}
+                  onError={() => setAvatarFailed(true)}
                 />
               ) : (
                 getInitials(user?.fullName)
@@ -489,17 +489,12 @@ export function TopHeader({
             <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-black/[0.08] dark:border-white/[0.10] bg-white/95 dark:bg-[#151821]/95 backdrop-blur-xl p-2 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.18)] z-50 origin-top-right animate-menu-in">
               <div className="px-3 py-2.5 border-b border-black/[0.06] dark:border-white/[0.07] flex items-center gap-2.5">
                 <span className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full bg-[#C81E1E] text-xs font-bold text-white overflow-hidden shadow-xs">
-                  {user?.avatarUrl ? (
+                  {user?.avatarUrl && !avatarFailed ? (
                     <img
                       src={user.avatarUrl}
                       alt={user.fullName}
                       className="h-full w-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                        if (e.currentTarget.parentElement) {
-                          e.currentTarget.parentElement.innerText = getInitials(user?.fullName || 'User');
-                        }
-                      }}
+                      onError={() => setAvatarFailed(true)}
                     />
                   ) : (
                     getInitials(user?.fullName)

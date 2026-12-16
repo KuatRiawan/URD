@@ -704,7 +704,7 @@ export function ManagementDashboardView({
                 >
                   <p className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 truncate">BAP Final</p>
                   <p className="text-base font-extrabold text-purple-600 dark:text-purple-400 mt-0.5">{m.bapFinal || 0}</p>
-                  <p className="text-[9px] text-slate-400 mt-0.5">{m.bapDraft || 0} draft</p>
+                  <p className="text-[9px] text-slate-400 mt-0.5">{m.bapDraft || 0} draf</p>
                 </Link>
                 <Link
                   to="/app/lhpp?status=MENUNGGU_DISTRIBUSI_ADMIN"

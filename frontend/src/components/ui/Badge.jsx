@@ -272,8 +272,7 @@ export function StatusBadge({
     toneClass = OUTLINE_TONE_CLASSES[resolvedTone] || OUTLINE_TONE_CLASSES.neutral;
   }
 
-  const isPulsing =
-    pulse || (dot && typeof status === 'string' && ACTIVE_STATUSES.has(status.toUpperCase()));
+  const isPulsing = Boolean(pulse);
 
   const content = children || label || (status !== undefined ? formatStatusFallback(status) : '');
 

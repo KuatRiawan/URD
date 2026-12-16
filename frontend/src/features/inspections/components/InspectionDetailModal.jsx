@@ -314,41 +314,27 @@ export function InspectionDetailModal({
           onReopenInspection={handleReopenInspection}
         />
 
-        {/* Strip status tanda tangan profil Inspector (tidak memakai tab terpisah) */}
-        {isInspector && (
-          <div
-            className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
-              hasSavedSignature
-                ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200'
-                : 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'
-            }`}
-          >
+        {/* Peringatan hanya tampil jika Inspector belum menyimpan tanda tangan di Profil */}
+        {isInspector && !hasSavedSignature && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 px-3.5 py-2.5 text-xs">
             <div className="flex items-center gap-2">
-              {hasSavedSignature ? (
-                <CheckCircle size={16} weight="bold" className="text-emerald-600 shrink-0" />
-              ) : (
-                <Signature size={16} weight="bold" className="text-amber-600 shrink-0" />
-              )}
+              <Signature size={16} weight="bold" className="text-amber-600 shrink-0" />
               <span>
-                {hasSavedSignature
-                  ? 'Tanda tangan tersimpan pada profil Inspector siap dilampirkan otomatis saat penyelesaian lapangan.'
-                  : 'Anda belum menyimpan tanda tangan di Profil. Lengkapi tanda tangan sebelum menyelesaikan dokumentasi lapangan.'}
+                Anda belum menyimpan tanda tangan di Profil. Lengkapi tanda tangan sebelum menyelesaikan dokumentasi lapangan.
               </span>
             </div>
-            {!hasSavedSignature && (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  onClose();
-                  navigate('/app/settings?tab=signature');
-                }}
-                className="shrink-0"
-              >
-                Atur Tanda Tangan
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => {
+                onClose();
+                navigate('/app/settings?tab=signature');
+              }}
+              className="shrink-0"
+            >
+              Atur Tanda Tangan
+            </Button>
           </div>
         )}
 
@@ -358,32 +344,21 @@ export function InspectionDetailModal({
             <div className="space-y-0.5">
               <p className="font-bold text-sm">Dokumentasi Lapangan Selesai</p>
               <p>
-                Unduh file Word LHPP (.docx) berisi 8 bab lengkap, isi BAB II–VII di Microsoft Word di kantor, lalu unggah kembali melalui Menu LHPP.
+                Unduh file Word LHPP (.docx) dari tombol di bawah, lengkapi BAB II–VII di Microsoft Word, lalu unggah kembali melalui Menu LHPP.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={Eye}
-                loading={lhppPreview.loading || downloadingDocx}
-                onClick={handlePreviewLhppDocx}
-              >
-                Pratinjau &amp; Unduh LHPP (.docx)
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onClose();
-                  navigate('/app/lhpp');
-                }}
-              >
-                Buka Menu LHPP
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                onClose();
+                navigate('/app/lhpp');
+              }}
+            >
+              Buka Menu LHPP
+            </Button>
           </div>
         )}
 

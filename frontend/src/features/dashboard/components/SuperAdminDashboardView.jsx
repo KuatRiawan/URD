@@ -78,21 +78,21 @@ export function SuperAdminDashboardView({
 
             <div className="flex items-center gap-1.5 text-[#6E6E73] dark:text-[#98989D]">
               <HardDrives size={15} className="text-[#6E6E73]" />
-              <span>Mesin Basis Data: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">PostgreSQL 16</strong></span>
+              <span>Basis Data: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{data?.systemInfo?.databaseEngine || 'PostgreSQL'}</strong></span>
             </div>
 
             <span className="text-black/20 dark:text-white/20">·</span>
 
             <div className="flex items-center gap-1.5 text-[#6E6E73] dark:text-[#98989D]">
               <ShieldCheck size={15} className="text-emerald-600 dark:text-emerald-400" weight="bold" />
-              <span>Jejak Audit: <strong className="text-emerald-700 dark:text-emerald-400">Pemicu Tak Terubah Aktif</strong></span>
+              <span>Jejak Audit: <strong className="text-emerald-700 dark:text-emerald-400">Log Audit Terkunci</strong></span>
             </div>
 
             <span className="text-black/20 dark:text-white/20">·</span>
 
             <div className="flex items-center gap-1.5 text-[#6E6E73] dark:text-[#98989D]">
               <Database size={15} className="text-indigo-600 dark:text-indigo-400" />
-              <span>Ukuran Basis Data: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{data?.systemInfo?.databaseSize || '14 MB'}</strong></span>
+              <span>Ukuran Basis Data: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{data?.systemInfo?.databaseSize || '-'}</strong></span>
             </div>
           </div>
 
@@ -101,7 +101,7 @@ export function SuperAdminDashboardView({
               to="/app/settings?tab=role_specific&subtab=backups"
               className="inline-flex items-center gap-1 min-h-9 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] bg-[#F5F5F7] dark:bg-white/[0.06] hover:bg-black/[0.06] transition-colors"
             >
-              <span>Snapshot Cadangan: <strong>{m.totalBackups ? `${m.totalBackups} Arsip` : 'Tersedia'}</strong></span>
+              <span>Cadangan Basis Data: <strong>{m.totalBackups ? `${m.totalBackups} Arsip` : 'Tersedia'}</strong></span>
               <ArrowRight size={11} weight="bold" />
             </Link>
           </div>

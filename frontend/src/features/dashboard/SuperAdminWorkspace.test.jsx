@@ -85,8 +85,8 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
 
       // System Telemetry Header & Bar
       expect(screen.getByText(/(Ruang Kerja|Workspace) Administrasi Sistem & Keamanan/i)).toBeDefined();
-      expect(screen.getByText(/PostgreSQL 16/i)).toBeDefined();
-      expect(screen.getByText(/(Pemicu Tak Terubah|Immutable Trigger) Aktif/i)).toBeDefined();
+      expect(screen.getByText(/PostgreSQL/i)).toBeDefined();
+      expect(screen.getByText(/Log Audit Terkunci/i)).toBeDefined();
       expect(screen.getByText(/42.8 MB/i)).toBeDefined();
 
       // 4 Metric cards
