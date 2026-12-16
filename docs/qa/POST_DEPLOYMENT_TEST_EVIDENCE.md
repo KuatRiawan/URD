@@ -5,7 +5,8 @@
 - PASS di PostgreSQL staging 16.16. Regresi backend 307 tes dan frontend 63 tes. Lint dan build container lulus. Halaman masuk, kesehatan, dan kesiapan staging merespons 200. LHPP tanpa sesi merespons 401.
 - PASS pada uji Chrome dengan IndexedDB dan jaringan diputus, memakai transport API simulasi. Persiapan membaca draf yang ada, akun lain tidak dapat membaca cache melalui aplikasi, dan sinkronisasi mengirim draf serta kategori foto ke ID inspeksi yang sama. Uji integrasi API staging menggunakan dua aktivitas pada satu unit dan memeriksa penyimpanan kategori. Belum ada uji perangkat fisik.
 - PASS untuk header nama berkas BAP PDF dan LHPP Word. Format memuat jenis, klien, unit, dan nomor dokumen atau penanda draf. Pratinjau dan unduhan membaca nama dari respons server.
-- BLOCKED untuk deploy kandidat serta pemeriksaan ulang template produksi karena SSH port 22 timeout dan API template membutuhkan sesi Admin Sistem. Kedua endpoint kesiapan publik merespons 200. Log instalasi sebelumnya menunjukkan 10 unggahan dan 10 pratinjau sukses serta pemilihan template pada jenis alat yang dipetakan.
+- PASS rilis produksi `992962f` pada 19.39 WIB. Backup terenkripsi dan checksum lulus. Database sudah memiliki 49 migrasi. Backend dan frontend sehat. Halaman masuk dan endpoint kesiapan memberi 200 pada kedua domain.
+- PASS verifikasi ulang 10/10 pemetaan melalui resolver dan pratinjau Word melalui HTTPS. Masing-masing memuat Item No, PO, dan nomor LHPP contoh serta tidak menyisakan token placeholder. PASS unduhan LHPP PDF, LHPP Word, BAP PDF, dan BAP Word dengan format nama dari respons server. Pemeriksaan isi Word dilakukan lewat XML dan akun uji dinonaktifkan.
 
 ## Paket Word LHPP dan pratinjau · 16 Desember 2026
 
