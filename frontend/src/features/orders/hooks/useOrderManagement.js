@@ -1,3 +1,4 @@
+import { responseFilename } from '../../../lib/utils/document-filename.js';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../../lib/api/axios.js';
@@ -732,7 +733,7 @@ export function useOrderManagement() {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `BAP-PO-${(poNumber || orderId).replace(/\//g, '-')}.pdf`);
+      link.setAttribute('download', responseFilename(res, `BAP-PO-${(poNumber || orderId).replace(/\//g, '-')}.pdf`));
       document.body.appendChild(link);
       link.click();
       link.remove();

@@ -20,6 +20,7 @@ import { InspectorUnitTable } from './InspectorUnitTable.jsx';
 import { AssignmentDetailModal } from './AssignmentDetailModal.jsx';
 import { InspectionDetailModal } from '../../inspections/components/InspectionDetailModal.jsx';
 import { PdfPreviewModal } from '../../inspections/components/PdfPreviewModal.jsx';
+import { prepareOfflineInspections } from '../../../lib/utils/inspection-offline-cache.js';
 import { api } from '../../../lib/api/axios.js';
 
 const TITLE_PREFIXES = new Set(['ir', 'ir.', 'dr', 'dr.', 'drs', 'drs.', 'h', 'h.', 'hj', 'hj.', 'prof', 'prof.', 'st', 'st.', 'mt', 'mt.']);
@@ -67,86 +68,27 @@ export function InspectorDashboardView({
   const [selectedDetailUnit, setSelectedDetailUnit] = useState(null);
   const [preparingOffline, setPreparingOffline] = useState(false);
 
-  // Auto-prefetch detail inspeksi aktif ke localStorage saat online agar langsung siap dibuka offline
   useEffect(() => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return undefined;
-    const activeIds = assignedUnits
-      .filter((u) => u.inspection_id && !['SELESAI', 'DIBATALKAN'].includes(u.unit_status))
-      .map((u) => u.inspection_id)
-      .slice(0, 15);
-    if (!activeIds.length) return undefined;
-
+    if (!user?.id || !navigator.onLine) return undefined;
     let cancelled = false;
-    (async () => {
-      for (const id of activeIds) {
-        if (cancelled) break;
-        const cacheKey = `urd_offline_inspection_${id}`;
-        try {
-          const existing = localStorage.getItem(cacheKey);
-          if (existing) {
-            const parsed = JSON.parse(existing);
-            if (parsed?.cachedAt && Date.now() - parsed.cachedAt < 5 * 60 * 1000) continue;
-          }
-          const res = await api.get(`/inspections/${id}`);
-          if (!cancelled && res?.data) {
-            localStorage.setItem(cacheKey, JSON.stringify({ data: res.data, cachedAt: Date.now() }));
-          }
-        } catch {
-          // Abaikan kegagalan prefetch latar belakang
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [assignedUnits]);
+    void prepareOfflineInspections({ api, userId: user.id, assignedUnits, cancelled: () => cancelled });
+    return () => { cancelled = true; };
+  }, [assignedUnits, user?.id]);
 
   const handlePrepareOffline = async () => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      toast('Perangkat sedang offline. Sambungkan internet terlebih dahulu untuk mengunduh data tugas.', 'error');
-      return;
-    }
-    const activeUnits = assignedUnits
-      .filter((u) => !['SELESAI', 'DIBATALKAN'].includes(u.unit_status))
-      .slice(0, 15);
-    if (!activeUnits.length) {
-      toast('Tidak ada unit tugas aktif yang perlu disiapkan untuk mode offline.', 'info');
+    if (!navigator.onLine) {
+      toast('Sambungkan internet untuk mengunduh draf inspeksi.', 'error');
       return;
     }
     setPreparingOffline(true);
-    let readyCount = 0;
     try {
-      for (const u of activeUnits) {
-        try {
-          let inspId = u.inspection_id;
-          if (!inspId) {
-            const started = await api.post('/inspections/start', {
-              orderId: u.order_id,
-              objectId: u.object_id
-            });
-            inspId = started.data?.inspection?.id;
-          }
-          if (inspId) {
-            const detailRes = await api.get(`/inspections/${inspId}`);
-            if (detailRes?.data) {
-              localStorage.setItem(
-                `urd_offline_inspection_${inspId}`,
-                JSON.stringify({ data: detailRes.data, cachedAt: Date.now() })
-              );
-              readyCount += 1;
-            }
-          }
-        } catch {
-          // Lanjut ke unit berikutnya
-        }
-      }
-      if (loadSummary) await loadSummary(true);
+      const result = await prepareOfflineInspections({ api, userId: user?.id, assignedUnits, force: true });
+      const review = result.withoutDraft ? ` ${result.withoutDraft} aktivitas belum memiliki draf. Buka aktivitas tersebut saat online untuk membuat draf.` : '';
       toast(
-        readyCount > 0
-          ? `${readyCount} unit tugas siap dikerjakan 100% tanpa sinyal (Mode Offline).`
-          : 'Gagal menyiapkan data offline. Periksa koneksi internet Anda.',
-        readyCount > 0 ? 'success' : 'error'
+        result.attempted
+          ? `${result.ready} dari ${result.attempted} draf tersimpan di perangkat.${review}`
+          : `Belum ada draf pemeriksaan aktif yang dapat diunduh.${review}`,
+        result.ready && result.ready === result.attempted ? 'success' : 'warning'
       );
     } finally {
       setPreparingOffline(false);
@@ -202,7 +144,7 @@ export function InspectorDashboardView({
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setActionError(
-        'Unit ini belum disiapkan untuk mode offline. Klik "Siapkan Offline" di Dasbor saat masih ada sinyal sebelum masuk area tanpa jaringan.'
+        'Aktivitas ini belum memiliki draf. Buka pemeriksaannya saat online sebelum menyiapkannya untuk offline.'
       );
       return;
     }
@@ -210,7 +152,8 @@ export function InspectorDashboardView({
       setOpeningInspection(true);
       const res = await api.post('/inspections/start', {
         orderId: u.order_id,
-        objectId: u.object_id
+        objectId: u.object_id,
+        ...(u.activity_id ? { activityId: u.activity_id } : {})
       });
       const newId = res.data?.inspection?.id;
       if (newId) {
@@ -486,7 +429,7 @@ export function InspectorDashboardView({
             <div className="space-y-3">
               {filteredUnitsForTab.map((u) => (
                 <InspectorUnitCard
-                  key={`${u.order_id}-${u.object_id}`}
+                  key={u.activity_id || `${u.order_id}-${u.object_id}`}
                   unit={u}
                   onOpenInspection={handleOpenInspection}
                   onOpenDetailModal={setSelectedDetailUnit}
@@ -683,7 +626,7 @@ export function InspectorDashboardView({
             <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredUnitsForTab.map((u) => (
                 <InspectorUnitCard
-                  key={`${u.order_id}-${u.object_id}`}
+                  key={u.activity_id || `${u.order_id}-${u.object_id}`}
                   unit={u}
                   onOpenInspection={handleOpenInspection}
                   onOpenDetailModal={setSelectedDetailUnit}

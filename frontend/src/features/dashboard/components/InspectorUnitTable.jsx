@@ -36,7 +36,7 @@ export function InspectorUnitTable({
           const isInProgress = ['SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP'].includes(u.unit_status) || u.inspection_id;
 
           return (
-            <TableRow key={`${u.order_id}-${u.object_id}`}>
+            <TableRow key={u.activity_id || `${u.order_id}-${u.object_id}`}>
               <TableCell>
                 <div className="font-mono font-bold text-[#C81E1E] dark:text-rose-400">
                   {u.po_number || u.order_no}
@@ -47,7 +47,7 @@ export function InspectorUnitTable({
                 </div>
               </TableCell>
               <TableCell>
-                <div className="font-bold text-slate-900 dark:text-slate-100">{u.object_name}</div>
+                <div className="font-bold text-slate-900 dark:text-slate-100">{u.object_name}{u.activity_type_name && <span className="block text-xs font-normal">{u.activity_type_name}</span>}</div>
                 <div className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">{u.category_code}</span> &bull;{' '}
                   SN: <span className="font-mono font-semibold">{u.serial_number || '-'}</span>{' '}

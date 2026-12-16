@@ -1,3 +1,4 @@
+import { responseFilename } from '../../../lib/utils/document-filename.js';
 import { useState, useId } from 'react';
 import {
   CheckCircle,
@@ -127,7 +128,7 @@ Bidang Pemeriksaan dan Pengujian K3`;
     try {
       // Ambil berkas PDF dari server
       const res = await api.get(`/bap/${bap.id}/pdf`, { responseType: 'blob' });
-      const filename = `${(bapNo || 'BAP').replace(/\//g, '-')}.pdf`;
+      const filename = responseFilename(res, `${(bapNo || 'BAP').replace(/\//g, '-')}.pdf`);
       const file = new File([res.data], filename, { type: 'application/pdf' });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {

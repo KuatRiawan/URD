@@ -1,3 +1,4 @@
+import { clearInspectionCache } from '../../lib/utils/inspection-offline-cache.js';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, setAccessToken, setOnUnauthorized, performRefresh } from '../../lib/api/axios.js';
 
@@ -16,6 +17,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const clearSession = useCallback(() => {
+    clearInspectionCache();
     setAccessToken(null);
     setUser(null);
     try {
@@ -26,6 +28,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    clearInspectionCache({ legacyOnly: true });
     setOnUnauthorized(clearSession);
     let mounted = true;
 

@@ -1,3 +1,4 @@
+import { documentFilename } from '../../utils/document-filename.js';
 import { readReportSource } from '../../services/report-source.js';
 import { recordDispatch, prepareQueue } from '../../services/distribution-sync.js';
 import { recordActivityHistory } from '../../services/inspection-activities.js';
@@ -2014,7 +2015,7 @@ router.get('/:id/pdf', async (req, res, next) => {
       ip: req.ip
     });
 
-    const filename = cur.lhpp_no ? `${cur.lhpp_no.replace(/\//g, '-')}.pdf` : `Draf-LHPP-${cur.id.slice(0, 8)}.pdf`;
+    const filename = documentFilename('LHPP', cur, 'pdf');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     return res.send(pdfBuffer);
@@ -2045,7 +2046,10 @@ router.get('/:id/uploaded-document', async (req, res, next) => {
       throw new AppError(404, 'LHPP_UPLOAD_NOT_FOUND', 'Berkas unggahan Inspector tidak ditemukan di penyimpanan.');
     }
     const fileBuf = await readReportSource(cur, rows[0].storage_key);
-    const safeName = (rows[0].original_name || `LHPP-${cur.id.slice(0, 8)}.docx`).replace(/["\r\n]/g, '');
+    const extension = rows[0].mime_type === 'application/pdf' ? 'pdf' : 'docx';
+    const safeName = req.query.download === '1'
+      ? documentFilename('LHPP', cur, extension)
+      : (rows[0].original_name || documentFilename('LHPP', cur, extension)).replace(/["\r\n]/g, '');
     const disposition = req.query.download === '1' ? 'attachment' : 'inline';
 
     await recordAudit({
@@ -2114,7 +2118,7 @@ router.get('/:id/docx', async (req, res, next) => {
       ip: req.ip
     });
 
-    const filename = cur.lhpp_no ? `${cur.lhpp_no.replace(/\//g, '-')}.docx` : `Draf-LHPP-${cur.id.slice(0, 8)}.docx`;
+    const filename = documentFilename('LHPP', cur, 'docx');
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'

@@ -122,12 +122,14 @@ export async function removeOfflineDraft(inspectionId) {
 // PENGELOLAAN FOTO LAPANGAN OFFLINE
 // -----------------------------------------------------------------------------
 
-export function enqueueOfflinePhoto({ inspectionId, file, caption }) {
+export function enqueueOfflinePhoto({ inspectionId, file, caption, docCategory = null, docCategoryId = null }) {
   return runDb(STORE_PHOTOS, 'readwrite', (store) =>
     store.add({
       inspectionId,
       file,
       caption: caption || 'Foto Hasil Riksa Uji Lapangan',
+      docCategory,
+      docCategoryId,
       queuedAt: Date.now()
     })
   );

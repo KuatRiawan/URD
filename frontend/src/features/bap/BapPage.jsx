@@ -1,3 +1,4 @@
+import { responseFilename } from '../../lib/utils/document-filename.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MagnifyingGlass, ArrowClockwise } from '@phosphor-icons/react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -57,6 +58,7 @@ export function BapPage() {
   const [pdfPreviewModalOpen, setPdfPreviewModalOpen] = useState(false);
   const [previewPdfUrl, setPreviewPdfUrl] = useState(null);
   const [previewPdfTitle, setPreviewPdfTitle] = useState('');
+  const [previewFilename, setPreviewFilename] = useState('BAP.pdf');
   const [previewingBapId, setPreviewingBapId] = useState(null);
   const [shareBapTarget, setShareBapTarget] = useState(null);
 
@@ -314,7 +316,7 @@ export function BapPage() {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `${(bapNo || 'BAP').replace(/\//g, '-')}.pdf`);
+      link.setAttribute('download', responseFilename(res, `${(bapNo || 'BAP').replace(/\//g, '-')}.pdf`));
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -336,7 +338,7 @@ export function BapPage() {
       );
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `${(bapNo || 'BAP').replace(/\//g, '-')}.docx`);
+      link.setAttribute('download', responseFilename(res, `${(bapNo || 'BAP').replace(/\//g, '-')}.docx`));
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -354,7 +356,7 @@ export function BapPage() {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `BAP-Gabungan-${(poNumber || orderId).replace(/\//g, '-')}.pdf`);
+      link.setAttribute('download', responseFilename(res, `BAP-Gabungan-${(poNumber || orderId).replace(/\//g, '-')}.pdf`));
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -374,6 +376,7 @@ export function BapPage() {
       setPdfPreviewModalOpen(true);
       const res = await api.get(`/bap/${bapId}/pdf`, { responseType: 'blob' });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      setPreviewFilename(responseFilename(res, 'BAP.pdf'));
       setPreviewPdfUrl(url);
     } catch (err) {
       setPdfPreviewModalOpen(false);
@@ -583,7 +586,7 @@ export function BapPage() {
         onClose={closePdfPreview}
         pdfUrl={previewPdfUrl}
         title={previewPdfTitle}
-        downloadFilename={`${(previewPdfTitle || 'BAP').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`}
+        downloadFilename={previewFilename}
         onShare={previewingBap ? () => handleOpenShare(previewingBap) : undefined}
       />
 

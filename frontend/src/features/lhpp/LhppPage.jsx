@@ -1,3 +1,4 @@
+import { responseFilename } from '../../lib/utils/document-filename.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { CheckCircle, Clock, FileText, WarningCircle } from '@phosphor-icons/react';
@@ -360,7 +361,7 @@ export function LhppPage({ defaultView = 'list' }) {
         return url;
       });
       setPreviewPdfTitle(`Dokumen LHPP: ${lhppNo || 'Draf LHPP'}`);
-      setPreviewPdfFilename(`${(lhppNo || 'LHPP').replace(/\//g, '-')}.pdf`);
+      setPreviewPdfFilename(responseFilename(res, `${(lhppNo || 'LHPP').replace(/\//g, '-')}.pdf`));
       setPreviewAction({
         onDownload: () => handleDownloadPdf(id, lhppNo),
         downloadLabel: 'Unduh PDF',
@@ -383,7 +384,7 @@ export function LhppPage({ defaultView = 'list' }) {
         open: true,
         blob,
         title: `Pratinjau Dokumen LHPP (Word): ${lhppNo || 'Draf LHPP'}`,
-        filename: `${(lhppNo || 'LHPP').replace(/\//g, '-')}.docx`,
+        filename: responseFilename(res, `${(lhppNo || 'LHPP').replace(/\//g, '-')}.docx`),
         downloading: false
       });
     } catch (err) {
@@ -413,7 +414,7 @@ export function LhppPage({ defaultView = 'list' }) {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: mime }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', filename);
+      link.setAttribute('download', responseFilename(res, filename));
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -494,7 +495,7 @@ export function LhppPage({ defaultView = 'list' }) {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `${(lhppNo || 'LHPP').replace(/\//g, '-')}.pdf`);
+      link.setAttribute('download', responseFilename(res, `${(lhppNo || 'LHPP').replace(/\//g, '-')}.pdf`));
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -517,7 +518,7 @@ export function LhppPage({ defaultView = 'list' }) {
       );
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `${(lhppNo || 'LHPP').replace(/\//g, '-')}.docx`);
+      link.setAttribute('download', responseFilename(res, `${(lhppNo || 'LHPP').replace(/\//g, '-')}.docx`));
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -562,7 +563,7 @@ export function LhppPage({ defaultView = 'list' }) {
         return url;
       });
       setPreviewPdfTitle(`Dokumen Berita Acara: ${bapNo}`);
-      setPreviewPdfFilename(`${(bapNo || 'BAP').replace(/\//g, '-')}.pdf`);
+      setPreviewPdfFilename(responseFilename(res, `${(bapNo || 'BAP').replace(/\//g, '-')}.pdf`));
       setPreviewAction({
         onDownload: () => handleDownloadBapPdf(bapId, bapNo),
         downloadLabel: 'Unduh PDF',
@@ -581,7 +582,7 @@ export function LhppPage({ defaultView = 'list' }) {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `${(bapNo || 'BAP').replace(/\//g, '-')}.pdf`);
+      link.setAttribute('download', responseFilename(res, `${(bapNo || 'BAP').replace(/\//g, '-')}.pdf`));
       document.body.appendChild(link);
       link.click();
       link.remove();

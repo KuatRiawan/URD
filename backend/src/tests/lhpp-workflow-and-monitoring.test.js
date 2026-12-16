@@ -465,6 +465,38 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     }
   });
 
+  it('keeps offline preparation read-only across two activities and accepts a categorized photo for the selected draft', async () => {
+    const auth = 'Bearer ' + inspector1Token;
+    const getUnits = async () => {
+      const response = await request(app).get('/api/v1/dashboard/summary').set('Authorization', auth).expect(200);
+      return response.body.assignedUnits.filter(unit => unit.object_id === unit1Id);
+    };
+    const units = await getUnits();
+    expect(units.map(unit => unit.activity_id)).toEqual(expect.arrayContaining([act1Id, act3Id]));
+    expect(units.find(unit => unit.activity_id === act3Id).inspection_id).toBeNull();
+    const first = units.find(unit => unit.activity_id === act1Id);
+    await request(app).get('/api/v1/inspections/' + first.inspection_id).set('Authorization', auth).expect(200);
+    expect((await getUnits()).find(unit => unit.activity_id === act3Id).inspection_id).toBeNull();
+    const draft = await request(app).post('/api/v1/inspections/start').set('Authorization', auth)
+      .send({ activityId: act3Id }).expect(201);
+    const draftId = draft.body.inspection.id;
+    const category = await request(app).post('/api/v1/inspections/' + draftId + '/doc-categories').set('Authorization', auth)
+      .send({ title: 'Foto Kategori QA' }).expect(201);
+    await request(app).put('/api/v1/inspections/' + draftId + '/draft').set('Authorization', auth)
+      .send({ results: [], conclusionNotes: 'Draf QA offline' }).expect(200);
+    const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    await request(app).post('/api/v1/inspections/' + draftId + '/photos').set('Authorization', auth)
+      .field('caption', 'Foto QA offline').field('docCategoryId', category.body.category.id)
+      .attach('photo', photo, 'offline.png').expect(201);
+    const detail = await request(app).get('/api/v1/inspections/' + draftId).set('Authorization', auth).expect(200);
+    expect(detail.body.inspection.conclusion_notes).toBe('Draf QA offline');
+    expect(detail.body.photos).toEqual(expect.arrayContaining([expect.objectContaining({ docCategoryId:category.body.category.id, caption:'Foto QA offline' })]));
+    expect((await getUnits()).find(unit => unit.activity_id === act3Id).inspection_id).toBe(draftId);
+    const docx = await request(app).get('/api/v1/inspections/' + draftId + '/lhpp/docx').set('Authorization', auth).expect(200);
+    expect(docx.headers['content-disposition']).toMatch(/filename="LHPP_.+_Forklift-Unit-1-.+_Draf-.+\.docx"/);
+
+  });
+
   it('enforces negative RBAC & illegal state transitions on draft LHPP', async () => {
     // Admin cannot review draft before Inspector sends it
     const badReview = await request(app)
@@ -629,6 +661,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(baps).toHaveLength(1);
     const bap = await request(app).get(`/api/v1/bap/${baps[0].id}/pdf`)
       .set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect(bap.headers['content-disposition']).toMatch(/filename="BAP_.+_Forklift-Unit-1-.+\.pdf"/);
     const text = await extractPdfAsciiText(bap.body);
     expect.soft(text).toContain('BERITA ACARA RIKSA UJI');
     expect.soft(text).toContain('WF-U1-');

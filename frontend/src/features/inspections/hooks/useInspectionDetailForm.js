@@ -1,3 +1,4 @@
+import { readInspectionCache, saveInspectionCache } from '../../../lib/utils/inspection-offline-cache.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../lib/api/axios.js';
 import { clearLocalDraft, loadLocalDraft, saveLocalDraft } from '../../../lib/utils/draft-storage.js';
@@ -90,31 +91,18 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     setError('');
     isInitializedRef.current = false;
     try {
-      const cacheKey = `urd_offline_inspection_${id}`;
       let data;
       let loadedFromOfflineCache = false;
       try {
         const res = await api.get(`/inspections/${id}`);
         data = res.data;
-        try {
-          localStorage.setItem(cacheKey, JSON.stringify({ data, cachedAt: Date.now() }));
-        } catch {
-          // ignore storage quota errors
-        }
+        saveInspectionCache(user?.id, id, data);
       } catch (fetchErr) {
         const isNetworkFailure =
           !fetchErr?.response ||
           fetchErr?.code === 'ERR_NETWORK' ||
           (typeof navigator !== 'undefined' && navigator.onLine === false);
-        let cachedPayload = null;
-        if (isNetworkFailure) {
-          try {
-            const raw = localStorage.getItem(cacheKey);
-            cachedPayload = raw ? JSON.parse(raw)?.data : null;
-          } catch {
-            cachedPayload = null;
-          }
-        }
+        const cachedPayload = isNetworkFailure ? readInspectionCache(user?.id, id)?.data : null;
         if (!cachedPayload) throw fetchErr;
         data = cachedPayload;
         loadedFromOfflineCache = true;
@@ -165,7 +153,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
 
       // 2. Jika status BUKAN draf (misal TERKIRIM), bersihkan draf lokal dan gunakan murni data server
       if (!isDraftStatus) {
-        clearLocalDraft(id);
+        clearLocalDraft(user?.id, id);
         setDraftResults(serverMap);
         setDraftConclusion(serverConclusion);
         setDraftConclusionNotes(serverConclusionNotes);
@@ -179,7 +167,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       }
 
       // 3. Untuk status DRAF: pulihkan data lokal dari perangkat jika ada
-      const local = loadLocalDraft(id);
+      const local = loadLocalDraft(user?.id, id);
       let isRestoredFromLocal = false;
 
       // Gabungkan hasil checklist: baseline server ditimpa dengan inputan lokal terkini
@@ -275,7 +263,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (inspectionId) {
@@ -321,7 +309,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     if (!isInitializedRef.current) return;
     if (!activeDetail?.inspection?.id || activeDetail.inspection.status !== 'DRAF') return;
 
-    saveLocalDraft(activeDetail.inspection.id, {
+    saveLocalDraft(user?.id, activeDetail.inspection.id, {
       results: draftResults,
       conclusion: draftConclusion,
       conclusionNotes: draftConclusionNotes,
@@ -340,7 +328,8 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     draftScopes,
     draftObjectAttributes,
     formStep,
-    workPhase
+    workPhase,
+    user?.id
   ]);
 
   // 2. Simpan seketika saat form ditutup, navigasi berpindah, atau browser di-refresh
@@ -351,7 +340,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
         activeDetailRef.current?.inspection?.id &&
         activeDetailRef.current.inspection.status === 'DRAF'
       ) {
-        saveLocalDraft(activeDetailRef.current.inspection.id, {
+        saveLocalDraft(user?.id, activeDetailRef.current.inspection.id, {
           results: draftResultsRef.current,
           conclusion: draftConclusionRef.current,
           conclusionNotes: draftConclusionNotesRef.current,
@@ -369,7 +358,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       window.removeEventListener('beforeunload', flushDraft);
       flushDraft();
     };
-  }, []);
+  }, [user?.id]);
 
   // 3. Debounced Autosave ke backend / antrean sinkronisasi offline (setiap 2 detik hening)
   useEffect(() => {
@@ -424,7 +413,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     try {
       const payloadResults = buildInspectionResultPayload(activeDetail.items || [], draftResults);
 
-      saveLocalDraft(activeDetail.inspection.id, {
+      saveLocalDraft(user?.id, activeDetail.inspection.id, {
         results: draftResults,
         conclusion: draftConclusion,
         conclusionNotes: draftConclusionNotes,
@@ -476,7 +465,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     try {
       const payloadResults = buildInspectionResultPayload(activeDetail.items || [], draftResults);
 
-      saveLocalDraft(activeDetail.inspection.id, {
+      saveLocalDraft(user?.id, activeDetail.inspection.id, {
         results: draftResults,
         conclusion: draftConclusion,
         conclusionNotes: draftConclusionNotes,
@@ -535,7 +524,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       tone: 'danger'
     });
     if (!ok) return;
-    clearLocalDraft(activeDetail.inspection.id);
+    clearLocalDraft(user?.id, activeDetail.inspection.id);
     await openDetail(activeDetail.inspection.id);
     setFeedback('Draf lokal berhasil dikosongkan.');
   };
@@ -663,14 +652,8 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     if (!activeDetail?.inspection?.id || !title?.trim()) return false;
     const cleanTitle = title.trim();
     if (!online) {
-      setDocCategories((prev) => {
-        if (prev.some((c) => String(c.title || '').toLowerCase() === cleanTitle.toLowerCase())) {
-          return prev;
-        }
-        return [...prev, { id: `offline-${Date.now()}`, title: cleanTitle, offline: true }];
-      });
-      setFeedback(`Kategori "${cleanTitle}" ditambahkan secara offline.`);
-      return true;
+      setError('Sambungkan internet untuk membuat kategori baru. Kategori yang sudah tersimpan tetap bisa dipakai saat offline.');
+      return false;
     }
     setSubmitting(true);
     setError('');
@@ -779,6 +762,12 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     );
     try {
       const prepared = await compressImage(item.file);
+      if (!navigator.onLine) {
+        await enqueueOfflinePhoto({ inspectionId, file: prepared, docCategoryId: item.categoryId });
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        setUploadQueue((prev) => prev.filter((q) => q.tempId !== item.tempId));
+        return true;
+      }
       const fd = new FormData();
       fd.append('photo', prepared);
       if (item.categoryId) fd.append('docCategoryId', String(item.categoryId));
@@ -839,9 +828,14 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     await Promise.all(workers);
 
     if (successCount > 0) {
-      await refreshDocData(inspectionId);
-      setFeedback(`${successCount} foto berhasil diunggah.`);
-      if (onSaved) onSaved();
+      if (!navigator.onLine) {
+        await refreshQueuedCount();
+        setFeedback(`${successCount} foto disimpan offline dan akan dikirim saat koneksi kembali.`);
+      } else {
+        await refreshDocData(inspectionId);
+        setFeedback(`${successCount} foto berhasil diunggah.`);
+        if (onSaved) onSaved();
+      }
     }
   };
 
@@ -851,9 +845,14 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     if (!item) return;
     const ok = await uploadSingleQueuedPhoto(activeDetail.inspection.id, item);
     if (ok) {
-      await refreshDocData(activeDetail.inspection.id);
-      setFeedback('Foto berhasil diunggah ulang.');
-      if (onSaved) onSaved();
+      if (!navigator.onLine) {
+        await refreshQueuedCount();
+        setFeedback('Foto disimpan offline.');
+      } else {
+        await refreshDocData(activeDetail.inspection.id);
+        setFeedback('Foto berhasil diunggah ulang.');
+        if (onSaved) onSaved();
+      }
     }
   };
 
@@ -1108,7 +1107,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
         workPhase: 'FIELD'
       });
 
-      clearLocalDraft(activeDetail.inspection.id);
+      clearLocalDraft(user?.id, activeDetail.inspection.id);
 
       const msg =
         res.data?.message ||

@@ -263,14 +263,14 @@ router.get('/summary', async (req, res, next) => {
           [req.user.id]
         ),
         query(
-          `SELECT oo.order_id, oo.object_id, oo.unit_status, oo.scope_items, oo.proposed_date, oo.unit_notes,
+          `SELECT oo.order_id, oo.object_id, COALESCE(act.status, oo.unit_status) AS unit_status, act.id AS activity_id, act.status AS activity_status, act.inspection_type_code AS activity_type_code, typ.name AS activity_type_name, oo.scope_items, oo.proposed_date, oo.unit_notes,
                   o.order_no, o.po_number, o.po_date, o.service_type, o.notes AS order_notes,
                   c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
                   cl.name AS location_name, cl.address AS location_address, cl.city AS location_city,
                   cc.name AS contact_name, cc.phone AS contact_phone, cc.email AS contact_email,
                   t.name AS object_name, t.serial_number, t.capacity, t.install_location,
                   oc.code AS category_code, oc.name AS category_name,
-                  s.start_at, s.end_at, s.notes AS schedule_notes,
+                  COALESCE(act.planned_start_at,s.start_at) AS start_at, COALESCE(act.planned_end_at,s.end_at) AS end_at, s.notes AS schedule_notes,
                   i.id AS inspection_id, i.status AS inspection_status,
                   b.id AS bap_id, b.bap_no, b.status AS bap_status,
                   l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status, l.review_notes,
@@ -283,7 +283,11 @@ router.get('/summary', async (req, res, next) => {
            JOIN test_objects t ON t.id = oo.object_id
            JOIN object_categories oc ON oc.id = t.category_id
            LEFT JOIN schedules s ON s.order_id = o.id
+           LEFT JOIN inspection_activities act ON act.order_object_id = oo.id
+           LEFT JOIN inspection_types typ ON typ.code = act.inspection_type_code
            LEFT JOIN inspections i ON i.order_id = oo.order_id AND i.object_id = oo.object_id
+             AND i.activity_id IS NOT DISTINCT FROM act.id
+             AND i.inspector_id = $1
            LEFT JOIN bap_documents b ON b.inspection_id = i.id
            LEFT JOIN lhpp_documents l ON l.inspection_id = i.id
            LEFT JOIN LATERAL (
@@ -293,9 +297,10 @@ router.get('/summary', async (req, res, next) => {
              ORDER BY created_at DESC
              LIMIT 1
            ) asg ON true
-           WHERE (oo.inspector_id = $1 OR o.id IN (
+           WHERE (act.inspector_id = $1 OR (act.inspector_id IS NULL AND (oo.inspector_id = $1 OR o.id IN (
              SELECT order_id FROM assignments WHERE inspector_id = $1 AND status IN ('MENUNGGU','DITERIMA')
-           ))
+           ))))
+           AND COALESCE(act.status, oo.unit_status) <> 'DIBATALKAN'
            ORDER BY COALESCE(s.start_at, o.created_at) ASC`,
           [req.user.id]
         ),

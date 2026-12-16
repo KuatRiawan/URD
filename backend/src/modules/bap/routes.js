@@ -1,3 +1,4 @@
+import { documentFilename } from '../../utils/document-filename.js';
 import { publishedLhppSql } from '../../services/lhpp-status.js';
 import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -1297,7 +1298,7 @@ router.get('/:id/pdf', async (req, res, next) => {
     } else {
       buf = await generateBapPdfBuffer(bap);
     }
-    const filename = `${(bap.bap_no || 'BAP-DRAF').replace(/\//g, '-')}.pdf`;
+    const filename = documentFilename('BAP', bap, 'pdf');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     return res.send(buf);
@@ -1315,9 +1316,7 @@ router.get('/:id/docx', async (req, res, next) => {
       throw new AppError(403, 'FORBIDDEN', 'Akses ditolak.');
     }
     const docxBuffer = await generateBapDocxBuffer(bap);
-    const filename = bap.bap_no
-      ? `${bap.bap_no.replace(/\//g, '-')}.docx`
-      : `Draf-BAP-${bap.id.slice(0, 8)}.docx`;
+    const filename = documentFilename('BAP', bap, 'docx');
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -1393,7 +1392,8 @@ router.get('/order/:orderId/batch-pdf', async (req, res, next) => {
     }
     const buf = await generateBapPdfBuffer(fullList);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="Batch-BAP-${orderId.slice(0, 8)}.pdf"`);
+    const filename = documentFilename('BAP', { ...fullList[0], id: orderId, object_name: null, batch: true }, 'pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     return res.send(buf);
   } catch (err) {
     return next(err);

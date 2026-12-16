@@ -89,7 +89,7 @@ export function InspectorUnitCard({
 
   return (
     <article
-      aria-label={`Tugas pemeriksaan untuk ${u.object_name}`}
+      aria-label={`Tugas pemeriksaan untuk ${u.object_name}{u.activity_type_name && <span className="block text-xs font-normal">{u.activity_type_name}</span>}`}
       className={`rounded-2xl border bg-white dark:bg-[#151821] p-4 sm:p-5 flex flex-col justify-between transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_20px_-4px_rgba(0,0,0,0.06)] ${
         isReturned
           ? 'border-[#C81E1E]/35 bg-rose-50/20 dark:bg-rose-950/10'

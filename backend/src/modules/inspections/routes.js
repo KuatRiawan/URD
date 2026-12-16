@@ -1,3 +1,4 @@
+import { documentFilename } from '../../utils/document-filename.js';
 import { publishedLhppSql, isPublishedLhpp } from '../../services/lhpp-status.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -2863,7 +2864,7 @@ router.get('/:id/bap/pdf', async (req, res, next) => {
     const bap = await resolveOrCreateInspectionBapContext({ query }, req.params.id, req.user);
     if (!bap) throw new AppError(404, 'BAP_NOT_FOUND', 'Dokumen BAP tidak ditemukan.');
     const pdfBuf = await generateBapPdfBuffer(bap);
-    const filename = `${(bap.bap_no || 'BAP-DRAF').replace(/\//g, '-')}.pdf`;
+    const filename = documentFilename('BAP', bap, 'pdf');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     return res.send(pdfBuf);
@@ -2878,7 +2879,7 @@ router.get('/:id/bap/docx', async (req, res, next) => {
     const bap = await resolveOrCreateInspectionBapContext({ query }, req.params.id, req.user);
     if (!bap) throw new AppError(404, 'BAP_NOT_FOUND', 'Dokumen BAP tidak ditemukan.');
     const docxBuf = await generateBapDocxBuffer(bap);
-    const filename = `${(bap.bap_no || 'BAP-DRAF').replace(/\//g, '-')}.docx`;
+    const filename = documentFilename('BAP', bap, 'docx');
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -3040,7 +3041,7 @@ router.get('/:id/lhpp/docx', async (req, res, next) => {
     const lhppContext = await resolveInspectionLhppContext(req.params.id, req.user);
 
     const docxBuf = await generateLhppDocxBuffer(lhppContext);
-    const filename = `LHPP-${(lhppContext.object_name || 'Alat').replace(/\s+/g, '-')}-${(lhppContext.serial_number || 'Unit').replace(/\//g, '-')}.docx`;
+    const filename = documentFilename('LHPP', { ...lhppContext, id: lhppContext.id || req.params.id }, 'docx');
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -3057,7 +3058,7 @@ router.get('/:id/lhpp/pdf', async (req, res, next) => {
   try {
     const lhppContext = await resolveInspectionLhppContext(req.params.id, req.user);
     const pdfBuf = await generateLhppPdfBuffer(lhppContext);
-    const filename = `LHPP-${(lhppContext.object_name || 'Alat').replace(/\s+/g, '-')}-${(lhppContext.serial_number || 'Unit').replace(/\//g, '-')}.pdf`;
+    const filename = documentFilename('LHPP', { ...lhppContext, id: lhppContext.id || req.params.id }, 'pdf');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     return res.send(pdfBuf);

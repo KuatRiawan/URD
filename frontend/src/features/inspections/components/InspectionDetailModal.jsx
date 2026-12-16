@@ -1,3 +1,4 @@
+import { responseFilename } from '../../../lib/utils/document-filename.js';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
@@ -112,7 +113,7 @@ export function InspectionDetailModal({
         open: true,
         blob,
         title: `Pratinjau Dokumen LHPP (8 Bab): ${inspection.object_name} (${inspection.serial_number || inspection.order_no})`,
-        filename,
+        filename: responseFilename(response, filename),
         loading: false
       });
     } catch (err) {
@@ -128,10 +129,12 @@ export function InspectionDetailModal({
     setError('');
     try {
       let blob = lhppPreview.blob;
+      let filename = lhppPreview.filename;
       if (!blob) {
         const response = await api.get(`/inspections/${inspection.id}/lhpp/docx`, {
           responseType: 'blob'
         });
+        filename = responseFilename(response, filename);
         blob = new Blob([response.data], {
           type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
         });
@@ -141,7 +144,7 @@ export function InspectionDetailModal({
       const safeName = (inspection.object_name || 'Alat').replace(/\s+/g, '-');
       const safeSerial = (inspection.serial_number || 'Unit').replace(/\//g, '-');
       link.href = url;
-      link.download = lhppPreview.filename || `LHPP-${safeName}-${safeSerial}.docx`;
+      link.download = filename || `LHPP-${safeName}-${safeSerial}.docx`;
       document.body.appendChild(link);
       link.click();
       link.remove();

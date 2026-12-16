@@ -112,6 +112,7 @@ app.use(
       }
       return cb(new AppError(403, 'CORS_FORBIDDEN', 'Origin tidak diizinkan.'));
     },
+    exposedHeaders: ['Content-Disposition'],
     credentials: true
   })
 );

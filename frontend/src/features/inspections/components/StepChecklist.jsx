@@ -1,3 +1,4 @@
+import { responseFilename } from '../../../lib/utils/document-filename.js';
 import { useState } from 'react';
 import {
   Buildings,
@@ -59,7 +60,7 @@ export function StepChecklist({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Blangko-LHPP-${(inspection.object_name || 'Alat').replace(/\s+/g, '-')}.docx`;
+      link.download = responseFilename(res, `Blangko-LHPP-${(inspection.object_name || 'Alat').replace(/\s+/g, '-')}.docx`);
       document.body.appendChild(link);
       link.click();
       link.remove();
