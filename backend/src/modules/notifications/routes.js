@@ -3,8 +3,7 @@ import Joi from 'joi';
 import { query } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { validate } from '../../middleware/validate.js';
-import { AppError } from '../../utils/errors.js';
-import { parsePagination } from '../../utils/http.js';
+import { AppError, parsePagination } from '../../utils/http.js';
 import {
   countUserPushSubscriptions,
   getPublicVapidKey,
