@@ -27,6 +27,7 @@ export function Modal({
   closeOnBackdrop = true,
   closeOnEscape = true,
   fullScreenMobile = false,
+  noBodyScroll = false,
   closeAriaLabel = 'Tutup dialog'
 }) {
   const visible = Boolean(open ?? isOpen);
@@ -105,7 +106,13 @@ export function Modal({
         </div>
 
         {/* Konten Scrollable */}
-        <div className="px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto flex-1 overscroll-contain touch-pan-y min-h-0 bg-white dark:bg-[#161922]">
+        <div
+          className={
+            noBodyScroll
+              ? 'p-2 sm:p-4 overflow-hidden flex-1 flex flex-col min-h-0 bg-white dark:bg-[#161922]'
+              : 'px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto flex-1 overscroll-contain touch-pan-y min-h-0 bg-white dark:bg-[#161922]'
+          }
+        >
           {children}
         </div>
 

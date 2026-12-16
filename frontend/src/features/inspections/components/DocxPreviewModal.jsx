@@ -7,6 +7,7 @@ export function DocxPreviewModal({
   onClose,
   title = 'Pratinjau Dokumen LHPP (.docx)',
   docxBlob,
+  blob,
   filename = 'LHPP.docx',
   onDownload,
   downloadLabel = 'Unduh Word (.docx)',
@@ -14,14 +15,15 @@ export function DocxPreviewModal({
   downloading = false
 }) {
   const visible = Boolean(open ?? isOpen);
+  const resolvedBlob = docxBlob ?? blob ?? null;
 
   const handleDownload = () => {
     if (onDownload) {
       onDownload();
       return;
     }
-    if (!docxBlob) return;
-    const url = URL.createObjectURL(docxBlob);
+    if (!resolvedBlob) return;
+    const url = URL.createObjectURL(resolvedBlob);
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
@@ -39,10 +41,11 @@ export function DocxPreviewModal({
       title={title}
       size="xl"
       fullScreenMobile={true}
+      noBodyScroll={true}
     >
-      <div className="w-full h-[calc(100dvh-6.5rem)] sm:h-[78vh] flex flex-col rounded-xl overflow-hidden">
+      <div className="w-full flex-1 min-h-0 h-[calc(100dvh-5.5rem)] sm:h-[78vh] flex flex-col rounded-xl overflow-hidden">
         <DocxDocumentViewer
-          docxBlob={docxBlob}
+          docxBlob={resolvedBlob}
           onDownload={handleDownload}
           downloadLabel={downloadLabel}
           downloadTitle={downloadTitle}

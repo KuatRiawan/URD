@@ -113,14 +113,33 @@ export function DocxDocumentViewer({
   }, [docxBlob, calculateAutoFitScale, syncNaturalDimensions]);
 
   useEffect(() => {
-    const handleResize = () => {
-      if (!hostRef.current || !numPages) return;
+    const host = hostRef.current;
+    if (!host || loading || error) return undefined;
+
+    const refresh = () => {
       const dims = syncNaturalDimensions();
-      setNaturalSize({ width: dims.width, height: dims.height });
+      if (dims.height > 0) {
+        setNaturalSize((prev) =>
+          Math.abs(prev.width - dims.width) > 2 || Math.abs(prev.height - dims.height) > 2
+            ? { width: dims.width, height: dims.height }
+            : prev
+        );
+      }
     };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [numPages, syncNaturalDimensions]);
+
+    const rafId = requestAnimationFrame(refresh);
+    let ro = null;
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(refresh);
+      ro.observe(host);
+    }
+    window.addEventListener('resize', refresh);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', refresh);
+    };
+  }, [loading, error, numPages, syncNaturalDimensions]);
 
   const handleFitWidth = () => {
     const dims = syncNaturalDimensions();
@@ -250,7 +269,7 @@ export function DocxDocumentViewer({
         )}
 
         <div
-          className={loading || error ? 'hidden' : 'mx-auto'}
+          className={error ? 'hidden' : loading ? 'mx-auto opacity-0 pointer-events-none' : 'mx-auto'}
           style={{ width: scaledWidth, height: scaledHeight }}
         >
           <div

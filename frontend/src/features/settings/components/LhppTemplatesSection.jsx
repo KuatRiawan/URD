@@ -841,7 +841,7 @@ export function LhppTemplatesSection() {
         open={sampleDocxPreview.open}
         onClose={() => setSampleDocxPreview({ open: false, blob: null, title: '', filename: '' })}
         title={sampleDocxPreview.title}
-        blob={sampleDocxPreview.blob}
+        docxBlob={sampleDocxPreview.blob}
         filename={sampleDocxPreview.filename}
       />
 
