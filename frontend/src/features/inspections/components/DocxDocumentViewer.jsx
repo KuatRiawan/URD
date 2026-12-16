@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { renderAsync } from 'docx-preview';
 import {
   ArrowsIn,
   CircleNotch,
@@ -12,7 +11,7 @@ import {
 /**
  * Komponen Penampil Dokumen Microsoft Word (.docx) Langsung di Browser.
  * Merender berkas .docx asli (halaman, margin, tabel, heading, bab, dan foto)
- * menggunakan docx-preview agar pratinjau di aplikasi 100% sesuai dengan file Word yang diunduh.
+ * menggunakan docx-preview dengan tata letak yang dibaca dari berkas Word.
  */
 export function DocxDocumentViewer({
   docxBlob,
@@ -66,9 +65,10 @@ export function DocxDocumentViewer({
       try {
         setLoading(true);
         setError('');
-        host.innerHTML = '';
-
-        await renderAsync(docxBlob, host, host, {
+        const { renderAsync } = await import('docx-preview');
+        if (cancelled) return;
+        const staging = document.createElement('div');
+        await renderAsync(docxBlob, staging, staging, {
           className: 'urd-docx',
           inWrapper: true,
           ignoreWidth: false,
@@ -85,6 +85,7 @@ export function DocxDocumentViewer({
         });
 
         if (cancelled) return;
+        host.replaceChildren(...staging.childNodes);
 
         // Tunggu 1 frame agar browser menghitung layout halaman & tabel DOCX
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

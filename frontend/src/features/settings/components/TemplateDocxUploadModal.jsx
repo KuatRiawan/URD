@@ -98,6 +98,9 @@ export function TemplateDocxUploadModal({ open, onClose, template, onUpdated }) 
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
       toast('Template Word (.docx) berhasil diunggah dan langsung aktif.', 'success');
+      if (det?.unknown?.length) {
+        toast(`${det.unknown.length} placeholder belum dikenali. Periksa daftar placeholder sebelum template digunakan.`, 'warning');
+      }
       await onUpdated?.();
     } catch (err) {
       toast(
