@@ -22,7 +22,7 @@ export function setOnUnauthorized(cb) {
 
 export function getErrorMessage(err, fallback = 'Terjadi kendala saat memproses permintaan.') {
   if (err?.code === 'ERR_NETWORK') {
-    return 'Tidak dapat terhubung ke server. Pastikan layanan backend berjalan di port 4000.';
+    return 'Koneksi internet terputus atau server belum dapat dijangkau. Data offline tetap tersimpan di perangkat.';
   }
   const backendMsg = err?.response?.data?.error?.message;
   if (backendMsg) return backendMsg;

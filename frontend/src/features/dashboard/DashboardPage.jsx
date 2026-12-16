@@ -14,7 +14,10 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [offlineCachedAt, setOfflineCachedAt] = useState(null);
   const [period, setPeriod] = useState('30D');
+
+  const dashboardCacheKey = `urd_offline_dashboard_${user?.id || 'default'}`;
 
   // Inspector Field Dashboard Filters & Controls
   const [fieldSearch, setFieldSearch] = useState('');
@@ -23,6 +26,15 @@ export function DashboardPage() {
   const [displayMode, setDisplayMode] = useState('TABBED'); // 'TABBED' | 'STACKED'
 
   const loadSummary = useCallback(async (isRefresh = false, customPeriod = period) => {
+    const readCachedDashboard = () => {
+      try {
+        const raw = localStorage.getItem(dashboardCacheKey);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    };
+
     try {
       if (isRefresh) {
         setRefreshing(true);
@@ -34,13 +46,33 @@ export function DashboardPage() {
         params: customPeriod ? { period: customPeriod } : undefined
       });
       setData(res.data);
+      setOfflineCachedAt(null);
+      try {
+        localStorage.setItem(
+          dashboardCacheKey,
+          JSON.stringify({ data: res.data, cachedAt: Date.now() })
+        );
+      } catch {
+        // ignore quota errors
+      }
     } catch (err) {
-      setError(extractErrorMessage(err));
+      const isNetworkFailure =
+        !err?.response ||
+        err?.code === 'ERR_NETWORK' ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false);
+      const cached = isNetworkFailure ? readCachedDashboard() : null;
+      if (cached?.data) {
+        setData(cached.data);
+        setOfflineCachedAt(cached.cachedAt || Date.now());
+        setError('');
+      } else {
+        setError(extractErrorMessage(err));
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [period]);
+  }, [period, dashboardCacheKey]);
 
   // Sinkronisasi data awal dan otomatis di latar belakang secara realtime (tanpa perlu tombol refresh manual)
   useEffect(() => {
@@ -188,24 +220,40 @@ export function DashboardPage() {
 
   const isInspector = ['INSPECTOR', 'AHLI_K3'].includes(user?.role);
 
+  const offlineBanner = offlineCachedAt ? (
+    <div
+      role="status"
+      className="mb-4 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs text-amber-950 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2"
+    >
+      <span>
+        <strong>Mode Offline:</strong> Menampilkan data terakhir di perangkat (
+        {new Date(offlineCachedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB).
+        Draf &amp; foto inspeksi tetap tersimpan dan otomatis tersinkronisasi saat internet kembali.
+      </span>
+    </div>
+  ) : null;
+
   if (isInspector) {
     return (
-      <InspectorDashboardView
-        user={user}
-        loadSummary={loadSummary}
-        categorizedUnits={categorizedUnits}
-        assignedUnits={assignedUnits}
-        fieldTab={fieldTab}
-        setFieldTab={setFieldTab}
-        displayMode={displayMode}
-        setDisplayMode={setDisplayMode}
-        fieldViewMode={fieldViewMode}
-        setFieldViewMode={setFieldViewMode}
-        fieldSearch={fieldSearch}
-        setFieldSearch={setFieldSearch}
-        filteredUnitsForTab={filteredUnitsForTab}
-        matchesSearch={matchesSearch}
-      />
+      <>
+        {offlineBanner}
+        <InspectorDashboardView
+          user={user}
+          loadSummary={loadSummary}
+          categorizedUnits={categorizedUnits}
+          assignedUnits={assignedUnits}
+          fieldTab={fieldTab}
+          setFieldTab={setFieldTab}
+          displayMode={displayMode}
+          setDisplayMode={setDisplayMode}
+          fieldViewMode={fieldViewMode}
+          setFieldViewMode={setFieldViewMode}
+          fieldSearch={fieldSearch}
+          setFieldSearch={setFieldSearch}
+          filteredUnitsForTab={filteredUnitsForTab}
+          matchesSearch={matchesSearch}
+        />
+      </>
     );
   }
 

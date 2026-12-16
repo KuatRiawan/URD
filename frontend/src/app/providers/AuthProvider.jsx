@@ -30,6 +30,11 @@ export function AuthProvider({ children }) {
     let mounted = true;
 
     async function bootstrap() {
+      const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (offlineNow) {
+        if (mounted) setLoading(false);
+        return;
+      }
       try {
         const data = await performRefresh();
         if (mounted && data?.user) {
@@ -40,16 +45,42 @@ export function AuthProvider({ children }) {
             // Autentikasi aktif di memori meski cache lokal tidak dapat ditulis.
           }
         }
-      } catch {
-        if (mounted) clearSession();
+      } catch (err) {
+        const isNetworkFailure =
+          !err?.response ||
+          err?.code === 'ERR_NETWORK' ||
+          (typeof navigator !== 'undefined' && navigator.onLine === false);
+        // Jangan logout paksa saat perangkat sedang offline / kehilangan sinyal di lapangan.
+        if (mounted && !isNetworkFailure) {
+          clearSession();
+        }
       } finally {
         if (mounted) setLoading(false);
       }
     }
 
+    const handleBackOnline = () => {
+      performRefresh()
+        .then((data) => {
+          if (mounted && data?.user) {
+            setUser(data.user);
+            try {
+              localStorage.setItem(AUTH_USER_KEY, JSON.stringify(data.user));
+            } catch {
+              // ignore
+            }
+          }
+        })
+        .catch(() => {
+          // Biarkan interceptor menangani jika sesi benar-benar kedaluwarsa saat request API berikutnya.
+        });
+    };
+
     bootstrap();
+    window.addEventListener('online', handleBackOnline);
     return () => {
       mounted = false;
+      window.removeEventListener('online', handleBackOnline);
     };
   }, [clearSession]);
 

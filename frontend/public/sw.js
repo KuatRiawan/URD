@@ -1,4 +1,4 @@
-const CACHE_NAME = 'urd-shell-v2';
+const CACHE_NAME = 'urd-shell-v3';
 const APP_SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {

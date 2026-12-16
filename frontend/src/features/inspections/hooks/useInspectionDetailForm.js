@@ -90,9 +90,43 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     setError('');
     isInitializedRef.current = false;
     try {
-      const { data } = await api.get(`/inspections/${id}`);
+      const cacheKey = `urd_offline_inspection_${id}`;
+      let data;
+      let loadedFromOfflineCache = false;
+      try {
+        const res = await api.get(`/inspections/${id}`);
+        data = res.data;
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({ data, cachedAt: Date.now() }));
+        } catch {
+          // ignore storage quota errors
+        }
+      } catch (fetchErr) {
+        const isNetworkFailure =
+          !fetchErr?.response ||
+          fetchErr?.code === 'ERR_NETWORK' ||
+          (typeof navigator !== 'undefined' && navigator.onLine === false);
+        let cachedPayload = null;
+        if (isNetworkFailure) {
+          try {
+            const raw = localStorage.getItem(cacheKey);
+            cachedPayload = raw ? JSON.parse(raw)?.data : null;
+          } catch {
+            cachedPayload = null;
+          }
+        }
+        if (!cachedPayload) throw fetchErr;
+        data = cachedPayload;
+        loadedFromOfflineCache = true;
+      }
+
       setActiveDetail(data);
       setDocCategories(Array.isArray(data.docCategories) ? data.docCategories : []);
+      if (loadedFromOfflineCache) {
+        setFeedback(
+          'Mode Offline: Formulir dimuat dari salinan perangkat. Perubahan & foto akan disinkronkan otomatis saat sinyal kembali.'
+        );
+      }
 
       const isDraftStatus = data.inspection?.status === 'DRAF';
 
