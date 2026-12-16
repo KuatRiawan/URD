@@ -21,6 +21,7 @@ import {
   TABLE_BORDERS_BLACK,
   TABLE_BORDERS_NONE,
   buildBab8DynamicDocumentation,
+  buildSkpAppendix,
   createFixedCell,
   fitImageDimensions,
   multilineParagraphs
@@ -91,7 +92,8 @@ export function buildEquipmentDocxDocument(
   const inspectedBy = String(gd.inspected_by ?? data.inspected_by ?? 'PT UPAYA RIKSA DAYA').trim();
   const poNoRef = String(data.po_number || '').trim();
   const rawLhppNo = String(report.lhppNo || data.lhpp_no || '').trim();
-  const lhppNo = rawLhppNo ? (poNoRef ? `${rawLhppNo} (PO: ${poNoRef})` : rawLhppNo) : poNoRef;
+  const lhppNo = rawLhppNo || 'DRAF';
+  const itemNo = String(gd.item_no ?? data.technical_data?.item_no ?? data.item_no ?? '').trim();
   const inspectorName = String(data.inspector_signer_name || data.inspector_name || '').trim();
   const inspectorSkpNo = String(data.inspector_skp_no || data.skp_no || '').trim();
   const reportDateStr = formatDateIndo(data.report_date || inspDateRaw || new Date()) || '....................';
@@ -155,6 +157,8 @@ export function buildEquipmentDocxDocument(
     borders: TABLE_BORDERS_NONE,
     rows: [
       ['Perusahaan', clientName || '............................................................'],
+      ...(itemNo ? [['Item No', itemNo]] : []),
+      ...(poNoRef ? [['No. PO', poNoRef]] : []),
       ['Jenis', equipmentName || '............................................................'],
       ['SN', [serialNo, capacityStr].filter(Boolean).join(' / ') || '............................................................'],
       ['Lokasi', location || '............................................................'],
@@ -682,7 +686,7 @@ export function buildEquipmentDocxDocument(
 
   // BAB VIII. DOKUMENTASI (Dinamis sesuai Tab Dokumentasi Inspector)
   const bab8Children = buildBab8DynamicDocumentation(data, { resolveAttachmentBuffer });
-  contentChildren.push(...bab8Children);
+  contentChildren.push(...bab8Children, ...buildSkpAppendix(report.categoryCode));
 
   return new Document({
     styles: {

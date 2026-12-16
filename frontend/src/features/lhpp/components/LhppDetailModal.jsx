@@ -43,7 +43,6 @@ export function LhppDetailModal({
   uploadingPhoto,
   deliveryForm,
   setDeliveryForm,
-  handleFinalizeLhpp,
   handleReturnLhpp,
   handleSubmitToAdmin,
   handleAdminReview,
@@ -56,13 +55,13 @@ export function LhppDetailModal({
   handlePreviewUploadedDoc,
   handleDownloadRecommendationsPdf,
   handlePreviewBapPdf,
-  handleSubmitReview,
   handleUploadPhoto,
   handleDeletePhoto,
   handleRecordDelivery,
   handleRefreshDetail
 }) {
   const toast = useToast();
+  const published = ['FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'].includes(detailLhpp?.status);
   const [returnMode, setReturnMode] = useState(false);
   const [returnNote, setReturnNote] = useState('');
   const [returnError, setReturnError] = useState('');
@@ -122,7 +121,7 @@ export function LhppDetailModal({
       !open ||
       !canManage ||
       !detailLhpp?.id ||
-      !['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(detailLhpp.status)
+      detailLhpp.status !== 'MENUNGGU_REVIEW_ADMIN'
     ) {
       return;
     }
@@ -207,7 +206,7 @@ export function LhppDetailModal({
       await api.post(`/lhpp/${detailLhpp.id}/document`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      toast('Dokumen LHPP berhasil diunggah. Anda masih dapat memperbarui file kapan saja sebelum difinalisasi Admin Kantor.', 'success');
+      toast('Dokumen LHPP berhasil diunggah. Anda masih dapat memperbarui file kapan saja sebelum dikirim ke Admin Kantor.', 'success');
       setSourceDocFile(null);
       if (sourceFileInputRef.current) {
         sourceFileInputRef.current.value = '';
@@ -273,7 +272,7 @@ export function LhppDetailModal({
                     · Kode QR: {detailLhpp.verification_code}
                   </span>
                 )}
-                {['FINAL', 'TERBIT'].includes(detailLhpp.status) && (
+                {published && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold">
                     <LockKey size={12} weight="bold" /> Terkunci (SHA-256)
                   </span>
@@ -303,17 +302,6 @@ export function LhppDetailModal({
                 <>
                   <Button
                     type="button"
-                    variant="primary"
-                    size="sm"
-                    icon={CheckCircle}
-                    disabled={submitting || validating}
-                    loading={submitting}
-                    onClick={handleFinalizeLhpp}
-                  >
-                    Finalisasi LHPP
-                  </Button>
-                  <Button
-                    type="button"
                     variant="danger"
                     size="sm"
                     icon={ArrowCounterClockwise}
@@ -338,7 +326,12 @@ export function LhppDetailModal({
                   return null;
                 }
 
-                const isFinal = ['FINAL', 'TERBIT'].includes(detailLhpp.status);
+                if (detailLhpp.source_file_id && (detailLhpp.ak3_approved_at || !published)) {
+                  return <Button type="button" icon={Eye} onClick={() => handlePreviewUploadedDoc(detailLhpp)}>
+                    {published ? 'Buka dokumen yang disahkan' : 'Tinjau berkas Inspector'}
+                  </Button>;
+                }
+                const isFinal = published;
                 const lhppName = detailLhpp.lhpp_no || 'Draf-LHPP';
                 const primaryPreview = isFinal
                   ? () => handlePreviewPdf(detailLhpp.id, lhppName)
@@ -428,7 +421,7 @@ export function LhppDetailModal({
           </div>
 
           {/* Panel Khusus Inspector: Unggah Dokumen LHPP Word (.docx) Hasil Penyuntingan */}
-          {['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(detailLhpp.status) && isInspector && !isMarketing && (
+          {['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(detailLhpp.status) && isInspector && currentUserId === detailLhpp.inspector_id && !isMarketing && (
             <section
               ref={uploadSectionRef}
               className={`rounded-2xl border p-4 space-y-3 transition-colors ${
@@ -445,13 +438,13 @@ export function LhppDetailModal({
                       Unggah Dokumen LHPP (.docx / .pdf)
                     </span>
                     {detailLhpp.source_file_id ? (
-                      <Badge tone="success">Word Terunggah</Badge>
+                      <Badge tone="success">Dokumen Terunggah</Badge>
                     ) : (
                       <Badge tone="warning">Belum Diunggah</Badge>
                     )}
                   </div>
                   <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                    Unduh draf Word 8 bab, lengkapi BAB II–VII di kantor, lalu unggah file hasilnya di sini. File dapat diganti kapan saja sebelum difinalisasi Admin Kantor.
+                    Unduh draf Word 8 bab, lengkapi BAB II–VII di kantor, lalu unggah file hasilnya di sini. Berkas dapat diganti sebelum dikirim untuk review atau saat revisi.
                   </p>
                 </div>
                 {detailLhpp.source_file_id && (
@@ -473,7 +466,7 @@ export function LhppDetailModal({
                   ref={sourceFileInputRef}
                   id="lhpp-source-doc-input"
                   type="file"
-                  accept=".doc,.docx,.pdf"
+                  accept=".docx,.pdf"
                   aria-label="Pilih file dokumen LHPP Word atau PDF"
                   onChange={(e) => setSourceDocFile(e.target.files?.[0] || null)}
                   className="block w-full sm:flex-1 text-xs text-slate-700 dark:text-slate-300 file:mr-3 file:min-h-[40px] sm:file:min-h-[36px] file:rounded-lg file:border file:border-slate-200 dark:file:border-slate-700 file:bg-slate-50 dark:file:bg-slate-800 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-100 hover:file:bg-slate-100 dark:hover:file:bg-slate-700 cursor-pointer"
@@ -491,7 +484,7 @@ export function LhppDetailModal({
                   >
                     {uploadingDoc ? 'Mengunggah…' : detailLhpp.source_file_id ? 'Unggah Ulang LHPP' : 'Unggah LHPP'}
                   </Button>
-                  {isInspector && ['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI'].includes(detailLhpp.status) && (
+                  {detailLhpp.source_file_id && (
                     <>
                       <Button
                         type="button"
@@ -501,11 +494,7 @@ export function LhppDetailModal({
                         icon={PaperPlaneTilt}
                         disabled={submitting || uploadingDoc}
                         loading={submitting}
-                        onClick={() =>
-                          handleSubmitToAdmin
-                            ? handleSubmitToAdmin()
-                            : handleSubmitReview?.()
-                        }
+                        onClick={() => handleSubmitToAdmin()}
                       >
                         Kirim ke Review Admin
                       </Button>
@@ -532,7 +521,7 @@ export function LhppDetailModal({
                   </span>
                   {detailLhpp.source_file_id ? (
                     <Badge tone="success">Tersedia</Badge>
-                  ) : ['FINAL', 'TERBIT'].includes(detailLhpp.status) ? (
+                  ) : published ? (
                     <Badge tone="success">Arsip PDF Final</Badge>
                   ) : (
                     <Badge tone="warning">Belum Diunggah</Badge>
@@ -542,7 +531,7 @@ export function LhppDetailModal({
                   <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
                     Berkas: <span className="font-mono font-semibold text-slate-900 dark:text-white">{detailLhpp.source_file_name || 'LHPP-Inspector.docx'}</span>
                   </p>
-                ) : ['FINAL', 'TERBIT'].includes(detailLhpp.status) ? (
+                ) : published ? (
                   <p className="text-xs text-slate-600 dark:text-slate-400">
                     Dokumen telah difinalisasi resmi ({detailLhpp.lhpp_no}). Tersedia untuk pratinjau dan unduh.
                   </p>
@@ -563,7 +552,7 @@ export function LhppDetailModal({
                 >
                   Pratinjau &amp; Unduh LHPP
                 </Button>
-              ) : ['FINAL', 'TERBIT'].includes(detailLhpp.status) ? (
+              ) : published ? (
                 <Button
                   type="button"
                   variant="secondary"
@@ -586,7 +575,7 @@ export function LhppDetailModal({
           )}
 
           {/* Tahap 2: Panel Review Admin Kantor & Penunjukan Ahli K3 Spesialis */}
-          {canManage && !isInspector && ['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(detailLhpp.status) && (
+          {canManage && !isInspector && detailLhpp.status === 'MENUNGGU_REVIEW_ADMIN' && (
             <section className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -1112,7 +1101,7 @@ export function LhppDetailModal({
               {/* Tahap 1: LHPP */}
               <div
                 className={`p-3 rounded-lg border ${
-                  ['FINAL', 'TERBIT'].includes(detailLhpp.status)
+                  published
                     ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20'
                     : 'border-blue-300 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/20'
                 }`}
@@ -1129,10 +1118,10 @@ export function LhppDetailModal({
                   </Badge>
                 </div>
                 <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                  {['FINAL', 'TERBIT'].includes(detailLhpp.status)
+                  {published
                     ? `Telah difinalisasi resmi: ${detailLhpp.lhpp_no}`
                     : canManage && !isInspector
-                      ? 'Tinjau dokumen LHPP unggahan Inspector, lalu finalisasi atau kembalikan revisi.'
+                      ? 'Setelah Inspector mengirim berkas, teruskan ke Ahli K3 atau minta revisi.'
                       : 'Unduh draf Word 8 bab di atas, lengkapi BAB II–VII di kantor, lalu unggah kembali untuk QC.'}
                 </div>
               </div>
@@ -1165,7 +1154,7 @@ export function LhppDetailModal({
                 <div className="text-[11px] text-slate-600 dark:text-slate-400">
                   {detailLhpp.bap_no
                     ? `Nomor BAP: ${detailLhpp.bap_no}`
-                    : 'Otomatis diterbitkan segera setelah LHPP difinalisasi.'}
+                    : 'Periksa tanda tangan dan status BAP di menu Berita Acara.'}
                 </div>
                 {detailLhpp.bap_id && (
                   <div className="mt-2.5">

@@ -442,4 +442,21 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     expect(stateRows[0].work_phase).toBe('FIELD');
     expect(stateRows[0].word_handoff_at).toBeNull();
   });
+
+  it('menolak penutupan PO dengan aktivitas terbuka walau semua unit siap distribusi', async () => {
+    const { rows } = await query('SELECT object_id,unit_status FROM order_objects WHERE order_id=$1', [orderId]);
+    try {
+      await query("UPDATE order_objects SET unit_status='SIAP_DISTRIBUSI' WHERE order_id=$1", [orderId]);
+      const res = await request(app).patch(`/api/v1/orders/${orderId}/status`)
+        .set(auth(adminKantorToken)).send({status:'SELESAI'});
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('PO_UNITS_INCOMPLETE');
+      const detail = await request(app).get(`/api/v1/orders/${orderId}`).set(auth(marketingToken));
+      expect(detail.body.unitProgress.totalUnits).toBe(rows.length);
+      expect(detail.body.unitProgress.canCompletePo).toBe(false);
+    } finally {
+      for (const row of rows) await query('UPDATE order_objects SET unit_status=$3 WHERE order_id=$1 AND object_id=$2',
+        [orderId,row.object_id,row.unit_status]);
+    }
+  });
 });

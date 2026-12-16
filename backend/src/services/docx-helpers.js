@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import { getLhppSkpAppendixPaths } from './lhpp-skp.js';
 import {
   AlignmentType,
   BorderStyle,
@@ -464,4 +466,19 @@ export function buildBab8DynamicDocumentation(data, { resolveAttachmentBuffer })
   );
 
   return children;
+}
+
+export function buildSkpAppendix(category) {
+  return getLhppSkpAppendixPaths(category).map((file, index) => {
+    const image = fs.readFileSync(file);
+    const name = 'SKP ' + category + ' ' + (index + 1);
+    return new Paragraph({
+      pageBreakBefore: true,
+      alignment: AlignmentType.CENTER,
+      children: [new ImageRun({
+        type: 'jpg', data: image, transformation: fitImageDimensions(image, 640, 980),
+        altText: { name, title: name, description: name }
+      })]
+    });
+  });
 }

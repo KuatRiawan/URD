@@ -155,7 +155,7 @@ export function LhppTable({
               <ActionMenu
                 label="Opsi Dokumen"
                 items={
-                  isAdmin
+                  (isAdmin || item.ak3_approved_at)
                     ? [
                         item.source_file_id && handlePreviewUploadedDoc && {
                           key: 'uploaded',
@@ -291,7 +291,7 @@ export function LhppTable({
                     <ActionMenu
                       label="Opsi Dokumen LHPP"
                       items={
-                        isAdmin
+                        (isAdmin || item.ak3_approved_at)
                           ? [
                               item.source_file_id && handlePreviewUploadedDoc && {
                                 key: 'uploaded',

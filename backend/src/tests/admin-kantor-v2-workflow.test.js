@@ -1,3 +1,4 @@
+import { approveLhpp } from './approve-lhpp.js';
 import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -199,7 +200,7 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
           conclusionNotes: 'Laik operasi dengan pemeliharaan berkala.',
           scopeItems: ['Pemeriksaan Visual', 'Pengujian Fungsi'],
           results: resultsPayload,
-          objectAttributes: { lifting_height_m: '8', span_m: '15' }
+          objectAttributes: { inspection_date: '2026-11-23', lifting_height_m: '8', span_m: '15' }
         });
       expect(draftRes.status).toBe(200);
 
@@ -347,13 +348,10 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
     expect(mktFinalize.status).toBe(403);
   });
 
-  it('7. Admin Kantor memfinalisasi LHPP Unit 1, mengunci LHPP permanen, dan menghasilkan draf BAP otomatis', async () => {
-    const finRes = await request(app)
-      .post(`/api/v1/lhpp/${lhpp1Id}/finalize`)
-      .set('Authorization', `Bearer ${adminKantorToken}`)
-      .send({ note: 'Data checklist, pengukuran, dan foto lengkap sesuai standar K3 PAA.' });
+  it('7. Ahli K3 mengesahkan LHPP Unit 1, mengunci LHPP permanen, dan menghasilkan draf BAP otomatis', async () => {
+    const finRes = await approveLhpp(lhpp1Id, adminKantorToken);
     expect(finRes.status).toBe(200);
-    expect(finRes.body.lhpp.status).toBe('FINAL');
+    expect(finRes.body.lhpp.status).toBe('MENUNGGU_DISTRIBUSI_ADMIN');
     expect(finRes.body.lhpp.lhpp_no).toBeTruthy();
     expect(finRes.body.lhpp.document_hash).toBeTruthy();
     expect(finRes.body.bap).toBeTruthy();
@@ -364,8 +362,9 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
       .post(`/api/v1/lhpp/${lhpp1Id}/finalize`)
       .set('Authorization', `Bearer ${adminKantorToken}`)
       .send({});
-    expect(dupRes.status).toBe(200);
-    expect(dupRes.body.lhpp.lhpp_no).toBe(finRes.body.lhpp.lhpp_no);
+    expect(dupRes.status).toBe(409);
+    const saved = await query('SELECT lhpp_no FROM lhpp_documents WHERE id=$1', [lhpp1Id]);
+    expect(saved.rows[0].lhpp_no).toBe(finRes.body.lhpp.lhpp_no);
 
     // Uji ketertutupan dokumen final (tidak boleh dikembalikan ke revisi atau dibuka ulang)
     const retRes = await request(app)
@@ -490,7 +489,7 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
       .send({
         status: 'DITERIMA',
         dispatchMedia: 'KURIR_FISIK',
-        trackingReference: 'JNE-URD-20261105',
+        dispatchDate: '2026-12-01', trackingReference: 'JNE-URD-20261105',
         notes: 'Diterima oleh Bpk. Hendra (HSE)'
       });
     expect(okDist.status).toBe(200);

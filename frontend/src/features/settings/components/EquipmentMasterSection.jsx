@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   Archive,
   ArrowBendDownRight,
@@ -145,7 +145,7 @@ export function EquipmentMasterSection({
   const [savingTool, setSavingTool] = useState(false);
 
   // 1. Fetch Domains, Groups, Inspection Types, & Equipment Types
-  const fetchEquipmentMasterData = async () => {
+  const fetchEquipmentMasterData = useCallback(async () => {
     setLoading(true);
     try {
       const [domRes, grpRes, inspRes, eqRes] = await Promise.all([
@@ -164,11 +164,11 @@ export function EquipmentMasterSection({
     } finally {
       setLoading(false);
     }
-  };
+  }, [onError]);
 
   useEffect(() => {
     fetchEquipmentMasterData();
-  }, []);
+  }, [fetchEquipmentMasterData]);
 
   useEffect(() => {
     if (Array.isArray(categories) && categories.length > 0) {

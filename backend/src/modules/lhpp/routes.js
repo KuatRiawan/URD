@@ -1,3 +1,8 @@
+import { readReportSource } from '../../services/report-source.js';
+import { recordDispatch, prepareQueue } from '../../services/distribution-sync.js';
+import { recordActivityHistory } from '../../services/inspection-activities.js';
+import JSZip from 'jszip';
+import { isPublishedLhpp } from '../../services/lhpp-status.js';
 import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Router } from 'express';
@@ -15,7 +20,8 @@ import {
   buildLhppTimeline,
   computeDistributionDuration,
   computeDistributionPhase,
-  computeInspectorDuration
+  computeInspectorDuration,
+  toJakartaDateKey
 } from '../../services/duration-sla.js';
 import {
   resolveLhppTemplate,
@@ -25,6 +31,15 @@ import {
 import { syncOrderUnitStatus } from '../../services/workflow.js';
 import { resolveAttachmentPath, saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
+
+async function validateSource(buffer, mime) {
+  if (mime === 'application/pdf' && buffer.subarray(0, 5).toString() === '%PDF-') return;
+  if (mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+    const zip = await JSZip.loadAsync(buffer).catch(() => null);
+    if (zip?.file('word/document.xml') && zip.file('[Content_Types].xml')) return;
+  }
+  throw new AppError(400, 'INVALID_LHPP_FILE', 'Gunakan berkas PDF atau DOCX yang valid.');
+}
 
 const router = Router();
 router.use(authenticate);
@@ -37,9 +52,6 @@ const updateDraftSchema = Joi.object({
   recommendedValidUntil: Joi.date().iso().allow('', null)
 });
 
-const finalizeLhppSchema = Joi.object({
-  note: Joi.string().max(1500).allow('', null)
-}).default({});
 
 // Alasan pengembalian wajib dan harus spesifik agar Ahli K3 tahu apa yang harus diperbaiki.
 const returnLhppSchema = Joi.object({
@@ -75,7 +87,13 @@ const ak3ReturnSchema = Joi.object({
 const distributionUpdateSchema = Joi.object({
   destination: Joi.string().valid('KLIEN', 'DINAS').required(),
   status: Joi.string().valid('BELUM_DIKIRIM', 'DALAM_PROSES', 'DIKIRIM', 'DITERIMA').required(),
-  sentAt: Joi.date().iso().allow('', null),
+  sentAt: Joi.string().trim().custom((value, helpers) => {
+    const day = value.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}(?:T.*(?:Z|[+-]\d{2}:\d{2}))?$/.test(value)
+        || Number.isNaN(Date.parse(value)) || Number.isNaN(Date.parse(day))
+        || new Date(day).toISOString().slice(0, 10) !== day) return helpers.error('string.isoDate');
+    return toJakartaDateKey(value);
+  }).allow('', null),
   referenceNo: Joi.string().max(160).allow('', null),
   notes: Joi.string().max(1500).allow('', null),
   reason: Joi.string().max(500).allow('', null),
@@ -102,7 +120,7 @@ export async function fetchFullLhppContext(db, id) {
   }
   const runner = typeof db === 'function' ? db : (db?.query ? db.query.bind(db) : query);
   const { rows } = await runner(
-    `SELECT l.*,
+    `SELECT l.*, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at,
             i.status AS inspection_status, i.order_id, i.object_id, i.inspector_id, i.conclusion, i.conclusion_notes,
             i.inspected_at, i.submitted_at, i.template_version_id, i.general_data AS inspection_general_data,
             o.order_no, o.po_number, o.po_date, o.service_type,
@@ -144,7 +162,7 @@ export async function fetchFullLhppContext(db, id) {
      FROM lhpp_documents l
      JOIN inspections i ON i.id = l.inspection_id
      JOIN orders o ON o.id = i.order_id
-     LEFT JOIN bap_documents b ON b.inspection_id = i.id
+     LEFT JOIN bap_documents b ON b.order_id=i.order_id AND b.object_id=i.object_id
      JOIN clients c ON c.id = o.client_id
      LEFT JOIN client_locations cl ON cl.id = o.location_id
      LEFT JOIN client_contacts cc ON cc.id = o.contact_id
@@ -368,6 +386,7 @@ export async function canAccessLhpp(db, lhpp, user) {
   if (!['AHLI_K3', 'INSPECTOR'].includes(user.role)) return false;
   if (lhpp.inspector_id === user.id) return true;
   if (lhpp.specialist_ak3_id && lhpp.specialist_ak3_id === user.id) return true;
+  if (lhpp.object_id && lhpp.inspector_id) return false;
   const runner = typeof db === 'function' ? db : (db?.query ? db.query.bind(db) : query);
   const { rows } = await runner(
     `SELECT 1 FROM assignments
@@ -427,7 +446,7 @@ router.get('/', async (req, res, next) => {
 
     params.push(limit, offset);
     const { rows } = await query(
-      `SELECT l.*, i.object_id AS object_id, o.order_no, o.po_number, c.name AS client_name,
+      `SELECT l.*, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at, i.object_id AS object_id, o.order_no, o.po_number, c.name AS client_name,
               t.name AS object_name, t.serial_number,
               oc.id AS category_id, oc.code AS category_code, oc.name AS category_name,
               COALESCE(itype.name, act.inspection_type_code, t.inspection_type_code) AS inspection_type_name,
@@ -449,7 +468,7 @@ router.get('/', async (req, res, next) => {
        JOIN object_categories oc ON oc.id = t.category_id
        LEFT JOIN inspection_activities act ON act.id = i.activity_id
        LEFT JOIN inspection_types itype ON itype.code = COALESCE(act.inspection_type_code, t.inspection_type_code)
-       LEFT JOIN bap_documents b ON b.inspection_id = i.id
+       LEFT JOIN bap_documents b ON b.order_id=i.order_id AND b.object_id=i.object_id
        LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
        JOIN users u ON u.id = i.inspector_id
        LEFT JOIN users u_spec ON u_spec.id = l.specialist_ak3_id
@@ -526,7 +545,8 @@ router.get(
          WHERE u.is_active = true
            AND u.role IN ('AHLI_K3', 'INSPECTOR')
            AND ic.category_id = $1
-           AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+           AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
+       AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
          ORDER BY u.id, ic.valid_until DESC`,
         [categoryId]
       );
@@ -617,7 +637,7 @@ router.get(
 
       const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
       const { rows } = await query(
-        `SELECT l.*,
+        `SELECT l.*, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at,
                 o.id AS order_id, o.order_no, o.po_number,
                 c.id AS client_id, c.name AS client_name,
                 t.id AS object_id, t.name AS object_name, t.serial_number,
@@ -843,7 +863,7 @@ router.put(
       const updated = await withTransaction(async (db) => {
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-        const hasAccess = await canAccessLhpp(db, cur, req.user);
+        const hasAccess = req.user.role === 'ADMIN_SISTEM' || cur.inspector_id === req.user.id;
         if (!hasAccess) {
           throw new AppError(403, 'FORBIDDEN', 'Hanya Ahli K3 / Inspector penyusun yang dapat mengubah draf ini.');
         }
@@ -912,11 +932,11 @@ router.post(
       if (!req.file) throw new AppError(400, 'NO_FILE', 'Foto dokumentasi hasil riksa uji wajib dipilih.');
       const cur = await fetchFullLhppContext(query, id);
       if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-      const hasAccess = await canAccessLhpp(query, cur, req.user);
+      const hasAccess = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(req.user.role) || cur.inspector_id === req.user.id;
       if (!hasAccess) {
         throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat mengelola foto LHPP milik sendiri.');
       }
-      if (cur.status === 'TERBIT') {
+      if (isPublishedLhpp(cur.status)) {
         throw new AppError(409, 'LHPP_LOCKED', 'LHPP yang telah terbit terkunci dan tidak dapat ditambah foto.');
       }
       const saved = await saveUploadedFile({
@@ -944,11 +964,11 @@ router.delete(
       const { id, photoId } = req.params;
       const cur = await fetchFullLhppContext(query, id);
       if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-      const hasAccess = await canAccessLhpp(query, cur, req.user);
+      const hasAccess = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(req.user.role) || cur.inspector_id === req.user.id;
       if (!hasAccess) {
         throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat mengelola foto LHPP milik sendiri.');
       }
-      if (cur.status === 'TERBIT') {
+      if (isPublishedLhpp(cur.status)) {
         throw new AppError(409, 'LHPP_LOCKED', 'LHPP yang telah terbit terkunci.');
       }
       await query(
@@ -983,11 +1003,11 @@ router.patch(
       }
       const cur = await fetchFullLhppContext(query, id);
       if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-      const hasAccess = await canAccessLhpp(query, cur, req.user);
+      const hasAccess = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(req.user.role) || cur.inspector_id === req.user.id;
       if (!hasAccess) {
         throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat mengelola foto LHPP milik sendiri.');
       }
-      if (['FINAL', 'TERBIT'].includes(cur.status)) {
+      if (isPublishedLhpp(cur.status)) {
         throw new AppError(409, 'LHPP_LOCKED', 'LHPP yang sudah final/terbit terkunci dan keterangannya tidak dapat diubah.');
       }
       const { rows: updated } = await query(
@@ -1027,9 +1047,10 @@ router.post(
       if (!req.file) throw new AppError(400, 'NO_FILE', 'Berkas dokumen LHPP wajib dipilih.');
 
       const saved = await withTransaction(async (db) => {
+        await db.query('SELECT id FROM lhpp_documents WHERE id=$1 FOR UPDATE', [id]);
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-        const hasAccess = await canAccessLhpp(db, cur, req.user);
+        const hasAccess = req.user.role === 'ADMIN_SISTEM' || cur.inspector_id === req.user.id;
         if (!hasAccess) {
           throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat mengunggah dokumen LHPP milik sendiri.');
         }
@@ -1045,6 +1066,7 @@ router.post(
           throw new AppError(409, 'LHPP_IMMUTABLE', 'Dokumen LHPP yang sedang direview, disahkan, atau final tidak dapat diubah tanpa proses revisi yang sah.');
         }
 
+        await validateSource(req.file.buffer, req.file.mimetype);
         const file = await saveUploadedFile(
           {
             buffer: req.file.buffer,
@@ -1101,9 +1123,10 @@ router.post('/:id/submit-finalization', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN
   try {
     const { id } = req.params;
     const submitted = await withTransaction(async (db) => {
+      await db.query('SELECT id FROM lhpp_documents WHERE id=$1 FOR UPDATE', [id]);
       const cur = await fetchFullLhppContext(db, id);
       if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-      const hasAccess = await canAccessLhpp(db, cur, req.user);
+      const hasAccess = req.user.role === 'ADMIN_SISTEM' || cur.inspector_id === req.user.id;
       if (!hasAccess) {
         throw new AppError(403, 'FORBIDDEN', 'Hanya Ahli K3 / Inspector penyusun yang dapat mengajukan LHPP ini.');
       }
@@ -1180,298 +1203,81 @@ router.post('/:id/submit-finalization', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN
   }
 });
 
-// Admin Kantor memproses dan memfinalisasi LHPP setelah Inspector mengirim hasil pemeriksaan.
-router.post(
-  '/:id/finalize',
-  authorize('ADMIN_KANTOR', 'ADMIN_SISTEM'),
-  validate(finalizeLhppSchema),
-  async (req, res, next) => {
-    try {
-      const { id } = req.params;
-      const { note } = req.body || {};
+// Klien lama tidak boleh melewati review Admin dan pengesahan spesialis.
+router.post('/:id/finalize', authorize('ADMIN_KANTOR', 'ADMIN_SISTEM'), (_req, _res, next) => {
+  next(new AppError(409, 'LHPP_NOT_READY', 'Gunakan review Admin dan pengesahan Ahli K3 Spesialis.'));
+});
 
-      const result = await withTransaction(async (db) => {
-        await db.query('SELECT id, status FROM lhpp_documents WHERE id = $1 FOR UPDATE', [id]);
-        const cur = await fetchFullLhppContext(db, id);
-        if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-        if (cur.status === 'TERBIT' || cur.status === 'FINAL') {
-          return { lhpp: cur, bap: null, message: 'LHPP sudah dalam status final.' };
-        }
-        if (cur.status !== 'SIAP_PREVIEW') {
-          throw new AppError(409, 'LHPP_NOT_READY', 'LHPP harus berada pada status Siap Pratinjau sebelum finalisasi.');
-        }
-        if (cur.inspection_status !== 'TERKIRIM') {
-          throw new AppError(
-            409,
-            'INSPECTION_NOT_SUBMITTED',
-            'Data inspeksi terkait masih berstatus draf/revisi dan belum dikunci oleh Inspector.'
-          );
-        }
-        if (!cur.conclusion) {
-          throw new AppError(
-            400,
-            'INSPECTION_CONCLUSION_REQUIRED',
-            'Kesimpulan kelayakan teknis belum ditetapkan pada hasil inspeksi.'
-          );
-        }
+async function ensureBapAfterApproval(db, cur, actorId) {
+  const id = cur.id;
+  if (!cur.bap_id) {
+    const now = new Date();
+    const seqBapRes = await db.query("SELECT nextval('bap_no_seq') AS seq");
+    const generatedBapNo = await formatDocumentNumber('bap', {
+      counter: seqBapRes.rows[0].seq,
+      categoryCode: cur.category_code,
+      date: now
+    });
 
-        // Resolusi Template Dokumen LHPP Dinamis
-        const resolvedTpl = await resolveLhppTemplate(db, {
-          domainCode: cur.domain_code || cur.category_code,
-          equipmentTypeId: cur.equipment_type_id,
-          equipmentSubtypeId: cur.equipment_subtype_id,
-          inspectionTypeCode: cur.inspection_type_code
-        });
+    const { rows: sigRows } = await db.query(
+      'SELECT * FROM inspection_signatures WHERE inspection_id = $1',
+      [cur.inspection_id]
+    );
+    const inspSig = sigRows.find((s) => ['INSPECTOR', 'AHLI_K3'].includes(s.signer_role));
+    const clientSig = sigRows.find((s) => ['PERWAKILAN_KLIEN', 'PIC_KLIEN'].includes(s.signer_role));
 
-        // Validasi kelengkapan data dokumen sebelum finalisasi resmi
-        const validation = validateLhppDocumentData(cur, resolvedTpl);
-        if (!validation.isValid) {
-          throw new AppError(
-            400,
-            'LHPP_VALIDATION_FAILED',
-            `Dokumen LHPP belum dapat difinalisasi karena masih ada data wajib yang belum lengkap: ${validation.missingFields.map((f) => f.label).join(', ')}.`,
-            { missingFields: validation.missingFields }
-          );
-        }
+    const { rows: scopeRows } = await db.query(
+      `SELECT oo.scope_items, oc.default_bap_scopes
+       FROM order_objects oo
+       JOIN test_objects t ON t.id = oo.object_id
+       JOIN object_categories oc ON oc.id = t.category_id
+       WHERE oo.order_id = $1 AND oo.object_id = $2`,
+      [cur.order_id, cur.object_id]
+    );
+    const bapScopes = Array.isArray(scopeRows[0]?.scope_items) && scopeRows[0].scope_items.length
+      ? scopeRows[0].scope_items
+      : Array.isArray(scopeRows[0]?.default_bap_scopes)
+      ? scopeRows[0].default_bap_scopes
+      : ['Pemeriksaan Data & Gambar', 'Pemeriksaan Visual', 'Uji Fungsi'];
 
-        // Simpan snapshot tanda tangan tersimpan Inspector ke inspection_signatures jika belum ada
-        if (cur.effectiveInspSigFileId && !cur.inspector_signature_file_id && cur.inspection_id) {
-          await db.query(
-            `INSERT INTO inspection_signatures (inspection_id, signer_role, signer_name, signer_title, signature_file_id)
-             VALUES ($1, 'AHLI_K3', $2, $3, $4)
-             ON CONFLICT (inspection_id, signer_role) DO NOTHING`,
-            [
-              cur.inspection_id,
-              cur.effectiveInspSignerName || cur.inspector_name,
-              cur.effectiveInspSignerTitle || 'Ahli K3 Pemeriksa',
-              cur.effectiveInspSigFileId
-            ]
-          );
-        }
+    await db.query(
+      `INSERT INTO bap_documents
+         (bap_no, inspection_id, lhpp_id, order_id, object_id, status, inspection_date, scope_items,
+          conclusion, notes,
+          inspector_signer_name, inspector_signer_title, inspector_signature_file_id, inspector_signed_at,
+          client_signer_name, client_signer_title, client_signature_file_id, client_signed_at,
+          created_by)
+       VALUES ($1, $2, $3, $4, $5, 'DRAF', COALESCE($18::date, CURRENT_DATE), $6::jsonb, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+       ON CONFLICT (order_id, object_id) DO NOTHING`,
+      [
+        generatedBapNo,
+        cur.inspection_id,
+        id,
+        cur.order_id,
+        cur.object_id,
+        JSON.stringify(bapScopes),
+        cur.conclusion,
+        cur.technical_notes || null,
+        inspSig?.signer_name || cur.inspector_name,
+        inspSig?.signer_title || 'Inspector K3',
+        inspSig?.file_id || null,
+        inspSig?.signed_at || null,
+        clientSig?.signer_name || null,
+        clientSig?.signer_title || 'PIC / Pemilik Unit',
+        clientSig?.file_id || null,
+        clientSig?.signed_at || null,
+        actorId,
+        toJakartaDateKey(cur.inspected_at)
+      ]
+    );
 
-        const seqRes = await db.query("SELECT nextval('lhpp_no_seq') AS seq");
-        const now = new Date();
-        const lhppNo = await formatDocumentNumber('lhpp', {
-          counter: seqRes.rows[0].seq,
-          categoryCode: cur.category_code,
-          date: now
-        });
-        const verificationCode = `URD-${crypto
-          .randomBytes(5)
-          .toString('hex')
-          .toUpperCase()}`;
-
-        const fullForPdf = {
-          ...cur,
-          lhpp_no: lhppNo,
-          status: 'TERBIT',
-          verification_code: verificationCode,
-          reviewer_name: cur.reviewer_name || req.user.fullName,
-          approver_name: req.user.fullName,
-          published_at: now.toISOString(),
-          template_version_id: resolvedTpl.version_id,
-          template_title: resolvedTpl.version_title,
-          template_version_title: resolvedTpl.version_title,
-          template_regulation_reference: resolvedTpl.regulation_reference,
-          template_sections: resolvedTpl.sections,
-          template_field_mappings: resolvedTpl.field_mappings
-        };
-
-        const companyProfile = await getCompanyProfile().catch(() => null);
-        const dataSnapshot = buildLhppDataSnapshot(fullForPdf, resolvedTpl, companyProfile);
-
-        const pdfBuffer = await generateLhppPdfBuffer(fullForPdf);
-        const docHash = crypto.createHash('sha256').update(pdfBuffer).digest('hex');
-        const savedPdf = await saveUploadedFile(
-          {
-            buffer: pdfBuffer,
-            originalName: `${lhppNo.replace(/\//g, '-')}.pdf`,
-            mimeType: 'application/pdf',
-            ownerType: 'LHPP_PDF',
-            ownerId: id,
-            caption: `Dokumen Resmi ${lhppNo}`,
-            uploadedBy: req.user.id
-          },
-          db
-        );
-
-        let savedDocxId = null;
-        try {
-          const docxBuffer = await generateLhppDocxBuffer(fullForPdf);
-          const savedDocx = await saveUploadedFile(
-            {
-              buffer: docxBuffer,
-              originalName: `${lhppNo.replace(/\//g, '-')}.docx`,
-              mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-              ownerType: 'LHPP_DOCX',
-              ownerId: id,
-              caption: `Dokumen Resmi Editable ${lhppNo}`,
-              uploadedBy: req.user.id
-            },
-            db
-          );
-          savedDocxId = savedDocx.id;
-        } catch {
-          // docx non-blocking
-        }
-
-        const { rows: lhppRows } = await db.query(
-          `UPDATE lhpp_documents
-           SET lhpp_no = $1,
-               status = 'FINAL',
-               verification_code = $2,
-               document_hash = $3,
-               finalized_by = $4,
-               finalized_at = now(),
-               published_at = now(),
-               pdf_file_id = $5,
-               docx_file_id = $6,
-               template_version_id = $7,
-               equipment_type_id = $8,
-               equipment_subtype_id = $9,
-               inspection_type_code = $10,
-               data_snapshot = $11,
-               updated_at = now()
-           WHERE id = $12
-           RETURNING *`,
-          [
-            lhppNo,
-            verificationCode,
-            docHash,
-            req.user.id,
-            savedPdf.id,
-            savedDocxId,
-            resolvedTpl.version_id,
-            cur.equipment_type_id || null,
-            cur.equipment_subtype_id || null,
-            cur.inspection_type_code || null,
-            JSON.stringify(dataSnapshot),
-            id
-          ]
-        );
-
-        await db.query(
-          `INSERT INTO lhpp_revisions (lhpp_id, version, action, note, snapshot, actor_id)
-           VALUES ($1, $2, 'FINALIZED', $3, $4, $5)`,
-          [
-            id,
-            cur.version,
-            note || 'LHPP difinalisasi dan siap diterbitkan',
-            JSON.stringify(dataSnapshot),
-            req.user.id
-          ]
-        );
-
-        if (cur.recommended_valid_until) {
-          await db.query(
-            `UPDATE test_objects
-             SET next_inspection_date = COALESCE(next_inspection_date, $1), updated_at = now()
-             WHERE id = $2`,
-            [cur.recommended_valid_until, cur.object_id]
-          );
-        }
-
-        // TERBITKAN BAP SECARA OTOMATIS SETELAH LHPP SELESAI
-        const seqBapRes = await db.query("SELECT nextval('bap_no_seq') AS seq");
-        const generatedBapNo = await formatDocumentNumber('bap', {
-          counter: seqBapRes.rows[0].seq,
-          categoryCode: cur.category_code,
-          date: now
-        });
-
-        const { rows: sigRows } = await db.query(
-          'SELECT * FROM inspection_signatures WHERE inspection_id = $1',
-          [cur.inspection_id]
-        );
-        const inspSig = sigRows.find((s) => ['INSPECTOR', 'AHLI_K3'].includes(s.signer_role));
-        const clientSig = sigRows.find((s) => ['PERWAKILAN_KLIEN', 'PIC_KLIEN'].includes(s.signer_role));
-
-        const { rows: scopeRows } = await db.query(
-          `SELECT oo.scope_items, oc.default_bap_scopes
-           FROM order_objects oo
-           JOIN test_objects t ON t.id = oo.object_id
-           JOIN object_categories oc ON oc.id = t.category_id
-           WHERE oo.order_id = $1 AND oo.object_id = $2`,
-          [cur.order_id, cur.object_id]
-        );
-        const bapScopes = Array.isArray(scopeRows[0]?.scope_items) && scopeRows[0].scope_items.length
-          ? scopeRows[0].scope_items
-          : Array.isArray(scopeRows[0]?.default_bap_scopes)
-          ? scopeRows[0].default_bap_scopes
-          : ['Pemeriksaan Data & Gambar', 'Pemeriksaan Visual', 'Uji Fungsi'];
-
-        const { rows: bapRows } = await db.query(
-          `INSERT INTO bap_documents
-             (bap_no, inspection_id, lhpp_id, order_id, object_id, status, inspection_date, scope_items,
-              conclusion, notes,
-              inspector_signer_name, inspector_signer_title, inspector_signature_file_id, inspector_signed_at,
-              client_signer_name, client_signer_title, client_signature_file_id, client_signed_at,
-              created_by)
-           VALUES ($1, $2, $3, $4, $5, 'DRAF', CURRENT_DATE, $6::jsonb, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
-           ON CONFLICT (inspection_id) DO UPDATE SET
-             lhpp_id = EXCLUDED.lhpp_id,
-             scope_items = EXCLUDED.scope_items,
-             conclusion = EXCLUDED.conclusion,
-             notes = COALESCE(bap_documents.notes, EXCLUDED.notes),
-             inspector_signer_name = COALESCE(EXCLUDED.inspector_signer_name, bap_documents.inspector_signer_name),
-             inspector_signature_file_id = COALESCE(EXCLUDED.inspector_signature_file_id, bap_documents.inspector_signature_file_id),
-             inspector_signed_at = COALESCE(EXCLUDED.inspector_signed_at, bap_documents.inspector_signed_at),
-             client_signer_name = COALESCE(EXCLUDED.client_signer_name, bap_documents.client_signer_name),
-             client_signature_file_id = COALESCE(EXCLUDED.client_signature_file_id, bap_documents.client_signature_file_id),
-             client_signed_at = COALESCE(EXCLUDED.client_signed_at, bap_documents.client_signed_at),
-             updated_at = now()
-           RETURNING *`,
-          [
-            generatedBapNo,
-            cur.inspection_id,
-            id,
-            cur.order_id,
-            cur.object_id,
-            JSON.stringify(bapScopes),
-            cur.conclusion || 'MEMENUHI_SYARAT',
-            cur.technical_notes || 'Pemeriksaan riksa uji selesai dan LHPP telah difinalisasi.',
-            inspSig?.signer_name || cur.inspector_name || req.user.fullName,
-            inspSig?.signer_title || 'Inspector K3',
-            inspSig?.file_id || null,
-            inspSig?.signed_at || now,
-            clientSig?.signer_name || null,
-            clientSig?.signer_title || 'PIC / Pemilik Unit',
-            clientSig?.file_id || null,
-            clientSig?.signed_at || null,
-            req.user.id
-          ]
-        );
-
-        await syncOrderUnitStatus(db, {
-          orderId: cur.order_id,
-          objectId: cur.object_id,
-          unitStatus: 'BAP_DIPROSES',
-          actorId: req.user.id
-        });
-
-        await recordAudit(
-          {
-            userId: req.user.id,
-            action: 'LHPP_FINALIZE',
-            entity: 'lhpp_documents',
-            entityId: id,
-            summary: { lhppNo, bapId: bapRows[0].id, bapNo: bapRows[0].bap_no },
-            ip: req.ip
-          },
-          db
-        );
-
-        return { lhpp: lhppRows[0], bap: bapRows[0] };
-      });
-
-      return res.json(result);
-    } catch (err) {
-      return next(err);
-    }
   }
-);
+  await db.query(
+    `UPDATE bap_documents SET lhpp_id = $1 WHERE inspection_id = $2 AND lhpp_id IS NULL AND status <> 'FINAL'`,
+    [id, cur.inspection_id]
+  );
+}
 
-// Admin Kantor mengembalikan LHPP yang belum layak terbit agar diperbaiki Inspector.
 // Alur ini sempat hilang saat review lama diganti pratinjau/finalisasi, padahal status
 // DIKEMBALIKAN, review_notes, dan antrean "LHPP Perlu Revisi" masih dipakai di seluruh sistem.
 router.post(
@@ -1573,6 +1379,7 @@ async function hasValidAk3Competency(db, userId, categoryId) {
        AND ic.category_id = $2
        AND u.is_active = true
        AND u.role IN ('AHLI_K3', 'INSPECTOR')
+       AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
        AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
      ORDER BY ic.valid_until DESC
      LIMIT 1`,
@@ -1877,14 +1684,14 @@ router.post(
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
 
-        if (cur.status !== 'MENUNGGU_PENGESAHAN_AK3') {
+        if (cur.status !== 'MENUNGGU_PENGESAHAN_AK3' || cur.admin_review_status !== 'DISETUJUI') {
           throw new AppError(
             409,
             'ADMIN_REVIEW_REQUIRED',
             'Ahli K3 Spesialis hanya dapat mengesahkan LHPP yang telah lolos review Admin Kantor.'
           );
         }
-        if (cur.specialist_ak3_id && cur.specialist_ak3_id !== req.user.id) {
+        if (cur.specialist_ak3_id !== req.user.id) {
           throw new AppError(
             403,
             'AK3_NOT_ASSIGNED',
@@ -1900,6 +1707,23 @@ router.post(
           );
         }
 
+        const { rows: sources } = await db.query(
+          `SELECT storage_key FROM file_attachments WHERE id=$1 AND owner_id=$2
+           AND owner_type='LHPP_SOURCE' AND deleted_at IS NULL FOR SHARE`,
+          [cur.source_file_id, id]
+        );
+        if (!sources.length) throw new AppError(409, 'LHPP_FILE_REQUIRED', 'Berkas LHPP yang ditinjau tidak tersedia.');
+        const source = await readFile(resolveAttachmentPath(sources[0].storage_key));
+        await validateSource(source, cur.source_file_mime);
+        const template = await resolveLhppTemplate(db, {
+          domainCode: cur.domain_code || cur.category_code,
+          equipmentTypeId: cur.equipment_type_id,
+          equipmentNameId: cur.equipment_name_id,
+          equipmentSubtypeId: cur.equipment_subtype_id,
+          inspectionTypeCode: cur.inspection_type_code
+        });
+        const sourceHash = crypto.createHash('sha256').update(source).digest('hex');
+
         let lhppNo = cur.lhpp_no;
         if (!lhppNo) {
           const seqRes = await db.query("SELECT nextval('lhpp_no_seq') AS seq");
@@ -1912,12 +1736,17 @@ router.post(
         const verificationCode =
           cur.verification_code || `URD-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
 
+        const snapshot = buildLhppDataSnapshot(
+          { ...cur, lhpp_no: lhppNo, verification_code: verificationCode, approver_name: req.user.fullName },
+          template, await getCompanyProfile()
+        );
         const { rows } = await db.query(
           `UPDATE lhpp_documents
            SET status = 'MENUNGGU_DISTRIBUSI_ADMIN',
                lhpp_no = $1,
                verification_code = $2,
                ak3_approval_status = 'DISETUJUI',
+               document_hash = $6, data_snapshot = $7, template_version_id = $8,
                ak3_approved_by = $3,
                ak3_approved_at = now(),
                ak3_notes = $4,
@@ -1930,7 +1759,7 @@ router.post(
                updated_at = now()
            WHERE id = $5
            RETURNING *`,
-          [lhppNo, verificationCode, req.user.id, note || null, id]
+          [lhppNo, verificationCode, req.user.id, note || null, id, sourceHash, JSON.stringify(snapshot), template.version_id]
         );
 
         await db.query(
@@ -1945,6 +1774,17 @@ router.post(
           ]
         );
 
+        const { rows: [activity] } = await db.query(
+          `SELECT a.id,a.status FROM inspection_activities a JOIN inspections i ON i.activity_id=a.id
+           WHERE i.id=$1 FOR UPDATE OF a`, [cur.inspection_id]);
+        if (activity?.status === 'DIBATALKAN') throw new AppError(409, 'ACTIVITY_CANCELLED', 'Aktivitas sudah dibatalkan.');
+        if (activity && activity.status !== 'SELESAI') {
+          await db.query("UPDATE inspection_activities SET status='SELESAI', updated_at=now() WHERE id=$1", [activity.id]);
+          await recordActivityHistory(db, { activityId: activity.id, action: 'COMPLETED', fromStatus: activity.status,
+            toStatus: 'SELESAI', note: 'Pengesahan LHPP oleh AK3', actorId: req.user.id });
+        }
+        await ensureBapAfterApproval(db, cur, req.user.id);
+        await prepareQueue(db, rows[0], cur, req.user.id);
         await syncOrderUnitStatus(db, {
           orderId: cur.order_id,
           objectId: cur.object_id,
@@ -2014,10 +1854,10 @@ router.post(
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
 
-        if (cur.status !== 'MENUNGGU_PENGESAHAN_AK3') {
+        if (cur.status !== 'MENUNGGU_PENGESAHAN_AK3' || cur.admin_review_status !== 'DISETUJUI') {
           throw new AppError(409, 'ADMIN_REVIEW_REQUIRED', 'LHPP belum berada pada tahap pengesahan Ahli K3 Spesialis.');
         }
-        if (cur.specialist_ak3_id && cur.specialist_ak3_id !== req.user.id) {
+        if (cur.specialist_ak3_id !== req.user.id) {
           throw new AppError(403, 'AK3_NOT_ASSIGNED', 'LHPP ini ditugaskan ke Ahli K3 Spesialis lain.');
         }
         const comp = await hasValidAk3Competency(db, req.user.id, cur.category_id);
@@ -2112,168 +1952,9 @@ router.patch(
       const { destination, status, sentAt, referenceNo, notes, reason, proofFileId, requiresClient, requiresDinas } = req.body;
 
       const updated = await withTransaction(async (db) => {
-        await db.query('SELECT id FROM lhpp_documents WHERE id = $1 FOR UPDATE', [id]);
-        const cur = await fetchFullLhppContext(db, id);
-        if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
+        return recordDispatch(db, { id, destination, status, sentAt, referenceNo, notes, reason,
+          proofFileId, requiresClient, requiresDinas, actorId: req.user.id, ip: req.ip });
 
-        if (!['MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI', 'FINAL', 'TERBIT'].includes(cur.status)) {
-          throw new AppError(
-            409,
-            'LHPP_NOT_APPROVED',
-            'Distribusi hanya dapat dicatat setelah LHPP disahkan oleh Ahli K3 Spesialis.'
-          );
-        }
-
-        const isClient = destination === 'KLIEN';
-        const prevSentAt = isClient ? cur.client_sent_at : cur.dinas_sent_at;
-        const prevStatus = isClient ? cur.client_distribution_status : cur.dinas_distribution_status;
-        const newSentAtStr = sentAt ? new Date(sentAt).toISOString().slice(0, 10) : null;
-        const prevSentAtStr = prevSentAt ? new Date(prevSentAt).toISOString().slice(0, 10) : null;
-
-        if (['DIKIRIM', 'DITERIMA'].includes(status) && !newSentAtStr) {
-          throw new AppError(
-            400,
-            'SENT_DATE_REQUIRED',
-            `Tanggal pengiriman aktual ke ${isClient ? 'Klien' : 'Dinas'} wajib diinput secara manual.`
-          );
-        }
-
-        if (prevSentAtStr && newSentAtStr !== prevSentAtStr && !String(reason || '').trim()) {
-          throw new AppError(
-            400,
-            'DATE_CHANGE_REASON_REQUIRED',
-            'Alasan perubahan wajib diisi ketika mengubah tanggal pengiriman yang sudah tercatat.'
-          );
-        }
-
-        const nextReqClient = requiresClient !== undefined ? Boolean(requiresClient) : cur.requires_client_distribution !== false;
-        const nextReqDinas = requiresDinas !== undefined ? Boolean(requiresDinas) : cur.requires_dinas_distribution !== false;
-
-        if (isClient) {
-          await db.query(
-            `UPDATE lhpp_documents
-             SET requires_client_distribution = $1,
-                 requires_dinas_distribution = $2,
-                 client_distribution_status = $3,
-                 client_sent_at = $4::date,
-                 client_sent_by = COALESCE($5, client_sent_by),
-                 client_reference_no = COALESCE($6, client_reference_no),
-                 client_distribution_notes = COALESCE($7, client_distribution_notes),
-                 client_proof_file_id = COALESCE($8, client_proof_file_id),
-                 updated_at = now()
-             WHERE id = $9`,
-            [
-              nextReqClient,
-              nextReqDinas,
-              status,
-              newSentAtStr,
-              newSentAtStr ? req.user.id : null,
-              referenceNo !== undefined ? referenceNo : null,
-              notes !== undefined ? notes : null,
-              proofFileId || null,
-              id
-            ]
-          );
-        } else {
-          await db.query(
-            `UPDATE lhpp_documents
-             SET requires_client_distribution = $1,
-                 requires_dinas_distribution = $2,
-                 dinas_distribution_status = $3,
-                 dinas_sent_at = $4::date,
-                 dinas_sent_by = COALESCE($5, dinas_sent_by),
-                 dinas_reference_no = COALESCE($6, dinas_reference_no),
-                 dinas_distribution_notes = COALESCE($7, dinas_distribution_notes),
-                 dinas_proof_file_id = COALESCE($8, dinas_proof_file_id),
-                 updated_at = now()
-             WHERE id = $9`,
-            [
-              nextReqClient,
-              nextReqDinas,
-              status,
-              newSentAtStr,
-              newSentAtStr ? req.user.id : null,
-              referenceNo !== undefined ? referenceNo : null,
-              notes !== undefined ? notes : null,
-              proofFileId || null,
-              id
-            ]
-          );
-        }
-
-        await db.query(
-          `INSERT INTO lhpp_distribution_history
-             (lhpp_id, destination, action, previous_sent_at, new_sent_at, previous_status, new_status, reference_no, reason, notes, proof_file_id, actor_id)
-           VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12)`,
-          [
-            id,
-            destination,
-            prevSentAtStr && newSentAtStr !== prevSentAtStr ? 'DATE_OR_STATUS_UPDATED' : 'DISPATCH_RECORDED',
-            prevSentAtStr,
-            newSentAtStr,
-            prevStatus,
-            status,
-            referenceNo || null,
-            reason ? String(reason).trim() : null,
-            notes || null,
-            proofFileId || null,
-            req.user.id
-          ]
-        );
-
-        const { rows: afterRows } = await db.query('SELECT * FROM lhpp_documents WHERE id = $1', [id]);
-        const phase = computeDistributionPhase(afterRows[0]);
-        let nextLhppStatus = 'MENUNGGU_DISTRIBUSI_ADMIN';
-        if (phase.isComplete) {
-          nextLhppStatus = 'SELESAI_DISTRIBUSI';
-        } else if (
-          phase.code !== 'BELUM_DIKIRIM' ||
-          afterRows[0].client_distribution_status !== 'BELUM_DIKIRIM' ||
-          afterRows[0].dinas_distribution_status !== 'BELUM_DIKIRIM'
-        ) {
-          nextLhppStatus = 'DISTRIBUSI_PROSES';
-        }
-
-        await db.query(
-          `UPDATE lhpp_documents
-           SET status = $1,
-               distribution_completed_at = CASE WHEN $1 = 'SELESAI_DISTRIBUSI' THEN COALESCE(distribution_completed_at, now()) ELSE NULL END,
-               updated_at = now()
-           WHERE id = $2`,
-          [nextLhppStatus, id]
-        );
-
-        await syncOrderUnitStatus(db, {
-          orderId: cur.order_id,
-          objectId: cur.object_id,
-          unitStatus: nextLhppStatus === 'SELESAI_DISTRIBUSI' ? 'SELESAI' : 'SEBAGIAN_DOKUMEN_DIKIRIM',
-          actorId: req.user.id
-        });
-
-        await notifyRoles(
-          {
-            roles: ['ADMIN_KANTOR', 'PIMPINAN'],
-            type: isClient ? 'LHPP_SENT_TO_CLIENT' : 'LHPP_SENT_TO_DINAS',
-            title: `Distribusi LHPP (${isClient ? 'Klien' : 'Dinas'}): ${cur.lhpp_no || cur.object_name}`,
-            body: `Status tujuan ${isClient ? 'Klien' : 'Dinas'}: ${status} · Progres keseluruhan: ${phase.label}.`,
-            link: '/app/lhpp?tab=monitoring'
-          },
-          db
-        );
-
-        await recordAudit(
-          {
-            userId: req.user.id,
-            action: isClient ? 'LHPP_DIST_CLIENT_UPDATE' : 'LHPP_DIST_DINAS_UPDATE',
-            entity: 'lhpp_documents',
-            entityId: id,
-            summary: { destination, status, sentAt: newSentAtStr, referenceNo, reason, nextLhppStatus },
-            ip: req.ip
-          },
-          db
-        );
-
-        return afterRows[0];
       });
 
       const full = await fetchFullLhppContext({ query }, updated.id);
@@ -2303,7 +1984,17 @@ router.get('/:id/pdf', async (req, res, next) => {
     }
 
     let pdfBuffer;
-    if (cur.pdf_file_id) {
+    if (cur.ak3_approved_at && cur.source_file_id) {
+      if (cur.source_file_mime !== 'application/pdf') {
+        throw new AppError(409, 'LHPP_SOURCE_FORMAT', 'Dokumen disahkan dalam format Word. Unduh berkas asli.');
+      }
+      const { rows } = await query(
+        `SELECT storage_key FROM file_attachments WHERE id=$1 AND owner_id=$2
+         AND owner_type='LHPP_SOURCE' AND deleted_at IS NULL`, [cur.source_file_id, cur.id]
+      );
+      if (!rows.length) throw new AppError(404, 'LHPP_PDF_NOT_FOUND', 'PDF yang disahkan tidak tersedia.');
+      pdfBuffer = await readReportSource(cur, rows[0].storage_key);
+    } else if (cur.pdf_file_id) {
       const { rows } = await query(
         `SELECT storage_key FROM file_attachments
          WHERE id = $1 AND owner_type = 'LHPP_PDF' AND owner_id = $2 AND deleted_at IS NULL`,
@@ -2353,7 +2044,7 @@ router.get('/:id/uploaded-document', async (req, res, next) => {
     if (!rows[0]) {
       throw new AppError(404, 'LHPP_UPLOAD_NOT_FOUND', 'Berkas unggahan Inspector tidak ditemukan di penyimpanan.');
     }
-    const fileBuf = await readFile(resolveAttachmentPath(rows[0].storage_key));
+    const fileBuf = await readReportSource(cur, rows[0].storage_key);
     const safeName = (rows[0].original_name || `LHPP-${cur.id.slice(0, 8)}.docx`).replace(/["\r\n]/g, '');
     const disposition = req.query.download === '1' ? 'attachment' : 'inline';
 
@@ -2385,7 +2076,7 @@ router.get('/:id/docx', async (req, res, next) => {
     }
 
     let docxBuffer;
-    if (cur.source_file_id && req.query.template !== '1') {
+    if (cur.source_file_id) {
       const { rows } = await query(
         `SELECT storage_key, mime_type FROM file_attachments
          WHERE id = $1 AND owner_type = 'LHPP_SOURCE' AND owner_id = $2 AND deleted_at IS NULL`,
@@ -2395,8 +2086,11 @@ router.get('/:id/docx', async (req, res, next) => {
         rows[0] &&
         rows[0].mime_type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
       ) {
-        docxBuffer = await readFile(resolveAttachmentPath(rows[0].storage_key));
+        docxBuffer = await readReportSource(cur, rows[0].storage_key);
       }
+    }
+    if (!docxBuffer && cur.ak3_approved_at && cur.source_file_id) {
+      throw new AppError(409, 'LHPP_SOURCE_FORMAT', 'Gunakan berkas asli yang disahkan.');
     }
     if (!docxBuffer && cur.docx_file_id) {
       const { rows } = await query(
@@ -2447,15 +2141,15 @@ router.post(
           `SELECT l.*, i.order_id, i.object_id
            FROM lhpp_documents l
            JOIN inspections i ON i.id = l.inspection_id
-           WHERE l.id = $1`,
+           WHERE l.id = $1 FOR UPDATE OF l`,
           [id]
         );
         if (!lhpp[0]) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-        if (lhpp[0].status !== 'TERBIT' && lhpp[0].status !== 'FINAL') {
+        if (!isPublishedLhpp(lhpp[0].status)) {
           throw new AppError(
             400,
             'LHPP_NOT_PUBLISHED',
-            'Hanya LHPP yang sudah berstatus FINAL atau TERBIT yang dapat dicatat pengirimannya ke klien.'
+            'Hanya LHPP yang sudah disahkan yang dapat dicatat pengirimannya ke klien.'
           );
         }
 
@@ -2475,12 +2169,14 @@ router.post(
           ]
         );
 
-        await syncOrderUnitStatus(db, {
-          orderId: lhpp[0].order_id,
-          objectId: lhpp[0].object_id,
-          unitStatus: 'SELESAI',
-          actorId: req.user.id
-        });
+        if (lhpp[0].client_distribution_status !== 'DITERIMA') {
+          await recordDispatch(db, { id, destination:'KLIEN', status:'DIKIRIM',
+            sentAt:toJakartaDateKey(deliveredAt), notes, actorId:req.user.id, ip:req.ip });
+          const media = { KURIR:'KURIR_FISIK', SERAH_TERIMA_LANGSUNG:'LANGSUNG' }[channel] || channel;
+          await db.query(`UPDATE document_distributions SET dispatch_media=$2,recipient_name=$3
+            WHERE document_id=$1 AND document_type='LHPP' AND target_destination='KLIEN'`,
+            [id,media,recipientName.trim()]);
+        }
 
         await recordAudit(
           {

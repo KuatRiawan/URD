@@ -1,3 +1,4 @@
+import { publishedLhppSql } from '../../services/lhpp-status.js';
 import { Router } from 'express';
 import { query } from '../../database/pool.js';
 import { AppError } from '../../utils/http.js';
@@ -23,7 +24,7 @@ router.get('/:code', async (req, res, next) => {
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN clients c ON c.id = t.client_id
        LEFT JOIN users u_rev ON u_rev.id = l.approved_by
-       WHERE UPPER(l.verification_code) = $1 AND l.status IN ('TERBIT', 'FINAL')
+       WHERE UPPER(l.verification_code) = $1 AND l.status IN (${publishedLhppSql})
        LIMIT 1`,
       [rawCode]
     );

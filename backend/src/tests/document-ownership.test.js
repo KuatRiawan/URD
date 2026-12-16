@@ -43,3 +43,16 @@ describe('ownership dokumen teknis', () => {
     expect(db.query.mock.calls[0][1]).toEqual([orderId, inspectorId]);
   });
 });
+
+it.each([['BAP', canAccessBap], ['LHPP', canAccessLhpp]])(
+  '%s menolak penugasan PO umum saat unit memiliki Inspector lain', async (_, canAccess) => {
+    const db = { query: vi.fn().mockResolvedValue({ rows: [{}] }) };
+    const doc = { order_id: orderId, object_id: 'unit-a', inspector_id: assignedInspectorId };
+    const user = { id: inspectorId, role: 'INSPECTOR' };
+    expect(await canAccess(db, doc, user)).toBe(false);
+    expect(db.query).not.toHaveBeenCalled();
+    if (canAccess === canAccessLhpp) {
+      expect(await canAccess(db, { ...doc, specialist_ak3_id: inspectorId }, user)).toBe(true);
+    }
+  }
+);

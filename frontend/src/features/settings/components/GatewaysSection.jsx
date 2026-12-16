@@ -144,7 +144,7 @@ export function GatewaysSection({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Nomor Telepon Pengirim Terdaftar
+                  Nomor Telepon Pengirim Terdaftar (penerima pesan uji)
                 </label>
                 <input
                   type="text"

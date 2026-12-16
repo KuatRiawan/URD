@@ -65,6 +65,8 @@ export function DocumentDistributionPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [updateStatus, setUpdateStatus] = useState('DIKIRIM');
   const [dispatchMedia, setDispatchMedia] = useState('KURIR_FISIK');
+  const [dispatchDate, setDispatchDate] = useState('');
+  const [reason, setReason] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
   const [dispatchNotes, setDispatchNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -107,6 +109,8 @@ export function DocumentDistributionPage() {
 
   const openUpdateModal = (item) => {
     setSelectedItem(item);
+    setReason('');
+    setDispatchDate(['DIKIRIM', 'DITERIMA'].includes(item.status) ? (item.dispatched_at || '').slice(0, 10) : '');
     setUpdateStatus(item.status === 'DIKIRIM' ? 'DITERIMA' : 'DIKIRIM');
     setDispatchMedia(item.dispatch_media || 'KURIR_FISIK');
     setTrackingNumber(item.tracking_reference || item.tracking_number || '');
@@ -173,6 +177,8 @@ export function DocumentDistributionPage() {
       setSubmitting(true);
       await api.patch(`/distributions/${selectedItem.id}/status`, {
         status: updateStatus,
+        dispatchDate: ['DIKIRIM', 'DITERIMA'].includes(updateStatus) ? dispatchDate : undefined,
+        reason: reason.trim() || undefined,
         dispatchMedia,
         trackingReference: cleanRef || undefined,
         notes: cleanNotes || undefined
@@ -193,7 +199,7 @@ export function DocumentDistributionPage() {
     <div className="space-y-6">
       <PageHeader
         title={isReadOnly ? 'Monitoring Distribusi Dokumen K3' : 'Distribusi Dokumen K3'}
-        subtitle="Pelacakan pengiriman BAP ke klien serta berkas LHPP ke Disnaker."
+        subtitle="Pelacakan pengiriman BAP dan LHPP ke klien serta Disnaker."
         actions={
           canManageDistribution ? (
             <InfoHintButton
@@ -270,6 +276,10 @@ export function DocumentDistributionPage() {
         setUpdateStatus={setUpdateStatus}
         dispatchMedia={dispatchMedia}
         setDispatchMedia={setDispatchMedia}
+        dispatchDate={dispatchDate}
+        setDispatchDate={setDispatchDate}
+        reason={reason}
+        setReason={setReason}
         trackingNumber={trackingNumber}
         setTrackingNumber={setTrackingNumber}
         dispatchNotes={dispatchNotes}

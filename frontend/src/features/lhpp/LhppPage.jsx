@@ -205,53 +205,6 @@ export function LhppPage({ defaultView = 'list' }) {
     }
   };
 
-  const handleSubmitReview = async () => {
-    if (!detailLhpp) return;
-    const ok = await confirm({
-      title: 'Ajukan LHPP untuk Review QC & Finalisasi',
-      message: 'Pastikan hasil pemeriksaan teknis dan draf narasi sudah lengkap sebelum diajukan untuk tinjauan QC Admin Kantor dan finalisasi.',
-      confirmLabel: 'Ajukan untuk Review QC'
-    });
-    if (!ok) return;
-
-    setSubmitting(true);
-    setError('');
-    try {
-      await api.post(`/lhpp/${detailLhpp.id}/submit-finalization`);
-      setFeedback('LHPP berhasil diajukan untuk proses review QC dan finalisasi dokumen.');
-      await openDetail(detailLhpp.id);
-      await loadData();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Gagal mengajukan LHPP untuk review QC.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleFinalizeLhpp = async () => {
-    if (!detailLhpp) return;
-    const ok = await confirm({
-      title: 'Finalisasi Dokumen LHPP',
-      message: 'LHPP akan disahkan secara resmi dan nomor BAP unit akan diterbitkan secara otomatis. Tindakan ini akan mengunci dokumen.',
-      confirmLabel: 'Ya, Finalisasi & Terbitkan BAP',
-      tone: 'success'
-    });
-    if (!ok) return;
-
-    setSubmitting(true);
-    setError('');
-    try {
-      const res = await api.post(`/lhpp/${detailLhpp.id}/finalize`);
-      setFeedback(`LHPP berhasil difinalisasi! Dokumen BAP nomor ${res.data?.bap?.bap_no || ''} telah terbit.`);
-      await openDetail(detailLhpp.id);
-      await loadData();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memfinalisasi dokumen LHPP.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleReturnLhpp = async (note) => {
     if (!detailLhpp) return false;
     setSubmitting(true);
@@ -910,7 +863,6 @@ export function LhppPage({ defaultView = 'list' }) {
         uploadingPhoto={uploadingPhoto}
         deliveryForm={deliveryForm}
         setDeliveryForm={setDeliveryForm}
-        handleFinalizeLhpp={handleFinalizeLhpp}
         handleReturnLhpp={handleReturnLhpp}
         handleSubmitToAdmin={handleSubmitToAdmin}
         handleAdminReview={handleAdminReview}
@@ -926,7 +878,6 @@ export function LhppPage({ defaultView = 'list' }) {
         handlePreviewBapPdf={handlePreviewBapPdf}
         handleDownloadBapPdf={handleDownloadBapPdf}
         handleSaveDraft={handleSaveDraft}
-        handleSubmitReview={handleSubmitReview}
         handleUploadPhoto={handleUploadPhoto}
         handleDeletePhoto={handleDeletePhoto}
         handleRecordDelivery={handleRecordDelivery}

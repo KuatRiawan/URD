@@ -1,3 +1,4 @@
+import { approveLhpp } from './approve-lhpp.js';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -46,7 +47,7 @@ async function extractPdfAsciiText(pdfBuffer) {
   return pages.join(' ').replace(/\s+/g, ' ').trim();
 }
 
-const SAMPLE_DOCX_BUFFER = Buffer.from('PK\x03\x04TestDocxPayloadURDWorkflow');
+
 
 describe('1. Unit Tests: Duration SLA Calculator & Distribution Phase (Asia/Jakarta)', () => {
   it('handles missing inspectedAt as BELUM_DIMULAI without fabricating dates', () => {
@@ -219,6 +220,8 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
   let unit2Id;
   let act1Id;
   let act2Id;
+  let act3Id;
+  let prepareLhppDraft;
   let lhpp1Id;
   let lhpp2Id;
   let suketId;
@@ -341,17 +344,18 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
 
     // Schedule activities on distinct days + Manager approves + Admin assigns inspector1
     const baseMs = Date.now() + 86400000 * 30 + (crypto.randomInt(10, 120) * 86400000);
-    for (const [idx, objId] of [[0, unit1Id], [1, unit2Id]]) {
+    for (const [idx, objId] of [[0, unit1Id], [1, unit2Id], [2, unit1Id]]) {
       const startAt = new Date(baseMs + idx * 86400000).toISOString();
       const endAt = new Date(baseMs + idx * 86400000 + 7200000).toISOString();
       const actRes = await request(app)
         .post(`/api/v1/orders/${orderId}/activities`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ objectId: objId, inspectionTypeCode: 'BERKALA', plannedStartAt: startAt, plannedEndAt: endAt });
+        .send({ objectId: objId, inspectionTypeCode: idx === 2 ? 'KHUSUS' : 'BERKALA', plannedStartAt: startAt, plannedEndAt: endAt });
       expect(actRes.status).toBe(201);
       const actId = actRes.body.activity.id;
       if (idx === 0) act1Id = actId;
-      else act2Id = actId;
+      else if (idx === 1) act2Id = actId;
+      else act3Id = actId;
 
       const mgrRes = await request(app)
         .post(`/api/v1/orders/${orderId}/activities/${actId}/approval`)
@@ -370,7 +374,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
       'base64'
     );
-    const prepareLhppDraft = async (objectId, activityId) => {
+    prepareLhppDraft = async (objectId, activityId) => {
       const startRes = await request(app)
         .post('/api/v1/inspections/start')
         .set('Authorization', `Bearer ${inspector1Token}`)
@@ -395,7 +399,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
           conclusion: 'MEMENUHI_SYARAT',
           conclusionNotes: 'Laik operasi.',
           results: resultsPayload
-        });
+        }).expect(200);
 
       await request(app)
         .post(`/api/v1/inspections/${inspId}/signatures`)
@@ -483,8 +487,25 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(mgrReview.status).toBe(403);
   });
 
+  it('menolak registrasi Suket dari LHPP yang belum disahkan', async () => {
+    const res = await request(app).post('/api/v1/suket')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ objectId: unit2Id, lhppId: lhpp2Id, status: 'DIAJUKAN' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('LHPP_NOT_APPROVED');
+  });
+
   it('executes Stage 1 -> Revision Loop -> Stage 2 -> Stage 3 -> Stage 4 & 5 with multi-unit isolation', async () => {
-    // Upload LHPP Word file and submit Stage 1
+    await request(app).post(`/api/v1/lhpp/${lhpp1Id}/document`)
+      .set('Authorization', `Bearer ${inspector1Token}`)
+      .attach('file', Buffer.from('PK\x03\x04invalid'), 'invalid.docx').expect(400);
+    const { body: SAMPLE_DOCX_BUFFER } = await request(app)
+      .get(`/api/v1/lhpp/${lhpp1Id}/docx`)
+      .set('Authorization', `Bearer ${inspector1Token}`).buffer(true).parse((res, cb) => {
+        const chunks = [];
+        res.on('data', chunk => chunks.push(chunk));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      }).expect(200);
     const up1 = await request(app)
       .post(`/api/v1/lhpp/${lhpp1Id}/document`)
       .set('Authorization', `Bearer ${inspector1Token}`)
@@ -603,6 +624,46 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(ak3Ok.body.lhpp.status).toBe('MENUNGGU_DISTRIBUSI_ADMIN');
     expect(ak3Ok.body.lhpp.ak3_approved_at).toBeTruthy();
 
+    const { rows: baps } = await query('SELECT id FROM bap_documents WHERE order_id=$1 AND object_id=$2', [orderId, unit1Id]);
+    expect(baps).toHaveLength(1);
+    const bap = await request(app).get(`/api/v1/bap/${baps[0].id}/pdf`)
+      .set('Authorization', `Bearer ${adminToken}`).expect(200);
+    const text = await extractPdfAsciiText(bap.body);
+    expect.soft(text).toContain('BERITA ACARA RIKSA UJI');
+    expect.soft(text).toContain('WF-U1-');
+    expect.soft(text).not.toContain('WF-U2-');
+
+    const reopen = await request(app).post(`/api/v1/bap/${baps[0].id}/reopen`)
+      .set('Authorization', `Bearer ${adminToken}`).send({ reason: 'Koreksi setelah pengesahan' });
+    expect(reopen.status).toBe(409);
+    expect(reopen.body.error.code).toBe('LHPP_ALREADY_PUBLISHED');
+    const future = await request(app).patch(`/api/v1/lhpp/${lhpp1Id}/distribution`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ destination: 'KLIEN', status: 'DIKIRIM', sentAt: '2099-01-01' });
+    expect(future.status).toBe(400);
+    expect(future.body.error.code).toBe('FUTURE_SENT_DATE');
+    const code = ak3Ok.body.lhpp.verification_code;
+    const verify = await request(app).get(`/api/v1/verify/${code}`);
+    expect.soft(verify.status).toBe(200);
+    expect.soft(verify.body.documentNo).toBe(ak3Ok.body.lhpp.lhpp_no);
+    expect.soft(verify.body.documentHash).toBe(crypto.createHash('sha256').update(SAMPLE_DOCX_BUFFER).digest('hex'));
+    const original = '/api/v1/lhpp/' + lhpp1Id + '/uploaded-document';
+    const download = () => request(app).get(original).set('Authorization','Bearer ' + adminToken);
+    await download().expect(200);
+    await query('UPDATE lhpp_documents SET document_hash=$1 WHERE id=$2',['0'.repeat(64),lhpp1Id]);
+    try {
+      const mismatch = await download().expect(409);
+      expect(mismatch.body.error.code).toBe('LHPP_HASH_MISMATCH');
+      await request(app).get('/api/v1/dashboard/files/' + ak3Ok.body.lhpp.source_file_id)
+        .set('Authorization','Bearer ' + adminToken).expect(409);
+    } finally {
+      await query('UPDATE lhpp_documents SET document_hash=$1 WHERE id=$2',[verify.body.documentHash,lhpp1Id]);
+    }
+    const locked = await request(app)
+      .patch(`/api/v1/lhpp/${lhpp1Id}/photos/${crypto.randomUUID()}`)
+      .set('Authorization', `Bearer ${adminToken}`).send({caption: 'Ubah setelah sah'});
+    expect.soft(locked.status).toBe(409);
+
     // Verify revision history count preserved all submissions/returns
     const detailAfterAk3 = await request(app)
       .get(`/api/v1/lhpp/${lhpp1Id}`)
@@ -624,6 +685,21 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(distClient.body.lhpp.client_distribution_status).toBe('DIKIRIM');
     expect(distClient.body.lhpp.dinas_distribution_status).toBe('BELUM_DIKIRIM');
     expect(distClient.body.lhpp.dinas_sent_at).toBeNull();
+
+    const { rows: queue } = await query(
+      `SELECT id,target_destination,status,dispatch_date::text AS day FROM document_distributions
+       WHERE document_type='LHPP' AND document_id=$1 ORDER BY target_destination`, [lhpp1Id]);
+    expect(queue).toHaveLength(2);
+    expect(queue[0]).toMatchObject({target_destination:'DISNAKER', status:'SIAP_DIKIRIM', day:null});
+    expect(queue[1]).toMatchObject({target_destination:'KLIEN', status:'DIKIRIM', day:'2026-12-05'});
+
+    const repeat = () => request(app).patch(`/api/v1/lhpp/${lhpp1Id}/distribution`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({destination:'KLIEN', status:'DIKIRIM', sentAt:'2026-12-05T00:00:00+07:00', referenceNo:'RESI-CLI-01'});
+    const retried = await Promise.all([repeat(), repeat()]);
+    expect.soft(retried.map(r => r.status)).toEqual([200, 200]);
+    const history = await query('SELECT new_sent_at::text AS day FROM lhpp_distribution_history WHERE lhpp_id=$1', [lhpp1Id]);
+    expect.soft(history.rows).toEqual([{day:'2026-12-05'}]);
 
     // Changing existing client sent date without reason rejected
     const changeNoReason = await request(app)
@@ -650,6 +726,14 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(changeWithReason.status).toBe(200);
 
     // Sending to Dinas leaves Client date untouched
+    const dispatch = body => request(app).patch('/api/v1/distributions/' + queue[0].id + '/status')
+      .set('Authorization', 'Bearer ' + adminToken).send(body);
+    const shipment = {status:'DIKIRIM', trackingReference:'DISNAKER-01'};
+    await dispatch(shipment).expect(400);
+    await dispatch({...shipment,dispatchDate:'2026-12-08'}).expect(200);
+    const synced = await request(app).get('/api/v1/lhpp/' + lhpp1Id)
+      .set('Authorization', 'Bearer ' + adminToken).expect(200);
+    expect(synced.body.lhpp).toMatchObject({dinas_distribution_status:'DIKIRIM', client_distribution_status:'DITERIMA'});
     const distDinas = await request(app)
       .patch(`/api/v1/lhpp/${lhpp1Id}/distribution`)
       .set('Authorization', `Bearer ${adminToken}`)
@@ -660,8 +744,14 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
         referenceNo: 'DISNAKER-01'
       });
     expect(distDinas.status).toBe(200);
+    const metrics = await request(app).get('/api/v1/dashboard/summary')
+      .set('Authorization','Bearer '+adminToken).expect(200);
+    expect(metrics.body.metrics.suketUnregistered).toBeGreaterThan(0);
+    await request(app).get('/api/v1/distributions').set('Authorization','Bearer '+inspector1Token).expect(403);
     expect(distDinas.body.lhpp.status).toBe('SELESAI_DISTRIBUSI');
     expect(toJakartaDateKey(distDinas.body.lhpp.client_sent_at)).toBe('2026-12-06');
+
+    expect((await request(app).get(`/api/v1/verify/${code}`)).status).toBe(200);
 
     // Final Monitoring check with timeline & summary
     const monFinal = await request(app)
@@ -688,6 +778,17 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       });
     expect(createRes.status).toBe(201);
     suketId = createRes.body.suket.id;
+    const flag = (token, value) => request(app).patch('/api/v1/suket/' + suketId + '/review')
+      .set('Authorization', 'Bearer ' + token).send({perlu_dicek:value});
+    await flag(managerToken,true).expect(403);
+    await flag(adminToken,'false').expect(400);
+    await Promise.all([flag(adminToken,true).expect(200),flag(adminToken,true).expect(200)]);
+    const flagged = await request(app).get('/api/v1/suket/monitoring?perlu_dicek=true&q=REG-SK-2026-99')
+      .set('Authorization','Bearer ' + adminToken).expect(200);
+    expect(flagged.body.items[0]).toMatchObject({id:suketId,perlu_dicek:true,status:createRes.body.suket.status});
+    const marks = await query("SELECT * FROM suket_status_history WHERE suket_id=$1 AND note='Perlu dicek'",[suketId]);
+    expect(marks.rows).toHaveLength(1);
+    await flag(adminToken,false).expect(200);
 
     // Manager blocked from mutation
     const mgrPatch = await request(app)
@@ -789,5 +890,54 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(dashRes.body.fieldOperations.summary).toHaveProperty('delayed');
     expect(Array.isArray(dashRes.body.fieldOperations.inspectorDurationSummary)).toBe(true);
     expect(Array.isArray(dashRes.body.fieldOperations.units)).toBe(true);
+  });
+
+  it('requires every active LHPP and both final unit BAPs independently of dispatch', async () => {
+    const auth = 'Bearer ' + adminToken;
+    const order = async () => (await query('SELECT status FROM orders WHERE id=$1',[orderId])).rows[0].status;
+    const finalize = async objectId => {
+      const {rows:[bap]} = await query('SELECT id,status FROM bap_documents WHERE order_id=$1 AND object_id=$2',[orderId,objectId]);
+      if (bap.status === 'FINAL') return;
+      await request(app).put('/api/v1/bap/' + bap.id + '/draft').set('Authorization',auth)
+        .send({scopeItems:['Pemeriksaan Visual'],isCompliant:true}).expect(200);
+      for (const signerRole of ['AHLI_K3','PERWAKILAN_KLIEN']) {
+        const signed = await request(app).post('/api/v1/bap/' + bap.id + '/signatures').set('Authorization',auth)
+          .send({signerRole, signerName:'Petugas Uji', signerTitle:'Petugas Uji',
+            dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='});
+        expect([200,201]).toContain(signed.status);
+      }
+      const response = await request(app).post('/api/v1/bap/' + bap.id + '/finalize')
+        .set('Authorization',auth).send({notes:'Uji kelengkapan unit'});
+      expect(response.status, JSON.stringify(response.body.error)).toBe(200);
+    };
+    const progress = async () => {
+      const dashboard = await request(app).get('/api/v1/dashboard/summary')
+        .set('Authorization',auth).expect(200);
+      return dashboard.body.recentOrders.find(o => o.id === orderId).unitProgress;
+    };
+    await finalize(unit1Id);
+    await approveLhpp(lhpp2Id,adminToken);
+    await finalize(unit2Id);
+    expect(await order()).not.toBe('SELESAI');
+    expect(await progress()).toMatchObject({totalUnits:2,completed:1});
+    await request(app).patch('/api/v1/orders/' + orderId + '/units/' + unit1Id)
+      .set('Authorization',auth).send({unitStatus:'SELESAI'}).expect(409);
+    const third = await prepareLhppDraft(unit1Id,act3Id);
+    expect(third.lhppId).not.toBe(lhpp1Id);
+    await approveLhpp(third.lhppId,adminToken);
+    expect(await order()).toBe('SELESAI');
+    expect(await progress()).toMatchObject({totalUnits:2,completed:2});
+    const bast = await request(app).get('/api/v1/distributions/orders/' + orderId + '/bast/pdf')
+      .set('Authorization',auth).expect(200);
+    const content = (await extractPdfAsciiText(bast.body)).replace(/\s/g,'');
+    const reports = await query('SELECT lhpp_no FROM lhpp_documents WHERE id=ANY($1::uuid[])',
+      [[lhpp1Id,lhpp2Id,third.lhppId]]);
+    expect(reports.rows).toHaveLength(3);
+    for (const row of reports.rows) expect(content).toContain(row.lhpp_no);
+    expect(content.match(/WF-U1-/g)).toHaveLength(1);
+    const result = await query('SELECT status FROM inspection_activities WHERE order_id=$1',[orderId]);
+    expect(result.rows.map(a=>a.status)).toEqual(['SELESAI','SELESAI','SELESAI']);
+    expect((await query('SELECT status FROM lhpp_documents WHERE id=$1',[third.lhppId])).rows[0].status)
+      .toBe('MENUNGGU_DISTRIBUSI_ADMIN');
   });
 });

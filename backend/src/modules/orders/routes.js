@@ -1,3 +1,5 @@
+import { listBastUnits } from '../../services/bast.js';
+import { isPublishedLhpp } from '../../services/lhpp-status.js';
 import { Router } from 'express';
 import Joi from 'joi';
 import { query, withTransaction } from '../../database/pool.js';
@@ -15,7 +17,7 @@ import {
   formatDocumentNumber,
   getAllSystemSettings
 } from '../../services/system-settings-service.js';
-import { computePoUnitProgress, syncOrderUnitStatus } from '../../services/workflow.js';
+import { computePoUnitProgress, incompleteDocumentsSql, syncOrderUnitStatus } from '../../services/workflow.js';
 import {
   assertScheduleWithinPoValidity,
   findInspectorScheduleConflicts,
@@ -240,7 +242,7 @@ LEFT JOIN users u_prop ON u_prop.id = ia.proposed_by
 LEFT JOIN users u_app ON u_app.id = ia.approved_by
 LEFT JOIN inspections i ON i.activity_id = ia.id
 LEFT JOIN lhpp_documents l ON l.inspection_id = i.id
-LEFT JOIN bap_documents b ON b.inspection_id = i.id`;
+LEFT JOIN bap_documents b ON b.order_id=ia.order_id AND b.object_id=ia.object_id`;
 
 async function listOrderActivities(db, orderId) {
   const runner = typeof db === 'function' ? db : db.query.bind(db);
@@ -516,7 +518,7 @@ router.get('/', async (req, res, next) => {
               coalesce(
                 (SELECT json_agg(json_build_object(
                   'object_id', oo.object_id,
-                  'unit_status', oo.unit_status
+                  'unit_status', oo.unit_status, 'incomplete_documents', ${incompleteDocumentsSql}
                 ))
                 FROM order_objects oo WHERE oo.order_id = o.id),
                 '[]'::json
@@ -589,7 +591,7 @@ router.get('/:id', async (req, res, next) => {
       query(
         `SELECT t.*,
                 oc.code AS category_code, oc.name AS category_name, oc.default_bap_scopes,
-                oo.id AS order_object_id, oo.unit_status, oo.scope_items, oo.proposed_date,
+                oo.id AS order_object_id, oo.unit_status, ${incompleteDocumentsSql} AS incomplete_documents, oo.scope_items, oo.proposed_date,
                 oo.unit_notes, oo.cancel_reason AS unit_cancel_reason, oo.inspector_id AS unit_inspector_id,
                 COALESCE(oo.inspection_type_code, t.inspection_type_code, 'BERKALA') AS inspection_type_code,
                 it.name AS inspection_type_name,
@@ -602,8 +604,11 @@ router.get('/:id', async (req, res, next) => {
          JOIN object_categories oc ON oc.id = t.category_id
          LEFT JOIN inspection_types it ON it.code = COALESCE(oo.inspection_type_code, t.inspection_type_code, 'BERKALA')
          LEFT JOIN users u_insp ON u_insp.id = oo.inspector_id
-         LEFT JOIN inspections i ON i.order_id = oo.order_id AND i.object_id = oo.object_id
-         LEFT JOIN bap_documents b ON b.inspection_id = i.id
+         LEFT JOIN LATERAL (
+           SELECT * FROM inspections x WHERE x.order_id=oo.order_id AND x.object_id=oo.object_id
+           ORDER BY x.created_at DESC,x.id DESC LIMIT 1
+         ) i ON true
+         LEFT JOIN bap_documents b ON b.order_id=oo.order_id AND b.object_id=oo.object_id
          LEFT JOIN lhpp_documents l ON l.inspection_id = i.id
          WHERE oo.order_id = $1
          ORDER BY t.category_id ASC, t.serial_number ASC`,
@@ -627,11 +632,11 @@ router.get('/:id', async (req, res, next) => {
         [id]
       ),
       query(
-        `SELECT i.id, i.object_id, i.status, i.conclusion, i.submitted_at,
+        `SELECT i.id, i.activity_id, i.object_id, i.status, i.conclusion, i.submitted_at,
                 b.id AS bap_id, b.bap_no, b.status AS bap_status,
                 l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status
          FROM inspections i
-         LEFT JOIN bap_documents b ON b.inspection_id = i.id
+         LEFT JOIN bap_documents b ON b.order_id=i.order_id AND b.object_id=i.object_id
          LEFT JOIN lhpp_documents l ON l.inspection_id = i.id
          WHERE i.order_id = $1`,
         [id]
@@ -658,7 +663,7 @@ router.get('/:id', async (req, res, next) => {
       scheduleChanges = ch.rows;
     }
 
-    const unitProgress = computePoUnitProgress(objects.rows);
+    const unitProgress = computePoUnitProgress([...new Map(objects.rows.map(row => [row.order_object_id, row])).values()]);
 
     return res.json({
       order: {
@@ -1090,7 +1095,7 @@ router.patch(
 
         if (updates.length === 0) {
           const { rows: unitRows } = await db.query(
-            'SELECT unit_status FROM order_objects WHERE order_id = $1',
+            `SELECT oo.unit_status, ${incompleteDocumentsSql} AS incomplete_documents FROM order_objects oo WHERE oo.order_id = $1`,
             [id]
           );
           return { order: { ...order, unitProgress: computePoUnitProgress(unitRows) } };
@@ -1126,7 +1131,7 @@ router.patch(
         );
 
         const { rows: unitRows } = await db.query(
-          'SELECT unit_status FROM order_objects WHERE order_id = $1',
+          `SELECT oo.unit_status, ${incompleteDocumentsSql} AS incomplete_documents FROM order_objects oo WHERE oo.order_id = $1`,
           [id]
         );
         const unitProgress = computePoUnitProgress(unitRows);
@@ -1218,6 +1223,14 @@ router.patch(
         );
         if (!cur[0]) {
           throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak ditemukan di dalam PO ini.');
+        }
+
+        if (b.unitStatus === 'SELESAI') {
+          const { rows: [unit] } = await db.query(
+            `SELECT ${incompleteDocumentsSql} AS incomplete FROM order_objects oo WHERE oo.id=$1 FOR UPDATE`,
+            [cur[0].id]);
+          if (unit.incomplete) throw new AppError(409, 'UNIT_DOCUMENTS_PENDING',
+            'Setiap aktivitas aktif memerlukan LHPP sah dan unit memerlukan BAP final.');
         }
 
         // Perbarui data test_objects jika identitas fisik / spesifikasi diubah
@@ -1397,7 +1410,7 @@ router.delete(
         );
 
         const { rows: remainingUnits } = await db.query(
-          'SELECT unit_status FROM order_objects WHERE order_id = $1',
+          `SELECT oo.unit_status, ${incompleteDocumentsSql} AS incomplete_documents FROM order_objects oo WHERE oo.order_id = $1`,
           [id]
         );
         const unitProgress = computePoUnitProgress(remainingUnits);
@@ -2002,24 +2015,17 @@ router.patch(
       const { status, note } = req.body;
 
       const updated = await withTransaction(async (db) => {
-        const { rows: curRows } = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
+        const { rows: curRows } = await db.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
         const order = curRows[0];
         if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order tidak ditemukan.');
 
         if (status === 'SELESAI') {
           const { rows: unitRows } = await db.query(
-            `SELECT oo.*, l.status AS lhpp_status
-             FROM order_objects oo
-             LEFT JOIN inspections i ON i.order_id = oo.order_id AND i.object_id = oo.object_id
-             LEFT JOIN lhpp_documents l ON l.inspection_id = i.id
-             WHERE oo.order_id = $1`,
+            `SELECT oo.unit_status, ${incompleteDocumentsSql} AS incomplete_documents
+             FROM order_objects oo WHERE oo.order_id=$1`,
             [id]
           );
-          const normalized = unitRows.map((u) => ({
-            ...u,
-            unit_status: u.lhpp_status === 'TERBIT' ? 'LHPP_TERBIT' : u.unit_status
-          }));
-          const progress = computePoUnitProgress(normalized);
+          const progress = computePoUnitProgress(unitRows);
           if (!progress.canCompletePo) {
             throw new AppError(
               400,
@@ -2225,7 +2231,7 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
   }
 });
 
-router.get('/:id/bast.pdf', async (req, res, next) => {
+router.get('/:id/bast.pdf', authorize('ADMIN_SISTEM','ADMIN_KANTOR','PIMPINAN','MANAGER','MARKETING'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const orderRes = await query(
@@ -2244,24 +2250,7 @@ router.get('/:id/bast.pdf', async (req, res, next) => {
     }
     const order = orderRes.rows[0];
 
-    const { rows: unitRows } = await query(
-      `SELECT oo.unit_status,
-              t.id AS object_id, t.name AS object_name, t.serial_number,
-              oc.code AS category_code, oc.name AS category_name,
-              b.bap_no,
-              l.lhpp_no,
-              s.suket_no, s.valid_until
-       FROM order_objects oo
-       JOIN test_objects t ON t.id = oo.object_id
-       JOIN object_categories oc ON oc.id = t.category_id
-       LEFT JOIN bap_documents b ON b.order_id = oo.order_id AND b.object_id = oo.object_id AND b.status = 'FINAL'
-       LEFT JOIN inspections i ON i.order_id = oo.order_id AND i.object_id = oo.object_id
-       LEFT JOIN lhpp_documents l ON l.inspection_id = i.id AND l.status IN ('FINAL', 'TERBIT')
-       LEFT JOIN suket_documents s ON s.object_id = oo.object_id AND s.status = 'TERBIT'
-       WHERE oo.order_id = $1
-       ORDER BY t.name ASC`,
-      [id]
-    );
+    const unitRows = await listBastUnits(id);
 
     const bastBuffer = await generateBastPdfBuffer({
       id: order.id,
@@ -2880,7 +2869,7 @@ router.post(
         if (cur.status === 'SELESAI') {
           throw new AppError(409, 'ACTIVITY_COMPLETED', 'Aktivitas yang sudah selesai tidak dapat dibatalkan.');
         }
-        if (['FINAL', 'TERBIT'].includes(cur.lhpp_status) || cur.bap_status === 'FINAL') {
+        if (isPublishedLhpp(cur.lhpp_status) || cur.bap_status === 'FINAL') {
           throw new AppError(409, 'DOCUMENT_FINALIZED', 'Aktivitas yang dokumennya sudah final tidak dapat dibatalkan.');
         }
 

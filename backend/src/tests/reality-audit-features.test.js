@@ -165,6 +165,7 @@ describe('Reality Audit & Product Reengineering Verification', () => {
           config: {
             provider: 'FONNTE',
             apiUrl: 'https://api.fonnte.com/send',
+            senderNumber: '080000000000',
             token: 'test_token_urd_123'
           }
         });

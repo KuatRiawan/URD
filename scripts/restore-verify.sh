@@ -58,8 +58,8 @@ else
 fi
 
 echo "[3/6] Membuat database uji terisolasi ($TEMP_DB)..."
-BASE_NO_DB="${DATABASE_ADMIN_URL%/*}"
-TARGET_DB_URL="$BASE_NO_DB/$TEMP_DB"
+ADMIN_BASE="${DATABASE_ADMIN_URL%%\?*}"
+TARGET_DB_URL="${ADMIN_BASE%/*}/$TEMP_DB${DATABASE_ADMIN_URL#"$ADMIN_BASE"}"
 psql "$DATABASE_ADMIN_URL" -v ON_ERROR_STOP=1 -c "CREATE DATABASE $TEMP_DB;" >/dev/null
 
 echo "[4/6] Menjalankan pg_restore ke database terisolasi..."
@@ -133,5 +133,34 @@ mkdir -p "$WORK_DIR/uploads_out"
 tar -xzf "$WORK_DIR/uploads.tar.gz" -C "$WORK_DIR/uploads_out"
 FILE_COUNT="$(find "$WORK_DIR/uploads_out" -type f | wc -l | tr -d ' ')"
 echo "  Extracted Storage Files: $FILE_COUNT"
+
+# Verifikasi berkas aktif terhadap snapshot DB, termasuk hash LHPP yang sudah disahkan.
+psql "$TARGET_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "
+  SELECT f.storage_key, f.size_bytes, COALESCE(l.document_hash,'')
+  FROM file_attachments f
+  LEFT JOIN lhpp_documents l ON l.source_file_id=f.id AND l.ak3_approved_at IS NOT NULL
+  WHERE f.deleted_at IS NULL" > "$WORK_DIR/attachments"
+verified=0
+while IFS='|' read -r key bytes expected; do
+  file="$WORK_DIR/uploads_out/$key"
+  if [[ ! "$key" =~ ^[a-zA-Z0-9._-]+$ ]] || [ ! -f "$file" ] || [ -L "$file" ] ||
+     [ "$(wc -c < "$file" | tr -d ' ')" != "$bytes" ]; then
+    echo "[RESTORE VERIFY ERROR] Lampiran aktif hilang atau ukuran tidak sesuai." >&2
+    exit 1
+  fi
+  if [ -n "$expected" ]; then
+    if command -v shasum >/dev/null 2>&1; then
+      digest="$(shasum -a 256 "$file")"
+    else
+      digest="$(sha256sum "$file")"
+    fi
+    if [ "${digest%% *}" != "$expected" ]; then
+      echo "[RESTORE VERIFY ERROR] Hash LHPP tidak cocok." >&2
+      exit 1
+    fi
+  fi
+  verified=$((verified + 1))
+done < "$WORK_DIR/attachments"
+echo "  Verified Active Attachments: $verified"
 
 echo "[RESTORE VERIFY OK] Uji restore terisolasi berhasil sepenuhnya (database $TEMP_DB akan dibersihkan otomatis)."

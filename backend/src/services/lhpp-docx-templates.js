@@ -479,6 +479,11 @@ export const EQUIPMENT_LHPP_TEMPLATES = {
 
 export function resolveEquipmentTemplateKey(data = {}, report = {}) {
   const domain = String(data.domain_code || data.category_code || '').toUpperCase();
+  // Klasifikasi eksplisit lebih kuat daripada kata seperti "panel" pada nama alat.
+  if (domain === 'ILPP' && ['LIS', 'IPP'].includes(data.category_code)) return data.category_code;
+  if (['PAPA', 'PAA'].includes(domain)) return 'PAA_CRANE';
+  if (['ELEVATOR_ESKALATOR', 'ELEVATOR', 'LIFT'].includes(domain)) return 'LE';
+  if (Object.hasOwn(EQUIPMENT_LHPP_TEMPLATES, domain)) return domain;
   const text = `${data.object_name || ''} ${data.equipment_type_name || ''} ${data.equipment_subtype_name || ''} ${data.category_name || ''} ${report.categoryName || ''}`.toLowerCase();
 
   if (/bejana|tank|tangki|boiler|ketel|kompresor|autoclave|pubt/i.test(text) || domain === 'PUBT') {

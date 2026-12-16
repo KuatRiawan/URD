@@ -40,13 +40,6 @@ export function CreateObjectModal({
         if (eqRes.data?.items) setAllEquipmentTypes(eqRes.data.items);
         if (inspRes.data?.inspectionTypes) setInspectionTypes(inspRes.data.inspectionTypes);
 
-        // Inisialisasi domain dari categoryId bila belum terpilih
-        if (!selectedDomainCode && domRes.data?.domains?.length > 0) {
-          const matchedDom = domRes.data.domains.find(
-            (d) => Number(d.legacy_category_id) === Number(formData.categoryId)
-          );
-          setSelectedDomainCode(matchedDom ? matchedDom.code : domRes.data.domains[0].code);
-        }
       })
       .catch(() => {});
 
@@ -54,6 +47,12 @@ export function CreateObjectModal({
       isMounted = false;
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !domains.length) return;
+    const matched = domains.find(d => Number(d.legacy_category_id) === Number(formData.categoryId));
+    setSelectedDomainCode(current => matched?.code || current || domains[0].code);
+  }, [open, domains, formData.categoryId]);
 
   // Filter jenis alat (equipment groups) berdasarkan domain terpilih
   const availableGroups = useMemo(() => {

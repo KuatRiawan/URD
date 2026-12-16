@@ -101,12 +101,13 @@ export function isWhatsAppConfigured(waConfig = null, { allowInTest = false } = 
   return Boolean(conf.token || conf.apiKey) && (allowInTest || !env.isTest);
 }
 
-export function channelStatus() {
+export async function channelStatus() {
+  const [smtp, wa] = await Promise.all([getSmtpConfig(), getWhatsAppConfig()]);
   const fallbackLabel = env.isProd && !env.allowSimulationInProd ? 'TIDAK_TERKONFIGURASI' : 'SIMULASI';
   return {
     enabled: env.clientRemindersEnabled,
-    email: isEmailConfigured() ? 'AKTIF' : fallbackLabel,
-    whatsapp: isWhatsAppConfigured() ? 'AKTIF' : fallbackLabel
+    email: isEmailConfigured(smtp) ? 'AKTIF' : fallbackLabel,
+    whatsapp: isWhatsAppConfigured(wa) ? 'AKTIF' : fallbackLabel
   };
 }
 
@@ -232,8 +233,8 @@ export async function sendWhatsApp({ to, message, idempotencyKey }, options = {}
           signal: AbortSignal.timeout(options.timeoutMs ?? 8000)
         });
         const payload = await res.json().catch(() => ({}));
-        if (!res.ok || payload.status === false) {
-          const err = new Error(payload.reason || payload.detail || `Gateway WhatsApp menolak permintaan (${res.status})`);
+        if (!res.ok || payload?.status !== true) {
+          const err = new Error(payload?.reason || payload?.detail || `Gateway WhatsApp menolak permintaan (${res.status})`);
           err.status = res.status;
           err.retryable = res.status >= 500 || res.status === 429;
           throw err;
@@ -318,7 +319,7 @@ export async function testWhatsAppConnection(customConfig = null) {
     provider: customConfig?.provider || stored.provider || 'FONNTE',
     apiUrl: customConfig?.apiUrl || customConfig?.api_url || stored.apiUrl,
     token: !isMaskedSecret(rawToken) ? rawToken : stored.token,
-    senderNumber: customConfig?.senderNumber || customConfig?.sender_number || stored.senderNumber
+    senderNumber: customConfig?.senderNumber ?? customConfig?.sender_number ?? stored.senderNumber
   };
 
   if (!conf.apiUrl) {
@@ -326,6 +327,11 @@ export async function testWhatsAppConnection(customConfig = null) {
   }
   if (isMaskedSecret(conf.token)) {
     throw new Error('Token / API Key WhatsApp Gateway belum dikonfigurasi. Silakan isi API Key yang valid sebelum menguji koneksi.');
+  }
+
+  const target = normalizePhone(conf.senderNumber);
+  if (!/^\d{8,15}$/.test(target)) {
+    throw new Error('Isi nomor pengirim terdaftar untuk menerima pesan uji.');
   }
 
   if (env.isTest) {
@@ -339,7 +345,7 @@ export async function testWhatsAppConnection(customConfig = null) {
   const res = await fetch(conf.apiUrl, {
     method: 'POST',
     headers: { Authorization: conf.token },
-    body: new URLSearchParams({ target: conf.senderNumber || '081200000000', message: 'URD Gateway Connectivity Check' }),
+    body: new URLSearchParams({ target, message: 'URD Gateway Connectivity Check' }),
     signal: AbortSignal.timeout(8000)
   });
 
@@ -347,8 +353,8 @@ export async function testWhatsAppConnection(customConfig = null) {
   if (!res.ok) {
     throw new Error(data.reason || data.message || `Server WhatsApp Gateway menolak koneksi (HTTP ${res.status}).`);
   }
-  if (data.status === false) {
-    throw new Error(`Gateway WhatsApp (${conf.provider}) menolak otorisasi: ${data.reason || data.detail || 'Token API Key tidak valid atau perangkat belum terhubung.'}`);
+  if (data?.status !== true) {
+    throw new Error(`Gateway WhatsApp (${conf.provider}) menolak otorisasi: ${data?.reason || data?.detail || 'Token API Key tidak valid atau perangkat belum terhubung.'}`);
   }
 
   return {

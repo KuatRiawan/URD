@@ -149,4 +149,13 @@ describe('URD Independent BAP & Inspector LHPP Workflow Redesign', () => {
     expect(pdfRes.headers['content-type']).toContain('application/pdf');
     expect(pdfRes.body.length).toBeGreaterThan(1000);
   });
+
+  it('membuka ulang BAP final mandiri sekali dan menolak pengulangan', async () => {
+    const reopen = () => request(app).post(`/api/v1/bap/${bapId}/reopen`)
+      .set('Authorization', `Bearer ${adminToken}`).send({ reason: 'Koreksi keterangan' });
+    const result = await reopen();
+    expect(result.status).toBe(200);
+    expect(result.body.bap.status).toBe('REVISI');
+    expect((await reopen()).status).toBe(409);
+  });
 });

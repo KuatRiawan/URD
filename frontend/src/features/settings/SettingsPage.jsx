@@ -111,7 +111,7 @@ export function SettingsPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [updateUser]);
 
   const handleAvatarUpload = async (file) => {
     if (!file) return;

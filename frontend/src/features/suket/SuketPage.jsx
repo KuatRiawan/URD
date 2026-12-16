@@ -425,7 +425,7 @@ export function SuketPage({ defaultView = 'list' }) {
       />
 
       {activeView === 'monitoring' ? (
-        <CertificateMonitoringView key={monitoringRefreshKey} onOpenDetail={openDetail} />
+        <CertificateMonitoringView canManage={canManage} key={monitoringRefreshKey} onOpenDetail={openDetail} />
       ) : activeView === 'register' ? (
         <section className="space-y-3" aria-label="Unit yang belum dicatat Suket">
           {pendingLoading ? (

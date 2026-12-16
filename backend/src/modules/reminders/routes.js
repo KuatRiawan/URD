@@ -563,7 +563,9 @@ router.post('/run-dispatch', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'), async (_
 });
 
 // Status kanal pengiriman ke klien (AKTIF bila kredensial terpasang, selain itu SIMULASI)
-router.get('/client-channels', (_req, res) => res.json(channelStatus()));
+router.get('/client-channels', async (_req, res, next) => {
+  try { return res.json(await channelStatus()); } catch (err) { return next(err); }
+});
 
 // Riwayat pengiriman pengingat otomatis ke klien
 router.get('/client-log', async (req, res, next) => {

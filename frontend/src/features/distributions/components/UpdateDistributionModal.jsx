@@ -14,6 +14,7 @@ export function UpdateDistributionModal({
   setUpdateStatus,
   dispatchMedia,
   setDispatchMedia,
+  dispatchDate, setDispatchDate, reason, setReason,
   trackingNumber,
   setTrackingNumber,
   dispatchNotes,
@@ -91,6 +92,19 @@ export function UpdateDistributionModal({
             </p>
           </div>
 
+          {['DIKIRIM', 'DITERIMA'].includes(updateStatus) && (
+            <label className="block font-semibold">Tanggal kirim aktual (WIB)
+              <input className="block w-full rounded-lg border p-2 bg-transparent" type="date" required
+                value={dispatchDate} onChange={e => setDispatchDate(e.target.value)} />
+            </label>
+          )}
+          {['DIKIRIM', 'DITERIMA'].includes(selectedItem.status) &&
+            (!['DIKIRIM', 'DITERIMA'].includes(updateStatus) || dispatchDate !== selectedItem.dispatched_at?.slice(0, 10)) && (
+            <label className="block font-semibold">Alasan koreksi pengiriman
+              <input className="block w-full rounded-lg border p-2 bg-transparent" required maxLength={500}
+                value={reason} onChange={e => setReason(e.target.value)} />
+            </label>
+          )}
           <div>
             <label htmlFor="dist-media" className="block font-bold text-slate-800 dark:text-slate-200 mb-1">
               Media / Saluran Pengiriman

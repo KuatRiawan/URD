@@ -24,6 +24,7 @@ import {
   TABLE_BORDERS_BLACK,
   TABLE_BORDERS_NONE,
   buildBab8DynamicDocumentation,
+  buildSkpAppendix,
   createFixedCell,
   createRunningFooter,
   fitImageDimensions,
@@ -253,7 +254,8 @@ function buildForkliftDocxDocument(data, report, companyProfile) {
   const inspectedBy = String(gd.inspected_by ?? data.inspected_by ?? 'PT UPAYA RIKSA DAYA').trim();
   const poNoRef = String(data.po_number || '').trim();
   const rawLhppNo = String(report.lhppNo || data.lhpp_no || '').trim();
-  const lhppNo = rawLhppNo ? (poNoRef ? `${rawLhppNo} (PO: ${poNoRef})` : rawLhppNo) : poNoRef;
+  const lhppNo = rawLhppNo || 'DRAF';
+  const itemNo = String(gd.item_no ?? data.technical_data?.item_no ?? data.item_no ?? '').trim();
   const inspectorName = String(data.inspector_signer_name || data.inspector_name || '').trim();
   const inspectorSkpNo = String(data.inspector_skp_no || data.skp_no || '').trim();
   const reportDateStr = formatDateIndo(data.report_date || data.submitted_at || inspDateRaw || new Date());
@@ -338,6 +340,8 @@ function buildForkliftDocxDocument(data, report, companyProfile) {
     borders: TABLE_BORDERS_NONE,
     rows: [
       ['Perusahaan', clientName || '............................................................'],
+      ...(itemNo ? [['Item No', itemNo]] : []),
+      ...(poNoRef ? [['No. PO', poNoRef]] : []),
       ['Jenis', `PAA / ${equipmentTitle || 'Forklift'}`],
       ['SN', [serialNo, capacityStr, yearStr].filter(Boolean).join(' / ') || '............................................................'],
       ['Lokasi', location || '............................................................'],
@@ -1487,30 +1491,7 @@ function buildForkliftDocxDocument(data, report, companyProfile) {
   // ===========================================================================
   // LAMPIRAN SKP KEMNAKER RI
   // ===========================================================================
-  const existingCertPaths = ['cert_skp_pjk3_1.jpg', 'cert_skp_pjk3_2.jpg']
-    .map((cf) => getTemplateAsset(cf))
-    .filter((cp) => cp && fs.existsSync(cp));
-
-  if (existingCertPaths.length > 0) {
-    contentChildren.push(new Paragraph({ children: [new PageBreak()] }));
-    existingCertPaths.forEach((cp, idx) => {
-      const certBuf = fs.readFileSync(cp);
-      contentChildren.push(
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new ImageRun({
-              data: certBuf,
-              transformation: fitImageDimensions(certBuf, 500, 740)
-            })
-          ]
-        })
-      );
-      if (idx < existingCertPaths.length - 1) {
-        contentChildren.push(new Paragraph({ children: [new PageBreak()] }));
-      }
-    });
-  }
+  contentChildren.push(...buildSkpAppendix('PAA'));
 
   return new Document({
     styles: {

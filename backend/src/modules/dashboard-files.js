@@ -1,3 +1,6 @@
+import { incompleteDocumentsSql } from '../services/workflow.js';
+import { readReportSource } from '../services/report-source.js';
+import { publishedLhppSql } from '../services/lhpp-status.js';
 import fs from 'node:fs';
 import { Router } from 'express';
 import { query } from '../database/pool.js';
@@ -245,7 +248,7 @@ router.get('/summary', async (req, res, next) => {
         query(
           `SELECT count(*) FILTER (WHERE l.status IN ('DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'))::int AS returned_count,
                   count(*) FILTER (WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3')::int AS waiting_ak3_count,
-                  count(*) FILTER (WHERE l.status IN ('TERBIT', 'FINAL', 'SELESAI_DISTRIBUSI'))::int AS published_count
+                  count(*) FILTER (WHERE l.status IN (${publishedLhppSql}))::int AS published_count
            FROM lhpp_documents l
            JOIN inspections i ON i.id = l.inspection_id
            WHERE i.inspector_id = $1 OR l.specialist_ak3_id = $1`,
@@ -549,9 +552,9 @@ router.get('/summary', async (req, res, next) => {
         SELECT o.id, o.order_no, o.po_number, o.po_date, o.status, o.service_type, o.created_at,
                c.name AS client_name,
                count(oo.id) FILTER (WHERE oo.unit_status != 'DIBATALKAN')::int AS object_count,
-               count(oo.id) FILTER (WHERE oo.unit_status IN ('LHPP_TERBIT', 'BAP_FINAL', 'SIAP_DISTRIBUSI', 'SEBAGIAN_DOKUMEN_DIKIRIM', 'SELESAI'))::int AS completed_units,
+               count(oo.id) FILTER (WHERE oo.unit_status <> 'DIBATALKAN' AND NOT ${incompleteDocumentsSql})::int AS completed_units,
                count(oo.id) FILTER (WHERE oo.unit_status IN ('SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP', 'MENUNGGU_TTD'))::int AS inspecting_units,
-               count(oo.id) FILTER (WHERE oo.unit_status IN ('FORM_TERKIRIM', 'PEMERIKSAAN_TERKIRIM', 'LHPP_DRAF', 'LHPP_DIPROSES', 'LHPP_SIAP_PREVIEW', 'LHPP_FINAL', 'BAP_DRAF', 'BAP_DIPROSES', 'BAP_SIAP_PREVIEW', 'MENUNGGU_REVIEW'))::int AS waiting_doc_units,
+               count(oo.id) FILTER (WHERE oo.unit_status IN ('FORM_TERKIRIM', 'PEMERIKSAAN_TERKIRIM', 'LHPP_DRAF', 'LHPP_DIPROSES', 'LHPP_SIAP_PREVIEW', 'LHPP_FINAL', 'BAP_DRAF', 'BAP_DIPROSES', 'BAP_SIAP_PREVIEW', 'MENUNGGU_REVIEW','LHPP_TERBIT','BAP_FINAL','SIAP_DISTRIBUSI','SEBAGIAN_DOKUMEN_DIKIRIM','SELESAI') AND ${incompleteDocumentsSql})::int AS waiting_doc_units,
                count(oo.id) FILTER (WHERE oo.unit_status IN ('PERLU_REVISI', 'REVISI'))::int AS revision_units
         FROM orders o
         JOIN clients c ON c.id = o.client_id
@@ -606,10 +609,10 @@ router.get('/summary', async (req, res, next) => {
           count(*) FILTER (WHERE unit_status IN ('TERJADWAL', 'DITUGASKAN'))::int AS scheduled_units,
           count(*) FILTER (WHERE unit_status IN ('BELUM_DIJADWALKAN', 'TERDAFTAR', 'TERJADWAL', 'DITUGASKAN'))::int AS waiting_inspection_units,
           count(*) FILTER (WHERE unit_status IN ('SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP', 'MENUNGGU_TTD'))::int AS inspecting_units,
-          count(*) FILTER (WHERE unit_status IN ('FORM_TERKIRIM', 'PEMERIKSAAN_TERKIRIM', 'LHPP_DRAF', 'LHPP_DIPROSES', 'LHPP_SIAP_PREVIEW', 'LHPP_FINAL', 'BAP_DRAF', 'BAP_DIPROSES', 'BAP_SIAP_PREVIEW', 'MENUNGGU_REVIEW'))::int AS waiting_doc_units,
+          count(*) FILTER (WHERE unit_status IN ('FORM_TERKIRIM', 'PEMERIKSAAN_TERKIRIM', 'LHPP_DRAF', 'LHPP_DIPROSES', 'LHPP_SIAP_PREVIEW', 'LHPP_FINAL', 'BAP_DRAF', 'BAP_DIPROSES', 'BAP_SIAP_PREVIEW', 'MENUNGGU_REVIEW','LHPP_TERBIT','BAP_FINAL','SIAP_DISTRIBUSI','SEBAGIAN_DOKUMEN_DIKIRIM','SELESAI') AND ${incompleteDocumentsSql})::int AS waiting_doc_units,
           count(*) FILTER (WHERE unit_status IN ('PERLU_REVISI', 'REVISI'))::int AS revision_units,
-          count(*) FILTER (WHERE unit_status IN ('LHPP_TERBIT', 'BAP_FINAL', 'SIAP_DISTRIBUSI', 'SEBAGIAN_DOKUMEN_DIKIRIM', 'SELESAI'))::int AS completed_units
-        FROM order_objects
+          count(*) FILTER (WHERE oo.unit_status <> 'DIBATALKAN' AND NOT ${incompleteDocumentsSql})::int AS completed_units
+        FROM order_objects oo
       `).catch(() => ({
         rows: [
           {
@@ -636,12 +639,12 @@ router.get('/summary', async (req, res, next) => {
           (SELECT count(*)::int FROM bap_documents WHERE status = 'DRAF') AS bap_draft,
           (SELECT count(*)::int FROM bap_documents WHERE status = 'FINAL') AS bap_final,
           (SELECT count(*)::int FROM lhpp_documents WHERE status = 'SIAP_PREVIEW') AS lhpp_ready_preview,
-          (SELECT count(*)::int FROM lhpp_documents WHERE status IN ('FINAL', 'TERBIT')) AS lhpp_published,
+          (SELECT count(*)::int FROM lhpp_documents WHERE status IN (${publishedLhppSql})) AS lhpp_published,
           (SELECT count(*)::int FROM suket_documents WHERE status = 'TERBIT') AS suket_published,
           (SELECT count(*)::int FROM suket_documents WHERE status IN ('BERKAS_DISIAPKAN', 'PERLU_PERBAIKAN')) AS suket_draft,
-          (SELECT count(*)::int FROM document_distributions WHERE status IN ('BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG')) AS dist_pending,
-          (SELECT count(*)::int FROM document_distributions WHERE status = 'DIKIRIM') AS dist_dispatched,
-          (SELECT count(*)::int FROM document_distributions WHERE status = 'DITERIMA') AS dist_received,
+          (SELECT count(*)::int FROM tracked_distributions WHERE status IN ('BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG')) AS dist_pending,
+          (SELECT count(*)::int FROM tracked_distributions WHERE status = 'DIKIRIM') AS dist_dispatched,
+          (SELECT count(*)::int FROM tracked_distributions WHERE status = 'DITERIMA') AS dist_received,
           (SELECT count(*)::int
            FROM schedules s
            JOIN orders o ON o.id = s.order_id
@@ -652,16 +655,16 @@ router.get('/summary', async (req, res, next) => {
              )
           ) AS unassigned_schedules,
           (SELECT count(*)::int
-           FROM document_distributions dd
+           FROM tracked_distributions dd
            WHERE dd.document_type = 'LHPP'
-             AND dd.recipient_target = 'DISNAKER'
+             AND dd.target_destination = 'DISNAKER'
              AND dd.status IN ('DIKIRIM', 'DITERIMA')
              AND NOT EXISTS (
                SELECT 1 FROM suket_documents sk
-               WHERE sk.lhpp_id = dd.document_id OR (sk.object_id = dd.object_id AND sk.order_id = dd.order_id)
+               WHERE sk.lhpp_id = dd.document_id
              )
           ) AS suket_unregistered
-      `).catch(() => ({ rows: [{}] })),
+      `),
       query(`
         SELECT
           (SELECT count(*)::int FROM users) AS total_users,
@@ -1131,7 +1134,7 @@ router.get('/work-queue', async (req, res, next) => {
                d.recipient_name, d.target_destination, d.created_at,
                t.id AS object_id, t.name AS object_name, c.name AS client_name, o.po_number, o.order_no,
                (count(*) OVER())::int AS row_total
-        FROM document_distributions d
+        FROM tracked_distributions d
         JOIN orders o ON o.id = d.order_id
         JOIN clients c ON c.id = o.client_id
         JOIN test_objects t ON t.id = d.object_id
@@ -1348,10 +1351,19 @@ router.get('/files/:fileId', async (req, res, next) => {
       throw new AppError(404, 'FILE_MISSING', 'Berkas fisik tidak ditemukan di penyimpanan.');
     }
 
+    let verifiedSource;
+    if (file.owner_type === 'LHPP_SOURCE') {
+      const { rows: [report] } = await query(
+        'SELECT ak3_approved_at,document_hash FROM lhpp_documents WHERE id=$1 AND source_file_id=$2',
+        [file.owner_id,file.id]);
+      // Hanya unggahan yang disahkan memakai hash final. Revisi lama tetap mengikuti izin arsip.
+      if (report) verifiedSource = await readReportSource(report,file.storage_key);
+    }
     const safeFilename = String(file.original_name || 'berkas').replace(/["\r\n]/g, '');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', file.mime_type);
     res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
+    if (verifiedSource) return res.send(verifiedSource);
     return fs.createReadStream(fullPath).pipe(res);
   } catch (err) {
     return next(err);

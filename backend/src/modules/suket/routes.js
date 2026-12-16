@@ -1,3 +1,4 @@
+import { isPublishedLhpp } from '../../services/lhpp-status.js';
 import { Router } from 'express';
 import Joi from 'joi';
 import { query, withTransaction } from '../../database/pool.js';
@@ -97,6 +98,7 @@ router.get(
         params.push(String(status).trim());
         conds.push(`s.status = $${params.length}`);
       }
+      if (req.query.perlu_dicek === 'true') conds.push('s.perlu_dicek');
       if (issuer && String(issuer).trim()) {
         params.push(`%${String(issuer).trim()}%`);
         conds.push(`s.issuer ILIKE $${params.length}`);
@@ -242,6 +244,27 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
   }
 });
 
+router.patch('/:id/review', authorize('ADMIN_SISTEM','ADMIN_KANTOR'),
+  validate(Joi.object({ perlu_dicek: Joi.boolean().strict().required() })), async (req,res,next) => {
+    try {
+      const { id } = req.params;
+      const flag = req.body.perlu_dicek;
+      const suket = await withTransaction(async db => {
+        const { rows: [cur] } = await db.query('SELECT * FROM suket_documents WHERE id=$1 FOR UPDATE',[id]);
+        if (!cur) throw new AppError(404,'SUKET_NOT_FOUND','Suket tidak ditemukan.');
+        if (cur.perlu_dicek === flag) return cur;
+        const { rows: [updated] } = await db.query(
+          'UPDATE suket_documents SET perlu_dicek=$2,updated_at=now() WHERE id=$1 RETURNING *',[id,flag]);
+        await db.query(`INSERT INTO suket_status_history (suket_id,previous_status,new_status,note,actor_id)
+          VALUES ($1,$2,$2,$3,$4)`,[id,cur.status,flag ? 'Perlu dicek' : 'Pengecekan selesai',req.user.id]);
+        await recordAudit({userId:req.user.id, action:'SUKET_REVIEW_FLAG',entity:'suket_documents',
+          entityId:id,summary:{perlu_dicek:flag},ip:req.ip},db);
+        return updated;
+      });
+      return res.json({suket});
+    } catch (err) { return next(err); }
+  });
+
 router.get('/:id', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -312,6 +335,9 @@ router.post(
           }
           if (lhppRows[0].object_id !== b.objectId) {
             throw new AppError(400, 'SUKET_LHPP_OBJECT_MISMATCH', 'LHPP harus berasal dari objek yang dipilih.');
+          }
+          if (!isPublishedLhpp(lhppRows[0].status)) {
+            throw new AppError(409, 'LHPP_NOT_APPROVED', 'LHPP harus disahkan sebelum pengajuan Suket.');
           }
           const existingSuket = await db.query(
             'SELECT id FROM suket_documents WHERE lhpp_id = $1 LIMIT 1',

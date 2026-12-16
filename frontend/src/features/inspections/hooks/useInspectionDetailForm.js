@@ -241,7 +241,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     } finally {
       setLoading(false);
     }
-  }, [user?.role]);
+  }, []);
 
   useEffect(() => {
     if (inspectionId) {

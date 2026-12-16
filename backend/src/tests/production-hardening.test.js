@@ -152,6 +152,10 @@ describe('Production Hardening Controls', () => {
         baseDelayMs: 0
       }
     );
+    await expect(sendWhatsApp({to:'080000000000', message:'Simulasi'}, {
+      waConfig:{apiUrl:'https://example.invalid',token:'test'},
+      fetchImpl: async () => ({ok:true,status:200,json:async () => ({})}), maxRetries:0
+    })).rejects.toThrow(/Gateway WhatsApp/);
     expect(waRes).toEqual({ sent: true, mode: 'TERKIRIM' });
   });
 

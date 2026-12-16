@@ -1,3 +1,4 @@
+import { publishedLhppSql } from '../../services/lhpp-status.js';
 import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Router } from 'express';
@@ -404,6 +405,7 @@ export async function canAccessBap(db, bap, user) {
   if (['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'PIMPINAN'].includes(user.role)) return true;
   if (!['AHLI_K3', 'INSPECTOR'].includes(user.role)) return false;
   if (bap.inspector_id === user.id) return true;
+  if (bap.object_id && bap.inspector_id) return false;
   const { rows } = await db.query(
     `SELECT 1 FROM assignments
      WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU','DITERIMA')
@@ -487,7 +489,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
            WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA') LIMIT 1`,
           [orderId, req.user.id]
         );
-        if (!ownsActivity && !asgRows[0]) {
+        if (!ownsActivity && (activity?.inspector_id || !asgRows[0])) {
           throw new AppError(403, 'FORBIDDEN', 'Anda tidak ditugaskan untuk menyiapkan BAP pada unit ini.');
         }
       }
@@ -1091,35 +1093,14 @@ router.post(
           actorId: req.user.id
         });
 
-        // Aktivitas pemeriksaan terkait selesai setelah dokumennya final.
-        const { rows: actRows } = await db.query(
-          `SELECT ia.id, ia.status FROM inspection_activities ia
-           JOIN inspections i ON i.activity_id = ia.id
-           WHERE i.id = $1`,
-          [cur.inspection_id]
-        );
-        if (actRows[0]) {
-          await db.query(
-            "UPDATE inspection_activities SET status = 'SELESAI', updated_at = now() WHERE id = $1",
-            [actRows[0].id]
-          );
-          await recordActivityHistory(db, {
-            activityId: actRows[0].id,
-            action: 'COMPLETED',
-            fromStatus: actRows[0].status,
-            toStatus: 'SELESAI',
-            note: `BAP ${cur.bap_no} difinalisasi`,
-            actorId: req.user.id
-          });
-        }
-
         // Daftarkan otomatis antrean distribusi dokumen wajib:
         // 1. BAP ke Klien
         await db.query(
           `INSERT INTO document_distributions
              (document_type, document_id, document_no, order_id, object_id,
               target_destination, recipient_name, dispatch_date, dispatch_media, status, dispatched_by)
-           VALUES ('BAP', $1, $2, $3, $4, 'KLIEN', $5, CURRENT_DATE, 'PORTAL', 'SIAP_DIKIRIM', $6)
+           SELECT 'BAP', $1, $2, $3, $4, 'KLIEN', $5, NULL, 'PORTAL', 'SIAP_DIKIRIM', $6
+           WHERE NOT EXISTS (SELECT 1 FROM document_distributions WHERE document_id=$1 AND target_destination='KLIEN')
            ON CONFLICT DO NOTHING`,
           [id, cur.bap_no, cur.order_id, cur.object_id, cur.client_name, req.user.id]
         );
@@ -1129,29 +1110,18 @@ router.post(
           `INSERT INTO document_distributions
              (document_type, document_id, document_no, order_id, object_id,
               target_destination, recipient_name, dispatch_date, dispatch_media, status, dispatched_by)
-           VALUES ('BAP', $1, $2, $3, $4, 'DISNAKER', 'Seksi Pengawasan K3 Disnaker', CURRENT_DATE, 'KURIR_FISIK', 'SIAP_DIKIRIM', $5)
+           SELECT 'BAP', $1, $2, $3, $4, 'DISNAKER', 'Seksi Pengawasan K3 Disnaker', NULL, 'KURIR_FISIK', 'SIAP_DIKIRIM', $5
+           WHERE NOT EXISTS (SELECT 1 FROM document_distributions WHERE document_id=$1 AND target_destination='DISNAKER')
            ON CONFLICT DO NOTHING`,
           [id, cur.bap_no, cur.order_id, cur.object_id, req.user.id]
         );
-
-        // 3. LHPP ke Disnaker
-        if (cur.lhpp_id && cur.lhpp_no) {
-          await db.query(
-            `INSERT INTO document_distributions
-               (document_type, document_id, document_no, order_id, object_id,
-                target_destination, recipient_name, dispatch_date, dispatch_media, status, dispatched_by)
-             VALUES ('LHPP', $1, $2, $3, $4, 'DISNAKER', 'Seksi Pengawasan K3 Disnaker', CURRENT_DATE, 'KURIR_FISIK', 'SIAP_DIKIRIM', $5)
-             ON CONFLICT DO NOTHING`,
-            [cur.lhpp_id, cur.lhpp_no, cur.order_id, cur.object_id, req.user.id]
-          );
-        }
 
         await notifyRoles(
           {
             roles: ['MARKETING', 'ADMIN_KANTOR'],
             type: 'BAP_FINALIZED',
             title: `BAP Selesai Difinalisasi: ${cur.bap_no}`,
-            body: `Dokumen BAP & LHPP untuk unit ${cur.object_name} (${cur.client_name}) siap dicetak dan didistribusikan.`,
+            body: `Dokumen BAP untuk unit ${cur.object_name} (${cur.client_name}) siap dicetak dan didistribusikan.`,
             link: `/app/bap`
           },
           db
@@ -1181,7 +1151,7 @@ router.post(
 
 router.post(
   '/:id/reopen',
-  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'AHLI_K3'),
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3'),
   validate(reopenBapSchema),
   async (req, res, next) => {
     try {
@@ -1196,18 +1166,22 @@ router.post(
         if (!hasAccess) {
           throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses untuk membuka ulang BAP ini.');
         }
-        if (cur.lhpp_status === 'TERBIT') {
+        // Satu BAP per unit dapat terkait dengan beberapa aktivitas inspeksi.
+        const { rows: related } = await db.query(
+          `SELECT l.status IN (${publishedLhppSql}) AS published,
+                  EXISTS (SELECT 1 FROM suket_documents s WHERE s.lhpp_id=l.id AND s.status='TERBIT') AS certified
+           FROM inspections i JOIN lhpp_documents l ON l.inspection_id=i.id
+           WHERE i.order_id=$1 AND i.object_id=$2`,
+          [cur.order_id, cur.object_id]
+        );
+        if (related.some(row => row.published)) {
           throw new AppError(
             409,
             'LHPP_ALREADY_PUBLISHED',
             'LHPP terkait sudah terbit sehingga BAP tidak dapat dibuka ulang.'
           );
         }
-        const { rows: suketRows } = await db.query(
-          "SELECT id FROM suket_documents WHERE bap_id = $1 AND status = 'TERBIT' LIMIT 1",
-          [id]
-        );
-        if (suketRows[0]) {
+        if (related.some(row => row.certified)) {
           throw new AppError(
             409,
             'SUKET_ALREADY_PUBLISHED',
@@ -1215,6 +1189,9 @@ router.post(
           );
         }
 
+        if (cur.status !== 'FINAL') {
+          throw new AppError(409, 'BAP_NOT_FINAL', 'Hanya BAP final yang dapat dibuka ulang.');
+        }
         const nextVer = cur.version + 1;
         await db.query(
           `INSERT INTO bap_revisions (bap_id, version, action, reason, snapshot, actor_id)

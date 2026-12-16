@@ -1,3 +1,4 @@
+import { approveLhpp } from './approve-lhpp.js';
 /**
  * URD — EXECUTION PHASE 1: END-TO-END UAT SIMULATION
  *
@@ -568,6 +569,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
         .put(`/api/v1/inspections/${inspectionAId}/draft`)
         .set('Authorization', `Bearer ${tokens.INSPECTOR_A}`)
         .send({
+          generalData: { inspection_date: '2026-11-23' },
           conclusion: 'MEMENUHI_SYARAT',
           conclusionNotes: 'Overhead Crane 15T laik operasi sesuai Permenaker No. 08/2020.',
           results
@@ -696,7 +698,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
   // TAHAP 4 — QC & ADMINISTRASI DOKUMEN (Admin Kantor)
   // ===========================================================================
   describe('Tahap 4 — QC & Penerbitan Dokumen (LHPP, BAP, Suket, QR & Revisi)', () => {
-    it('4.1 Admin Kantor memverifikasi Unit A lolos QC, memfinalisasi LHPP & BAP', async () => {
+    it('4.1 Admin meninjau Unit A, AK3 mengesahkan LHPP dan Admin memfinalisasi BAP', async () => {
       // Ambil ID LHPP Unit A
       const { rows: lhppRows } = await pool.query(
         'SELECT id FROM lhpp_documents WHERE inspection_id = $1',
@@ -706,10 +708,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
       lhppAId = lhppRows[0].id;
 
       // Finalisasi LHPP Unit A
-      const finLhppRes = await request(app)
-        .post(`/api/v1/lhpp/${lhppAId}/finalize`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
-        .send({ note: 'Hasil QC teknis lengkap dan sesuai standar K3' });
+      const finLhppRes = await approveLhpp(lhppAId, tokens.ADMIN_KANTOR);
       expect(finLhppRes.status).toBe(200);
       expect(finLhppRes.body.lhpp.lhpp_no).toBeDefined();
       lhppANo = finLhppRes.body.lhpp.lhpp_no;
@@ -841,7 +840,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
           targetDestination: 'KLIEN',
           recipientName: 'Hendra Wijaya (HSE Manager)',
           dispatchMedia: 'KURIR_FISIK',
-          trackingReference: 'BAST-URD-2026-001',
+          dispatchDate: '2026-12-01', trackingReference: 'BAST-URD-2026-001',
           status: 'DIKIRIM',
           notes: 'Dokumen fisik LHPP, BAP, dan Suket Asli dikirimkan dengan BAST terlampir'
         });
@@ -993,7 +992,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
       expect(actions.some(a => a === 'ORDER_SCHEDULE' || a === 'ORDER_RESCHEDULE')).toBe(true);
       expect(actions).toContain('ORDER_ASSIGN_INSPECTORS');
       expect(actions).toContain('INSPECTION_START');
-      expect(actions).toContain('LHPP_FINALIZE');
+      expect(actions).toContain('LHPP_AK3_APPROVE');
       expect(actions).toContain('BAP_FINALIZE');
       expect(actions).toContain('DOCUMENT_DISTRIBUTION_CREATE');
     });

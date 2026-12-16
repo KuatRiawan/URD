@@ -27,8 +27,9 @@ notify_failure() {
 }
 trap notify_failure EXIT
 
-mkdir -p "$OUT_DIR"
 umask 077
+mkdir -p "$BACKUP_DIR"
+mkdir "$OUT_DIR"
 
 echo "[1/5] Menjalankan pg_dump format custom..."
 USE_DOCKER_PG="false"
@@ -49,13 +50,12 @@ fi
 
 echo "[2/5] Mengarsipkan storage dokumen ($STORAGE_DIR)..."
 if [ -n "${DOCKER_BACKEND_CONTAINER:-}" ]; then
-  docker exec "$DOCKER_BACKEND_CONTAINER" sh -c 'mkdir -p /app/storage/uploads && tar -czf - -C /app/storage/uploads .' > "$OUT_DIR/uploads.tar.gz"
+  docker exec "$DOCKER_BACKEND_CONTAINER" sh -c 'test -d /app/storage/uploads && tar -czf - -C /app/storage/uploads .' > "$OUT_DIR/uploads.tar.gz"
 elif [ -d "$STORAGE_DIR" ]; then
   tar -czf "$OUT_DIR/uploads.tar.gz" -C "$STORAGE_DIR" .
 else
-  mkdir -p "$OUT_DIR/.empty_storage"
-  tar -czf "$OUT_DIR/uploads.tar.gz" -C "$OUT_DIR/.empty_storage" .
-  rmdir "$OUT_DIR/.empty_storage"
+  echo "[BACKUP ERROR] Direktori storage tidak ditemukan." >&2
+  exit 1
 fi
 
 ENCRYPTED="false"

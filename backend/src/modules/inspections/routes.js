@@ -1,3 +1,4 @@
+import { publishedLhppSql, isPublishedLhpp } from '../../services/lhpp-status.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -101,6 +102,27 @@ const saveDraftSchema = Joi.object({
   objectAttributes: Joi.object().unknown(true).optional(),
   generalData: Joi.object().unknown(true).optional()
 });
+
+async function saveGeneralData(db, id, body = {}) {
+  const data = body.generalData ?? body.objectAttributes;
+  if (!data) return;
+  if (typeof data !== 'object' || Array.isArray(data)) throw new AppError(400, 'INVALID_GENERAL_DATA', 'Data Umum harus berupa objek.');
+  // Tanggal Bab I juga menjadi sumber SLA, termasuk inspeksi yang dibuat oleh BAP.
+  const hasDate = Object.hasOwn(data, 'inspection_date');
+  const date = data.inspection_date || null;
+  if (date && (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)) {
+    throw new AppError(400, 'INVALID_INSPECTION_DATE', 'Tanggal pemeriksaan tidak valid.');
+  }
+  await db.query(
+    `UPDATE inspections
+     SET general_data = COALESCE(general_data, '{}'::jsonb) || $1::jsonb,
+         inspected_at = CASE WHEN $3 THEN $4::date::timestamp AT TIME ZONE 'Asia/Jakarta' ELSE inspected_at END,
+         updated_at = now()
+     WHERE id = $2`,
+    [JSON.stringify(data), id, hasDate, date]
+  );
+}
 
 const PHOTO_INPUT_TYPES = new Set(['PHOTO', 'FILE']);
 const NUMERIC_INPUT_TYPES = new Set(['NUMBER', 'MEASUREMENT']);
@@ -1521,21 +1543,7 @@ router.put('/:id/draft', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), vali
 
       // Simpan penyesuaian Data Umum (BAB I) hanya pada record inspeksi ini
       // agar data master alat / PO asli tidak tertimpa secara tidak sengaja.
-      const incomingGeneralData =
-        req.body?.generalData && typeof req.body.generalData === 'object'
-          ? req.body.generalData
-          : req.body?.objectAttributes && typeof req.body.objectAttributes === 'object'
-          ? req.body.objectAttributes
-          : null;
-      if (incomingGeneralData) {
-        await db.query(
-          `UPDATE inspections
-           SET general_data = COALESCE(general_data, '{}'::jsonb) || $1::jsonb,
-               updated_at = now()
-           WHERE id = $2`,
-          [JSON.stringify(incomingGeneralData), id]
-        );
-      }
+      await saveGeneralData(db, id, req.body);
 
       if (Array.isArray(scopeItems) && scopeItems.length > 0) {
         await db.query(
@@ -1754,7 +1762,7 @@ async function assertInspectionNotFinalized(db, inspectionId) {
     `SELECT status FROM lhpp_documents WHERE inspection_id = $1 ORDER BY created_at DESC LIMIT 1`,
     [inspectionId]
   );
-  if (rows[0] && ['FINAL', 'TERBIT'].includes(rows[0].status)) {
+  if (rows[0] && isPublishedLhpp(rows[0].status)) {
     throw new AppError(
       409,
       'LHPP_FINALIZED',
@@ -2348,21 +2356,7 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
       // Simpan pembaruan parameter spesifikasi teknis objek uji (Bab II LHPP)
       // Simpan penyesuaian Data Umum (BAB I) hanya pada record inspeksi ini
       // agar data master alat / PO asli tidak tertimpa secara tidak sengaja.
-      const incomingGeneralData =
-        req.body?.generalData && typeof req.body.generalData === 'object'
-          ? req.body.generalData
-          : req.body?.objectAttributes && typeof req.body.objectAttributes === 'object'
-          ? req.body.objectAttributes
-          : null;
-      if (incomingGeneralData) {
-        await db.query(
-          `UPDATE inspections
-           SET general_data = COALESCE(general_data, '{}'::jsonb) || $1::jsonb,
-               updated_at = now()
-           WHERE id = $2`,
-          [JSON.stringify(incomingGeneralData), id]
-        );
-      }
+      await saveGeneralData(db, id, req.body);
 
       const { rows: tplItems } = await db.query(
         'SELECT * FROM inspection_template_items WHERE version_id = $1 ORDER BY seq ASC',
@@ -2577,10 +2571,6 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
       const bapNotes = [lockedRows[0].conclusion_notes, findingsSummary].filter(Boolean).join('\n\n') ||
         'Pemeriksaan dan pengujian di lapangan telah dilaksanakan sesuai prosedur K3.';
 
-      // Periksa tanda tangan digital yang sudah ada pada form inspeksi
-      const inspSig = sigRows.find((s) => ['INSPECTOR', 'AHLI_K3'].includes(s.signer_role));
-      const clientSig = sigRows.find((s) => ['PERWAKILAN_KLIEN', 'PIC_KLIEN'].includes(s.signer_role));
-
       // M4-01: Pada alur kerja lapangan baru (isWordHandoff), LHPP dibuat sebagai DRAF
       // (belum SIAP_PREVIEW / selesai teknis) agar Inspector dapat mengunduh dokumen Word 8 bab,
       // melengkapi BAB II-VII di kantor, lalu mengunggah dan mengajukan ke Admin Kantor.
@@ -2600,7 +2590,7 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
            (inspection_id, status, method_summary, technical_notes, recommendations, recommended_valid_until, prepared_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (inspection_id) DO UPDATE SET
-           status = CASE WHEN lhpp_documents.status IN ('FINAL', 'TERBIT') THEN lhpp_documents.status ELSE EXCLUDED.status END,
+           status = CASE WHEN lhpp_documents.status IN (${publishedLhppSql}) THEN lhpp_documents.status ELSE EXCLUDED.status END,
            technical_notes = COALESCE(NULLIF(lhpp_documents.technical_notes, ''), EXCLUDED.technical_notes),
            recommendations = COALESCE(NULLIF(lhpp_documents.recommendations, ''), EXCLUDED.recommendations),
            recommended_valid_until = COALESCE(lhpp_documents.recommended_valid_until, EXCLUDED.recommended_valid_until),
@@ -2627,9 +2617,11 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
       );
 
       // Jika BAP sudah disiapkan pada fase lapangan, sinkronkan tautan LHPP dan kesimpulan teknis tanpa menimpa tanda tangan atau statusnya
-      let bapResult = null;
-      const shouldAutoFinalize = Boolean(req.body?.autoFinalizeBap || req.body?.autoFinalizeLhpp);
-      if (!shouldAutoFinalize) {
+      let bapResult;
+      if (req.body?.autoFinalizeBap || req.body?.autoFinalizeLhpp) {
+        throw new AppError(409, 'DOCUMENT_REVIEW_REQUIRED', 'Gunakan alur pengesahan masing-masing dokumen.');
+      }
+      {
         const { rows: syncedBapRows } = await db.query(
           `UPDATE bap_documents
            SET lhpp_id = COALESCE(lhpp_id, $1),
@@ -2643,67 +2635,10 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
         );
         bapResult = syncedBapRows[0] || null;
       }
-      if (shouldAutoFinalize) {
-        const seqRes = await db.query("SELECT nextval('bap_no_seq') AS seq");
-        const now = new Date();
-        const generatedBapNo = await formatDocumentNumber('bap', {
-          counter: seqRes.rows[0].seq,
-          date: now
-        });
-
-        const { rows: bapRows } = await db.query(
-          `INSERT INTO bap_documents
-             (bap_no, inspection_id, lhpp_id, order_id, object_id, status, inspection_date, scope_items,
-              conclusion, notes,
-              inspector_signer_name, inspector_signer_title, inspector_signature_file_id, inspector_signed_at,
-              client_signer_name, client_signer_title, client_signature_file_id, client_signed_at,
-              finalized_by, finalized_at, created_by)
-           VALUES ($1,$2,$3,$4,$5,'FINAL',CURRENT_DATE,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
-           ON CONFLICT (inspection_id) DO UPDATE SET
-             lhpp_id = EXCLUDED.lhpp_id,
-             status = 'FINAL',
-             scope_items = EXCLUDED.scope_items,
-             conclusion = EXCLUDED.conclusion,
-             notes = COALESCE(bap_documents.notes, EXCLUDED.notes),
-             inspector_signer_name = COALESCE(EXCLUDED.inspector_signer_name, bap_documents.inspector_signer_name),
-             inspector_signature_file_id = COALESCE(EXCLUDED.inspector_signature_file_id, bap_documents.inspector_signature_file_id),
-             inspector_signed_at = COALESCE(EXCLUDED.inspector_signed_at, bap_documents.inspector_signed_at),
-             client_signer_name = COALESCE(EXCLUDED.client_signer_name, bap_documents.client_signer_name),
-             client_signature_file_id = COALESCE(EXCLUDED.client_signature_file_id, bap_documents.client_signature_file_id),
-             client_signed_at = COALESCE(EXCLUDED.client_signed_at, bap_documents.client_signed_at),
-             finalized_by = EXCLUDED.finalized_by,
-             finalized_at = now(),
-             updated_at = now()
-           RETURNING *`,
-          [
-            generatedBapNo,
-            id,
-            lhppRows[0].id,
-            insp.order_id,
-            insp.object_id,
-            JSON.stringify(unitScopes),
-            lockedRows[0].conclusion,
-            bapNotes,
-            inspSig?.signer_name || req.user.fullName,
-            inspSig?.signer_title || 'Inspector / Ahli K3',
-            inspSig?.file_id || null,
-            inspSig?.signed_at || now,
-            clientSig?.signer_name || null,
-            clientSig?.signer_title || 'Pemilik Alat / PIC Klien',
-            clientSig?.file_id || null,
-            clientSig?.signed_at || null,
-            req.user.id,
-            now,
-            req.user.id
-          ]
-        );
-        bapResult = bapRows[0];
-      }
-
       await syncOrderUnitStatus(db, {
         orderId: insp.order_id,
         objectId: insp.object_id,
-        unitStatus: shouldAutoFinalize ? 'BAP_FINAL' : isWordHandoff ? 'LHPP_DRAF' : 'LHPP_SIAP_PREVIEW',
+        unitStatus: isWordHandoff ? 'LHPP_DRAF' : 'LHPP_SIAP_PREVIEW',
         inspectorId: req.user.id,
         actorId: req.user.id
       });
@@ -2775,7 +2710,7 @@ router.post(
           'SELECT id, status FROM lhpp_documents WHERE inspection_id = $1 FOR UPDATE',
           [id]
         );
-        if (['TERBIT', 'FINAL'].includes(lhpp[0]?.status)) {
+        if (isPublishedLhpp(lhpp[0]?.status)) {
           throw new AppError(
             409,
             'LHPP_ALREADY_PUBLISHED',

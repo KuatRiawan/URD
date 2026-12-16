@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { FloppyDisk } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
@@ -44,6 +44,7 @@ export function SuperAdminConsole() {
   const [calibrationTools, setCalibrationTools] = useState([]);
   const [_loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
+  const onEquipmentError = useCallback(message => setFeedback({ type: 'error', message }), []);
 
   useEffect(() => {
     if (feedback) {
@@ -123,7 +124,7 @@ export function SuperAdminConsole() {
     provider: 'FONNTE',
     api_url: 'https://api.fonnte.com/send',
     api_key: '',
-    sender_number: '081284567890'
+    sender_number: ''
   });
 
   const [smtpForm, setSmtpForm] = useState({
@@ -491,7 +492,7 @@ export function SuperAdminConsole() {
           calibrationTools={calibrationTools}
           onRefreshData={fetchOverview}
           onFeedback={(msg) => setFeedback({ type: 'success', message: msg })}
-          onError={(msg) => setFeedback({ type: 'error', message: msg })}
+          onError={onEquipmentError}
         />
       )}
 

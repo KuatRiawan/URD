@@ -1,3 +1,4 @@
+import { getLhppSkpAppendixPaths } from './lhpp-skp.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,18 +23,6 @@ export function getOfficialLogoPath() {
 }
 
 const officialLogoPath = getOfficialLogoPath();
-
-// Lampiran diambil dari halaman SKP pada contoh LHPP tiap bidang.
-// Ganti atau tambah file di folder bidang ini saat tersedia dokumen terbaru.
-const LHPP_SKP_APPENDIX_FILES = JSON.parse(
-  fs.readFileSync(path.resolve(__dirname, '../assets/lhpp/skp/manifest.json'), 'utf8')
-);
-
-function getLhppSkpAppendixPaths(categoryCode) {
-  return (LHPP_SKP_APPENDIX_FILES[categoryCode] || []).map((fileName) =>
-    path.resolve(__dirname, '../assets/lhpp/skp', categoryCode, fileName)
-  ).filter((filePath) => fs.existsSync(filePath));
-}
 
 function drawCompanyHeader(doc, subtitle, profile = null) {
   if (fs.existsSync(officialLogoPath)) {
@@ -923,7 +912,7 @@ export function buildLhppReportContent(inputData) {
       : {};
   const readField = (...keys) => {
     for (const key of keys) {
-      const value = technicalData[key] ?? data[key];
+      const value = key === 'item_no' ? (data.general_data?.item_no ?? technicalData[key] ?? data[key]) : technicalData[key] ?? data[key];
       if (hasReportValue(value)) return String(value);
     }
     return '-';
@@ -1434,13 +1423,6 @@ function drawCoverPage(c, report, _data) {
   c.txt(report.coverYear, cv.yearX, cv.yearTop, { size: 28, bold: true });
   const yearW = c.textWidth(report.coverYear, 28, { bold: true });
   doc.rect(cv.yearX, cv.underlineY, yearW, 2.7).fillColor(LHPP_INK).fill();
-
-  // Logo resmi PT Upaya Riksa Daya di sudut kanan atas sampul LHPP
-  if (officialLogoPath && fs.existsSync(officialLogoPath)) {
-    const logoW = 76;
-    const logoX = W - (cv.yearX || 64) - logoW;
-    doc.image(officialLogoPath, logoX, cv.yearTop - 6, { width: logoW });
-  }
 
   // Judul 3 baris (tengah halaman)
   const titleLines = [
@@ -2035,7 +2017,7 @@ function pickProfile(report) {
 function fieldOf(data, ...keys) {
   const td = asObject(data.technical_data);
   for (const key of keys) {
-    const v = td[key] ?? data[key];
+    const v = key === 'item_no' ? (data.general_data?.item_no ?? td[key] ?? data[key]) : td[key] ?? data[key];
     if (hasRecordedReportValue(v)) return String(v);
   }
   return '-';
@@ -2262,7 +2244,7 @@ function renderPaa(c, report, data, ctx) {
     'LAPORAN HASIL PEMERIKSAAN DAN PENGUJIAN',
     'PESAWAT ANGKAT DAN PESAWAT ANGKUT',
     `(${String(data.object_name || report.categoryName).toUpperCase()})`,
-    `NO. ${data.lhpp_no || data.po_number || '-'}`
+    `NO. ${data.lhpp_no || 'DRAF'}`
   ], { box: true, x0: 63.9, x1: 545.9, y0: 56.8, y1: 131.3, firstTop: 59.3, pitch: 18.5 });
   drawSectionRow(c, 'I. DATA UMUM', { h: 25.5, reserve: 60 });
   c.y += 0.5;
@@ -2377,7 +2359,7 @@ function renderForklift(c, report, data, ctx) {
     'LAPORAN HASIL PEMERIKSAAN DAN PENGUJIAN',
     'PESAWAT ANGKAT DAN PESAWAT ANGKUT',
     `(${String(data.object_name || 'FORKLIFT').toUpperCase()})`,
-    `NO. ${data.lhpp_no || data.po_number || '-'}`
+    `NO. ${data.lhpp_no || 'DRAF'}`
   ], { box: true, x0: 63.9, x1: 545.9, y0: 56.8, y1: 131.3, firstTop: 59.3, pitch: 18.5 });
   drawSectionRow(c, 'I. DATA UMUM', { h: 25.5, reserve: 60 });
   c.y += 0.5;
@@ -3273,7 +3255,7 @@ function drawIpkSpecific(c, report, data, td) {
 // KONFIGURASI PER BIDANG
 // ----------------------------------------------------------------------------
 function categoryOptions(report, data) {
-  const lhppNo = data.lhpp_no || data.po_number || '-';
+  const lhppNo = data.lhpp_no || 'DRAF';
   const base = {
     technicalNewPage: true,
     conclusion: {}
@@ -4053,13 +4035,15 @@ export async function generateBastPdfBuffer(data) {
       currentY += 18;
     } else {
       items.forEach((item, idx) => {
-        if (currentY > 670) {
+        const objDesc = `${item.object_name || item.name} (SN: ${item.serial_number || '-'})`;
+        const docsDesc = `LHPP: ${item.lhpp_no || '-'}\nBAP: ${item.bap_no || '-'}`;
+        const suketDesc = item.suket_no ? `Suket: ${item.suket_no}` : '-';
+        const rowHeight = Math.max(26, 6 + doc.heightOfString(objDesc, { width: 145 }),
+          6 + doc.heightOfString(docsDesc, { width: 110 }), 6 + doc.heightOfString(suketDesc, { width: 130 }));
+        if (currentY + rowHeight > 670) {
           doc.addPage({ size: 'A4', margin: 45 });
           currentY = 45;
         }
-        const objDesc = `${item.object_name || item.name} (SN: ${item.serial_number || '-'})`;
-        const docsDesc = `LHPP: ${item.lhpp_no || 'Terlampir'}\nBAP: ${item.bap_no || 'Terlampir'}`;
-        const suketDesc = `${item.suket_no ? `Suket: ${item.suket_no}` : 'Suket K3 Asli'}\n(Buku LHPP + Lembar Suket)`;
 
         doc
           .fillColor('#1D1414')
@@ -4069,7 +4053,7 @@ export async function generateBastPdfBuffer(data) {
           .text(docsDesc, 300, currentY, { width: 110 })
           .text(suketDesc, 415, currentY, { width: 130 });
 
-        currentY += 26;
+        currentY += rowHeight;
         doc.moveTo(45, currentY - 2).lineTo(550, currentY - 2).lineWidth(0.5).strokeColor('#E2E8F0').stroke();
       });
     }

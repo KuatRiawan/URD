@@ -44,7 +44,7 @@ const INITIAL_FILTERS = {
   issuer: ''
 };
 
-export function CertificateMonitoringView({ onOpenDetail }) {
+export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [page, setPage] = useState(1);
@@ -110,6 +110,27 @@ export function CertificateMonitoringView({ onOpenDetail }) {
   }, [loadMonitoring]);
 
   useAutoSync(() => loadMonitoring(true));
+
+  const [savingReview, setSavingReview] = useState(false);
+  const toggleReview = async row => {
+    setSavingReview(true);
+    try {
+      await api.patch(`/suket/${row.id}/review`, { perlu_dicek: !row.perlu_dicek });
+      if (page > 1 && items.length === 1 && filters.perlu_dicek) setPage(page - 1);
+      else await loadMonitoring(true);
+    } catch (err) {
+      setError(err.response?.data?.error?.message || 'Gagal menyimpan penanda pengecekan.');
+    } finally {
+      setSavingReview(false);
+    }
+  };
+  const reviewControl = row => canManage ? (
+    <Button type="button" size="sm" variant="outline" disabled={savingReview}
+      aria-label={`${row.perlu_dicek ? 'Selesaikan pengecekan' : 'Tandai perlu dicek'} ${row.application_no || row.object_name}`}
+      onClick={() => toggleReview(row)}>
+      {row.perlu_dicek ? 'Selesaikan pengecekan' : 'Tandai perlu dicek'}
+    </Button>
+  ) : null;
 
   const inspectionTypes = useMemo(() => {
     const map = new Map();
@@ -266,6 +287,11 @@ export function CertificateMonitoringView({ onOpenDetail }) {
           </div>
         </div>
 
+        <label className="inline-flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={Boolean(filters.perlu_dicek)}
+            onChange={e => updateFilter('perlu_dicek', e.target.checked ? 'true' : '')} />
+          Hanya yang perlu dicek
+        </label>
         {showAdvancedFilters && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div>
@@ -378,6 +404,7 @@ export function CertificateMonitoringView({ onOpenDetail }) {
                       PO: {row.po_number || row.order_no || '-'} · {row.client_name}
                     </div>
                   </div>
+                   {row.perlu_dicek && <Badge tone="warning">Perlu dicek</Badge>}
                   <Badge tone={SUKET_TONE[row.status] || 'neutral'}>
                     {SUKET_STATUS_LABELS[row.status] || row.status}
                   </Badge>
@@ -431,6 +458,7 @@ export function CertificateMonitoringView({ onOpenDetail }) {
                   >
                     Riwayat
                   </Button>
+                  {reviewControl(row)}
                   {onOpenDetail && (
                     <Button
                       type="button"
@@ -494,7 +522,8 @@ export function CertificateMonitoringView({ onOpenDetail }) {
                         {row.suket_no || 'Belum Terbit'}
                       </div>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        <Badge tone={SUKET_TONE[row.status] || 'neutral'}>
+                         {row.perlu_dicek && <Badge tone="warning">Perlu dicek</Badge>}
+                  <Badge tone={SUKET_TONE[row.status] || 'neutral'}>
                           {SUKET_STATUS_LABELS[row.status] || row.status}
                         </Badge>
                         {row.issued_date && (
@@ -534,7 +563,8 @@ export function CertificateMonitoringView({ onOpenDetail }) {
                         >
                           Riwayat
                         </Button>
-                        {onOpenDetail && (
+                        {reviewControl(row)}
+                  {onOpenDetail && (
                           <Button
                             type="button"
                             variant="outline"

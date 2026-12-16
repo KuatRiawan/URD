@@ -1,3 +1,7 @@
+import { listBastUnits } from '../../services/bast.js';
+import { recordDispatch } from '../../services/distribution-sync.js';
+import { toJakartaDateKey } from '../../services/duration-sla.js';
+import { publishedLhppSql } from '../../services/lhpp-status.js';
 import { Router } from 'express';
 import Joi from 'joi';
 import { authenticate } from '../../middleware/authenticate.js';
@@ -11,6 +15,29 @@ import { AppError } from '../../utils/http.js';
 const router = Router();
 router.use(authenticate);
 
+const dispatchDay = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, helpers) => {
+  if (!Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value
+      || value > toJakartaDateKey(new Date())) return helpers.error('string.isoDate');
+  return value;
+});
+
+function actualDay(status, input, previous) {
+  if (!['DIKIRIM', 'DITERIMA'].includes(status)) return null;
+  const day = input || previous;
+  if (!day) throw new AppError(400, 'SENT_DATE_REQUIRED', 'Isi tanggal pengiriman aktual.');
+  return day;
+}
+
+async function syncReport(db, row, day, req) {
+  if (row.document_type !== 'LHPP' || row.target_destination === 'LAINNYA') return;
+  const pending = ['PERLU_KIRIM_ULANG','SIAP_DIKIRIM'].includes(row.status);
+  await recordDispatch(db, {
+    id: row.document_id, destination: row.target_destination === 'KLIEN' ? 'KLIEN' : 'DINAS',
+    status: pending ? 'DALAM_PROSES' : row.status, sentAt: day, referenceNo: row.tracking_reference,
+    notes: row.notes, actorId: req.user.id, ip: req.ip, fromQueue: true, reason: req.body.reason
+  });
+}
+
 const createDistributionSchema = Joi.object({
   documentType: Joi.string().valid('BAP', 'LHPP').required(),
   documentId: Joi.string().uuid().required(),
@@ -19,7 +46,7 @@ const createDistributionSchema = Joi.object({
   objectId: Joi.string().uuid().required(),
   targetDestination: Joi.string().valid('KLIEN', 'DISNAKER', 'LAINNYA').required(),
   recipientName: Joi.string().required(),
-  dispatchDate: Joi.date().iso().default(() => new Date()),
+  dispatchDate: dispatchDay,
   dispatchMedia: Joi.string()
     .valid('EMAIL', 'WHATSAPP', 'KURIR_FISIK', 'LANGSUNG', 'PORTAL', 'LAINNYA')
     .required(),
@@ -31,6 +58,8 @@ const createDistributionSchema = Joi.object({
 });
 
 const updateDistributionStatusSchema = Joi.object({
+  dispatchDate: dispatchDay,
+  reason: Joi.string().trim().max(500),
   status: Joi.string()
     .valid('BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'DIKIRIM', 'DITERIMA', 'PERLU_KIRIM_ULANG')
     .required(),
@@ -45,11 +74,11 @@ async function validateDistributionDocument(db, input) {
     input.documentType === 'BAP'
       ? `SELECT b.id, b.bap_no AS document_no, b.order_id, b.object_id
          FROM bap_documents b
-         WHERE b.id = $1 AND b.status = 'FINAL'`
+         WHERE b.id = $1 AND b.status = 'FINAL' FOR UPDATE OF b`
       : `SELECT l.id, l.lhpp_no AS document_no, i.order_id, i.object_id
          FROM lhpp_documents l
          JOIN inspections i ON i.id = l.inspection_id
-         WHERE l.id = $1 AND l.status IN ('FINAL', 'TERBIT')`;
+         WHERE l.id = $1 AND l.status IN (${publishedLhppSql}) FOR UPDATE OF l`;
   const { rows } = await db.query(documentQuery, [input.documentId]);
   const document = rows[0];
   if (!document) {
@@ -69,7 +98,8 @@ async function validateDistributionDocument(db, input) {
 }
 
 // GET /api/v1/distributions - Daftar pelacakan distribusi dokumen
-router.get('/', async (req, res, next) => {
+const monitor = authorize('ADMIN_KANTOR', 'ADMIN_SISTEM', 'PIMPINAN', 'MANAGER');
+router.get('/', monitor, async (req, res, next) => {
   try {
     const page = Math.max(1, Number(req.query.page || 1));
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 20)));
@@ -123,7 +153,7 @@ router.get('/', async (req, res, next) => {
 
     const countRes = await query(
       `SELECT count(*)::int AS total
-       FROM document_distributions d
+       FROM tracked_distributions d
        JOIN orders o ON o.id = d.order_id
        JOIN clients c ON c.id = o.client_id
        JOIN test_objects t ON t.id = d.object_id
@@ -136,7 +166,7 @@ router.get('/', async (req, res, next) => {
       `SELECT d.*,
               d.target_destination AS recipient_target,
               d.tracking_reference AS tracking_number,
-              d.dispatch_date AS dispatched_at,
+              d.dispatch_date::text AS dispatched_at,
               CASE WHEN d.document_type = 'LHPP'
                 THEN EXISTS (SELECT 1 FROM suket_documents s WHERE s.lhpp_id = d.document_id)
                 ELSE false
@@ -147,7 +177,7 @@ router.get('/', async (req, res, next) => {
               c.name AS client_name,
               t.name AS object_name, t.serial_number,
               u.full_name AS dispatched_by_name
-       FROM document_distributions d
+       FROM tracked_distributions d
        JOIN orders o ON o.id = d.order_id
        JOIN clients c ON c.id = o.client_id
        JOIN test_objects t ON t.id = d.object_id
@@ -170,7 +200,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // GET /api/v1/distributions/summary - Ringkasan metrik distribusi
-router.get('/summary', async (_req, res, next) => {
+router.get('/summary', monitor, async (_req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT
@@ -181,7 +211,7 @@ router.get('/summary', async (_req, res, next) => {
          count(*) FILTER (WHERE target_destination = 'KLIEN' AND document_type = 'BAP')::int AS bap_client_total,
          count(*) FILTER (WHERE target_destination = 'DISNAKER' AND document_type = 'LHPP')::int AS lhpp_disnaker_total,
          count(*) FILTER (WHERE target_destination = 'DISNAKER' AND document_type = 'BAP')::int AS bap_disnaker_total
-       FROM document_distributions`
+       FROM tracked_distributions`
     );
     return res.json({ summary: rows[0] });
   } catch (err) {
@@ -220,6 +250,30 @@ router.post(
           objectId
         });
 
+        const day = actualDay(status, dispatchDate);
+        if (status === 'DITERIMA' && !trackingReference?.trim() && !notes?.trim()) {
+          throw new AppError(400,'DELIVERY_EVIDENCE_REQUIRED','Bukti penerimaan wajib diisi.');
+        }
+        if (status === 'DIKIRIM' && dispatchMedia === 'KURIR_FISIK' && !trackingReference?.trim() && !notes?.trim()) {
+          throw new AppError(400,'TRACKING_REFERENCE_REQUIRED','Isi nomor resi atau keterangan pengiriman.');
+        }
+        const managed = documentType === 'LHPP' && targetDestination !== 'LAINNYA';
+        const queued = managed && (await db.query(
+          `SELECT id,status FROM document_distributions WHERE document_type='LHPP'
+           AND document_id=$1 AND target_destination=$2 FOR UPDATE`, [documentId,targetDestination])).rows;
+        if (managed && queued.length) {
+          if (queued.length !== 1 || queued[0].status !== 'SIAP_DIKIRIM' || !day) {
+            throw new AppError(409,'DISTRIBUTION_DUPLICATE','Gunakan catatan distribusi yang sudah tersedia.');
+          }
+          const { rows: [item] } = await db.query(
+            `UPDATE document_distributions SET recipient_name=$2,dispatch_media=$3,dispatch_date=$4,
+             tracking_reference=$5,status=$6,notes=$7,dispatched_by=$8,updated_at=now() WHERE id=$1 RETURNING *`,
+            [queued[0].id,recipientName,dispatchMedia,day,trackingReference,status,notes,req.user.id]);
+          await syncReport(db,item,day,req);
+          await recordAudit({userId:req.user.id,action:'DOCUMENT_DISTRIBUTION_CREATE',entity:'document_distributions',
+            entityId:item.id,summary:{status,documentType,targetDestination},ip:req.ip},db);
+          return item;
+        }
         const duplicate = await db.query(
           `SELECT id FROM document_distributions
            WHERE document_id = $1
@@ -252,7 +306,7 @@ router.post(
             objectId,
             targetDestination,
             recipientName,
-            dispatchDate || new Date(),
+            day,
             dispatchMedia,
             trackingReference || null,
             status || 'SIAP_DIKIRIM',
@@ -261,16 +315,7 @@ router.post(
           ]
         );
 
-        // Update status unit jika dokumen mulai didistribusikan
-        if (status === 'DIKIRIM') {
-          await db.query(
-            `UPDATE order_objects
-             SET unit_status = 'SEBAGIAN_DOKUMEN_DIKIRIM', updated_at = now()
-             WHERE order_id = $1 AND object_id = $2 AND unit_status IN ('BAP_FINAL', 'SIAP_DISTRIBUSI')`,
-            [orderId, objectId]
-          );
-        }
-
+        await syncReport(db, rows[0], day, req);
         await recordAudit(
           {
             userId: req.user.id,
@@ -309,8 +354,13 @@ router.patch(
       const { status, trackingReference, dispatchMedia, notes } = req.body;
 
       const result = await withTransaction(async (db) => {
+        const { rows: [source] } = await db.query('SELECT * FROM document_distributions WHERE id=$1', [id]);
+        if (source) await validateDistributionDocument(db, {
+          documentId: source.document_id, documentType: source.document_type, documentNo: source.document_no,
+          orderId: source.order_id, objectId: source.object_id
+        });
         const cur = await db.query(
-          'SELECT * FROM document_distributions WHERE id = $1 FOR UPDATE',
+          'SELECT *,dispatch_date::text AS day FROM document_distributions WHERE id = $1 FOR UPDATE',
           [id]
         );
         if (!cur.rows.length) {
@@ -342,13 +392,15 @@ router.patch(
           );
         }
 
+        const previous = ['DIKIRIM','DITERIMA'].includes(existing.status) ? existing.day : null;
+        const day = actualDay(status,req.body.dispatchDate,previous);
         const { rows } = await db.query(
           `UPDATE document_distributions
            SET status = $1,
                tracking_reference = COALESCE($2, tracking_reference),
                dispatch_media = COALESCE($3, dispatch_media),
                notes = COALESCE($4, notes),
-               dispatch_date = CASE WHEN $1 IN ('DIKIRIM', 'DITERIMA') THEN COALESCE(dispatch_date, CURRENT_DATE) ELSE dispatch_date END,
+               dispatch_date = $7::date,
                dispatched_by = $5,
                updated_at = now()
            WHERE id = $6
@@ -356,36 +408,10 @@ router.patch(
                      target_destination AS recipient_target,
                      tracking_reference AS tracking_number,
                      dispatch_date AS dispatched_at`,
-          [status, nextRef || null, nextMedia || null, nextNotes || null, req.user.id, id]
+          [status, nextRef || null, nextMedia || null, nextNotes || null, req.user.id, id, day]
         );
 
-        if (status === 'DIKIRIM') {
-          await db.query(
-            `UPDATE order_objects
-             SET unit_status = 'SEBAGIAN_DOKUMEN_DIKIRIM', updated_at = now()
-             WHERE order_id = $1 AND object_id = $2 AND unit_status IN ('BAP_FINAL', 'SIAP_DISTRIBUSI')`,
-            [rows[0].order_id, rows[0].object_id]
-          );
-        }
-
-        // Jika status menjadi DITERIMA untuk seluruh distribusi wajib suatu unit, cek apakah unit selesai
-        if (status === 'DITERIMA') {
-          const remaining = await db.query(
-            `SELECT count(*) AS remaining_count
-             FROM document_distributions
-             WHERE order_id = $1 AND object_id = $2 AND status <> 'DITERIMA'`,
-            [rows[0].order_id, rows[0].object_id]
-          );
-          if (Number(remaining.rows[0].remaining_count) === 0) {
-            await db.query(
-              `UPDATE order_objects
-               SET unit_status = 'SELESAI', updated_at = now()
-               WHERE order_id = $1 AND object_id = $2`,
-              [rows[0].order_id, rows[0].object_id]
-            );
-          }
-        }
-
+        await syncReport(db, rows[0], day, req);
         await recordAudit(
           {
             userId: req.user.id,
@@ -441,44 +467,7 @@ router.get(
       const order = orderRes.rows[0];
 
       // Ambil seluruh unit di PO beserta nomor LHPP, BAP, dan Suket tanpa duplikasi baris
-      const { rows: unitRows } = await query(
-        `SELECT oo.unit_status,
-                t.id AS object_id, t.name AS object_name, t.serial_number,
-                oc.code AS category_code, oc.name AS category_name,
-                b.bap_no,
-                l.lhpp_no,
-                s.suket_no, s.valid_until
-         FROM order_objects oo
-         JOIN test_objects t ON t.id = oo.object_id
-         JOIN object_categories oc ON oc.id = t.category_id
-         LEFT JOIN LATERAL (
-           SELECT bap_no
-           FROM bap_documents
-           WHERE order_id = oo.order_id AND object_id = oo.object_id AND status = 'FINAL'
-           ORDER BY finalized_at DESC NULLS LAST, updated_at DESC
-           LIMIT 1
-         ) b ON true
-         LEFT JOIN LATERAL (
-           SELECT lhpp_doc.lhpp_no
-           FROM inspections i
-           JOIN lhpp_documents lhpp_doc ON lhpp_doc.inspection_id = i.id
-           WHERE i.order_id = oo.order_id
-             AND i.object_id = oo.object_id
-             AND lhpp_doc.status IN ('FINAL', 'TERBIT')
-           ORDER BY lhpp_doc.finalized_at DESC NULLS LAST, lhpp_doc.updated_at DESC
-           LIMIT 1
-         ) l ON true
-         LEFT JOIN LATERAL (
-           SELECT suket_no, valid_until
-           FROM suket_documents
-           WHERE object_id = oo.object_id AND status = 'TERBIT'
-           ORDER BY issued_date DESC NULLS LAST, created_at DESC
-           LIMIT 1
-         ) s ON true
-         WHERE oo.order_id = $1
-         ORDER BY t.name ASC`,
-        [orderId]
-      );
+      const unitRows = await listBastUnits(orderId);
 
       const bastBuffer = await generateBastPdfBuffer({
         id: order.id,
@@ -521,7 +510,7 @@ router.get(
       const { id } = req.params;
       const { rows } = await query(
         `SELECT d.*, o.order_no, o.po_number, c.name AS client_name, c.address AS client_address
-         FROM document_distributions d
+         FROM tracked_distributions d
          JOIN orders o ON o.id = d.order_id
          JOIN clients c ON c.id = o.client_id
          WHERE d.id = $1`,

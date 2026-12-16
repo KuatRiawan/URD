@@ -1,3 +1,4 @@
+import { publishedLhppSql } from './lhpp-status.js';
 export const BAP_SCOPE_CATALOG = [
   'Pemeriksaan Data & Gambar',
   'Pemeriksaan Visual',
@@ -29,6 +30,25 @@ export const BAP_SCOPE_CATALOG = [
   'Pemeriksaan ARD'
 ].map((s) => (s === 'PengujianAPAR' ? 'Pengujian APAR' : s));
 
+// Gunakan alias oo untuk order_objects. Satu unit tetap dihitung sekali.
+export const incompleteDocumentsSql = `(
+  NOT EXISTS (SELECT 1 FROM bap_documents b
+    WHERE b.order_id=oo.order_id AND b.object_id=oo.object_id AND b.status='FINAL')
+  OR EXISTS (
+    SELECT 1 FROM inspection_activities ia
+    WHERE ia.order_object_id=oo.id AND ia.status <> 'DIBATALKAN'
+    AND NOT EXISTS (SELECT 1 FROM inspections i JOIN lhpp_documents l ON l.inspection_id=i.id
+      WHERE i.activity_id=ia.id AND i.order_id=oo.order_id AND i.object_id=oo.object_id
+        AND l.status IN (${publishedLhppSql}))
+  )
+  OR NOT EXISTS (
+    SELECT 1 FROM inspections i JOIN lhpp_documents l ON l.inspection_id=i.id
+    LEFT JOIN inspection_activities ia ON ia.id=i.activity_id
+    WHERE i.order_id=oo.order_id AND i.object_id=oo.object_id
+      AND (i.activity_id IS NULL OR ia.status <> 'DIBATALKAN') AND l.status IN (${publishedLhppSql})
+  )
+)`;
+
 export function computePoUnitProgress(units = []) {
   const totalUnits = units.length;
   let unscheduledUnits = 0;
@@ -43,6 +63,8 @@ export function computePoUnitProgress(units = []) {
     const st = u.unit_status || 'BELUM_DIJADWALKAN';
     if (st === 'DIBATALKAN') {
       cancelledUnits += 1;
+    } else if (u.incomplete_documents === false) {
+      completedUnits += 1;
     } else if (st === 'BELUM_DIJADWALKAN') {
       unscheduledUnits += 1;
     } else if (st === 'MENUNGGU_PERSETUJUAN') {
@@ -72,7 +94,8 @@ export function computePoUnitProgress(units = []) {
     } else if (
       ['LHPP_TERBIT', 'BAP_FINAL', 'SIAP_DISTRIBUSI', 'SEBAGIAN_DOKUMEN_DIKIRIM', 'SELESAI'].includes(st)
     ) {
-      completedUnits += 1;
+      if (u.incomplete_documents) inProgressUnits += 1;
+      else completedUnits += 1;
     }
   }
 
@@ -135,12 +158,12 @@ export async function syncOrderUnitStatus(
     );
   }
 
-  const { rows: unitRows } = await db.query(
-    'SELECT unit_status FROM order_objects WHERE order_id = $1',
+  const { rows: ordRows } = await db.query(
+    'SELECT status FROM orders WHERE id = $1 FOR UPDATE',
     [orderId]
   );
-  const { rows: ordRows } = await db.query(
-    'SELECT status FROM orders WHERE id = $1',
+  const { rows: unitRows } = await db.query(
+    `SELECT oo.unit_status, ${incompleteDocumentsSql} AS incomplete_documents FROM order_objects oo WHERE oo.order_id = $1`,
     [orderId]
   );
   if (!ordRows[0] || ordRows[0].status === 'DIBATALKAN') {
@@ -169,7 +192,7 @@ export async function syncOrderUnitStatus(
     await db.query(
       `UPDATE orders
        SET status = $1,
-           completed_at = CASE WHEN $1 = 'SELESAI' THEN now() ELSE completed_at END,
+           completed_at = CASE WHEN $1 = 'SELESAI' THEN now() ELSE NULL END,
            updated_at = now()
        WHERE id = $2`,
       [nextOrderStatus, orderId]

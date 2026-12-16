@@ -1,3 +1,4 @@
+import { approveLhpp } from './approve-lhpp.js';
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -674,7 +675,11 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       const items = detailRes.body.items;
       expect(items.length).toBeGreaterThan(0);
 
+      await request(app).put(`/api/v1/inspections/${inspectionId}/draft`)
+        .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
+        .send({ generalData: { inspection_date: '2026-02-30' } }).expect(400);
       const draftPayload = {
+        generalData: { inspection_date: '2026-11-23' },
         conclusion: 'MEMENUHI_SYARAT_DENGAN_CATATAN',
         conclusionNotes: 'Fungsi utama baik, perlu pengecatan ulang penandaan SWL pada girder.',
         results: items.map((it) => ({
@@ -843,13 +848,10 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .send({ note: 'Inspector tidak dapat menerbitkan LHPP' });
       expect(inspectorFinalize.status).toBe(403);
 
-      // Marketing mempratinjau dan memfinalisasi LHPP, lalu sistem membuat BAP.
-      const finRes = await request(app)
-        .post(`/api/v1/lhpp/${lhppId}/finalize`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
-        .send({ note: 'LHPP difinalisasi Marketing' });
+      // Review Admin dan pengesahan AK3.
+      const finRes = await approveLhpp(lhppId, tokens.ADMIN_KANTOR);
       expect(finRes.status).toBe(200);
-      expect(finRes.body.lhpp.status).toBe('FINAL');
+      expect(finRes.body.lhpp.status).toBe('MENUNGGU_DISTRIBUSI_ADMIN');
       expect(finRes.body.lhpp.lhpp_no).toMatch(/^\d{4}\/INSP-PAA\/PJK3-URD\/[IVX]+\/\d{4}$/);
       expect(finRes.body.lhpp.verification_code).toMatch(/^URD-/);
       expect(finRes.body.bap).toBeTruthy();
@@ -1111,6 +1113,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .put(`/api/v1/inspections/${u1InspId}/draft`)
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
         .send({
+          generalData: { inspection_date: '2026-11-23' },
           conclusion: 'MEMENUHI_SYARAT',
           conclusionNotes: 'Overhead Crane 15 Ton beroperasi aman dan sesuai standar K3.',
           results: checklistItems.map((it) => ({
@@ -1226,13 +1229,10 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .send({ note: 'Inspector tidak dapat menerbitkan LHPP' });
       expect(inspectorFinalize.status).toBe(403);
 
-      // Marketing memfinalisasi LHPP -> status FINAL dan BAP draf otomatis tersedia.
-      const finRes = await request(app)
-        .post(`/api/v1/lhpp/${unit1LhppId}/finalize`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
-        .send({ note: 'LHPP Unit 1 difinalisasi oleh Marketing' });
+      // Pengesahan AK3 dan ketersediaan BAP.
+      const finRes = await approveLhpp(unit1LhppId, tokens.ADMIN_KANTOR);
       expect(finRes.status).toBe(200);
-      expect(finRes.body.lhpp.status).toBe('FINAL');
+      expect(finRes.body.lhpp.status).toBe('MENUNGGU_DISTRIBUSI_ADMIN');
       expect(finRes.body.lhpp.lhpp_no).toMatch(/^\d{4}\/INSP-PAA\/PJK3-URD\/[IVX]+\/\d{4}$/);
       expect(finRes.body.bap).toBeTruthy();
       expect(finRes.body.bap.created_after_lhpp).toBe(true);
@@ -1372,8 +1372,8 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
         .send({
           status: 'DIKIRIM',
-          courier: 'Kurir Internal URD',
-          trackingNumber: 'TRK-URD-001',
+          dispatchDate: '2026-12-01', courier: 'Kurir Internal URD',
+          trackingReference: 'TRK-URD-001',
           recipientName: 'Irwan Setiawan'
         });
       expect(updateDist.status).toBe(200);
@@ -1480,6 +1480,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
           .put(`/api/v1/inspections/${inspId}/draft`)
           .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
           .send({
+            generalData: { inspection_date: '2026-11-23' },
             conclusion: 'MEMENUHI_SYARAT',
             conclusionNotes: 'Unit layak operasi dan memenuhi persyaratan K3.',
             results: items.map((it) => ({
@@ -1517,10 +1518,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
           .send({ note: 'Inspector tidak dapat menerbitkan LHPP' });
         expect(inspectorFinalize.status).toBe(403);
 
-        const finLhppRes = await request(app)
-          .post(`/api/v1/lhpp/${lId}/finalize`)
-          .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
-          .send({ note: 'LHPP unit difinalisasi oleh Marketing' });
+        const finLhppRes = await approveLhpp(lId, tokens.ADMIN_KANTOR);
         expect(finLhppRes.status).toBe(200);
 
         const bId = finLhppRes.body.bap.id;

@@ -235,6 +235,12 @@ describe('8-Chapter LHPP DOCX Generation (Template-First & Dynamic BAB VIII)', (
         expectedTest: 'Ultrasonic Wall Thickness'
       },
       {
+        name: 'Mesin Produksi (PTP)',
+        payload: { category_code: 'PTP', domain_code: 'PTP', object_name: 'Mesin Produksi Panel' },
+        expectedTechnical: 'Kecepatan Putaran Nominal',
+        expectedTest: 'Tingkat Kebisingan'
+      },
+      {
         name: 'Motor Diesel (PTP)',
         payload: { category_code: 'PTP', domain_code: 'PTP', object_name: 'Motor Diesel Genset 500 kVA' },
         expectedTechnical: 'Kecepatan Putaran Nominal',
@@ -269,6 +275,7 @@ describe('8-Chapter LHPP DOCX Generation (Template-First & Dynamic BAB VIII)', (
     for (const c of cases) {
       const buf = await generateLhppDocxBuffer({
         po_number: 'PO-TEST-8BAB',
+        general_data: {item_no:'TAG-UNIT-01'},
         client_name: 'PT Klien Uji Coba',
         serial_number: 'SN-TEST-01',
         inspector_name: 'Ir. Pemeriksa K3',
@@ -290,6 +297,13 @@ describe('8-Chapter LHPP DOCX Generation (Template-First & Dynamic BAB VIII)', (
       const { xml } = extractDocxXml(buf);
       assertAllEightChaptersInOrder(xml);
       assertCleanDocxXmlFormatting(xml);
+      expect(xml).toContain('TAG-UNIT-01');
+      expect(xml).toContain('NO. DRAF');
+      expect(xml).not.toContain('NO. PO-TEST-8BAB');
+      if (c.payload.category_code !== 'LE') {
+        expect(xml).toContain('SKP ' + c.payload.category_code + ' 1');
+        expect(xml).toContain('SKP ' + c.payload.category_code + ' 2');
+      }
       expect(xml, `${c.name} technical table`).toContain(c.expectedTechnical);
       expect(xml, `${c.name} test table`).toContain(c.expectedTest);
       expect(xml, `${c.name} conclusion blank`).toContain('dinyatakan .........................................');

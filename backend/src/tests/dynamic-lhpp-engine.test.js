@@ -1,3 +1,4 @@
+import { approveLhpp } from './approve-lhpp.js';
 import { describe, it, expect, beforeAll } from 'vitest';
 import supertest from 'supertest';
 import { app } from '../app.js';
@@ -86,8 +87,8 @@ describe('Dynamic LHPP Document Generation Engine', () => {
     const tplVerId = tplRes.rows[0]?.id;
 
     const inspInsert = await query(
-      `INSERT INTO inspections (order_id, object_id, inspector_id, template_version_id, status, conclusion, conclusion_notes)
-       VALUES ($1, $2, $3, $4, 'TERKIRIM', 'MEMENUHI_SYARAT', 'Semua komponen crane memenuhi standar keselamatan K3.')
+      `INSERT INTO inspections (order_id, object_id, inspector_id, template_version_id, inspected_at, status, conclusion, conclusion_notes)
+       VALUES ($1, $2, $3, $4, now(), 'TERKIRIM', 'MEMENUHI_SYARAT', 'Semua komponen crane memenuhi standar keselamatan K3.')
        RETURNING id`,
       [orderId, objectId, inspUserId, tplVerId]
     );
@@ -255,7 +256,7 @@ describe('Dynamic LHPP Document Generation Engine', () => {
     expect(Array.isArray(res.body.missingFields)).toBe(true);
   });
 
-  it('7. Workflow Finalisasi Admin Kantor: Menghasilkan PDF, DOCX, SHA-256 Hash, Snapshot Immutability, dan BAP Otomatis', async () => {
+  it('7. Workflow Pengesahan AK3: Menghasilkan PDF, DOCX, SHA-256 Hash, Snapshot Immutability, dan BAP Otomatis', async () => {
     // Siapkan inspeksi yang sudah disubmit oleh Inspector
     const inspRes = await query(
       `SELECT i.id, l.id AS lhpp_id
@@ -282,18 +283,24 @@ describe('Dynamic LHPP Document Generation Engine', () => {
       );
     }
 
-    // Finalisasi LHPP oleh Admin Kantor
-    const finalizeRes = await request
-      .post(`/api/v1/lhpp/${testLhppId}/finalize`)
+    // Verifikasi berkas DOCX dapat diunduh
+    const docxRes = await request
+      .get(`/api/v1/lhpp/${testLhppId}/docx`)
       .set('Authorization', `Bearer ${adminKantorToken}`)
-      .send({ note: 'Dokumen disetujui lengkap memenuhi syarat K3' });
+      .buffer(true);
+    expect(docxRes.status).toBe(200);
+    expect(docxRes.headers['content-type']).toContain('wordprocessingml');
+    expect(docxRes.body).toBeDefined();
+
+    // Pengesahan oleh AK3 setelah review Admin
+    const finalizeRes = await approveLhpp(testLhppId, adminKantorToken);
 
     expect(finalizeRes.status).toBe(200);
     expect(finalizeRes.body.lhpp).toBeDefined();
     expect(finalizeRes.body.lhpp.lhpp_no).toBeTruthy();
     expect(finalizeRes.body.lhpp.lhpp_no.length).toBeGreaterThan(5);
-    expect(finalizeRes.body.lhpp.status).toBe('FINAL');
-    expect(finalizeRes.body.lhpp.pdf_file_id).toBeDefined();
+    expect(finalizeRes.body.lhpp.status).toBe('MENUNGGU_DISTRIBUSI_ADMIN');
+    expect(finalizeRes.body.lhpp.source_file_id).toBeTruthy();
     expect(finalizeRes.body.lhpp.document_hash).toBeDefined();
 
     // Verifikasi berkas PDF dapat diunduh
@@ -304,14 +311,8 @@ describe('Dynamic LHPP Document Generation Engine', () => {
     expect(pdfRes.headers['content-type']).toContain('application/pdf');
     expect(pdfRes.body.length).toBeGreaterThan(1000);
 
-    // Verifikasi berkas DOCX dapat diunduh
-    const docxRes = await request
-      .get(`/api/v1/lhpp/${testLhppId}/docx`)
-      .set('Authorization', `Bearer ${adminKantorToken}`)
-      .buffer(true);
-    expect(docxRes.status).toBe(200);
-    expect(docxRes.headers['content-type']).toContain('wordprocessingml');
-    expect(docxRes.body).toBeDefined();
+    await request.get(`/api/v1/lhpp/${testLhppId}/docx`)
+      .set('Authorization', `Bearer ${adminKantorToken}`).expect(409);
 
     // Verifikasi Immutability: Ambil data snapshot dari database
     const snapRes = await query('SELECT data_snapshot FROM lhpp_documents WHERE id = $1', [testLhppId]);
