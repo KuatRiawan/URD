@@ -79,15 +79,24 @@ export function TopHeader({
     };
   }, [isInspector]);
 
-  // Tutup popup notifikasi saat klik di luar
+  // Tutup popup notifikasi saat klik di luar atau tekan Escape
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (notifMenuRef.current && !notifMenuRef.current.contains(e.target)) {
         setNotifMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setNotifMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   // Tutup popup saat berpindah rute
@@ -419,7 +428,7 @@ export function TopHeader({
                           <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] line-clamp-2 mt-0.5 leading-snug">
                             {item.body || item.message}
                           </p>
-                          <span className="text-[10px] text-[#86868B] dark:text-[#636366] mt-1 block font-medium">
+                          <span className="text-[10px] text-[#6E6E73] dark:text-[#98989D] mt-1 block font-medium">
                             {formatDateTime(item.created_at)}
                           </span>
                         </div>

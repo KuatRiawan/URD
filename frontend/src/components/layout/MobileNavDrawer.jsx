@@ -366,7 +366,7 @@ export function MobileNavDrawer({
         </div>
 
         {/* Footer Drawer: Tombol Keluar Sesi */}
-        <div className="p-3.5 border-t border-black/[0.06] dark:border-white/[0.07] bg-white/80 dark:bg-[#151821]/80 shrink-0">
+        <div className="p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] border-t border-black/[0.06] dark:border-white/[0.07] bg-white/80 dark:bg-[#151821]/80 shrink-0">
           <button
             type="button"
             onClick={() => {

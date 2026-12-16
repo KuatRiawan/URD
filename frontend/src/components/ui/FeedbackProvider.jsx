@@ -1,11 +1,27 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle, Info, Warning, WarningCircle, X } from '@phosphor-icons/react';
 import { NOTICE_TONES } from './Notice.jsx';
 import { Button } from './Button.jsx';
+import { useDialogFocus } from './useDialogFocus.js';
 
 const FeedbackContext = createContext(null);
 
 function ConfirmDialog({ state, onResolve }) {
+  const panelRef = useRef(null);
+  const visible = Boolean(state);
+  const handleCancel = useCallback(() => onResolve(false), [onResolve]);
+
+  useDialogFocus(visible, panelRef, handleCancel, true);
+
+  useEffect(() => {
+    if (!visible) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [visible]);
+
   if (!state) return null;
 
   const isDanger = state.tone === 'danger' || state.tone === 'error';
@@ -17,10 +33,12 @@ function ConfirmDialog({ state, onResolve }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      onClick={() => onResolve(false)}
+      onClick={handleCancel}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#161922] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.03)] dark:shadow-[0_25px_65px_-15px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)] overflow-hidden animate-pop-in"
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-md rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#161922] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.03)] dark:shadow-[0_25px_65px_-15px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)] overflow-hidden animate-pop-in focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-6">

@@ -293,14 +293,6 @@ export function InspectionsPage() {
     setPdfPreviewModalOpen(false);
   };
 
-  const handlePrintPdf = () => {
-    const iframe = document.getElementById('inspection-pdf-preview-iframe');
-    if (iframe?.contentWindow) {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
-    }
-  };
-
   const inspectionMetrics = useMemo(() => {
     const total = inspections.length;
     const draftCount = inspections.filter((i) => i.status === 'DRAF' && !(Number(i.revision_no) > 0)).length;
@@ -711,7 +703,6 @@ export function InspectionsPage() {
         title={previewPdfTitle}
         pdfUrl={previewPdfUrl}
         filename={previewPdfFilename}
-        onPrint={handlePrintPdf}
       />
 
       {/* Drawer 4: Status Penyimpanan Offline & Antrean Sinkronisasi */}

@@ -66,6 +66,7 @@ export function SuketPage({ defaultView = 'list' }) {
       ? urlView
       : defaultView;
   const [monitoringRefreshKey, setMonitoringRefreshKey] = useState(0);
+  const [modalError, setModalError] = useState('');
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState(urlStatus);
 
@@ -209,11 +210,11 @@ export function SuketPage({ defaultView = 'list' }) {
   const handleCreateSuket = async (e) => {
     e.preventDefault();
     if (!createForm.objectId) {
-      setError('Pilih objek uji K3 terlebih dahulu.');
+      setModalError('Pilih objek uji K3 terlebih dahulu.');
       return;
     }
     setSubmitting(true);
-    setError('');
+    setModalError('');
     try {
       await api.post('/suket', {
         objectId: createForm.objectId,
@@ -245,7 +246,9 @@ export function SuketPage({ defaultView = 'list' }) {
       setMonitoringRefreshKey((k) => k + 1);
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal menyimpan data Suket K3.');
+      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menyimpan data Suket K3.';
+      setModalError(msg);
+      toast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -253,6 +256,7 @@ export function SuketPage({ defaultView = 'list' }) {
 
   const openDetail = async (id) => {
     setError('');
+    setModalError('');
     try {
       const res = await api.get(`/suket/${id}`);
       const data = res.data;
@@ -286,7 +290,7 @@ export function SuketPage({ defaultView = 'list' }) {
     e.preventDefault();
     if (!detailData?.suket) return;
     setSubmitting(true);
-    setError('');
+    setModalError('');
     try {
       await api.patch(`/suket/${detailData.suket.id}`, {
         applicationNo: editForm.applicationNo || null,
@@ -307,7 +311,9 @@ export function SuketPage({ defaultView = 'list' }) {
       await openDetail(detailData.suket.id);
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memperbarui Suket K3.');
+      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memperbarui Suket K3.';
+      setModalError(msg);
+      toast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -317,7 +323,7 @@ export function SuketPage({ defaultView = 'list' }) {
     const file = e.target.files?.[0];
     if (!file || !detailData?.suket) return;
     setSubmitting(true);
-    setError('');
+    setModalError('');
     try {
       const fd = new FormData();
       fd.append('file', file);
@@ -329,7 +335,9 @@ export function SuketPage({ defaultView = 'list' }) {
       await openDetail(detailData.suket.id);
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal mengunggah berkas scan Suket K3.');
+      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mengunggah berkas scan Suket K3.';
+      setModalError(msg);
+      toast(msg, 'error');
     } finally {
       setSubmitting(false);
       e.target.value = '';
@@ -340,7 +348,7 @@ export function SuketPage({ defaultView = 'list' }) {
     e.preventDefault();
     if (!detailData?.suket) return;
     setSubmitting(true);
-    setError('');
+    setModalError('');
     try {
       await api.post(`/suket/${detailData.suket.id}/followups`, followupForm);
       setFollowupForm((prev) => ({ ...prev, contactPic: '', note: '' }));
@@ -348,7 +356,9 @@ export function SuketPage({ defaultView = 'list' }) {
       await openDetail(detailData.suket.id);
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal mencatat tindak lanjut Suket K3.');
+      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mencatat tindak lanjut Suket K3.';
+      setModalError(msg);
+      toast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -566,7 +576,11 @@ export function SuketPage({ defaultView = 'list' }) {
 
       <CreateSuketModal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => {
+          setModalError('');
+          setCreateOpen(false);
+        }}
+        error={modalError}
         handleCreateSuket={handleCreateSuket}
         createForm={createForm}
         setCreateForm={setCreateForm}
@@ -578,7 +592,11 @@ export function SuketPage({ defaultView = 'list' }) {
       <SuketDetailModal
         detailData={detailData}
         open={detailOpen}
-        onClose={() => setDetailOpen(false)}
+        onClose={() => {
+          setModalError('');
+          setDetailOpen(false);
+        }}
+        error={modalError}
         canManage={canManage}
         editForm={editForm}
         setEditForm={setEditForm}

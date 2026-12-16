@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { useFeedback } from '../../../components/ui/FeedbackProvider.jsx';
 import { api } from '../../../lib/api/axios.js';
 import {
   FOLLOWUP_STATUS_LABELS,
@@ -31,16 +32,20 @@ export function SuketDetailModal({
   submitting,
   followupForm,
   setFollowupForm,
-  handleAddFollowup
+  handleAddFollowup,
+  error
 }) {
+  const { toast } = useFeedback();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [previewTitle, setPreviewTitle] = useState('');
   const [previewFilename, setPreviewFilename] = useState('');
+  const [previewLoadingKey, setPreviewLoadingKey] = useState(null);
 
   if (!detailData?.suket) return null;
 
-  const openAuthenticatedPreview = async (endpoint, title, filename) => {
+  const openAuthenticatedPreview = async (key, endpoint, title, filename) => {
+    setPreviewLoadingKey(key);
     try {
       const res = await api.get(endpoint, { responseType: 'blob' });
       const contentType = res.headers['content-type'] || 'application/pdf';
@@ -50,7 +55,12 @@ export function SuketDetailModal({
       setPreviewFilename(filename);
       setPreviewOpen(true);
     } catch (err) {
-      console.error('Failed to preview document', err);
+      toast(
+        err?.response?.data?.error?.message || 'Gagal memuat pratinjau dokumen. Silakan coba lagi.',
+        'error'
+      );
+    } finally {
+      setPreviewLoadingKey(null);
     }
   };
 
@@ -75,6 +85,11 @@ export function SuketDetailModal({
       }
     >
       <div className="space-y-6 text-sm">
+        {error && (
+          <div role="alert" className="rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:text-rose-200">
+            {error}
+          </div>
+        )}
         {/* Ringkasan Pengajuan & Distribusi Sertifikat */}
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div>
@@ -262,8 +277,11 @@ export function SuketDetailModal({
                     variant="secondary"
                     size="sm"
                     icon={Eye}
+                    loading={previewLoadingKey === 'scan'}
+                    disabled={Boolean(previewLoadingKey)}
                     onClick={() =>
                       openAuthenticatedPreview(
+                        'scan',
                         `/dashboard/files/${detailData.suket.scan_file_id}`,
                         `Arsip Scan Suket K3: ${detailData.suket.suket_no || detailData.suket.object_name}`,
                         `Scan-Suket-${(detailData.suket.suket_no || detailData.suket.id).replace(/[/\s]/g, '-')}.pdf`
@@ -278,8 +296,11 @@ export function SuketDetailModal({
                   variant="outline"
                   size="sm"
                   icon={QrCode}
+                  loading={previewLoadingKey === 'qr'}
+                  disabled={Boolean(previewLoadingKey)}
                   onClick={() =>
                     openAuthenticatedPreview(
+                      'qr',
                       `/suket/${detailData.suket.id}/qr-sticker.pdf`,
                       `Pratinjau Stiker QR Unit: ${detailData.suket.object_name}`,
                       `Stiker-QR-${(detailData.suket.serial_number || detailData.suket.id).replace(/[/\s]/g, '-')}.pdf`
@@ -412,13 +433,6 @@ export function SuketDetailModal({
         pdfUrl={previewUrl}
         title={previewTitle}
         filename={previewFilename}
-        onPrint={() => {
-          const iframe = document.getElementById('inspection-pdf-preview-iframe');
-          if (iframe?.contentWindow) {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
-          }
-        }}
       />
     </Modal>
   );

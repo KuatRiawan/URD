@@ -333,7 +333,7 @@ export function ManagementDashboardView({
 
             {/* Admin Kantor Card 3: Antrean QC LHPP */}
             <Link
-              to="/app/lhpp?status=SIAP_PREVIEW"
+              to="/app/lhpp?status=MENUNGGU_REVIEW_ADMIN"
               className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer block"
             >
               <div className="flex items-center">
@@ -667,7 +667,7 @@ export function ManagementDashboardView({
                   <p className="text-base font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{m.inspectingUnits || 0}</p>
                 </Link>
                 <Link
-                  to="/app/lhpp?status=DIKEMBALIKAN"
+                  to="/app/lhpp?status=REVISI_INSPECTOR"
                   className={`p-2 rounded-lg bg-white dark:bg-slate-800 border hover:border-amber-500 hover:shadow-2xs transition-all block cursor-pointer ${Number(m.revisionUnits || 0) > 0 ? 'border-amber-300 dark:border-amber-800 bg-amber-50/30' : 'border-slate-200/70 dark:border-slate-700/70'}`}
                 >
                   <p className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 truncate">Perlu Revisi</p>
@@ -676,7 +676,7 @@ export function ManagementDashboardView({
                   </p>
                 </Link>
                 <Link
-                  to="/app/lhpp?status=FINAL"
+                  to="/app/lhpp?status=SELESAI_DISTRIBUSI"
                   className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 hover:border-emerald-400 dark:hover:border-emerald-600 hover:shadow-2xs transition-all block cursor-pointer"
                 >
                   <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">Selesai</p>
@@ -707,7 +707,7 @@ export function ManagementDashboardView({
                   <p className="text-[9px] text-slate-400 mt-0.5">{m.bapDraft || 0} draft</p>
                 </Link>
                 <Link
-                  to="/app/lhpp?status=FINAL"
+                  to="/app/lhpp?status=MENUNGGU_DISTRIBUSI_ADMIN"
                   className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-2xs transition-all block cursor-pointer"
                 >
                   <p className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 truncate">LHPP Terbit</p>

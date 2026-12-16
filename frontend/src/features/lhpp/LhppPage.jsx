@@ -141,7 +141,7 @@ export function LhppPage({ defaultView = 'list' }) {
     loadData();
   }, [loadData]);
 
-  const searchParam = searchParams.get('search') || searchParams.get('id');
+  const searchParam = searchParams.get('lhppId') || searchParams.get('search') || searchParams.get('id');
   const openedLhppRef = useRef(null);
 
   useEffect(() => {

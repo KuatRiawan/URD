@@ -435,16 +435,14 @@ export function InspectorDashboardView({
           </div>
 
           {filteredUnitsForTab.length === 0 ? (
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-center shadow-xs">
-              <EmptyState
-                title="Tidak Ada Unit pada Kategori Ini"
-                description={
-                  fieldSearch
-                    ? 'Tidak ada unit alat yang cocok dengan kata kunci pencarian.'
-                    : 'Belum ada unit riksa uji pada kelompok status ini.'
-                }
-              />
-            </div>
+            <EmptyState
+              title="Tidak Ada Unit pada Kategori Ini"
+              description={
+                fieldSearch
+                  ? 'Tidak ada unit alat yang cocok dengan kata kunci pencarian.'
+                  : 'Belum ada unit riksa uji pada kelompok status ini.'
+              }
+            />
           ) : (
             <div className="space-y-3">
               {filteredUnitsForTab.map((u) => (

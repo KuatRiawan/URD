@@ -63,6 +63,7 @@ export function DocumentDistributionPage() {
   // Update Status Modal
   const [selectedItem, setSelectedItem] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [modalError, setModalError] = useState('');
   const [updateStatus, setUpdateStatus] = useState('DIKIRIM');
   const [dispatchMedia, setDispatchMedia] = useState('KURIR_FISIK');
   const [dispatchDate, setDispatchDate] = useState('');
@@ -164,12 +165,13 @@ export function DocumentDistributionPage() {
 
     const cleanRef = trackingNumber.trim();
     const cleanNotes = dispatchNotes.trim();
+    setModalError('');
     if (updateStatus === 'DITERIMA' && !cleanRef && !cleanNotes) {
-      setError('Cantumkan nomor bukti serah terima / resi atau catatan penerima sebelum menandai dokumen DITERIMA.');
+      setModalError('Cantumkan nomor bukti serah terima / resi atau catatan penerima sebelum menandai dokumen DITERIMA.');
       return;
     }
     if (updateStatus === 'DIKIRIM' && dispatchMedia === 'KURIR_FISIK' && !cleanRef && !cleanNotes) {
-      setError('Pengiriman via Kurir Fisik wajib mencantumkan nomor resi/AWB atau keterangan pengiriman.');
+      setModalError('Pengiriman via Kurir Fisik wajib mencantumkan nomor resi/AWB atau keterangan pengiriman.');
       return;
     }
 
@@ -185,11 +187,14 @@ export function DocumentDistributionPage() {
       });
 
       setFeedback(`Status distribusi dokumen berhasil diperbarui menjadi ${DISTRIBUTION_STATUS_LABELS[updateStatus] || updateStatus}.`);
+      setModalError('');
       setModalOpen(false);
       setSelectedItem(null);
       loadData(true);
     } catch (err) {
-      setError(err?.response?.data?.error?.message || 'Gagal memperbarui status pengiriman.');
+      const msg = err?.response?.data?.error?.message || 'Gagal memperbarui status pengiriman.';
+      setModalError(msg);
+      toast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -270,7 +275,11 @@ export function DocumentDistributionPage() {
 
       <UpdateDistributionModal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalError('');
+          setModalOpen(false);
+        }}
+        error={modalError}
         selectedItem={selectedItem}
         updateStatus={updateStatus}
         setUpdateStatus={setUpdateStatus}
@@ -294,13 +303,6 @@ export function DocumentDistributionPage() {
         pdfUrl={bastPreviewUrl}
         title={bastPreviewTitle}
         filename={bastPreviewFilename}
-        onPrint={() => {
-          const iframe = document.getElementById('inspection-pdf-preview-iframe');
-          if (iframe?.contentWindow) {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
-          }
-        }}
       />
     </div>
   );

@@ -229,22 +229,27 @@ export function BapPage() {
     setSubmitting(true);
     setFeedback(null);
     try {
-      await api.post(`/bap/${selectedBap.id}/signatures`, {
+      const { data: sigRes } = await api.post(`/bap/${selectedBap.id}/signatures`, {
         signerRole: sigForm.signerRole,
         signerName: sigForm.signerName,
         signerTitle: sigForm.signerTitle,
         dataUrl: customDataUrl
       });
       await openBapDetail(selectedBap.id);
+      await fetchBapList();
       setFeedback({
         type: 'success',
-        message: `Tanda tangan digital ${sigForm.signerRole === 'AHLI_K3' ? 'Inspector (Ahli K3)' : 'Pemilik Alat / Klien'} berhasil disimpan ke BAP.`
+        message: sigRes?.autoFinalized
+          ? 'Tanda tangan PIC berhasil disimpan dan BAP otomatis difinalisasi (FINAL).'
+          : `Tanda tangan digital ${sigForm.signerRole === 'AHLI_K3' ? 'Inspector (Ahli K3)' : 'Pemilik Alat / Klien'} berhasil disimpan ke BAP.`
       });
+      return true;
     } catch (err) {
       setFeedback({
         type: 'error',
         message: err.response?.data?.error?.message || 'Gagal menyimpan tanda tangan BAP.'
       });
+      return false;
     } finally {
       setSubmitting(false);
     }

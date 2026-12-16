@@ -846,7 +846,8 @@ export function getMobileNavConfig(role) {
         {
           title: 'Dokumen Teknis',
           items: [
-            { to: '/app/lhpp', label: 'Dokumen LHPP', icon: Scroll }
+            { to: '/app/lhpp', label: 'Dokumen LHPP', icon: Scroll },
+            { to: '/app/certificate-monitoring', label: 'Monitoring Sertifikat', icon: ShieldCheck }
           ]
         },
         {
@@ -962,8 +963,10 @@ export function getMobileNavConfig(role) {
           ]
         },
         {
-          title: 'Layanan & Kendala',
+          title: 'Layanan & Monitoring',
           items: [
+            { to: '/app/lhpp-monitoring', label: 'Monitoring LHPP', icon: Scroll },
+            { to: '/app/certificate-monitoring', label: 'Monitoring Sertifikat', icon: ShieldCheck },
             { to: '/app/issues', label: 'Kendala Operasional', icon: WarningOctagon }
           ]
         },

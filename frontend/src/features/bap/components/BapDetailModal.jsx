@@ -132,7 +132,7 @@ export function BapDetailModal({
     setSigError('');
   };
 
-  const onSubmitPicSignature = (e) => {
+  const onSubmitPicSignature = async (e) => {
     e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas || !hasDrawn) {
@@ -145,9 +145,11 @@ export function BapDetailModal({
     }
     setSigError('');
     const dataUrl = canvas.toDataURL('image/png');
-    handleSaveSignature(e, dataUrl);
-    clearCanvas();
-    setIsReSigningPic(false);
+    const saved = await handleSaveSignature(e, dataUrl);
+    if (saved) {
+      clearCanvas();
+      setIsReSigningPic(false);
+    }
   };
 
   if (!selectedBap) return null;
@@ -237,18 +239,6 @@ export function BapDetailModal({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {canFinalize && selectedBap.status !== 'FINAL' && isPicSigned && isInspectorSigned && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={SealCheck}
-                  loading={submitting}
-                  onClick={handleFinalizeBap}
-                >
-                  Finalisasi BAP Sekarang
-                </Button>
-              )}
               {selectedBap.status === 'FINAL' && navigate && (
                 <Button
                   type="button"
@@ -315,7 +305,7 @@ export function BapDetailModal({
                     onClick={() => setIsEditingInfo(!isEditingInfo)}
                     className="shrink-0 whitespace-nowrap"
                   >
-                    {isEditingInfo ? 'Selesai Edit' : 'Edit Informasi'}
+                    {isEditingInfo ? 'Tutup Editor' : 'Edit Informasi'}
                   </Button>
                 )}
               </div>
@@ -848,25 +838,25 @@ export function BapDetailModal({
               </span>
             </div>
 
-            {/* Tombol Aksi Sejajar 1 Baris Kompak (Unduh, Pratinjau, Bagikan, dan Menu Aksi Lainnya) */}
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Tombol Aksi Dokumen (responsif 2 kolom di mobile, 1 baris di desktop) */}
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
               <Button
                 type="button"
-                variant="primary"
+                variant="secondary"
                 size="sm"
                 icon={FilePdf}
                 onClick={() => handleDownloadPdf(selectedBap.id, form.bap_no || selectedBap.bap_no)}
-                className="flex-1 justify-center whitespace-nowrap text-xs"
+                className="sm:flex-1 justify-center whitespace-nowrap text-xs"
               >
                 Unduh PDF
               </Button>
               <Button
                 type="button"
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 icon={Eye}
                 onClick={handleTriggerPreview}
-                className="flex-1 justify-center whitespace-nowrap text-xs"
+                className="sm:flex-1 justify-center whitespace-nowrap text-xs"
               >
                 Pratinjau
               </Button>
@@ -877,52 +867,59 @@ export function BapDetailModal({
                   size="sm"
                   icon={ShareNetwork}
                   onClick={() => onShareBap(selectedBap)}
-                  className="flex-1 justify-center whitespace-nowrap text-xs"
+                  className="sm:flex-1 justify-center whitespace-nowrap text-xs"
                 >
                   Bagikan
                 </Button>
               )}
-              <ActionMenu
-                label="Aksi Lainnya"
-                size="md"
-                items={[
-                  handleDownloadDocx && {
-                    label: 'Unduh Word (.docx)',
-                    icon: FileDoc,
-                    onClick: () => handleDownloadDocx(selectedBap.id, form.bap_no || selectedBap.bap_no)
-                  },
-                  {
-                    label: 'Cetak Gabungan BAP 1 PO',
-                    icon: FilePdf,
-                    onClick: () => handleDownloadBatchPoPdf(selectedBap.order_id, selectedBap.po_number || selectedBap.order_no)
-                  },
-                  selectedBap.lhpp_id && {
-                    label: `Buka Dokumen LHPP (${selectedBap.lhpp_status || 'DRAF'})`,
-                    icon: SealCheck,
-                    onClick: () => {
-                      onClose();
-                      navigate(`/app/lhpp?lhppId=${selectedBap.lhpp_id}`);
+              <div className="flex justify-end sm:block">
+                <ActionMenu
+                  label="Aksi Lainnya"
+                  size="md"
+                  items={[
+                    handleDownloadDocx && {
+                      label: 'Unduh Word (.docx)',
+                      icon: FileDoc,
+                      onClick: () => handleDownloadDocx(selectedBap.id, form.bap_no || selectedBap.bap_no)
+                    },
+                    {
+                      label: 'Cetak Gabungan BAP 1 PO',
+                      icon: FilePdf,
+                      onClick: () => handleDownloadBatchPoPdf(selectedBap.order_id, selectedBap.po_number || selectedBap.order_no)
+                    },
+                    selectedBap.lhpp_id && {
+                      label: `Buka Dokumen LHPP (${selectedBap.lhpp_status || 'DRAF'})`,
+                      icon: SealCheck,
+                      onClick: () => {
+                        onClose();
+                        navigate(`/app/lhpp?lhppId=${selectedBap.lhpp_id}`);
+                      }
                     }
-                  }
-                ]}
-              />
+                  ]}
+                />
+              </div>
             </div>
 
-            {/* Tombol Finalisasi BAP Mandiri */}
+            {/* Satu tombol Finalisasi BAP Mandiri (terkunci sampai TTD Inspector & PIC lengkap) */}
             {['DRAF', 'REVISI'].includes(selectedBap.status) && canFinalize && (
-              <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/80">
+              <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-1">
                 <Button
                   type="button"
                   variant="primary"
                   size="sm"
                   icon={LockKey}
-                  disabled={submitting}
+                  disabled={submitting || !isPicSigned || !isInspectorSigned}
                   loading={submitting}
                   onClick={handleFinalizeBap}
                   className="w-full justify-center text-xs"
                 >
                   Finalisasi &amp; Kunci Berita Acara Riksa Uji (BAP)
                 </Button>
+                {(!isPicSigned || !isInspectorSigned) && (
+                  <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
+                    Lengkapi tanda tangan Inspector &amp; PIC terlebih dahulu agar BAP dapat difinalisasi.
+                  </p>
+                )}
               </div>
             )}
 

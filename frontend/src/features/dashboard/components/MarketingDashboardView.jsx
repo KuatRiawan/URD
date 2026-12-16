@@ -146,7 +146,7 @@ export function MarketingDashboardView({
         {/* Card 2: PO Menunggu Jadwal */}
         <button
           type="button"
-          onClick={() => navigate('/app/orders?status=TERDAFTAR')}
+          onClick={() => navigate('/app/orders?status=ORDER_BARU')}
           className="group text-left p-4.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] hover:border-black/[0.12] dark:hover:border-white/[0.14] transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E]/30"
         >
           <div className="flex items-center justify-between text-[#6E6E73] dark:text-[#98989D] mb-2">
@@ -316,7 +316,13 @@ export function MarketingDashboardView({
                   <button
                     key={ord.id}
                     type="button"
-                    onClick={() => navigate('/app/orders')}
+                    onClick={() =>
+                      navigate(
+                        ord.order_no
+                          ? `/app/orders?orderNo=${encodeURIComponent(ord.order_no)}`
+                          : '/app/orders'
+                      )
+                    }
                     className="w-full text-left py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-lg px-2 -mx-2 transition-colors cursor-pointer"
                   >
                     <div className="min-w-0">

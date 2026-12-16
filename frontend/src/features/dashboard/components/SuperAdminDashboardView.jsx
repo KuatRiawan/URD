@@ -98,7 +98,7 @@ export function SuperAdminDashboardView({
 
           <div className="flex items-center gap-2 self-start lg:self-auto text-xs">
             <Link
-              to="/app/settings?tab=BACKUPS"
+              to="/app/settings?tab=role_specific&subtab=backups"
               className="inline-flex items-center gap-1 min-h-9 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] bg-[#F5F5F7] dark:bg-white/[0.06] hover:bg-black/[0.06] transition-colors"
             >
               <span>Snapshot Cadangan: <strong>{m.totalBackups ? `${m.totalBackups} Arsip` : 'Tersedia'}</strong></span>

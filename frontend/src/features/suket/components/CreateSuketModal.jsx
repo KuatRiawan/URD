@@ -5,6 +5,7 @@ import { SUKET_STATUS_LABELS } from '../../../lib/utils/format.js';
 export function CreateSuketModal({
   open,
   onClose,
+  error,
   handleCreateSuket,
   createForm,
   setCreateForm,
@@ -51,6 +52,11 @@ export function CreateSuketModal({
       footer={modalFooter}
     >
       <form id="create-suket-form" onSubmit={handleCreateSuket} className="space-y-4">
+        {error && (
+          <div role="alert" className="rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:text-rose-200">
+            {error}
+          </div>
+        )}
         <p className="text-xs text-slate-600 dark:text-slate-300">
           Pilih unit dan LHPP yang lolos pengesahan. Isi nomor pengajuan saat berkas dikirim; data nomor Suket dan masa berlaku diisi setelah terbit.
         </p>

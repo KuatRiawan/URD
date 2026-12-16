@@ -9,6 +9,7 @@ import { DISPATCH_MEDIA_OPTIONS } from './DistributionTable.jsx';
 export function UpdateDistributionModal({
   open,
   onClose,
+  error,
   selectedItem,
   updateStatus,
   setUpdateStatus,
@@ -55,6 +56,11 @@ export function UpdateDistributionModal({
     >
       {selectedItem && (
         <form id="distribution-update-form" onSubmit={onSubmit} className="space-y-4 text-xs">
+          {error && (
+            <div role="alert" className="rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:text-rose-200">
+              {error}
+            </div>
+          )}
           <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 p-3.5 space-y-1.5 border border-slate-200 dark:border-slate-700">
             <p className="font-bold text-slate-900 dark:text-white">
               {DISTRIBUTION_DOC_TYPE_LABELS[selectedItem.document_type] || selectedItem.document_type}{' '}
@@ -93,17 +99,35 @@ export function UpdateDistributionModal({
           </div>
 
           {['DIKIRIM', 'DITERIMA'].includes(updateStatus) && (
-            <label className="block font-semibold">Tanggal kirim aktual (WIB)
-              <input className="block w-full rounded-lg border p-2 bg-transparent" type="date" required
-                value={dispatchDate} onChange={e => setDispatchDate(e.target.value)} />
-            </label>
+            <div>
+              <label htmlFor="dist-date" className="block font-bold text-slate-800 dark:text-slate-200 mb-1">
+                Tanggal kirim aktual (WIB)
+              </label>
+              <input
+                id="dist-date"
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-brand-500"
+                type="date"
+                required
+                value={dispatchDate}
+                onChange={(e) => setDispatchDate(e.target.value)}
+              />
+            </div>
           )}
           {['DIKIRIM', 'DITERIMA'].includes(selectedItem.status) &&
             (!['DIKIRIM', 'DITERIMA'].includes(updateStatus) || dispatchDate !== selectedItem.dispatched_at?.slice(0, 10)) && (
-            <label className="block font-semibold">Alasan koreksi pengiriman
-              <input className="block w-full rounded-lg border p-2 bg-transparent" required maxLength={500}
-                value={reason} onChange={e => setReason(e.target.value)} />
-            </label>
+            <div>
+              <label htmlFor="dist-reason" className="block font-bold text-slate-800 dark:text-slate-200 mb-1">
+                Alasan koreksi pengiriman
+              </label>
+              <input
+                id="dist-reason"
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-brand-500"
+                required
+                maxLength={500}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </div>
           )}
           <div>
             <label htmlFor="dist-media" className="block font-bold text-slate-800 dark:text-slate-200 mb-1">

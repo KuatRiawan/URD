@@ -44,7 +44,6 @@ export function InspectionActivitiesSection({
   const navigate = useNavigate();
   const canManage = ['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'].includes(user?.role);
   const canAssign = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
-  const isManager = user?.role === 'PIMPINAN';
   const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
 
   const [types, setTypes] = useState([]);
@@ -61,8 +60,6 @@ export function InspectionActivitiesSection({
   });
   const [scheduleEditor, setScheduleEditor] = useState(null);
   const [scheduleForm, setScheduleForm] = useState({ startAt: '', endAt: '', reason: '' });
-  const [rejecting, setRejecting] = useState(null);
-  const [rejectReason, setRejectReason] = useState('');
   const [assigning, setAssigning] = useState(null);
   const [assignInspectorId, setAssignInspectorId] = useState('');
   const [cancelling, setCancelling] = useState(null);
@@ -143,26 +140,10 @@ export function InspectionActivitiesSection({
           endAt: new Date(scheduleForm.endAt).toISOString(),
           reason: scheduleForm.reason || null
         }),
-      'Jadwal aktivitas diajukan untuk persetujuan Manager.'
+      'Jadwal aktivitas berhasil ditetapkan.'
     );
     if (ok) setScheduleEditor(null);
   };
-
-  const decide = (activityId, decision) =>
-    run(
-      `approve-${activityId}`,
-      () =>
-        api.post(`/orders/${order.id}/activities/${activityId}/approval`, {
-          decision,
-          reason: decision === 'DITOLAK' ? rejectReason.trim() : null
-        }),
-      decision === 'DISETUJUI' ? 'Jadwal disetujui.' : 'Jadwal ditolak dan dikembalikan.'
-    ).then((ok) => {
-      if (ok) {
-        setRejecting(null);
-        setRejectReason('');
-      }
-    });
 
   const assignInspector = async (activityId) => {
     if (!assignInspectorId) {
@@ -184,8 +165,9 @@ export function InspectionActivitiesSection({
     run(
       `start-${activityId}`,
       async () => {
-        await api.post('/inspections/start', { activityId });
-        navigate('/app/bap');
+        const res = await api.post('/inspections/start', { activityId });
+        const bapId = res.data?.bap?.id || res.data?.inspection?.bap_id;
+        navigate(bapId ? `/app/bap?bapId=${bapId}` : '/app/bap');
       },
       'Pemeriksaan lapangan dimulai.'
     );
@@ -308,7 +290,7 @@ export function InspectionActivitiesSection({
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Jadwal harus berada dalam masa berlaku PO ({formatDate(order.valid_from)} – {formatDate(order.valid_until)}) dan
-              menunggu persetujuan Manager.
+              langsung aktif begitu disimpan.
             </p>
             <button
               type="submit"
@@ -329,7 +311,7 @@ export function InspectionActivitiesSection({
         <div className="space-y-2.5">
           {visibleActivities.map((activity) => {
             const activityId = activity.id;
-            const scheduleApproved = activity.schedule_status === 'DISETUJUI';
+            const hasSchedule = Boolean(activity.planned_start_at);
             const closed = ['SELESAI', 'DIBATALKAN'].includes(activity.status);
             return (
               <div
@@ -391,7 +373,7 @@ export function InspectionActivitiesSection({
                 )}
 
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
-                  {canManage && !closed && scheduleApproved === false && (
+                  {canManage && !closed && activity.status !== 'SEDANG_DIPERIKSA' && (
                     <button
                       type="button"
                       onClick={() => (scheduleEditor === activityId ? setScheduleEditor(null) : openScheduleEditor(activity))}
@@ -404,7 +386,7 @@ export function InspectionActivitiesSection({
 
                   {/* Role Manager/Pimpinan bersifat murni monitoring lapangan tanpa aksi persetujuan jadwal */}
 
-                  {canAssign && scheduleApproved && !closed && (
+                  {canAssign && hasSchedule && !closed && (
                     <button
                       type="button"
                       onClick={() => {
@@ -419,7 +401,7 @@ export function InspectionActivitiesSection({
                     </button>
                   )}
 
-                  {isInspector && !closed && scheduleApproved && (!activity.inspection_status || activity.inspection_status === 'DRAF') && (
+                  {isInspector && !closed && hasSchedule && (!activity.inspection_status || activity.inspection_status === 'DRAF') && (
                     <button
                       type="button"
                       disabled={busy === `start-${activityId}`}
@@ -458,38 +440,6 @@ export function InspectionActivitiesSection({
                     </button>
                   )}
                 </div>
-
-                {rejecting === activityId && isManager && (
-                  <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 space-y-2">
-                    <label className="block text-[11px] font-bold text-rose-800 dark:text-rose-300">
-                      Alasan penolakan jadwal (wajib, terlihat oleh Marketing/Admin Kantor)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      className="w-full rounded-xl border border-rose-300 dark:border-rose-900/60 bg-white dark:bg-slate-800 px-3 py-2 text-xs"
-                      placeholder="Contoh: jadwal bentrok dengan agenda inspeksi lain / unit belum siap"
-                    />
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setRejecting(null)}
-                        className="h-8 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy === `approve-${activityId}` || rejectReason.trim().length < 5}
-                        onClick={() => decide(activityId, 'DITOLAK')}
-                        className="h-8 px-3 rounded-lg bg-rose-700 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer"
-                      >
-                        Kirim Penolakan
-                      </button>
-                    </div>
-                  </div>
-                )}
 
                 {scheduleEditor === activityId && canManage && (
                   <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 space-y-2">
