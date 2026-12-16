@@ -29,6 +29,7 @@ export const LHPP_TEMPLATE_PLACEHOLDERS = [
   // Identitas Dokumen & Inspector
   { key: 'tahun', group: 'Cover & Identitas', label: 'Tahun Pemeriksaan (Otomatis ikut tahun riksa)', example: '2026' },
   { key: 'nomor_po', group: 'Cover & Identitas', label: 'Nomor Purchase Order (PO)', example: 'PO-URD-2026-001' },
+  { key: 'item_no', group: 'Cover & Identitas', label: 'Item No unit alat', example: 'TAG-UNIT-001' },
   { key: 'nomor_lhpp', group: 'Cover & Identitas', label: 'Nomor Dokumen LHPP', example: 'LHPP-URD/2026/XII/0001' },
   { key: 'nama_inspector', group: 'Cover & Identitas', label: 'Nama Ahli K3 / Inspector', example: 'Ir. Budi Santoso' },
   { key: 'jabatan_inspector', group: 'Cover & Identitas', label: 'Jabatan / Spesialisasi Ahli K3', example: 'Ahli K3 Spesialis' },
@@ -42,6 +43,8 @@ export const LHPP_TEMPLATE_PLACEHOLDERS = [
 ];
 
 const KNOWN_PLACEHOLDER_SET = new Set(LHPP_TEMPLATE_PLACEHOLDERS.map((p) => p.key));
+const TECHNICAL_PREFIX = 'teknis_';
+const isTechnicalPlaceholder = (key) => /^teknis_[a-z0-9_]+$/.test(key);
 
 function escapeXml(str) {
   return String(str ?? '')
@@ -129,8 +132,8 @@ function normalizeSplitPlaceholdersInXml(xml) {
     const phRegex = /\{[a-zA-Z0-9_]+\}/g;
     const newTexts = nodes.map((n) => n.text);
     let touched = false;
-    let pm;
-    while ((pm = phRegex.exec(combined)) !== null) {
+    const matches = [...combined.matchAll(phRegex)].reverse();
+    for (const pm of matches) {
       const pStart = pm.index;
       const pEnd = pm.index + pm[0].length;
       // Cari node mana saja yang bersinggungan dengan placeholder ini
@@ -144,9 +147,9 @@ function normalizeSplitPlaceholdersInXml(xml) {
       touched = true;
       const firstIdx = overlapping[0];
       const lastIdx = overlapping[overlapping.length - 1];
-      const prefix = nodes[firstIdx].text.slice(0, pStart - nodes[firstIdx].textStart);
-      const suffix = nodes[lastIdx].text.slice(pEnd - nodes[lastIdx].textStart);
-      newTexts[firstIdx] = prefix + pm[0] + (firstIdx === lastIdx ? '' : '');
+      const prefix = newTexts[firstIdx].slice(0, pStart - nodes[firstIdx].textStart);
+      const suffix = newTexts[lastIdx].slice(pEnd - nodes[lastIdx].textStart);
+      newTexts[firstIdx] = prefix + pm[0];
       for (let j = 1; j < overlapping.length - 1; j += 1) {
         newTexts[overlapping[j]] = '';
       }
@@ -194,8 +197,8 @@ export async function inspectDocxTemplatePlaceholders(buffer) {
   }
 
   const all = Array.from(found).sort();
-  const recognized = all.filter((k) => KNOWN_PLACEHOLDER_SET.has(k));
-  const unknown = all.filter((k) => !KNOWN_PLACEHOLDER_SET.has(k));
+  const recognized = all.filter((k) => KNOWN_PLACEHOLDER_SET.has(k) || isTechnicalPlaceholder(k));
+  const unknown = all.filter((k) => !recognized.includes(k));
   return { all, recognized, unknown };
 }
 
@@ -390,11 +393,14 @@ export async function fillDocxTemplateBuffer(
     diperiksa_oleh: inspectedBy,
     tahun: coverYear,
     nomor_po: String(data.po_number || data.order_no || '').trim(),
+    item_no: String(gd.item_no ?? data.item_no ?? '').trim(),
     nomor_lhpp: String(data.lhpp_no || 'DRAF LHPP').trim(),
     nama_inspector: String(data.inspector_signer_name || data.inspector_name || '').trim(),
     jabatan_inspector: String(data.inspector_signer_title || 'Ahli K3 Spesialis').trim(),
     no_skp: String(data.inspector_skp_no || '').trim()
   };
+  const technicalValues = new Map(Object.entries(data.technical_data ?? {})
+    .map(([key, value]) => [key.toLowerCase(), value]));
 
   // Siapkan manajemen relasi & media di word/_rels/document.xml.rels + [Content_Types].xml
   const relsPath = 'word/_rels/document.xml.rels';
@@ -498,14 +504,14 @@ export async function fillDocxTemplateBuffer(
   }
 
   // 3. Ganti seluruh placeholder teks pada document.xml, header*.xml, dan footer*.xml
-  const replaceTextPlaceholders = (xml) => {
-    let out = xml;
-    for (const [key, val] of Object.entries(textMap)) {
-      const escaped = escapeXml(val).replace(/\r?\n/g, '</w:t><w:br/><w:t>');
-      out = out.replace(new RegExp(`\\{${key}\\}`, 'gi'), escaped);
-    }
-    return out;
-  };
+  const replaceTextPlaceholders = (xml) => xml.replace(/(<w:t(?:\s[^>]*)?>)([\s\S]*?)(<\/w:t>)/g,
+    (_node, open, text, close) => open + text.replace(/\{([a-z0-9_]+)\}/gi, (token, name) => {
+      const key = name.toLowerCase();
+      if (!Object.hasOwn(textMap, key) && !isTechnicalPlaceholder(key)) return token;
+      const value = isTechnicalPlaceholder(key) ? technicalValues.get(key.slice(TECHNICAL_PREFIX.length)) : textMap[key];
+      const scalar = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+      return escapeXml(scalar ? value : '').replace(/\r?\n/g, '</w:t><w:br/><w:t xml:space="preserve">');
+    }) + close);
 
   docXml = replaceTextPlaceholders(docXml);
   zip.file('word/document.xml', docXml);

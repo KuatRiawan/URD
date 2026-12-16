@@ -12,6 +12,27 @@ const TINY_PNG = Buffer.from(
 );
 
 describe('Custom DOCX Template Filler (Opsi 1)', () => {
+  it('fills technical and item placeholders in the same paragraph without changing template text', async () => {
+    const doc = new Document({ sections: [{ children: [
+      new Paragraph({ children: [
+        new TextRun('Unit {item_'),
+        new TextRun('no} | PO {nomor_'),
+        new TextRun('po} | {teknis_tegangan_sistem} | {teknis_belum_diisi}')
+      ] })
+    ] }] });
+    const template = await Packer.toBuffer(doc);
+    const scan = await inspectDocxTemplatePlaceholders(template);
+    expect(scan.recognized).toEqual(['item_no', 'nomor_po', 'teknis_belum_diisi', 'teknis_tegangan_sistem']);
+    const output = await fillDocxTemplateBuffer(template, {
+      general_data: { item_no: 'UNIT-001' },
+      po_number: 'PO-001',
+      technical_data: { tegangan_sistem: '220 V & $&' }
+    }, {}, {}, { formatDateIndo: () => '', addYear: () => '', resolveAttachmentBuffer: () => null });
+    const xml = await (await JSZip.loadAsync(output)).file('word/document.xml').async('string');
+    expect(xml.replace(/<[^>]+>/g, '')).toContain('Unit UNIT-001 | PO PO-001 | 220 V &amp; $&amp; | ');
+    expect(xml).not.toContain('{teknis_');
+  });
+
   it('scans split Word XML runs and fills text, signature, cover photo, and BAB VIII 2-column table', async () => {
     const tplDoc = new Document({
       sections: [

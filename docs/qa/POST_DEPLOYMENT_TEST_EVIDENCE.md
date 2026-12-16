@@ -1,5 +1,10 @@
 # Bukti pengujian URD · 15 Desember 2026 WIB
 
+## Template Word dengan placeholder
+
+- PASS 20 tes terfokus DOCX dan PDF. Kasus terbaru memeriksa Item No terpisah dari PO, placeholder yang terpecah di beberapa segmen Word, nilai teknis, dan kolom kosong.
+- PASS API pada PostgreSQL 16 sintetis. Admin Sistem dapat mengunggah dan membuka pratinjau Word terisi. Admin Kantor mendapatkan 403 saat mengunggah. Template tanpa placeholder yang didukung mendapatkan 400.
+
 ## PostgreSQL 16 dan pratinjau LHPP · 16 Desember 2026
 
 |Pemeriksaan|Hasil|

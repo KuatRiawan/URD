@@ -1,5 +1,11 @@
 # Audit operasional pascadeploy URD
 
+## Strategi template LHPP yang disepakati
+
+Admin Sistem mengunggah Word per bidang atau jenis alat. Template Word menentukan layout draf. Sistem mengisi placeholder identitas, data teknis yang tercatat, dan media yang didukung. Admin dapat menyertakan halaman SKP yang relevan di file Word. Jika hasil akhir diperlukan dalam PDF, ekspor dari Word dan unggah berkas tersebut untuk ditinjau sebelum pengesahan. Generator PDF bawaan tetap tersedia sebagai jalur terpisah.
+
+Penerimaan dilakukan pada setiap template yang akan digunakan. Bukti 1:1 generator PDF bawaan pada bagian historis di bawah tidak menjadi sasaran implementasi template Word. Tata letak setiap berkas yang diunggah tetap perlu diperiksa di Word.
+
 ## Verifikasi staging lokal · 16 Desember 2026
 
 Docker dengan PostgreSQL 16.16 dan Nginx berjalan pada loopback Mac. Basis data sintetis menerima 49 migrasi. Halaman masuk dan endpoint kesehatan merespons 200. Akses LHPP tanpa sesi ditolak 401. Ini menutup kendala ketersediaan staging lokal. Pemeriksaan HTTPS dan pengiriman melalui penyedia sungguhan memerlukan lingkungan yang terhubung ke penyedia.

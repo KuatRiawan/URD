@@ -102,6 +102,10 @@ flowchart TD
 ---
 
 ### Tahap 5 — Penyusunan & Pengiriman LHPP (`INSPECTOR`)
+Admin Sistem dapat menyiapkan layout resmi per bidang atau jenis alat di **Pengaturan → Template LHPP → Unggah Word**. Buat tabel, header, footer dan ruang tanda tangan di Word, lalu pasang placeholder di lokasi nilai harus muncul. Gunakan `{item_no}` untuk identitas unit, `{nomor_po}` untuk PO dan `{nomor_lhpp}` untuk nomor LHPP. Kolom teknis dapat diisi dari kunci data, misalnya `{teknis_tegangan_sistem}`. Foto dan tanda tangan memakai placeholder pada isi dokumen. Lampiran SKP yang ingin disertakan pada template khusus dapat ditempatkan langsung di Word. Periksa hasil melalui **Pratinjau** setelah unggah.
+
+Setelah template Word aktif, unduhan draf Word menggunakan tata letak template tersebut. Untuk menghasilkan PDF dengan tata letak Word, ekspor berkas dari Word dan unggah PDF hasil ekspor ke LHPP sebelum pengesahan. Pemeriksaan nomor dan lampiran SKP aktual tetap dilakukan sebelum distribusi.
+
 1. Buka menu **Dokumen LHPP** → pilih unit alat (status `DRAF`).
 2. Klik **Unduh Draf LHPP (.docx)** — sistem otomatis menghasilkan dokumen Word **8 Bab**:
    - **Bab I:** Data Umum *(terisi otomatis)*

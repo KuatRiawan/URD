@@ -610,6 +610,9 @@ router.post(
       } catch (parseErr) {
         throw new AppError(400, 'INVALID_DOCX', parseErr.message || 'Berkas .docx rusak atau tidak dapat dibaca.');
       }
+      if (!inspection.recognized.length) {
+        throw new AppError(400, 'LHPP_TEMPLATE_NO_PLACEHOLDERS', 'Sisipkan minimal satu placeholder yang didukung, misalnya {pemilik}, lalu unggah ulang.');
+      }
 
       const result = await withTransaction(async (db) => {
         const tplRes = await db.query(
@@ -776,6 +779,7 @@ router.post('/:id/preview-docx', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'), asyn
     const sampleData = {
       lhpp_no: 'LHPP-PREVIEW/2026/001',
       po_number: 'PO-CONTOH-2026-001',
+      general_data: { item_no: 'TAG-UNIT-001' },
       category_code: tpl.domain_code,
       domain_code: tpl.domain_code,
       template_regulation_reference: tpl.template_regulation_reference,

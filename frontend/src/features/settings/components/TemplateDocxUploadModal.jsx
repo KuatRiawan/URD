@@ -280,6 +280,12 @@ export function TemplateDocxUploadModal({ open, onClose, template, onUpdated }) 
                   <code className="font-mono text-[#C81E1E] dark:text-red-400">{'{ttd_inspector}'}</code>, dan{' '}
                   <code className="font-mono text-[#C81E1E] dark:text-red-400">{'{dokumentasi_foto}'}</code>.
                 </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Gunakan <code>{'{item_no}'}</code> untuk identitas unit dan <code>{'{nomor_po}'}</code> untuk PO.
+                  Untuk data teknis, tambahkan awalan <code>teknis_</code> pada kunci data,
+                  misalnya <code>{'{teknis_tegangan_sistem}'}</code>. Nilai yang belum diisi akan kosong.
+                  Letakkan placeholder foto dan tanda tangan di isi dokumen. Gunakan paragraf tersendiri untuk tabel foto.
+                </p>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                 <input
