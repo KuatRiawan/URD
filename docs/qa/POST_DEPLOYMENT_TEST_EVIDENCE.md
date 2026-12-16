@@ -1,5 +1,12 @@
 # Bukti pengujian URD · 15 Desember 2026 WIB
 
+## Kandidat offline dan nama berkas
+
+- PASS di PostgreSQL staging 16.16. Regresi backend 307 tes dan frontend 63 tes. Lint dan build container lulus. Halaman masuk, kesehatan, dan kesiapan staging merespons 200. LHPP tanpa sesi merespons 401.
+- PASS pada uji Chrome dengan IndexedDB dan jaringan diputus, memakai transport API simulasi. Persiapan membaca draf yang ada, akun lain tidak dapat membaca cache melalui aplikasi, dan sinkronisasi mengirim draf serta kategori foto ke ID inspeksi yang sama. Uji integrasi API staging menggunakan dua aktivitas pada satu unit dan memeriksa penyimpanan kategori. Belum ada uji perangkat fisik.
+- PASS untuk header nama berkas BAP PDF dan LHPP Word. Format memuat jenis, klien, unit, dan nomor dokumen atau penanda draf. Pratinjau dan unduhan membaca nama dari respons server.
+- BLOCKED untuk deploy kandidat serta pemeriksaan ulang template produksi karena SSH port 22 timeout dan API template membutuhkan sesi Admin Sistem. Kedua endpoint kesiapan publik merespons 200. Log instalasi sebelumnya menunjukkan 10 unggahan dan 10 pratinjau sukses serta pemilihan template pada jenis alat yang dipetakan.
+
 ## Paket Word LHPP dan pratinjau · 16 Desember 2026
 
 Delapan template Word diunggah melalui API HTTPS produksi sebagai template nonaktif, diperiksa, lalu diaktifkan pada jenis alat masing-masing. Template sebelumnya tetap tersedia sebagai cadangan. Nilai pratinjau adalah data sintetis. Tidak ada hasil pemeriksaan contoh yang dituliskan sebagai hasil unit baru.
