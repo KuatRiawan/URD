@@ -187,7 +187,13 @@ export function SuperAdminConsole() {
         setCalibrationTools(s.calibration_tools.value.items);
       }
       if (s.whatsapp_gateway?.value) {
-        setWaForm((prev) => ({ ...prev, ...s.whatsapp_gateway.value }));
+        const rawProv = String(s.whatsapp_gateway.value.provider || 'OPENWA').trim().toUpperCase();
+        setWaForm((prev) => ({
+          ...prev,
+          ...s.whatsapp_gateway.value,
+          provider: rawProv === 'WABA' ? 'WABA' : 'OPENWA',
+          graph_version: s.whatsapp_gateway.value.graph_version || 'v22.0'
+        }));
       }
       if (s.smtp_configuration?.value) {
         setSmtpForm((prev) => ({ ...prev, ...s.smtp_configuration.value }));
