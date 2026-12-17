@@ -10,6 +10,7 @@ import {
   WhatsappLogo
 } from '@phosphor-icons/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/Card.jsx';
+import { OpenWaSession } from './OpenWaSession.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 
 export function GatewaysSection({
@@ -17,7 +18,7 @@ export function GatewaysSection({
   setWaForm,
   smtpForm,
   setSmtpForm,
-  handleSaveGateways,
+  handleSaveGateway,
   savingKey,
   handleTestWhatsApp,
   handleTestEmail,
@@ -34,17 +35,16 @@ export function GatewaysSection({
       <CardHeader>
         <div className="flex items-center gap-2">
           <Bell size={20} className="text-[#C81E1E]" weight="bold" />
-          <CardTitle>Gateway Notifikasi WhatsApp & Server Email SMTP</CardTitle>
+          <CardTitle>Gateway Notifikasi</CardTitle>
         </div>
         <CardDescription>
-          Kredensial dan endpoint server untuk pengiriman pengingat berkala masa berlaku Suket K3 (H-30, H-14, H-7), pembaruan status jadwal, dan notifikasi operasional.
+          Kelola WhatsApp dan email untuk pengingat Suket K3 dan notifikasi operasional.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSaveGateways} className="space-y-6 text-xs">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 gap-5 text-xs xl:grid-cols-2">
             {/* 1. WhatsApp Gateway Card */}
-            <div className="p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-3.5">
+            <form onSubmit={(event) => handleSaveGateway(event, 'whatsapp')} className="p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-3.5">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <div className="h-8 w-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200 dark:border-emerald-800">
@@ -84,9 +84,11 @@ export function GatewaysSection({
                   onClick={handleTestWhatsApp}
                   icon={PaperPlaneTilt}
                 >
-                  Uji Koneksi
+                  Kirim Pesan Uji
                 </Button>
               </div>
+
+              <OpenWaSession />
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -97,7 +99,7 @@ export function GatewaysSection({
                   required
                   value={waForm.provider}
                   onChange={(e) => setWaForm({ ...waForm, provider: e.target.value })}
-                  placeholder="FONNTE / QONTAK / WABLAS"
+                  placeholder="OPENWA / FONNTE / QONTAK / WABLAS"
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono focus:border-[#C81E1E] focus:outline-none"
                 />
               </div>
@@ -144,7 +146,7 @@ export function GatewaysSection({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Nomor Telepon Pengirim Terdaftar (penerima pesan uji)
+                  Nomor WhatsApp penerima pesan uji
                 </label>
                 <input
                   type="text"
@@ -154,10 +156,15 @@ export function GatewaysSection({
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono focus:border-[#C81E1E] focus:outline-none"
                 />
               </div>
-            </div>
+              <div className="flex justify-end pt-2">
+                <Button type="submit" size="md" loading={savingKey === 'whatsapp'} disabled={Boolean(savingKey)} icon={FloppyDisk}>
+                  Simpan WhatsApp
+                </Button>
+              </div>
+            </form>
 
             {/* 2. SMTP Email Card */}
-            <div className="p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-3.5">
+            <form onSubmit={(event) => handleSaveGateway(event, 'smtp')} className="p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-3.5">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <div className="h-8 w-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200 dark:border-blue-800">
@@ -283,20 +290,13 @@ export function GatewaysSection({
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 focus:border-[#C81E1E] focus:outline-none"
                 />
               </div>
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
-            <Button
-              type="submit"
-              size="md"
-              loading={savingKey === 'gateways'}
-              icon={FloppyDisk}
-            >
-              Simpan Konfigurasi Gateway & Server Email
-            </Button>
-          </div>
-        </form>
+              <div className="flex justify-end pt-2">
+                <Button type="submit" size="md" loading={savingKey === 'smtp'} disabled={Boolean(savingKey)} icon={FloppyDisk}>
+                  Simpan SMTP
+                </Button>
+              </div>
+            </form>
+        </div>
       </CardContent>
     </Card>
   );

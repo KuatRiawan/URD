@@ -270,30 +270,24 @@ export function SuperAdminConsole() {
     }
   };
 
-  const handleSaveGateways = async (e) => {
-    e.preventDefault();
+  const handleSaveGateway = async (event, channel) => {
+    event.preventDefault();
+    const isWhatsApp = channel === 'whatsapp';
+    const key = isWhatsApp ? 'whatsapp_gateway' : 'smtp_configuration';
+    const form = isWhatsApp ? waForm : smtpForm;
+    const setForm = isWhatsApp ? setWaForm : setSmtpForm;
+    const label = isWhatsApp ? 'WhatsApp' : 'SMTP';
     try {
-      setSavingKey('gateways');
-      const waKey = 'whatsapp_gateway';
-      const smtpKey = 'smtp_configuration';
-      const [waRes, smtpRes] = await Promise.all([
-        api.put(`/system-settings/keys/${waKey}`, { value: waForm }),
-        api.put(`/system-settings/keys/${smtpKey}`, { value: smtpForm })
-      ]);
-      if (waRes.data?.setting?.value) {
-        setWaForm((prev) => ({ ...prev, ...waRes.data.setting.value }));
+      setSavingKey(channel);
+      const response = await api.put(`/system-settings/keys/${key}`, { value: form });
+      if (response.data?.setting?.value) {
+        setForm((prev) => ({ ...prev, ...response.data.setting.value }));
       }
-      if (smtpRes.data?.setting?.value) {
-        setSmtpForm((prev) => ({ ...prev, ...smtpRes.data.setting.value }));
-      }
-      setFeedback({
-        type: 'success',
-        message: 'Konfigurasi WhatsApp Gateway & Email SMTP berhasil disimpan.'
-      });
-    } catch (err) {
+      setFeedback({ type: 'success', message: `Konfigurasi ${label} tersimpan.` });
+    } catch (error) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Gagal menyimpan konfigurasi gateway.'
+        message: error.response?.data?.message || `Gagal menyimpan konfigurasi ${label}.`
       });
     } finally {
       setSavingKey(null);
@@ -521,7 +515,7 @@ export function SuperAdminConsole() {
           setWaForm={setWaForm}
           smtpForm={smtpForm}
           setSmtpForm={setSmtpForm}
-          handleSaveGateways={handleSaveGateways}
+          handleSaveGateway={handleSaveGateway}
           savingKey={savingKey}
           handleTestWhatsApp={handleTestWhatsApp}
           handleTestEmail={handleTestEmail}

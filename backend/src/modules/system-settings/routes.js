@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import Joi from 'joi';
+import QRCode from 'qrcode';
 import { query, withTransaction } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
@@ -1156,6 +1157,25 @@ router.post('/test-email', authorize('ADMIN_SISTEM'), async (req, res, _next) =>
       success: false,
       message: err.message || 'Gagal terhubung ke server SMTP.'
     });
+  }
+});
+
+// QR penautan hanya tersedia melalui sesi Admin Sistem.
+router.get('/openwa/session', authorize('ADMIN_SISTEM'), async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const result = await fetch('http://urd-openwa-bridge:8080/session', {
+      signal: AbortSignal.timeout(3000),
+      redirect: 'error'
+    });
+    if (!result.ok) throw new Error('OpenWA unavailable');
+    const { connected, qr } = await result.json();
+    const qrImage = connected !== true && typeof qr === 'string' && qr.length <= 2048
+      ? await QRCode.toDataURL(qr, { width: 320, margin: 4 })
+      : null;
+    return res.json({ connected: connected === true, qrImage });
+  } catch {
+    return res.status(503).json({ message: 'Layanan OpenWA belum dapat dijangkau.' });
   }
 });
 
