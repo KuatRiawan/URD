@@ -466,6 +466,7 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
 
       const onTestWa = vi.fn();
       const onTestEmail = vi.fn();
+      const onSave = vi.fn();
 
       render(
         <GatewaysSection
@@ -473,7 +474,7 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
           setWaForm={vi.fn()}
           smtpForm={mockSmtp}
           setSmtpForm={vi.fn()}
-          handleSaveGateways={vi.fn()}
+          handleSaveGateway={onSave}
           savingKey=""
           handleTestWhatsApp={onTestWa}
           handleTestEmail={onTestEmail}
@@ -481,20 +482,19 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
         />
       );
 
-      expect(screen.getByText(/Gateway Notifikasi WhatsApp & Server Email SMTP/i)).toBeDefined();
+      expect(screen.getByText(/Gateway Notifikasi/i)).toBeDefined();
       expect(screen.getByDisplayValue(/https:\/\/api.fonnte.com\/send/i)).toBeDefined();
       expect(screen.getByDisplayValue(/smtp.mailgun.org/i)).toBeDefined();
 
-      const testButtons = screen.getAllByText(/Uji Koneksi/i);
-      expect(testButtons.length).toBeGreaterThanOrEqual(2);
-
-      // WhatsApp test button (first)
-      fireEvent.click(testButtons[0]);
+      expect(screen.getByRole('button', { name: 'Lihat status dan QR' })).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: 'Kirim Pesan Uji' }));
       expect(onTestWa).toHaveBeenCalled();
-
-      // SMTP test button (second)
-      fireEvent.click(testButtons[1]);
+      fireEvent.click(screen.getByRole('button', { name: 'Uji Koneksi' }));
       expect(onTestEmail).toHaveBeenCalled();
+      fireEvent.submit(screen.getByRole('button', { name: 'Simpan WhatsApp' }).closest('form'));
+      expect(onSave).toHaveBeenLastCalledWith(expect.anything(), 'whatsapp');
+      fireEvent.submit(screen.getByRole('button', { name: 'Simpan SMTP' }).closest('form'));
+      expect(onSave).toHaveBeenLastCalledWith(expect.anything(), 'smtp');
     });
 
     it('SystemInfoSection renders technical telemetry, immutable triggers, and DB engine', () => {
