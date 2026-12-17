@@ -137,6 +137,30 @@ export function resolveWhatsAppProvider(config) {
   return { ...config, provider };
 }
 
+export const DEFAULT_WA_NOTIFICATION_SETTINGS = {
+  enabled: false,
+  events: {
+    assignment: true,
+    order: true,
+    lhpp_review: true,
+    lhpp_revision: true,
+    lhpp_approved: true,
+    issues: true
+  }
+};
+
+export async function getWhatsAppNotificationSettings() {
+  const settings = await getAllSystemSettings();
+  const stored = settings.whatsapp_notifications || {};
+  return {
+    enabled: Boolean(stored.enabled),
+    events: {
+      ...DEFAULT_WA_NOTIFICATION_SETTINGS.events,
+      ...(stored.events && typeof stored.events === 'object' ? stored.events : {})
+    }
+  };
+}
+
 export async function getWhatsAppConfig() {
   const settings = await getAllSystemSettings();
   const stored = settings.whatsapp_gateway || {};

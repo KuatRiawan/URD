@@ -13,12 +13,48 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import { OpenWaSession } from './OpenWaSession.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 
+const WA_OPERATIONAL_EVENTS = [
+  {
+    key: 'assignment',
+    title: 'Penugasan & Perubahan Jadwal Inspector',
+    desc: 'Kirim WA ke Inspector saat ditugaskan pada PO/unit baru, diganti, atau jadwal diubah.'
+  },
+  {
+    key: 'order',
+    title: 'PO / Order Pemeriksaan Baru Masuk',
+    desc: 'Kirim WA ke Admin Kantor saat Marketing mendaftarkan PO baru.'
+  },
+  {
+    key: 'lhpp_review',
+    title: 'LHPP Menunggu Review Admin / Pengesahan AK3',
+    desc: 'Kirim WA ke Admin Kantor saat LHPP dikirim Inspector, dan ke Ahli K3 Spesialis saat diteruskan untuk pengesahan.'
+  },
+  {
+    key: 'lhpp_revision',
+    title: 'LHPP / Inspeksi Dikembalikan untuk Revisi',
+    desc: 'Kirim WA ke Inspector saat Admin Kantor atau Ahli K3 mengembalikan dokumen dengan catatan perbaikan.'
+  },
+  {
+    key: 'lhpp_approved',
+    title: 'LHPP Disahkan & BAP Final',
+    desc: 'Kirim WA ke Admin Kantor / Marketing saat LHPP resmi disahkan AK3 atau BAP selesai difinalisasi.'
+  },
+  {
+    key: 'issues',
+    title: 'Kendala Operasional Lapangan',
+    desc: 'Kirim WA ke Admin Kantor atau pelapor saat ada laporan maupun pembaruan kendala lapangan.'
+  }
+];
+
 export function GatewaysSection({
   waForm,
   setWaForm,
   smtpForm,
   setSmtpForm,
   handleSaveGateway,
+  waNotifForm,
+  setWaNotifForm,
+  handleSaveWaNotifications,
   savingKey,
   handleTestWhatsApp,
   handleTestEmail,
@@ -310,6 +346,89 @@ export function GatewaysSection({
               </div>
             </form>
         </div>
+
+        {/* 3. Pengaturan Notifikasi WhatsApp Operasional (ON/OFF per peristiwa) */}
+        {waNotifForm && setWaNotifForm && handleSaveWaNotifications && (
+          <form
+            onSubmit={handleSaveWaNotifications}
+            className="mt-5 p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-4 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h4 className="font-bold text-slate-900 dark:text-slate-100">
+                    Notifikasi WhatsApp Operasional Otomatis
+                  </h4>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      waNotifForm.enabled
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                    }`}
+                  >
+                    {waNotifForm.enabled ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Kirim pesan WhatsApp otomatis ke nomor HP yang terdaftar pada profil masing-masing pengguna (Inspector, Admin, AK3, Marketing).
+                </p>
+              </div>
+
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none font-bold text-slate-800 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={Boolean(waNotifForm.enabled)}
+                  onChange={(e) => setWaNotifForm({ ...waNotifForm, enabled: e.target.checked })}
+                  className="h-4 w-4 rounded border-slate-300 text-[#C81E1E] focus:ring-[#C81E1E] cursor-pointer"
+                />
+                <span>{waNotifForm.enabled ? 'Aktifkan (ON)' : 'Matikan (OFF)'}</span>
+              </label>
+            </div>
+
+            <div className={`grid grid-cols-1 md:grid-cols-2 gap-3 ${!waNotifForm.enabled ? 'opacity-55' : ''}`}>
+              {WA_OPERATIONAL_EVENTS.map((ev) => {
+                const checked = waNotifForm.events?.[ev.key] !== false;
+                return (
+                  <label
+                    key={ev.key}
+                    className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={!waNotifForm.enabled}
+                      checked={checked}
+                      onChange={(e) =>
+                        setWaNotifForm({
+                          ...waNotifForm,
+                          events: { ...(waNotifForm.events || {}), [ev.key]: e.target.checked }
+                        })
+                      }
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#C81E1E] focus:ring-[#C81E1E] cursor-pointer disabled:cursor-not-allowed"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-800 dark:text-slate-100">{ev.title}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                        {ev.desc}
+                      </p>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <Button
+                type="submit"
+                size="md"
+                loading={savingKey === 'whatsapp_notifications'}
+                disabled={Boolean(savingKey)}
+                icon={FloppyDisk}
+              >
+                Simpan Pengaturan Notifikasi
+              </Button>
+            </div>
+          </form>
+        )}
       </CardContent>
     </Card>
   );

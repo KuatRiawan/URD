@@ -129,6 +129,18 @@ export function SuperAdminConsole() {
     graph_version: 'v22.0'
   });
 
+  const [waNotifForm, setWaNotifForm] = useState({
+    enabled: false,
+    events: {
+      assignment: true,
+      order: true,
+      lhpp_review: true,
+      lhpp_revision: true,
+      lhpp_approved: true,
+      issues: true
+    }
+  });
+
   const [smtpForm, setSmtpForm] = useState({
     host: 'smtp.gmail.com',
     port: 587,
@@ -193,6 +205,13 @@ export function SuperAdminConsole() {
           ...s.whatsapp_gateway.value,
           provider: rawProv === 'WABA' ? 'WABA' : 'OPENWA',
           graph_version: s.whatsapp_gateway.value.graph_version || 'v22.0'
+        }));
+      }
+      if (s.whatsapp_notifications?.value) {
+        const val = s.whatsapp_notifications.value;
+        setWaNotifForm((prev) => ({
+          enabled: Boolean(val.enabled),
+          events: { ...prev.events, ...(val.events || {}) }
         }));
       }
       if (s.smtp_configuration?.value) {
@@ -296,6 +315,27 @@ export function SuperAdminConsole() {
       setFeedback({
         type: 'error',
         message: error.response?.data?.message || `Gagal menyimpan konfigurasi ${label}.`
+      });
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  const handleSaveWaNotifications = async (event) => {
+    event.preventDefault();
+    try {
+      setSavingKey('whatsapp_notifications');
+      await api.put('/system-settings/keys/whatsapp_notifications', { value: waNotifForm });
+      setFeedback({
+        type: 'success',
+        message: waNotifForm.enabled
+          ? 'Notifikasi WhatsApp operasional diaktifkan dan pengaturan tersimpan.'
+          : 'Notifikasi WhatsApp operasional dinonaktifkan dan pengaturan tersimpan.'
+      });
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        message: error.response?.data?.message || 'Gagal menyimpan pengaturan notifikasi WhatsApp.'
       });
     } finally {
       setSavingKey(null);
@@ -524,6 +564,9 @@ export function SuperAdminConsole() {
           smtpForm={smtpForm}
           setSmtpForm={setSmtpForm}
           handleSaveGateway={handleSaveGateway}
+          waNotifForm={waNotifForm}
+          setWaNotifForm={setWaNotifForm}
+          handleSaveWaNotifications={handleSaveWaNotifications}
           savingKey={savingKey}
           handleTestWhatsApp={handleTestWhatsApp}
           handleTestEmail={handleTestEmail}

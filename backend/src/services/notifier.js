@@ -102,12 +102,18 @@ export function isWhatsAppConfigured(waConfig = null, { allowInTest = false } = 
 }
 
 export async function channelStatus() {
-  const [smtp, wa] = await Promise.all([getSmtpConfig(), getWhatsAppConfig()]);
+  const [smtp, rawWa] = await Promise.all([getSmtpConfig(), getWhatsAppConfig()]);
+  let resolvedWa = rawWa;
+  try {
+    resolvedWa = resolveWhatsAppProvider(rawWa);
+  } catch {
+    // Gunakan konfigurasi mentah bila parameter provider belum lengkap
+  }
   const fallbackLabel = env.isProd && !env.allowSimulationInProd ? 'TIDAK_TERKONFIGURASI' : 'SIMULASI';
   return {
     enabled: env.clientRemindersEnabled,
     email: isEmailConfigured(smtp) ? 'AKTIF' : fallbackLabel,
-    whatsapp: isWhatsAppConfigured(wa) ? 'AKTIF' : fallbackLabel
+    whatsapp: isWhatsAppConfigured(resolvedWa) ? 'AKTIF' : fallbackLabel
   };
 }
 
