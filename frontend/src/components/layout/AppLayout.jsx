@@ -5,6 +5,7 @@ import { prefetchCoreRoutes } from '../../app/router.jsx';
 import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
 import { AppVersionInfo } from '../ui/AppVersionInfo.jsx';
 import { api } from '../../lib/api/axios.js';
+import { setupAutoSyncListener } from '../../lib/utils/offline-sync.js';
 import { ErrorBoundary } from '../feedback/ErrorBoundary.jsx';
 import { FeedbackProvider, useConfirm } from '../ui/FeedbackProvider.jsx';
 import { GlobalSearchDialog } from '../search/GlobalSearchDialog.jsx';
@@ -19,6 +20,11 @@ function LayoutShell() {
   const confirm = useConfirm();
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!user?.id || !['INSPECTOR', 'AHLI_K3', 'ADMIN_SISTEM'].includes(user.role)) return undefined;
+    return setupAutoSyncListener(api, user.id);
+  }, [user?.id, user?.role]);
 
   // Collapsible sidebar state (tersimpan di localStorage)
   const [collapsed, setCollapsed] = useState(() => {

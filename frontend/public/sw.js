@@ -1,14 +1,33 @@
-const CACHE_NAME = 'urd-shell-v3';
-const APP_SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png'];
+const CACHE_NAME = 'urd-shell-v4';
+const APP_SHELL_URLS = ['/index.html', '/manifest.webmanifest', '/icons/icon-192.png'];
+const OFFLINE_ENTRIES = [
+  'index.html',
+  'src/features/dashboard/DashboardPage.jsx',
+  'src/features/scheduling/SchedulePage.jsx'
+];
+
+async function cacheOfflineShell() {
+  const response = await fetch('/offline-assets.json', { cache: 'reload' });
+  if (!response.ok) throw new Error('Offline asset manifest unavailable');
+  const manifest = await response.json();
+  const visited = new Set();
+  const files = new Set(APP_SHELL_URLS);
+  const collectAssets = (key) => {
+    if (visited.has(key)) return;
+    const entry = manifest[key];
+    if (!entry) throw new Error(`Offline asset missing: ${key}`);
+    visited.add(key);
+    files.add(`/${entry.file}`);
+    for (const file of entry.css || []) files.add(`/${file}`);
+    for (const imported of entry.imports || []) collectAssets(imported);
+  };
+  OFFLINE_ENTRIES.forEach(collectAssets);
+  const cache = await caches.open(CACHE_NAME);
+  await cache.addAll([...files].map((file) => new Request(file, { cache: 'reload' })));
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_URLS))
-      .catch(() => {})
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(cacheOfflineShell().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

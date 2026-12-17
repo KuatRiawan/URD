@@ -65,7 +65,7 @@ export function TopHeader({
     if (!isInspector) return;
     const checkSync = async () => {
       try {
-        const sum = await getPendingSyncSummary();
+        const sum = await getPendingSyncSummary(user?.id);
         setPendingSyncCount(sum.totalPending || 0);
       } catch {
         setPendingSyncCount(0);
@@ -77,12 +77,14 @@ export function TopHeader({
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('urd-offline-queue-changed', checkSync);
     return () => {
       clearInterval(interval);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('urd-offline-queue-changed', checkSync);
     };
-  }, [isInspector]);
+  }, [isInspector, user?.id]);
 
   // Tutup popup notifikasi saat klik di luar atau tekan Escape
   useEffect(() => {

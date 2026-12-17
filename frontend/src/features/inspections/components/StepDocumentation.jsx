@@ -18,6 +18,9 @@ import { Button } from '../../../components/ui/Button.jsx';
 export function StepDocumentation({
   photos = [],
   uploadQueue = [],
+  pendingPhotos = [],
+  docCategories = [],
+  online = true,
   readOnly = false,
   submitting = false,
   onUploadPhotosBatch,
@@ -28,10 +31,13 @@ export function StepDocumentation({
   onDeletePhoto,
   onReorderPhotos
 }) {
+  const [selectedCategory, setSelectedCategory] = useState(null);
   const [captionDrafts, setCaptionDrafts] = useState({});
   const [savingCaptionId, setSavingCaptionId] = useState('');
   const [enlargedPhoto, setEnlargedPhoto] = useState(null);
   const [replacingPhotoId, setReplacingPhotoId] = useState('');
+
+  const categoryId = selectedCategory ?? (docCategories.length === 1 ? docCategories[0].id : '');
 
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
@@ -50,7 +56,7 @@ export function StepDocumentation({
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length || !onUploadPhotosBatch) return;
-    await onUploadPhotosBatch(files);
+    await onUploadPhotosBatch(categoryId, files);
   };
 
   const handleReplaceSelected = async (e, photoId) => {
@@ -160,9 +166,48 @@ export function StepDocumentation({
           </p>
         </div>
         <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
-          {sortedPhotos.length} Foto
+          {sortedPhotos.length + pendingPhotos.length} Foto
         </span>
       </div>
+
+      {!readOnly && docCategories.length > 0 && (
+        <div className="space-y-1">
+          <label htmlFor="inspection-photo-category" className="text-xs font-semibold">Kategori foto berikutnya</label>
+          <select
+            id="inspection-photo-category"
+            className="block w-full min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+            value={categoryId}
+            onChange={(event) => setSelectedCategory(event.target.value)}
+          >
+            <option value="">Tanpa kategori</option>
+            {docCategories.map((category) => <option key={category.id} value={category.id}>{category.title}</option>)}
+          </select>
+        </div>
+      )}
+
+      {pendingPhotos.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Foto menunggu sinkronisasi">
+          {pendingPhotos.map((photo) => {
+            const title = photo.caption || photo.fileName;
+            const category = docCategories.find((item) => item.id === photo.categoryId);
+            return (
+              <div key={photo.id} className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setEnlargedPhoto({ url: photo.previewUrl, caption: title })}
+                  className="block aspect-4/3 w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
+                >
+                  <img src={photo.previewUrl} alt={title} className="h-full w-full object-cover" />
+                </button>
+                <div className="space-y-1 p-2 text-xs">
+                  {category && <p className="font-semibold">{category.title}</p>}
+                  <p className="text-slate-600 dark:text-slate-300">Tersimpan di perangkat</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Antrean Unggah / Status Progres / Coba Lagi */}
       {uploadQueue.length > 0 && (
@@ -235,7 +280,7 @@ export function StepDocumentation({
       )}
 
       {/* Empty state saat belum ada foto */}
-      {sortedPhotos.length === 0 && uploadQueue.length === 0 ? (
+      {sortedPhotos.length === 0 && uploadQueue.length === 0 && pendingPhotos.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 p-8 text-center space-y-3">
           <ImageIcon size={32} className="mx-auto text-slate-400" />
           <div className="space-y-1">
@@ -297,7 +342,7 @@ export function StepDocumentation({
                       <input
                         id={`cap-${ph.id}`}
                         type="text"
-                        disabled={readOnly}
+                        disabled={readOnly || !online}
                         value={captionVal}
                         onChange={(e) =>
                           setCaptionDrafts((prev) => ({ ...prev, [ph.id]: e.target.value }))
@@ -326,7 +371,7 @@ export function StepDocumentation({
                       <div className="flex items-center gap-0.5">
                         <button
                           type="button"
-                          disabled={idx === 0 || submitting}
+                          disabled={idx === 0 || submitting || !online}
                           onClick={() => handleMovePhoto(idx, -1)}
                           title="Geser foto ke kiri/atas"
                           aria-label="Geser foto sebelumnya"
@@ -336,7 +381,7 @@ export function StepDocumentation({
                         </button>
                         <button
                           type="button"
-                          disabled={idx === sortedPhotos.length - 1 || submitting}
+                          disabled={idx === sortedPhotos.length - 1 || submitting || !online}
                           onClick={() => handleMovePhoto(idx, 1)}
                           title="Geser foto ke kanan/bawah"
                           aria-label="Geser foto berikutnya"
@@ -356,7 +401,7 @@ export function StepDocumentation({
                         />
                         <button
                           type="button"
-                          disabled={isReplacing || submitting}
+                          disabled={isReplacing || submitting || !online}
                           onClick={() => replaceInputRefs.current[ph.id]?.click()}
                           className="min-h-[36px] px-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
@@ -365,7 +410,7 @@ export function StepDocumentation({
                         </button>
                         <button
                           type="button"
-                          disabled={isReplacing || submitting}
+                          disabled={isReplacing || submitting || !online}
                           onClick={() => onDeletePhoto && onDeletePhoto(ph.id)}
                           className="min-h-[36px] px-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
@@ -383,10 +428,10 @@ export function StepDocumentation({
       )}
 
       {/* Bar aksi sticky di zona ibu jari: selalu terjangkau saat daftar foto panjang di HP */}
-      {!readOnly && (sortedPhotos.length > 0 || uploadQueue.length > 0) && (
+      {!readOnly && (sortedPhotos.length > 0 || uploadQueue.length > 0 || pendingPhotos.length > 0) && (
         <div className="sticky bottom-0 z-20 rounded-xl border border-slate-200/95 dark:border-slate-700/95 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-2.5 sm:p-3 shadow-[0_-6px_20px_-6px_rgba(0,0,0,0.14)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <span className="hidden sm:inline text-xs font-medium text-slate-600 dark:text-slate-300">
-            {sortedPhotos.length} foto tersimpan · tambah kapan saja tanpa scroll ke atas
+            {sortedPhotos.length + pendingPhotos.length} foto tersimpan
           </span>
           <div className="w-full sm:w-auto shrink-0">{renderActionButtons(true)}</div>
         </div>

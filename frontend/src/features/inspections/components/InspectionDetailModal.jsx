@@ -48,6 +48,9 @@ export function InspectionDetailModal({
   const {
     activeDetail,
     uploadQueue,
+    pendingPhotos,
+    docCategories,
+    online,
     error,
     setError,
     feedback,
@@ -387,6 +390,9 @@ export function InspectionDetailModal({
             <StepDocumentation
               photos={activeDetail.photos || []}
               uploadQueue={uploadQueue}
+              pendingPhotos={pendingPhotos}
+              docCategories={docCategories}
+              online={online}
               readOnly={!isInspector || !isDraftStatus}
               submitting={submitting}
               onUploadPhotosBatch={handleUploadPhotosBatch}

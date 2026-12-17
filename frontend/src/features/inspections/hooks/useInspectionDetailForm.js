@@ -7,7 +7,8 @@ import {
   enqueueOfflineDraft,
   enqueueOfflinePhoto,
   getPendingSyncSummary,
-  setupAutoSyncListener
+  isConnectionFailure,
+  performAutoSync
 } from '../../../lib/utils/offline-sync.js';
 import { useInspectionSignatures } from './useInspectionSignatures.js';
 import {
@@ -43,6 +44,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
   const [uploadingItemId, setUploadingItemId] = useState('');
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [queuedPhotoCount, setQueuedPhotoCount] = useState(0);
+  const [pendingPhotos, setPendingPhotos] = useState([]);
   const [findingForm, setFindingForm] = useState({
     severity: 'MAYOR',
     description: '',
@@ -53,6 +55,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
 
   // Sinkronisasi status & ref untuk persistensi draf instan
   const isInitializedRef = useRef(false);
+  const lastQueuedDraftRef = useRef(null);
   const draftResultsRef = useRef(draftResults);
   draftResultsRef.current = draftResults;
   const draftConclusionRef = useRef(draftConclusion);
@@ -90,17 +93,17 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     setLoading(true);
     setError('');
     isInitializedRef.current = false;
+    lastQueuedDraftRef.current = null;
     try {
       let data;
       let loadedFromOfflineCache = false;
       try {
-        const res = await api.get(`/inspections/${id}`);
+        const res = await api.get(`/inspections/${id}`, { timeout: 10000 });
         data = res.data;
         saveInspectionCache(user?.id, id, data);
       } catch (fetchErr) {
         const isNetworkFailure =
-          !fetchErr?.response ||
-          fetchErr?.code === 'ERR_NETWORK' ||
+          isConnectionFailure(fetchErr) ||
           (typeof navigator !== 'undefined' && navigator.onLine === false);
         const cachedPayload = isNetworkFailure ? readInspectionCache(user?.id, id)?.data : null;
         if (!cachedPayload) throw fetchErr;
@@ -274,35 +277,70 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
   }, [inspectionId, openDetail]);
 
   const refreshQueuedCount = useCallback(async () => {
-    try {
-      const summary = await getPendingSyncSummary();
-      setQueuedPhotoCount(summary.totalPending);
-    } catch {
-      // ignore
-    }
+    const summary = await getPendingSyncSummary(user?.id);
+    setQueuedPhotoCount(summary.totalPending);
+  }, [user?.id]);
+
+  useEffect(() => {
+    const updateConnection = () => setOnline(navigator.onLine);
+    window.addEventListener('online', updateConnection);
+    window.addEventListener('offline', updateConnection);
+    return () => {
+      window.removeEventListener('online', updateConnection);
+      window.removeEventListener('offline', updateConnection);
+    };
   }, []);
 
   useEffect(() => {
-    const handleOnline = () => setOnline(true);
-    const handleOffline = () => setOnline(false);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    const teardown = setupAutoSyncListener(api, ({ status, result }) => {
-      refreshQueuedCount();
-      if (activeDetail?.inspection?.id) {
-        openDetail(activeDetail.inspection.id);
-      }
-      if (status === 'failed' && result?.errors?.length) {
-        setError(`Sinkronisasi offline gagal untuk ${result.errors.length} item. Data tetap tersimpan di perangkat.`);
-      }
-    });
-    refreshQueuedCount();
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-      teardown();
+    if (!inspectionId || !user?.id) return undefined;
+    let cancelled = false;
+    let requestNumber = 0;
+    let previews = [];
+
+    const readQueue = async () => {
+      const currentRequest = ++requestNumber;
+      const summary = await getPendingSyncSummary(user.id);
+      if (cancelled || currentRequest !== requestNumber) return;
+      const previous = new Map(previews.map((photo) => [photo.id, photo]));
+      previews = summary.photos.filter((photo) => photo.inspectionId === inspectionId).map((photo) => {
+        const saved = previous.get(photo.id);
+        previous.delete(photo.id);
+        return saved || {
+          id: photo.id,
+          inspectionId,
+          categoryId: photo.docCategoryId,
+          caption: photo.caption,
+          fileName: photo.file.name || 'Foto lapangan',
+          previewUrl: URL.createObjectURL(photo.file)
+        };
+      });
+      for (const photo of previous.values()) URL.revokeObjectURL(photo.previewUrl);
+      setPendingPhotos(previews);
+      setQueuedPhotoCount(summary.totalPending);
     };
-  }, [activeDetail?.inspection?.id, openDetail, refreshQueuedCount]);
+
+    const refreshAfterSync = async ({ detail }) => {
+      if (!detail?.syncedPhotos) return;
+      try {
+        const { data } = await api.get(`/inspections/${inspectionId}`, { timeout: 10000 });
+        if (cancelled) return;
+        saveInspectionCache(user.id, inspectionId, data);
+        setActiveDetail((prev) => prev?.inspection?.id === inspectionId ? { ...prev, photos: data.photos } : prev);
+      } catch {
+        // The queue status remains available even if refreshing the gallery fails.
+      }
+    };
+
+    void readQueue();
+    window.addEventListener('urd-offline-queue-changed', readQueue);
+    window.addEventListener('urd-offline-synced', refreshAfterSync);
+    return () => {
+      cancelled = true;
+      for (const photo of previews) URL.revokeObjectURL(photo.previewUrl);
+      window.removeEventListener('urd-offline-queue-changed', readQueue);
+      window.removeEventListener('urd-offline-synced', refreshAfterSync);
+    };
+  }, [inspectionId, user?.id]);
 
   // 1. Simpan seketika (instant) ke local storage perangkat setiap kali ada perubahan pada form
   useEffect(() => {
@@ -360,99 +398,42 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     };
   }, [user?.id]);
 
-  // 3. Debounced Autosave ke backend / antrean sinkronisasi offline (setiap 2 detik hening)
+  // Compare only the data the field form edits. Opening a draft or switching tabs
+  // must not enqueue a write or overwrite a newer server value.
+  const draftPayload = JSON.stringify({
+    conclusion: draftConclusion || null,
+    conclusionNotes: draftConclusionNotes,
+    results: buildInspectionResultPayload(activeDetail?.items || [], draftResults),
+    scopeItems: draftScopes,
+    generalData: draftObjectAttributes,
+    workPhase
+  });
+
   useEffect(() => {
-    if (!isInitializedRef.current) return;
-    if (!activeDetail?.inspection || activeDetail.inspection.status !== 'DRAF') return;
-    const timeout = setTimeout(async () => {
-      const payloadResults = buildInspectionResultPayload(activeDetail.items || [], draftResults);
-
-      if (!navigator.onLine) {
-        await enqueueOfflineDraft(activeDetail.inspection.id, {
-          conclusion: draftConclusion,
-          conclusionNotes: draftConclusionNotes,
-          results: payloadResults,
-          scopeItems: draftScopes,
-          objectAttributes: draftObjectAttributes
-        });
-        setLastSavedAt(new Date());
-        return;
-      }
-
-      try {
-        await api.put(`/inspections/${activeDetail.inspection.id}/draft`, {
-          conclusion: draftConclusion,
-          conclusionNotes: draftConclusionNotes,
-          results: payloadResults,
-          scopeItems: draftScopes,
-          generalData: draftObjectAttributes,
-          workPhase: 'FIELD'
-        });
-        setLastSavedAt(new Date());
-      } catch {
-        // Abaikan error background autosave
-      }
-    }, 2000);
-
-    return () => clearTimeout(timeout);
-  }, [
-    draftResults,
-    draftConclusion,
-    draftConclusionNotes,
-    draftScopes,
-    draftObjectAttributes,
-    workPhase,
-    activeDetail?.inspection,
-    activeDetail?.items
-  ]);
+    const id = activeDetail?.inspection?.id;
+    if (!isInitializedRef.current || !id || id !== inspectionId || !user?.id ||
+        activeDetail.inspection.status !== 'DRAF') return;
+    if (lastQueuedDraftRef.current?.id !== id) {
+      lastQueuedDraftRef.current = { id, payload: draftPayload };
+      return;
+    }
+    if (lastQueuedDraftRef.current.payload === draftPayload) return;
+    lastQueuedDraftRef.current = { id, payload: draftPayload };
+    enqueueOfflineDraft(id, JSON.parse(draftPayload), user.id)
+      .then(() => setLastSavedAt(new Date()))
+      .catch(() => setError('Draf belum masuk antrean sinkronisasi. Coba simpan ulang.'));
+  }, [activeDetail?.inspection?.id, activeDetail?.inspection?.status, draftPayload, inspectionId, user?.id]);
 
   const handleSaveDraft = async () => {
-    if (!activeDetail?.inspection) return;
+    if (!activeDetail?.inspection || !user?.id) return;
     setSubmitting(true);
     setError('');
     try {
-      const payloadResults = buildInspectionResultPayload(activeDetail.items || [], draftResults);
-
-      saveLocalDraft(user?.id, activeDetail.inspection.id, {
-        results: draftResults,
-        conclusion: draftConclusion,
-        conclusionNotes: draftConclusionNotes,
-        scopeItems: draftScopes,
-        objectAttributes: draftObjectAttributes,
-        formStep,
-        workPhase,
-        savedAt: Date.now()
-      });
-
-      if (!navigator.onLine) {
-        await enqueueOfflineDraft(activeDetail.inspection.id, {
-          conclusion: draftConclusion,
-          conclusionNotes: draftConclusionNotes,
-          results: payloadResults,
-          scopeItems: draftScopes,
-          generalData: draftObjectAttributes,
-          workPhase: 'FIELD'
-        });
-        setFeedback('Tersimpan di perangkat (offline mode).');
-        setLastSavedAt(new Date());
-        return;
-      }
-
-      await api.put(`/inspections/${activeDetail.inspection.id}/draft`, {
-        conclusion: draftConclusion || null,
-        conclusionNotes: draftConclusionNotes,
-        results: payloadResults,
-        scopeItems: draftScopes,
-        generalData: draftObjectAttributes,
-        workPhase: 'FIELD'
-      });
-
-      setFeedback('Draf dokumentasi lapangan berhasil disimpan.');
+      await enqueueOfflineDraft(activeDetail.inspection.id, JSON.parse(draftPayload), user.id);
+      setFeedback('Draf tersimpan di perangkat dan akan disinkronkan otomatis.');
       setLastSavedAt(new Date());
-      await openDetail(activeDetail.inspection.id);
-      if (onSaved) onSaved();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Gagal menyimpan draf inspeksi.');
+    } catch {
+      setError('Draf belum masuk antrean sinkronisasi. Coba simpan ulang.');
     } finally {
       setSubmitting(false);
     }
@@ -483,8 +464,9 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
           results: payloadResults,
           scopeItems: draftScopes,
           objectAttributes: draftObjectAttributes,
-          workPhase: 'FIELD'
-        });
+          workPhase: 'FIELD',
+          prepareBapDraft: true
+        }, user?.id);
         setFeedback('Progres lapangan disimpan di perangkat. Penyiapan draf BAP akan disinkronkan saat online.');
         setLastSavedAt(new Date());
         return;
@@ -557,6 +539,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       const prepared = await compressImage(photoFile);
       if (!online) {
         await enqueueOfflinePhoto({
+          userId: user?.id,
           inspectionId: activeDetail.inspection.id,
           file: prepared,
           caption: photoCaption.trim()
@@ -598,6 +581,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       const prepared = await compressImage(file);
       if (!online) {
         await enqueueOfflinePhoto({
+          userId: user?.id,
           inspectionId: activeDetail.inspection.id,
           file: prepared,
           caption: (caption || '').trim(),
@@ -632,7 +616,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
 
   const refreshDocData = useCallback(async (id) => {
     if (!id) return;
-    const { data } = await api.get(`/inspections/${id}`);
+    const { data } = await api.get(`/inspections/${id}`, { timeout: 10000 });
     setActiveDetail((prev) => ({
       ...(prev || {}),
       ...data
@@ -762,27 +746,39 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     );
     try {
       const prepared = await compressImage(item.file);
-      if (!navigator.onLine) {
-        await enqueueOfflinePhoto({ inspectionId, file: prepared, docCategoryId: item.categoryId });
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-        setUploadQueue((prev) => prev.filter((q) => q.tempId !== item.tempId));
-        return true;
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(prepared?.type)) {
+        throw new Error('Format foto belum dapat dibaca. Pilih foto JPEG, PNG, atau WebP.');
       }
-      const fd = new FormData();
-      fd.append('photo', prepared);
-      if (item.categoryId) fd.append('docCategoryId', String(item.categoryId));
-
-      await api.post(`/inspections/${inspectionId}/photos`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-
+      let sent = false;
+      if (navigator.onLine) {
+        const fd = new FormData();
+        fd.append('photo', prepared);
+        fd.append('uploadId', item.tempId);
+        if (item.categoryId) fd.append('docCategoryId', String(item.categoryId));
+        try {
+          await api.post(`/inspections/${inspectionId}/photos`, fd, { timeout: 12000 });
+          sent = true;
+        } catch (error) {
+          if (!isConnectionFailure(error)) throw error;
+        }
+      }
+      if (!sent) {
+        await enqueueOfflinePhoto({
+          inspectionId,
+          file: prepared,
+          docCategoryId: item.categoryId,
+          userId: user?.id,
+          uploadId: item.tempId
+        });
+      }
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
       setUploadQueue((prev) => prev.filter((q) => q.tempId !== item.tempId));
-      return true;
+      return sent ? 'sent' : 'offline';
     } catch (err) {
       const msg =
         err.response?.data?.error?.message ||
         err.response?.data?.message ||
+        err.message ||
         'Gagal mengunggah foto.';
       setUploadQueue((prev) =>
         prev.map((q) => (q.tempId === item.tempId ? { ...q, status: 'failed', error: msg } : q))
@@ -802,7 +798,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     setError('');
 
     const items = Array.from(files).map((file, idx) => ({
-      tempId: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 8)}`,
+      tempId: crypto.randomUUID(),
       categoryId,
       file,
       previewUrl: URL.createObjectURL(file),
@@ -816,26 +812,27 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     // Proses paralel bertahap (maks 3 unggahan serentak agar browser mobile tetap responsif)
     const CONCURRENCY = 3;
     let cursor = 0;
-    let successCount = 0;
+    let sentCount = 0;
+    let offlineCount = 0;
     const workers = Array.from({ length: Math.min(CONCURRENCY, items.length) }, async () => {
       while (cursor < items.length) {
         const current = items[cursor];
         cursor += 1;
-        const ok = await uploadSingleQueuedPhoto(inspectionId, current);
-        if (ok) successCount += 1;
+        const status = await uploadSingleQueuedPhoto(inspectionId, current);
+        if (status === 'sent') sentCount += 1;
+        if (status === 'offline') offlineCount += 1;
       }
     });
     await Promise.all(workers);
 
-    if (successCount > 0) {
-      if (!navigator.onLine) {
-        await refreshQueuedCount();
-        setFeedback(`${successCount} foto disimpan offline dan akan dikirim saat koneksi kembali.`);
-      } else {
-        await refreshDocData(inspectionId);
-        setFeedback(`${successCount} foto berhasil diunggah.`);
-        if (onSaved) onSaved();
-      }
+    if (sentCount) {
+      await refreshDocData(inspectionId).catch(() => {});
+      onSaved?.();
+    }
+    if (offlineCount) {
+      setFeedback(`${offlineCount} foto tersimpan di perangkat dan akan disinkronkan otomatis.`);
+    } else if (sentCount) {
+      setFeedback(`${sentCount} foto berhasil diunggah.`);
     }
   };
 
@@ -843,16 +840,13 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     if (!activeDetail?.inspection?.id || !tempId) return;
     const item = uploadQueueRef.current.find((q) => q.tempId === tempId);
     if (!item) return;
-    const ok = await uploadSingleQueuedPhoto(activeDetail.inspection.id, item);
-    if (ok) {
-      if (!navigator.onLine) {
-        await refreshQueuedCount();
-        setFeedback('Foto disimpan offline.');
-      } else {
-        await refreshDocData(activeDetail.inspection.id);
-        setFeedback('Foto berhasil diunggah ulang.');
-        if (onSaved) onSaved();
-      }
+    const status = await uploadSingleQueuedPhoto(activeDetail.inspection.id, item);
+    if (status === 'offline') {
+      setFeedback('Foto tersimpan di perangkat dan akan disinkronkan otomatis.');
+    } else if (status === 'sent') {
+      await refreshDocData(activeDetail.inspection.id).catch(() => {});
+      setFeedback('Foto berhasil diunggah ulang.');
+      onSaved?.();
     }
   };
 
@@ -1023,6 +1017,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       const caption = 'Foto Nameplate Pabrik Unit';
       if (!online) {
         await enqueueOfflinePhoto({
+          userId: user?.id,
           inspectionId: activeDetail.inspection.id,
           file: prepared,
           caption
@@ -1096,6 +1091,15 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     setSubmitting(true);
     setError('');
     try {
+      const id = activeDetail.inspection.id;
+      await enqueueOfflineDraft(id, JSON.parse(draftPayload), user.id);
+      await performAutoSync(api, 'SUBMIT', user.id);
+      const pending = await getPendingSyncSummary(user.id);
+      if (pending.drafts.some((draft) => draft.inspectionId === id) ||
+          pending.photos.some((photo) => photo.inspectionId === id)) {
+        setError('Draf atau foto masih menunggu sinkronisasi. Selesaikan sinkronisasi sebelum mengirim.');
+        return;
+      }
       const res = await api.post(`/inspections/${activeDetail.inspection.id}/submit`, {
         conclusion: null,
         conclusionNotes: null,
@@ -1187,12 +1191,14 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       activeDetail?.inspection?.inspector_saved_sig_url ||
       inspectorSig
   );
-  const canSubmit = hasSavedSignature && !submitting;
+  const canSubmit = hasSavedSignature && online && !submitting && !uploadQueue.length &&
+    !pendingPhotos.some((photo) => photo.inspectionId === inspectionId);
 
   return {
     activeDetail,
     docCategories,
     uploadQueue,
+    pendingPhotos: pendingPhotos.filter((photo) => photo.inspectionId === inspectionId),
     loading,
     error,
     setError,

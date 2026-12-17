@@ -1954,80 +1954,105 @@ router.post(
     try {
       const { id } = req.params;
       if (!req.file) throw new AppError(400, 'NO_FILE', 'Foto hasil riksa uji wajib dipilih.');
-      const { rows } = await query('SELECT * FROM inspections WHERE id = $1', [id]);
-      if (!rows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
-      const insp = rows[0];
-      if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
-        await assertEditableInspection({ query }, id, req.user);
+      const { uploadId } = req.body;
+      if (uploadId && Joi.string().guid({ version: 'uuidv4' }).validate(uploadId).error) {
+        throw new AppError(400, 'INVALID_UPLOAD_ID', 'Identitas unggahan foto tidak valid.');
       }
-      await assertInspectionNotFinalized({ query }, id);
 
-      const itemId = req.body?.itemId || null;
-      const docCategoryIdRaw = (req.body?.docCategoryId || '').trim();
-      let docCategoryId = null;
-      if (docCategoryIdRaw) {
-        const { rows: catRows } = await query(
-          `SELECT id FROM inspection_doc_categories
-           WHERE id = $1 AND inspection_id = $2 AND deleted_at IS NULL`,
-          [docCategoryIdRaw, id]
-        );
-        if (!catRows[0]) {
-          throw new AppError(404, 'CATEGORY_NOT_FOUND', 'Kategori dokumentasi tidak ditemukan pada inspeksi ini.');
+      const result = await withTransaction(async (db) => {
+        const { rows } = await db.query('SELECT * FROM inspections WHERE id = $1', [id]);
+        if (!rows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+        const insp = rows[0];
+        const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(req.user.role);
+        if (isInspector) await assertInspectionOwnership(db, insp, req.user);
+
+        if (uploadId) {
+          // Serialize retries for the same upload before writing another file.
+          await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${id}:${req.user.id}:${uploadId}`]);
+          const { rows: existing } = await db.query(
+            `SELECT id, deleted_at FROM file_attachments
+             WHERE owner_type = 'INSPECTION_FINDING' AND owner_id = $1 AND uploaded_by = $2 AND client_upload_id = $3`,
+            [id, req.user.id, uploadId]
+          );
+          if (existing[0]) {
+            if (existing[0].deleted_at) {
+              throw new AppError(409, 'PHOTO_REMOVED', 'Foto unggahan ini sudah dihapus dari inspeksi.');
+            }
+            return { status: 200, photo: { id: existing[0].id } };
+          }
         }
-        docCategoryId = catRows[0].id;
-      }
+        if (isInspector) await assertEditableInspection(db, id, req.user);
+        await assertInspectionNotFinalized(db, id);
 
-      // Keterangan foto hanya diambil dari input manual Inspector; jangan pernah membuat keterangan otomatis.
-      let resolvedCaption = req.body?.caption !== undefined ? String(req.body.caption).trim() : '';
-      let matchedItem = null;
-      if (itemId && /^[0-9a-f-]{36}$/i.test(itemId)) {
-        const { rows: itemRows } = await query(
-          'SELECT * FROM inspection_template_items WHERE id = $1 AND version_id = $2',
-          [itemId, insp.template_version_id]
+        const itemId = req.body?.itemId || null;
+        const docCategoryIdRaw = (req.body?.docCategoryId || '').trim();
+        let docCategoryId = null;
+        if (docCategoryIdRaw) {
+          const { rows: catRows } = await db.query(
+            `SELECT id FROM inspection_doc_categories
+             WHERE id = $1 AND inspection_id = $2 AND deleted_at IS NULL`,
+            [docCategoryIdRaw, id]
+          );
+          if (!catRows[0]) {
+            throw new AppError(404, 'CATEGORY_NOT_FOUND', 'Kategori dokumentasi tidak ditemukan pada inspeksi ini.');
+          }
+          docCategoryId = catRows[0].id;
+        }
+
+        // Keterangan foto hanya diambil dari input manual Inspector; jangan pernah membuat keterangan otomatis.
+        const resolvedCaption = req.body?.caption !== undefined ? String(req.body.caption).trim() : '';
+        let matchedItem = null;
+        if (itemId && /^[0-9a-f-]{36}$/i.test(itemId)) {
+          const { rows: itemRows } = await db.query(
+            'SELECT * FROM inspection_template_items WHERE id = $1 AND version_id = $2',
+            [itemId, insp.template_version_id]
+          );
+          matchedItem = itemRows[0] || null;
+        }
+
+        const rawCat = (req.body?.docCategory || req.body?.category || '').trim().toUpperCase();
+        const { rows: maxOrderRows } = await db.query(
+          `SELECT COALESCE(MAX(display_order), -1) + 1 AS next_order
+           FROM file_attachments
+           WHERE owner_type = 'INSPECTION_FINDING'
+             AND owner_id = $1
+             AND ($2::uuid IS NULL OR doc_category_id = $2::uuid)
+             AND deleted_at IS NULL`,
+          [id, docCategoryId]
         );
-        matchedItem = itemRows[0] || null;
-      }
+        const nextDisplayOrder = Number(maxOrderRows[0]?.next_order || 0);
 
-      const rawCat = (req.body?.docCategory || req.body?.category || '').trim().toUpperCase();
-      const { rows: maxOrderRows } = await query(
-        `SELECT COALESCE(MAX(display_order), -1) + 1 AS next_order
-         FROM file_attachments
-         WHERE owner_type = 'INSPECTION_FINDING'
-           AND owner_id = $1
-           AND ($2::uuid IS NULL OR doc_category_id = $2::uuid)
-           AND deleted_at IS NULL`,
-        [id, docCategoryId]
-      );
-      const nextDisplayOrder = Number(maxOrderRows[0]?.next_order || 0);
+        const saved = await saveUploadedFile({
+          buffer: req.file.buffer,
+          originalName: req.file.originalname,
+          mimeType: req.file.mimetype,
+          ownerType: 'INSPECTION_FINDING',
+          ownerId: id,
+          caption: resolvedCaption,
+          uploadedBy: req.user.id,
+          docCategory: rawCat || null,
+          docCategoryId,
+          orderId: insp.order_id,
+          objectId: insp.object_id,
+          activityId: insp.activity_id || null,
+          displayOrder: nextDisplayOrder,
+          clientUploadId: uploadId || null
+        }, db);
 
-      const saved = await saveUploadedFile({
-        buffer: req.file.buffer,
-        originalName: req.file.originalname,
-        mimeType: req.file.mimetype,
-        ownerType: 'INSPECTION_FINDING',
-        ownerId: id,
-        caption: resolvedCaption,
-        uploadedBy: req.user.id,
-        docCategory: rawCat || null,
-        docCategoryId,
-        orderId: insp.order_id,
-        objectId: insp.object_id,
-        activityId: insp.activity_id || null,
-        displayOrder: nextDisplayOrder
+        if (matchedItem && PHOTO_INPUT_TYPES.has(String(matchedItem.input_type || '').toUpperCase())) {
+          await db.query(
+            `INSERT INTO inspection_results (inspection_id, item_id, text_value, updated_at)
+             VALUES ($1, $2, $3, now())
+             ON CONFLICT (inspection_id, item_id) DO UPDATE SET
+               text_value = COALESCE(NULLIF(inspection_results.text_value, ''), EXCLUDED.text_value),
+               updated_at = now()`,
+            [id, matchedItem.id, resolvedCaption || 'Foto Terlampir']
+          );
+        }
+
+        return { status: 201, photo: saved };
       });
-
-      if (matchedItem && PHOTO_INPUT_TYPES.has(String(matchedItem.input_type || '').toUpperCase())) {
-        await query(
-          `INSERT INTO inspection_results (inspection_id, item_id, text_value, updated_at)
-           VALUES ($1, $2, $3, now())
-           ON CONFLICT (inspection_id, item_id) DO UPDATE SET
-             text_value = COALESCE(NULLIF(inspection_results.text_value, ''), EXCLUDED.text_value),
-             updated_at = now()`,
-          [id, matchedItem.id, resolvedCaption || 'Foto Terlampir']
-        );
-      }
-
-      return res.status(201).json({ photo: saved });
+      return res.status(result.status).json({ photo: result.photo });
     } catch (err) {
       return next(err);
     }

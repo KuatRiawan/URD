@@ -11,6 +11,8 @@ import {
   exportOfflineDraftJson
 } from './offline-sync.js';
 
+const userId = 'qa-inspector';
+
 describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -24,7 +26,7 @@ describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
       generalNotes: 'Pemeriksaan lapangan aman'
     };
 
-    await enqueueOfflineDraft(inspectionId, payload);
+    await enqueueOfflineDraft(inspectionId, payload, userId);
 
     const drafts = await listOfflineDrafts();
     expect(drafts.length).toBeGreaterThanOrEqual(1);
@@ -32,7 +34,7 @@ describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
     expect(found).toBeDefined();
     expect(found.payload.generalNotes).toBe('Pemeriksaan lapangan aman');
 
-    const summary = await getPendingSyncSummary();
+    const summary = await getPendingSyncSummary(userId);
     expect(summary.pendingDraftsCount).toBeGreaterThanOrEqual(1);
 
     await removeOfflineDraft(inspectionId);
@@ -44,7 +46,7 @@ describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
   it('auto-sync drains drafts to backend API instance and dispatches event', async () => {
     const inspectionId = 'insp-sync-002';
     const payload = { test: true };
-    await enqueueOfflineDraft(inspectionId, payload);
+    await enqueueOfflineDraft(inspectionId, payload, userId);
 
     const mockApi = {
       put: vi.fn().mockResolvedValue({ data: { success: true } }),
@@ -53,12 +55,13 @@ describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
 
     const dispatchSpy = vi.spyOn(window, 'dispatchEvent');
 
-    const syncResult = await performAutoSync(mockApi);
+    const syncResult = await performAutoSync(mockApi, 'AUTO', userId);
     expect(syncResult.success).toBe(true);
     expect(syncResult.syncedDrafts).toBeGreaterThanOrEqual(1);
     expect(mockApi.put).toHaveBeenCalledWith(
       `/inspections/${inspectionId}/draft`,
-      payload
+      payload,
+      expect.objectContaining({ timeout: 12000 })
     );
 
     expect(dispatchSpy).toHaveBeenCalled();
@@ -67,14 +70,14 @@ describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
   it('retains failed items in queue when network error occurs and retries on subsequent sync', async () => {
     const inspectionId = 'insp-sync-fail-003';
     const payload = { testRetry: true };
-    await enqueueOfflineDraft(inspectionId, payload);
+    await enqueueOfflineDraft(inspectionId, payload, userId);
 
     const failingApi = {
       put: vi.fn().mockRejectedValue(new Error('Network connection timeout')),
       post: vi.fn()
     };
 
-    const firstResult = await performAutoSync(failingApi);
+    const firstResult = await performAutoSync(failingApi, 'AUTO', userId);
     expect(firstResult.success).toBe(true);
     expect(firstResult.syncedDrafts).toBe(0);
     expect(firstResult.errors.length).toBe(1);
@@ -90,13 +93,27 @@ describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
       post: vi.fn()
     };
 
-    const secondResult = await performAutoSync(succeedingApi);
+    const secondResult = await performAutoSync(succeedingApi, 'AUTO', userId);
     expect(secondResult.syncedDrafts).toBeGreaterThanOrEqual(1);
 
     // Verify draft is now removed from queue
     const pendingAfterRecovery = await listOfflineDrafts();
     const removedAfterRecovery = pendingAfterRecovery.find((d) => d.inspectionId === inspectionId);
     expect(removedAfterRecovery).toBeUndefined();
+  });
+
+  it('keeps edits saved while an earlier revision is syncing and scopes the queue to its owner', async () => {
+    const id = 'insp-revision';
+    await enqueueOfflineDraft(id, { generalData: { name: 'First' } }, userId);
+    expect((await getPendingSyncSummary('other-inspector')).totalPending).toBe(0);
+
+    const api = {
+      put: vi.fn().mockImplementation(async () => {
+        await enqueueOfflineDraft(id, { generalData: { name: 'Latest' } }, userId);
+      })
+    };
+    await performAutoSync(api, 'AUTO', userId);
+    expect((await getPendingSyncSummary(userId)).drafts[0].payload.generalData.name).toBe('Latest');
   });
 
   it('skips auto-sync when device is explicitly offline', async () => {
@@ -106,7 +123,7 @@ describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
     });
 
     const mockApi = { put: vi.fn(), post: vi.fn() };
-    const result = await performAutoSync(mockApi);
+    const result = await performAutoSync(mockApi, 'AUTO', userId);
     expect(result.skipped).toBe(true);
     expect(result.reason).toBe('offline');
     expect(mockApi.put).not.toHaveBeenCalled();
@@ -137,8 +154,8 @@ describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
 
     // Test JSON export helper
     const testId = 'insp-export-test';
-    await enqueueOfflineDraft(testId, { testField: 'val123' });
-    const jsonStr = await exportOfflineDraftJson(testId);
+    await enqueueOfflineDraft(testId, { testField: 'val123' }, userId);
+    const jsonStr = await exportOfflineDraftJson(testId, userId);
     expect(jsonStr).toContain('val123');
 
     // Test clear logs

@@ -41,20 +41,20 @@ export async function prepareOfflineInspections({ api, userId, assignedUnits, fo
   const active = assignedUnits.filter((unit) =>
     !['SELESAI', 'DIBATALKAN'].includes(unit.unit_status) &&
     !['SELESAI', 'DIBATALKAN'].includes(unit.activity_status));
-  const ids = [...new Set(active.filter(unit => unit.inspection_status === 'DRAF').map(unit => unit.inspection_id).filter(Boolean))].slice(0, 15);
+  const ids = [...new Set(active.filter(unit => unit.inspection_status === 'DRAF').map(unit => unit.inspection_id).filter(Boolean))];
   let ready = 0;
   for (const id of ids) {
     if (cancelled()) break;
+    const cached = readInspectionCache(userId, id);
     try {
-      const cached = readInspectionCache(userId, id);
       if (!force && cached?.data && Date.now() - cached.cachedAt < 300_000) {
         ready += 1;
         continue;
       }
-      const response = await api.get(`/inspections/${id}`);
+      const response = await api.get(`/inspections/${id}`, { timeout: 8000 });
       if (!cancelled() && saveInspectionCache(userId, id, response.data)) ready += 1;
     } catch {
-      // A failed download must not prevent preparing the remaining drafts.
+      if (cached?.data) ready += 1;
     }
   }
   return { ready, attempted: ids.length, withoutDraft: active.filter(unit => !unit.inspection_id).length };

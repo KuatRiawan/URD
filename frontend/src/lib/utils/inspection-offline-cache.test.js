@@ -14,7 +14,7 @@ it('only reads existing drafts on the selected activities and scopes them to the
   ];
   expect(await prepareOfflineInspections({ api, userId: 'inspector-a', assignedUnits, force: true }))
     .toEqual({ ready: 1, attempted: 1, withoutDraft: 1 });
-  expect(api.get).toHaveBeenCalledExactlyOnceWith('/inspections/draft-a');
+  expect(api.get).toHaveBeenCalledExactlyOnceWith('/inspections/draft-a', { timeout: 8000 });
   expect(api.post).not.toHaveBeenCalled();
   expect(readInspectionCache('inspector-a', 'draft-a').data.inspection.activity_id).toBe('activity-a');
   expect(readInspectionCache('inspector-b', 'draft-a')).toBeNull();

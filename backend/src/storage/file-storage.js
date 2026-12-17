@@ -100,7 +100,8 @@ export async function saveUploadedFile(
     orderId = null,
     objectId = null,
     activityId = null,
-    displayOrder = 0
+    displayOrder = 0,
+    clientUploadId = null
   },
   dbClient = null
 ) {
@@ -118,8 +119,8 @@ export async function saveUploadedFile(
   const { rows } = await runner.query(
     `INSERT INTO file_attachments
        (owner_type, owner_id, original_name, mime_type, size_bytes, storage_key, caption, uploaded_by,
-        doc_category, doc_category_id, order_id, object_id, activity_id, display_order)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        doc_category, doc_category_id, order_id, object_id, activity_id, display_order, client_upload_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      RETURNING id, owner_type, owner_id, original_name AS "originalName", mime_type AS "mimeType",
                size_bytes AS "sizeBytes", caption, doc_category AS "docCategory",
                doc_category_id AS "docCategoryId", order_id AS "orderId", object_id AS "objectId",
@@ -138,7 +139,8 @@ export async function saveUploadedFile(
       orderId,
       objectId,
       activityId,
-      Number(displayOrder) || 0
+      Number(displayOrder) || 0,
+      clientUploadId
     ]
   );
   return rows[0];

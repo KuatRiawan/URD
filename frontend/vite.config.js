@@ -16,6 +16,7 @@ export default defineConfig({
     }
   },
   build: {
+    manifest: 'offline-assets.json',
     rollupOptions: {
       output: {
         manualChunks: {

@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CheckCircle,
   ClipboardText,
-  CloudArrowDown,
   MagnifyingGlass,
   Plus,
   SquaresFour,
@@ -22,6 +21,7 @@ import { InspectionDetailModal } from '../../inspections/components/InspectionDe
 import { PdfPreviewModal } from '../../inspections/components/PdfPreviewModal.jsx';
 import { prepareOfflineInspections } from '../../../lib/utils/inspection-offline-cache.js';
 import { api } from '../../../lib/api/axios.js';
+import { refreshInspectorSchedule } from '../../../lib/utils/inspector-schedule-cache.js';
 
 const TITLE_PREFIXES = new Set(['ir', 'ir.', 'dr', 'dr.', 'drs', 'drs.', 'h', 'h.', 'hj', 'hj.', 'prof', 'prof.', 'st', 'st.', 'mt', 'mt.']);
 function getGreetingName(fullName) {
@@ -64,36 +64,51 @@ export function InspectorDashboardView({
     }
   }, [actionError, toast]);
 
-  // Modal Detail Tugas & Persiapan Offline
   const [selectedDetailUnit, setSelectedDetailUnit] = useState(null);
-  const [preparingOffline, setPreparingOffline] = useState(false);
+  const [offlineReadiness, setOfflineReadiness] = useState(null);
 
   useEffect(() => {
-    if (!user?.id || !navigator.onLine) return undefined;
+    if (!user?.id) return undefined;
     let cancelled = false;
-    void prepareOfflineInspections({ api, userId: user.id, assignedUnits, cancelled: () => cancelled });
-    return () => { cancelled = true; };
+    let preparing = false;
+    const prepare = async () => {
+      if (preparing || !navigator.onLine || document.visibilityState === 'hidden') return;
+      preparing = true;
+      try {
+        const status = await prepareOfflineInspections({
+          api, userId: user.id, assignedUnits, cancelled: () => cancelled
+        });
+        if (!cancelled) setOfflineReadiness(status);
+      } finally {
+        preparing = false;
+      }
+    };
+
+    void prepare();
+    window.addEventListener('online', prepare);
+    document.addEventListener('visibilitychange', prepare);
+    const retryTimer = window.setInterval(prepare, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(retryTimer);
+      window.removeEventListener('online', prepare);
+      document.removeEventListener('visibilitychange', prepare);
+    };
   }, [assignedUnits, user?.id]);
 
-  const handlePrepareOffline = async () => {
-    if (!navigator.onLine) {
-      toast('Sambungkan internet untuk mengunduh draf inspeksi.', 'error');
-      return;
-    }
-    setPreparingOffline(true);
-    try {
-      const result = await prepareOfflineInspections({ api, userId: user?.id, assignedUnits, force: true });
-      const review = result.withoutDraft ? ` ${result.withoutDraft} aktivitas belum memiliki draf. Buka aktivitas tersebut saat online untuk membuat draf.` : '';
-      toast(
-        result.attempted
-          ? `${result.ready} dari ${result.attempted} draf tersimpan di perangkat.${review}`
-          : `Belum ada draf pemeriksaan aktif yang dapat diunduh.${review}`,
-        result.ready && result.ready === result.attempted ? 'success' : 'warning'
-      );
-    } finally {
-      setPreparingOffline(false);
-    }
-  };
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const prepareAgenda = () => {
+      if (navigator.onLine) void refreshInspectorSchedule(api, user.id).catch(() => {});
+    };
+    prepareAgenda();
+    window.addEventListener('online', prepareAgenda);
+    return () => window.removeEventListener('online', prepareAgenda);
+  }, [user?.id]);
+
+  const readinessLabel = offlineReadiness?.attempted
+    ? `${offlineReadiness.ready}/${offlineReadiness.attempted} draf tersedia offline`
+    : null;
 
   // Pulihkan sesi inspeksi jika halaman di-reload oleh browser mobile saat mengambil foto (hanya pada initial mount)
   useEffect(() => {
@@ -144,7 +159,7 @@ export function InspectorDashboardView({
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setActionError(
-        'Aktivitas ini belum memiliki draf. Buka pemeriksaannya saat online sebelum menyiapkannya untuk offline.'
+        'Aktivitas ini belum memiliki draf. Buka pemeriksaannya sekali saat online agar tersedia di perangkat.'
       );
       return;
     }
@@ -233,16 +248,9 @@ export function InspectorDashboardView({
               Tugas Riksa Uji
             </h1>
           </div>
-          <button
-            type="button"
-            disabled={preparingOffline}
-            onClick={handlePrepareOffline}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 cursor-pointer shrink-0 shadow-2xs"
-            title="Unduh semua formulir tugas aktif agar siap dikerjakan tanpa internet"
-          >
-            <CloudArrowDown size={15} weight="bold" className="text-[#C81E1E]" />
-            <span>{preparingOffline ? 'Menyiapkan…' : 'Siapkan Offline'}</span>
-          </button>
+          {readinessLabel && (
+            <span className="text-right text-xs text-slate-600 dark:text-slate-300">{readinessLabel}</span>
+          )}
         </div>
 
         {/* 2. Floating Search Bar */}
@@ -451,16 +459,9 @@ export function InspectorDashboardView({
           subtitle="Pelaksanaan riksa uji lapangan, pengisian Data Umum & Dokumentasi LHPP, serta Berita Acara (BAP)."
           actions={
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={preparingOffline}
-                onClick={handlePrepareOffline}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 min-h-[44px] text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-all cursor-pointer shadow-2xs"
-                title="Unduh semua formulir tugas aktif agar siap dikerjakan tanpa internet"
-              >
-                <CloudArrowDown size={16} weight="bold" className="text-[#C81E1E]" aria-hidden="true" />
-                <span>{preparingOffline ? 'Menyiapkan Offline…' : 'Siapkan Offline'}</span>
-              </button>
+              {readinessLabel && (
+                <span className="text-xs text-slate-600 dark:text-slate-300">{readinessLabel}</span>
+              )}
               <Link
                 to="/app/bap"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C81E1E] px-4 min-h-[44px] text-xs sm:text-sm font-bold text-white hover:bg-[#a61717] active:scale-[0.98] transition-all shadow-xs"

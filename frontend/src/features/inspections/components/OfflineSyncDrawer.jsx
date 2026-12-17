@@ -19,6 +19,7 @@ import {
   X,
   XCircle
 } from '@phosphor-icons/react';
+import { useAuth } from '../../../app/providers/AuthProvider.jsx';
 import { api } from '../../../lib/api/axios.js';
 import {
   clearSyncLogs,
@@ -34,6 +35,7 @@ import { useConfirm } from '../../../components/ui/FeedbackProvider.jsx';
 import { useDialogFocus } from '../../../components/ui/useDialogFocus.js';
 
 export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyncSuccess }) {
+  const { user } = useAuth();
   const drawerOpen = Boolean(isOpen ?? open);
   const confirm = useConfirm();
   const drawerPanelRef = useRef(null);
@@ -58,7 +60,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
   const refreshSummary = useCallback(async () => {
     try {
       const [data, logs] = await Promise.all([
-        getPendingSyncSummary(),
+        getPendingSyncSummary(user?.id),
         listSyncLogs()
       ]);
       setSummary(data);
@@ -73,7 +75,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
       });
       setSyncLogs([]);
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (drawerOpen) {
@@ -99,11 +101,13 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
     const handleOffline = () => setOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    if (drawerOpen) window.addEventListener('urd-offline-queue-changed', refreshSummary);
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('urd-offline-queue-changed', refreshSummary);
     };
-  }, []);
+  }, [drawerOpen, refreshSummary]);
 
   const handleManualSync = async () => {
     if (!online) {
@@ -114,7 +118,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
     setErrorMsg('');
     setSyncResult(null);
     try {
-      const res = await performAutoSync(api, 'MANUAL');
+      const res = await performAutoSync(api, 'MANUAL', user?.id);
       setSyncResult(res);
       await refreshSummary();
       if (onSyncComplete) onSyncComplete(res);
@@ -168,7 +172,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
 
   const handleDownloadDraftJson = async (inspectionId) => {
     try {
-      const jsonStr = await exportOfflineDraftJson(inspectionId);
+      const jsonStr = await exportOfflineDraftJson(inspectionId, user?.id);
       if (!jsonStr) {
         setErrorMsg('Data draf tidak ditemukan.');
         return;
@@ -189,7 +193,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
 
   const handleCopyDraftJson = async (inspectionId) => {
     try {
-      const jsonStr = await exportOfflineDraftJson(inspectionId);
+      const jsonStr = await exportOfflineDraftJson(inspectionId, user?.id);
       if (!jsonStr) return;
       await navigator.clipboard.writeText(jsonStr);
       setCopyFeedback(`Tersalin! (${inspectionId.slice(0, 8)}...)`);

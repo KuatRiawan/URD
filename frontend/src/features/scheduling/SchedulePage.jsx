@@ -8,6 +8,8 @@ import { Modal } from '../../components/ui/Modal.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { api } from '../../lib/api/axios.js';
+import { isConnectionFailure } from '../../lib/utils/offline-sync.js';
+import { readInspectorSchedule, refreshInspectorSchedule } from '../../lib/utils/inspector-schedule-cache.js';
 import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 import { ScheduleAgendaSection } from './components/ScheduleAgendaSection.jsx';
 import { InspectorCompetencySection } from './components/InspectorCompetencySection.jsx';
@@ -22,6 +24,7 @@ export function SchedulePage() {
   const activeTab = (searchParams.get('tab') || '').toLowerCase() === 'skp' ? 'skp' : 'agenda';
 
   // Hanya ADMIN_SISTEM yang boleh menambah / menghapus SKP & Lisensi AK3
+  const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
   const canManageSkp = user?.role === 'ADMIN_SISTEM';
   const canManageSchedule = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
 
@@ -30,6 +33,7 @@ export function SchedulePage() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [agendaCachedAt, setAgendaCachedAt] = useState(null);
   const [feedback, setFeedback] = useState('');
 
   // Modal Tambah SKP & Lisensi AK3 (khusus ADMIN_SISTEM)
@@ -61,6 +65,14 @@ export function SchedulePage() {
     if (!silent) setLoading(true);
     setError('');
     try {
+      if (isInspector && activeTab === 'agenda') {
+        const stored = !navigator.onLine ? readInspectorSchedule(user.id) : null;
+        const snapshot = stored || await refreshInspectorSchedule(api, user.id);
+        setSchedules(snapshot.items);
+        setAgendaCachedAt(stored?.cachedAt || null);
+        return;
+      }
+
       const [schedRes, inspRes, catRes] = await Promise.all([
         api.get('/schedules'),
         api.get('/inspectors'),
@@ -70,11 +82,19 @@ export function SchedulePage() {
       setInspectors(inspRes.data?.items || []);
       setCategories(catRes.data?.categories || []);
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat jadwal dan data lisensi Ahli K3.');
+      const stored = isInspector && activeTab === 'agenda' && isConnectionFailure(err)
+        ? readInspectorSchedule(user.id)
+        : null;
+      if (stored) {
+        setSchedules(stored.items);
+        setAgendaCachedAt(stored.cachedAt);
+      } else {
+        setError(err.response?.data?.message || 'Gagal memuat jadwal dan data lisensi Ahli K3.');
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeTab, isInspector, user?.id]);
 
   useEffect(() => {
     loadData();
@@ -267,6 +287,11 @@ export function SchedulePage() {
         />
       ) : (
         <div className="space-y-5">
+          {agendaCachedAt && (
+            <p role="status" className="text-xs text-slate-600 dark:text-slate-300">
+              Jadwal tersimpan di perangkat, diperbarui {new Date(agendaCachedAt).toLocaleString('id-ID')}.
+            </p>
+          )}
           <ScheduleAgendaSection
             schedules={schedules}
             canManageSchedule={canManageSchedule}

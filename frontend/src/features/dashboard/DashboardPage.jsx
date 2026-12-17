@@ -43,7 +43,8 @@ export function DashboardPage() {
       }
       setError('');
       const res = await api.get('/dashboard/summary', {
-        params: customPeriod ? { period: customPeriod } : undefined
+        params: customPeriod ? { period: customPeriod } : undefined,
+        timeout: 8000
       });
       setData(res.data);
       setOfflineCachedAt(null);
@@ -58,7 +59,8 @@ export function DashboardPage() {
     } catch (err) {
       const isNetworkFailure =
         !err?.response ||
-        err?.code === 'ERR_NETWORK' ||
+        ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(err?.code) ||
+        [502, 503, 504].includes(err?.response?.status) ||
         (typeof navigator !== 'undefined' && navigator.onLine === false);
       const cached = isNetworkFailure ? readCachedDashboard() : null;
       if (cached?.data) {

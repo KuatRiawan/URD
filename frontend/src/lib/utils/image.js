@@ -32,7 +32,8 @@ export async function compressImage(file, { maxDimension = 1400, quality = 0.78 
   if (!file || !file.type?.startsWith('image/') || file.type === 'image/gif' || file.type === 'image/svg+xml') {
     return file;
   }
-  if (file.size < 250 * 1024) return file;
+  const convertToJpeg = !['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
+  if (!convertToJpeg && file.size < 250 * 1024) return file;
 
   let decoded = null;
   try {
@@ -44,7 +45,7 @@ export async function compressImage(file, { maxDimension = 1400, quality = 0.78 
     canvas.getContext('2d').drawImage(decoded.source, 0, 0, canvas.width, canvas.height);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-    if (!blob || blob.size >= file.size) return file;
+    if (!blob || (!convertToJpeg && blob.size >= file.size)) return file;
 
     const baseName = file.name.replace(/\.[^.]+$/, '') || 'foto';
     return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
