@@ -34,6 +34,54 @@ const SUKET_TONE = {
   PERLU_PERBAIKAN: 'danger'
 };
 
+const SLA_PILL_STYLES = {
+  green: {
+    wrap: 'bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-900/60',
+    dot: 'bg-emerald-500'
+  },
+  yellow: {
+    wrap: 'bg-amber-50/90 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-900/60',
+    dot: 'bg-amber-500'
+  },
+  red: {
+    wrap: 'bg-rose-50/80 dark:bg-rose-950/35 text-rose-700 dark:text-rose-300 border-rose-200/70 dark:border-rose-900/60',
+    dot: 'bg-rose-500'
+  },
+  neutral: {
+    wrap: 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200/70 dark:border-slate-700/70',
+    dot: 'bg-slate-400'
+  }
+};
+
+function resolveSuketProcessSla(row) {
+  if (row?.processDuration && row.processDuration.days !== undefined) {
+    return row.processDuration;
+  }
+  const days = row?.process_days ?? null;
+  if (days === null || days === undefined) {
+    return { status: 'BELUM_DIAJUKAN', label: 'Belum Diajukan', color: 'neutral', days: null };
+  }
+  if (days > 30) return { status: 'TERLAMBAT', label: 'Terlambat', color: 'red', days };
+  if (days >= 21) return { status: 'PERLU_PERHATIAN', label: 'Perlu Perhatian', color: 'yellow', days };
+  return { status: 'NORMAL', label: 'Normal', color: 'green', days };
+}
+
+function SuketProcessSlaPill({ row }) {
+  const sla = resolveSuketProcessSla(row);
+  if (sla.days === null || sla.days === undefined) {
+    return <span className="text-[11px] text-slate-500">Belum diajukan</span>;
+  }
+  const style = SLA_PILL_STYLES[sla.color] || SLA_PILL_STYLES.neutral;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap tabular-nums ${style.wrap}`}
+    >
+      <span className={`size-1.5 rounded-full shrink-0 ${style.dot}`} />
+      <span>{`${sla.label} · ${sla.days} hari`}</span>
+    </span>
+  );
+}
+
 const INITIAL_FILTERS = {
   q: '',
   clientId: '',
@@ -437,9 +485,9 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
                         : SUKET_DISTRIBUTION_STATUS_LABELS[row.distribution_status] || 'Belum Dikirim'}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-slate-500">Durasi Proses:</span>
-                    <span className="font-bold">{row.process_days ? `${row.process_days} hari` : '-'}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">Durasi Terbit Disnaker:</span>
+                    <SuketProcessSlaPill row={row} />
                   </div>
                   {(row.requirement_notes || row.status_notes) && (
                     <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 rounded p-2">
@@ -537,15 +585,16 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
                       <div className="text-xs font-medium text-slate-800 dark:text-slate-200">
                         {SUKET_DISTRIBUTION_STATUS_LABELS[row.distribution_status] || 'Belum Dikirim'}
                       </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">
-                        {row.distributed_date
-                          ? `Kirim: ${formatDate(row.distributed_date)}`
-                          : row.received_date
-                            ? `Terima: ${formatDate(row.received_date)}`
-                            : row.process_days
-                              ? `Proses ${row.process_days} hari`
-                              : '-'}
+                      <div className="mt-1">
+                        <SuketProcessSlaPill row={row} />
                       </div>
+                      {(row.distributed_date || row.received_date) && (
+                        <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                          {row.distributed_date
+                            ? `Kirim: ${formatDate(row.distributed_date)}`
+                            : `Terima: ${formatDate(row.received_date)}`}
+                        </div>
+                      )}
                       {(row.requirement_notes || row.status_notes) && (
                         <div className="text-[11px] text-slate-500 truncate mt-0.5" title={row.requirement_notes || row.status_notes}>
                           {row.requirement_notes || row.status_notes}

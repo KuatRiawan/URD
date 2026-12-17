@@ -64,15 +64,20 @@ function maybeMultipartCompetency(req, res, next) {
   return next();
 }
 
-router.get('/', async (_req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
+    const includeManagers = ['1', 'true'].includes(String(req.query.includeManagers || '').toLowerCase());
+    const allowedRoles = includeManagers
+      ? ['AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER']
+      : ['AHLI_K3', 'INSPECTOR'];
     const { rows: inspectors } = await query(
-      `SELECT u.id, u.full_name AS "fullName", u.email, u.phone, u.is_active AS "isActive",
-              i.employee_no AS "employeeNo", i.notes
+      `SELECT u.id, u.full_name AS "fullName", u.email, u.phone, u.role, u.is_active AS "isActive",
+              COALESCE(i.employee_no, u.employee_id) AS "employeeNo", i.notes
        FROM users u
        LEFT JOIN inspectors i ON i.user_id = u.id
-       WHERE u.role IN ('AHLI_K3', 'INSPECTOR')
-       ORDER BY u.full_name ASC`
+       WHERE u.role = ANY($1::text[])
+       ORDER BY CASE WHEN u.role IN ('AHLI_K3', 'INSPECTOR') THEN 0 ELSE 1 END, u.full_name ASC`,
+      [allowedRoles]
     );
 
     const { rows: competencies } = await query(
@@ -127,10 +132,10 @@ router.patch(
 
       const updated = await withTransaction(async (db) => {
         const { rows: u } = await db.query(
-          "SELECT id, full_name FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR')",
+          "SELECT id, full_name FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')",
           [inspectorId]
         );
-        if (!u[0]) throw new AppError(404, 'INSPECTOR_NOT_FOUND', 'Ahli K3 tidak ditemukan.');
+        if (!u[0]) throw new AppError(404, 'INSPECTOR_NOT_FOUND', 'Personel Ahli K3 / Manager tidak ditemukan.');
 
         const { rows } = await db.query(
           `INSERT INTO inspectors (user_id, employee_no, notes)
@@ -200,10 +205,10 @@ router.post(
 
       const created = await withTransaction(async (db) => {
         const { rows: u } = await db.query(
-          "SELECT id, full_name FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR')",
+          "SELECT id, full_name FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')",
           [inspectorId]
         );
-        if (!u[0]) throw new AppError(404, 'INSPECTOR_NOT_FOUND', 'Ahli K3 tidak ditemukan.');
+        if (!u[0]) throw new AppError(404, 'INSPECTOR_NOT_FOUND', 'Personel Ahli K3 / Manager tidak ditemukan.');
 
         await db.query(
           'INSERT INTO inspectors (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING',

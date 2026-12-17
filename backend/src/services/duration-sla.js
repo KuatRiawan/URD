@@ -35,12 +35,12 @@ export function diffJakartaDays(startVal, endVal) {
 }
 
 /**
- * Calculates Inspector processing duration from ACTUAL inspection date (`inspectedAt`)
+ * Calculates Inspector LHPP processing duration from ACTUAL inspection date (`inspectedAt`)
  * until submission to Admin Kantor (`submittedToAdminAt`).
  * Thresholds (Asia/Jakarta):
- * - 1-10 days  => NORMAL (green)
- * - 11-20 days => PERLU_PERHATIAN (yellow)
- * - >= 21 days => TERLAMBAT (red)
+ * - 1-14 days  => NORMAL (green)
+ * - 15-25 days => PERLU_PERHATIAN (yellow)
+ * - >= 26 days => TERLAMBAT (red)
  */
 export function computeInspectorDuration({
   inspectedAt,
@@ -114,15 +114,15 @@ export function computeInspectorDuration({
     revisionPeriods.push(openRevision);
   }
 
-  // Day 1-10: green; Day 11-20: yellow; Day >= 21: red
+  // Day 1-14: green; Day 15-25: yellow; Day >= 26 (> 25): red
   let slaStatus = 'NORMAL';
   let label = 'Normal';
   let color = 'green';
-  if (days !== null && days >= 21) {
+  if (days !== null && days > 25) {
     slaStatus = 'TERLAMBAT';
     label = 'Terlambat';
     color = 'red';
-  } else if (days !== null && days >= 11) {
+  } else if (days !== null && days >= 15) {
     slaStatus = 'PERLU_PERHATIAN';
     label = 'Perlu Perhatian';
     color = 'yellow';
@@ -143,11 +143,11 @@ export function computeInspectorDuration({
 }
 
 /**
- * Calculates Admin distribution elapsed days from ACTUAL dispatch date (`sentAt`).
+ * Calculates Admin distribution / Disnaker process elapsed days from ACTUAL dispatch date (`sentAt`).
  * Thresholds (Asia/Jakarta):
- * - 1-30 days  => NORMAL (green)
- * - 31-60 days => PERLU_PERHATIAN (yellow)
- * - >= 61 days => TERLAMBAT (red)
+ * - 1-20 days  => NORMAL (green)
+ * - 21-30 days => PERLU_PERHATIAN (yellow)
+ * - >= 31 days => TERLAMBAT (red)
  */
 export function computeDistributionDuration({
   sentAt,
@@ -170,11 +170,11 @@ export function computeDistributionDuration({
   let slaStatus = 'NORMAL';
   let label = 'Normal';
   let color = 'green';
-  if (days !== null && days >= 61) {
+  if (days !== null && days > 30) {
     slaStatus = 'TERLAMBAT';
     label = 'Terlambat';
     color = 'red';
-  } else if (days !== null && days >= 31) {
+  } else if (days !== null && days >= 21) {
     slaStatus = 'PERLU_PERHATIAN';
     label = 'Perlu Perhatian';
     color = 'yellow';
@@ -186,6 +186,62 @@ export function computeDistributionDuration({
     color,
     days,
     sentAt: toJakartaDateKey(sentAt)
+  };
+}
+
+/**
+ * Calculates Disnaker Suket / Certificate issuance duration from `submittedDate`
+ * until `issuedDate` (or `now` while still in process).
+ * Thresholds (Asia/Jakarta):
+ * - 1-20 days  => NORMAL (green)
+ * - 21-30 days => PERLU_PERHATIAN (yellow)
+ * - >= 31 days => TERLAMBAT (red)
+ */
+export function computeSuketProcessDuration({
+  submittedDate,
+  issuedDate = null,
+  status = 'BERKAS_DISIAPKAN',
+  updatedAt = null,
+  now = new Date()
+} = {}) {
+  if (!submittedDate) {
+    return {
+      status: 'BELUM_DIAJUKAN',
+      label: 'Belum Diajukan',
+      color: 'neutral',
+      days: null,
+      stopped: false,
+      startedAt: null,
+      stoppedAt: null
+    };
+  }
+
+  const isIssued = Boolean(issuedDate) || status === 'TERBIT';
+  const endPoint = issuedDate || (status === 'TERBIT' && updatedAt ? updatedAt : now);
+  const rawDiff = diffJakartaDays(submittedDate, endPoint);
+  const days = rawDiff === null ? null : rawDiff <= 0 ? 1 : rawDiff;
+
+  let slaStatus = 'NORMAL';
+  let label = 'Normal';
+  let color = 'green';
+  if (days !== null && days > 30) {
+    slaStatus = 'TERLAMBAT';
+    label = 'Terlambat';
+    color = 'red';
+  } else if (days !== null && days >= 21) {
+    slaStatus = 'PERLU_PERHATIAN';
+    label = 'Perlu Perhatian';
+    color = 'yellow';
+  }
+
+  return {
+    status: slaStatus,
+    label,
+    color,
+    days,
+    stopped: isIssued,
+    startedAt: toJakartaDateKey(submittedDate),
+    stoppedAt: isIssued ? toJakartaDateKey(endPoint) : null
   };
 }
 

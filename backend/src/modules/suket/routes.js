@@ -6,7 +6,7 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
-import { diffJakartaDays } from '../../services/duration-sla.js';
+import { computeSuketProcessDuration } from '../../services/duration-sla.js';
 import { generateObjectQrStickerPdfBuffer } from '../../services/pdf-generator.js';
 import { saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
@@ -154,11 +154,17 @@ router.get(
 
       const now = new Date();
       const enriched = rows.map((r) => {
-        const endDate = r.issued_date || (r.status === 'TERBIT' ? r.updated_at : now);
-        const rawDays = r.submitted_date ? diffJakartaDays(r.submitted_date, endDate) : null;
+        const processDuration = computeSuketProcessDuration({
+          submittedDate: r.submitted_date,
+          issuedDate: r.issued_date,
+          status: r.status,
+          updatedAt: r.updated_at,
+          now
+        });
         return {
           ...r,
-          process_days: rawDays === null ? null : rawDays <= 0 ? 1 : rawDays,
+          process_days: processDuration.days,
+          processDuration,
           history: historyMap.get(r.id) || []
         };
       });
@@ -238,7 +244,23 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
       params
     );
 
-    return res.json({ items: rows, page, limit, total: countRes.rows[0].total });
+    const now = new Date();
+    const enrichedRows = rows.map((r) => {
+      const processDuration = computeSuketProcessDuration({
+        submittedDate: r.submitted_date,
+        issuedDate: r.issued_date,
+        status: r.status,
+        updatedAt: r.updated_at,
+        now
+      });
+      return {
+        ...r,
+        process_days: processDuration.days,
+        processDuration
+      };
+    });
+
+    return res.json({ items: enrichedRows, page, limit, total: countRes.rows[0].total });
   } catch (err) {
     return next(err);
   }
@@ -303,7 +325,22 @@ router.get('/:id', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async 
       )
     ]);
 
-    return res.json({ suket: rows[0], followups: followups.rows, history: history.rows });
+    const processDuration = computeSuketProcessDuration({
+      submittedDate: rows[0].submitted_date,
+      issuedDate: rows[0].issued_date,
+      status: rows[0].status,
+      updatedAt: rows[0].updated_at
+    });
+
+    return res.json({
+      suket: {
+        ...rows[0],
+        process_days: processDuration.days,
+        processDuration
+      },
+      followups: followups.rows,
+      history: history.rows
+    });
   } catch (err) {
     return next(err);
   }

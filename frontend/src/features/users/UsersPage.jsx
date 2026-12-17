@@ -340,7 +340,7 @@ export function UsersPage() {
           openEditUser(u);
         }}
         onManageSkp={(u) => {
-          if (['INSPECTOR', 'AHLI_K3'].includes(u?.role)) {
+          if (['INSPECTOR', 'AHLI_K3', 'PIMPINAN', 'MANAGER'].includes(u?.role)) {
             setViewUser(null);
             setActiveTab('competencies');
           }

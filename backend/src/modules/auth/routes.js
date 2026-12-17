@@ -300,9 +300,9 @@ router.get('/me', authenticate, async (req, res, next) => {
     }
 
     let inspectorData = null;
-    if (['AHLI_K3', 'INSPECTOR'].includes(user.role)) {
+    if (['AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'].includes(user.role)) {
       const inspRes = await query(
-        `SELECT i.employee_no AS "employeeNo", i.notes,
+        `SELECT COALESCE(i.employee_no, u2.employee_id) AS "employeeNo", i.notes,
                 coalesce(
                   json_agg(
                     json_build_object(
@@ -321,13 +321,14 @@ router.get('/me', authenticate, async (req, res, next) => {
                     ) ORDER BY ic.valid_until DESC
                   ) FILTER (WHERE ic.id IS NOT NULL), '[]'
                 ) AS competencies
-         FROM inspectors i
-         LEFT JOIN inspector_competencies ic ON ic.inspector_id = i.user_id
+         FROM users u2
+         LEFT JOIN inspectors i ON i.user_id = u2.id
+         LEFT JOIN inspector_competencies ic ON ic.inspector_id = u2.id
          LEFT JOIN object_categories oc ON oc.id = ic.category_id
          LEFT JOIN file_attachments sf ON sf.id = ic.skp_file_id
          LEFT JOIN file_attachments lf ON lf.id = ic.license_file_id
-         WHERE i.user_id = $1
-         GROUP BY i.user_id, i.employee_no, i.notes`,
+         WHERE u2.id = $1
+         GROUP BY u2.id, u2.employee_id, i.employee_no, i.notes`,
         [req.user.id]
       );
       if (inspRes.rows.length) {

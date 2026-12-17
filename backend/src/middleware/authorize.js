@@ -65,3 +65,9 @@ export function authorize(...allowedRoles) {
 export function authorizeScheduleApproval(...allowedRoles) {
   return buildAuthorizer(allowedRoles, { allowManagerMutation: true });
 }
+
+// Wewenang Manager ber-SKP yang diakui secara eksplisit: mengesahkan atau
+// mengembalikan LHPP selaku Ahli K3 Spesialis yang ditunjuk & memiliki SKP aktif.
+export function authorizeAk3Approval(...allowedRoles) {
+  return buildAuthorizer(allowedRoles, { allowManagerMutation: true });
+}

@@ -324,8 +324,9 @@ export function SuperAdminConsole() {
   const handleSaveWaNotifications = async (event) => {
     event.preventDefault();
     try {
-      setSavingKey('whatsapp_notifications');
-      await api.put('/system-settings/keys/whatsapp_notifications', { value: waNotifForm });
+      const key = 'whatsapp_notifications';
+      setSavingKey(key);
+      await api.put(`/system-settings/keys/${key}`, { value: waNotifForm });
       setFeedback({
         type: 'success',
         message: waNotifForm.enabled

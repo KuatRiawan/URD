@@ -98,7 +98,7 @@ export function UserDetailDrawer({
         >
           Tutup
         </Button>
-        {onManageSkp && ['INSPECTOR', 'AHLI_K3'].includes(user.role) && (
+        {onManageSkp && ['INSPECTOR', 'AHLI_K3', 'PIMPINAN', 'MANAGER'].includes(user.role) && (
           <Button
             type="button"
             variant="secondary"
@@ -203,7 +203,7 @@ export function UserDetailDrawer({
                 {user.phone || '-'}
               </span>
             </div>
-            {['AHLI_K3', 'INSPECTOR'].includes(user.role) && (
+            {['AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'].includes(user.role) && (
               <div className="py-2.5 flex items-center justify-between">
                 <span className="text-[#6E6E73] dark:text-[#98989D] flex items-center gap-2">
                   <Certificate size={16} />
@@ -242,7 +242,7 @@ export function UserDetailDrawer({
                   {user.role === 'ADMIN_SISTEM' && 'Akses penuh administrasi platform, manajemen pengguna RBAC, pengaturan template, penomoran dokumen, dan database backup.'}
                   {user.role === 'ADMIN_KANTOR' && 'Pengelolaan operasional harian: penjadwalan Ahli K3, review QC teknis LHPP, registrasi Suket K3, dan pengiriman BAST.'}
                   {['AHLI_K3', 'INSPECTOR'].includes(user.role) && 'Pelaksanaan inspeksi lapangan, pengisian checklist K3, perekaman foto bukti, dan penandatanganan Berita Acara (BAP).'}
-                  {user.role === 'PIMPINAN' && 'Pengawasan eksekutif, analisis tren performa SLA tim, produktivitas kerja Ahli K3, dan pemantauan audit trail independen.'}
+                  {['PIMPINAN', 'MANAGER'].includes(user.role) && 'Pengawasan eksekutif, analisis tren performa SLA tim, produktivitas kerja, serta pengesahan resmi LHPP apabila memiliki SKP Ahli K3 Spesialis aktif sesuai kategori alat.'}
                   {user.role === 'MARKETING' && 'Pengelolaan data klien & PIC, pencatatan PO multi-unit, dan tindak lanjut perpanjangan sertifikat Suket K3 (repeat order).'}
                 </p>
               </div>

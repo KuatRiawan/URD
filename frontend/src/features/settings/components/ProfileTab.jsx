@@ -33,7 +33,7 @@ export function ProfileTab({
     profileForm
   });
 
-  const isInspectorRole = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
+  const canHoldSkp = ['AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'].includes(user?.role);
   const competencies = meData?.inspector?.competencies || [];
 
   return (
@@ -153,8 +153,8 @@ export function ProfileTab({
           />
         </div>
 
-        {/* SKP & Sertifikat AK3 (khusus Inspector / Ahli K3) */}
-        {isInspectorRole && (
+        {/* SKP & Sertifikat AK3 (Inspector / Ahli K3 & Manager pemegang SKP) */}
+        {canHoldSkp && (
           <div className="pt-4 border-t border-black/[0.06] dark:border-white/[0.07] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">

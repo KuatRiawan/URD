@@ -170,8 +170,8 @@ Setelah template Word aktif, unduhan draf Word menggunakan tata letak template t
 
 | Indikator | Titik Mulai | Titik Selesai | Hijau (Normal) | Kuning (Perhatian) | Merah (Terlambat) |
 |---|---|---|---|---|---|
-| **Durasi Kerja Inspector** | Tanggal pemeriksaan aktual (`Asia/Jakarta`) | Tanggal Inspector kirim LHPP ke Admin | 1–10 hari | 11–20 hari | > 20 hari |
-| **Durasi Distribusi Admin** | Tanggal kirim aktual yang diinput Admin (per tujuan: Klien / Dinas) | Status diterima / selesai distribusi | 1–30 hari | 31–60 hari | > 60 hari |
+| **Durasi LHPP (Pengerjaan Inspector)** | Tanggal pemeriksaan aktual (`Asia/Jakarta`) | Tanggal Inspector kirim LHPP ke Admin | 1–14 hari | 15–25 hari | > 25 hari |
+| **Proses Terbit Suket / Sertifikat Disnaker** | Tanggal pengajuan / kirim berkas ke Disnaker (`Asia/Jakarta`) | Tanggal Suket terbit / diterima | 1–20 hari | 21–30 hari | > 30 hari |
 
 > Jika tanggal pemeriksaan aktual belum diisi, status tampil **`BELUM_DIMULAI`** (tidak dihitung otomatis dari tanggal PO/jadwal).
 

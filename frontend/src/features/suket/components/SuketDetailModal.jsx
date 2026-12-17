@@ -8,6 +8,7 @@ import {
   WarningOctagon
 } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
+import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { useFeedback } from '../../../components/ui/FeedbackProvider.jsx';
 import { api } from '../../../lib/api/axios.js';
@@ -19,6 +20,13 @@ import {
   SUKET_STATUS_LABELS
 } from '../../../lib/utils/format.js';
 import { PdfPreviewModal } from '../../inspections/components/PdfPreviewModal.jsx';
+
+const SLA_TONE = {
+  green: 'success',
+  yellow: 'warning',
+  red: 'danger',
+  neutral: 'neutral'
+};
 
 export function SuketDetailModal({
   open,
@@ -91,7 +99,7 @@ export function SuketDetailModal({
           </div>
         )}
         {/* Ringkasan Pengajuan & Distribusi Sertifikat */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
           <div>
             <span className="text-[11px] text-slate-500 block">No. Pengajuan</span>
             <span className="font-mono font-bold text-slate-900 dark:text-white">
@@ -110,6 +118,18 @@ export function SuketDetailModal({
               {detailData.suket.submitted_date ? formatDate(detailData.suket.submitted_date) : '-'} /{' '}
               {detailData.suket.issued_date ? formatDate(detailData.suket.issued_date) : '-'}
             </span>
+          </div>
+          <div>
+            <span className="text-[11px] text-slate-500 block">Durasi Terbit Disnaker</span>
+            <div className="mt-0.5">
+              {detailData.suket.processDuration?.days ? (
+                <Badge tone={SLA_TONE[detailData.suket.processDuration.color] || 'neutral'}>
+                  {`${detailData.suket.processDuration.label} · ${detailData.suket.processDuration.days} hari`}
+                </Badge>
+              ) : (
+                <span className="text-slate-500">Belum diajukan</span>
+              )}
+            </div>
           </div>
           <div>
             <span className="text-[11px] text-slate-500 block">Diterima Admin / Distribusi</span>

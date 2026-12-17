@@ -235,7 +235,7 @@ router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
       );
 
       let savedEmployeeNo = nextEmployeeId || null;
-      if (['AHLI_K3', 'INSPECTOR'].includes(nextRole) || effectiveEmployeeIdInput !== undefined) {
+      if (['AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'].includes(nextRole) || effectiveEmployeeIdInput !== undefined) {
         const { rows: insRows } = await client.query(
           `INSERT INTO inspectors (user_id, employee_no)
            VALUES ($1, $2)
@@ -316,7 +316,7 @@ router.delete('/:id', async (req, res, next) => {
            (SELECT count(*)::int FROM orders WHERE created_by = $1) AS orders_count,
            (SELECT count(*)::int FROM inspections WHERE inspector_id = $1) AS inspections_count,
            (SELECT count(*)::int FROM assignments WHERE inspector_id = $1 OR assigned_by = $1) AS assignments_count,
-           (SELECT count(*)::int FROM lhpp_documents WHERE prepared_by = $1 OR reviewed_by = $1 OR approved_by = $1) AS lhpp_count,
+           (SELECT count(*)::int FROM lhpp_documents WHERE prepared_by = $1 OR reviewed_by = $1 OR approved_by = $1 OR specialist_ak3_id = $1 OR ak3_approved_by = $1) AS lhpp_count,
            (SELECT count(*)::int FROM bap_documents WHERE created_by = $1 OR finalized_by = $1) AS bap_count,
            (SELECT count(*)::int FROM clients WHERE created_by = $1) AS clients_count,
            (SELECT count(*)::int FROM test_objects WHERE created_by = $1) AS objects_count,

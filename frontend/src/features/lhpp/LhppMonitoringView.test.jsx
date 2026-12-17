@@ -67,11 +67,11 @@ const MOCK_MONITORING_ITEMS = [
       status: 'TERLAMBAT',
       label: 'Terlambat',
       color: 'red',
-      days: 25,
+      days: 28,
       stopped: false,
       revisionPeriods: [{ returnedAt: '2026-11-20T02:00:00Z', resubmittedAt: null, reason: 'Uji defleksi belum dilampirkan', days: 6 }]
     },
-    clientDistributionDuration: { status: 'PERLU_PERHATIAN', label: 'Perlu Perhatian', color: 'yellow', days: 35 },
+    clientDistributionDuration: { status: 'PERLU_PERHATIAN', label: 'Perlu Perhatian', color: 'yellow', days: 25 },
     dinasDistributionDuration: { status: 'BELUM_DIKIRIM', label: 'Belum Dikirim', color: 'neutral', days: null },
     distributionPhase: { code: 'DIKIRIM_KLIEN', label: 'Sudah Dikirim ke Klien', isComplete: false },
     isDelayed: true,
@@ -131,8 +131,8 @@ describe('LhppMonitoringView Component', () => {
 
     // SLA badges always show text + days alongside color
     expect(screen.getAllByText('Normal · 5 hari').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Terlambat · 25 hari').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Perlu Perhatian · 35 hari').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Terlambat · 28 hari').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Perlu Perhatian · 25 hari').length).toBeGreaterThan(0);
 
     // Open Timeline modal on second row
     const timelineButtons = screen.getAllByRole('button', { name: /Timeline/i });

@@ -991,6 +991,38 @@ router.get('/work-queue', async (req, res, next) => {
       });
     }
 
+    // 4B. LHPP menunggu pengesahan Ahli K3 Spesialis (termasuk Manager ber-SKP yang ditunjuk)
+    if (isInspector || isPimpinan) {
+      const { rows: waitingAk3Lhpp } = await query(
+        `SELECT l.id, l.lhpp_no, l.status, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
+                t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
+                (count(*) OVER())::int AS row_total
+         FROM lhpp_documents l
+         JOIN inspections i ON i.id = l.inspection_id
+         JOIN orders o ON o.id = i.order_id
+         JOIN clients c ON c.id = o.client_id
+         JOIN test_objects t ON t.id = i.object_id
+         JOIN users u ON u.id = i.inspector_id
+         WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3' AND l.specialist_ak3_id = $1
+         ORDER BY COALESCE(l.forwarded_to_ak3_at, l.updated_at) ASC
+         LIMIT 10`,
+        [userId]
+      );
+      recordTotal(waitingAk3Lhpp);
+      for (const r of waitingAk3Lhpp) {
+        queue.push({
+          id: `lhpp-ak3-${r.id}`,
+          type: 'LHPP_AK3_APPROVAL',
+          urgency: 'TINGGI',
+          title: `Pengesahan LHPP Ahli K3: ${r.object_name}`,
+          description: `Klien: ${r.client_name} · Inspector: ${r.inspector_name}`,
+          createdAt: r.created_at,
+          actionLabel: 'Tinjau & Sahkan LHPP',
+          link: '/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3'
+        });
+      }
+    }
+
     // 5. LHPP Dikembalikan dengan Catatan Revisi
     const lhppReturnedSql = isInspector
       ? `SELECT l.id, l.lhpp_no, l.created_at, l.review_notes, t.name AS object_name, c.name AS client_name,

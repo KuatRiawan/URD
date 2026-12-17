@@ -10,7 +10,7 @@ import { Router } from 'express';
 import Joi from 'joi';
 import { query, withTransaction } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
-import { authorize } from '../../middleware/authorize.js';
+import { authorize, authorizeAk3Approval } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
 import { notifyRoles, createNotification } from '../../services/notify.js';
@@ -544,10 +544,10 @@ router.get(
          JOIN inspector_competencies ic ON ic.inspector_id = u.id
          JOIN object_categories oc ON oc.id = ic.category_id
          WHERE u.is_active = true
-           AND u.role IN ('AHLI_K3', 'INSPECTOR')
+           AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
            AND ic.category_id = $1
            AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
-       AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+           AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
          ORDER BY u.id, ic.valid_until DESC`,
         [categoryId]
       );
@@ -1379,7 +1379,7 @@ async function hasValidAk3Competency(db, userId, categoryId) {
      WHERE ic.inspector_id = $1
        AND ic.category_id = $2
        AND u.is_active = true
-       AND u.role IN ('AHLI_K3', 'INSPECTOR')
+       AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
        AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
        AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
      ORDER BY ic.valid_until DESC
@@ -1670,10 +1670,10 @@ router.post(
   }
 );
 
-// Tahap 3A: Pengesahan resmi oleh Ahli K3 Spesialis sesuai kompetensi/kualifikasi bidang unit
+// Tahap 3A: Pengesahan resmi oleh Ahli K3 Spesialis (termasuk Manager/Pimpinan yang memiliki SKP aktif sesuai bidang unit)
 router.post(
   '/:id/ak3-approve',
-  authorize('AHLI_K3', 'INSPECTOR'),
+  authorizeAk3Approval('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'),
   validate(ak3ApproveSchema),
   async (req, res, next) => {
     try {
@@ -1840,10 +1840,10 @@ router.post(
   }
 );
 
-// Tahap 3B: Ahli K3 Spesialis mengembalikan dokumen untuk perbaikan disertai catatan
+// Tahap 3B: Ahli K3 Spesialis (termasuk Manager/Pimpinan ber-SKP) mengembalikan dokumen untuk perbaikan disertai catatan
 router.post(
   '/:id/ak3-return',
-  authorize('AHLI_K3', 'INSPECTOR'),
+  authorizeAk3Approval('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'),
   validate(ak3ReturnSchema),
   async (req, res, next) => {
     try {

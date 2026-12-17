@@ -14,6 +14,7 @@ import {
   computeDistributionDuration,
   computeDistributionPhase,
   computeInspectorDuration,
+  computeSuketProcessDuration,
   diffJakartaDays,
   toJakartaDateKey
 } from '../services/duration-sla.js';
@@ -59,7 +60,7 @@ describe('1. Unit Tests: Duration SLA Calculator & Distribution Phase (Asia/Jaka
     expect(res.stopped).toBe(false);
   });
 
-  it('enforces exact Inspector SLA day boundaries (1-10 green, 11-20 yellow, 21+ red)', () => {
+  it('enforces exact Inspector LHPP SLA day boundaries (1-14 green, 15-25 yellow, >25 red)', () => {
     const baseStart = '2026-12-01';
     expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-01' }).days).toBe(1);
     expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-02' })).toMatchObject({
@@ -67,23 +68,23 @@ describe('1. Unit Tests: Duration SLA Calculator & Distribution Phase (Asia/Jaka
       status: 'NORMAL',
       color: 'green'
     });
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-11' })).toMatchObject({
-      days: 10,
+    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-15' })).toMatchObject({
+      days: 14,
       status: 'NORMAL',
       color: 'green'
     });
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-12' })).toMatchObject({
-      days: 11,
+    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-16' })).toMatchObject({
+      days: 15,
       status: 'PERLU_PERHATIAN',
       color: 'yellow'
     });
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-21' })).toMatchObject({
-      days: 20,
+    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-26' })).toMatchObject({
+      days: 25,
       status: 'PERLU_PERHATIAN',
       color: 'yellow'
     });
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-22' })).toMatchObject({
-      days: 21,
+    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-27' })).toMatchObject({
+      days: 26,
       status: 'TERLAMBAT',
       color: 'red'
     });
@@ -116,32 +117,70 @@ describe('1. Unit Tests: Duration SLA Calculator & Distribution Phase (Asia/Jaka
     expect(res.revisionPeriods[0].days).toBe(2);
   });
 
-  it('enforces exact Admin distribution SLA boundaries (1-30 green, 31-60 yellow, 61+ red) and unset = BELUM_DIKIRIM', () => {
+  it('enforces exact Disnaker Suket & Admin distribution SLA boundaries (1-20 green, 21-30 yellow, >30 red)', () => {
     expect(computeDistributionDuration({ sentAt: null, status: 'BELUM_DIKIRIM' })).toMatchObject({
       status: 'BELUM_DIKIRIM',
       label: 'Belum Dikirim',
       color: 'neutral',
       days: null
     });
-    expect(computeDistributionDuration({ sentAt: '2026-10-01', status: 'DIKIRIM', now: '2026-10-31' })).toMatchObject({
-      days: 30,
+    expect(computeDistributionDuration({ sentAt: '2026-10-01', status: 'DIKIRIM', now: '2026-10-21' })).toMatchObject({
+      days: 20,
       status: 'NORMAL',
       color: 'green'
     });
+    expect(computeDistributionDuration({ sentAt: '2026-10-01', status: 'DIKIRIM', now: '2026-10-22' })).toMatchObject({
+      days: 21,
+      status: 'PERLU_PERHATIAN',
+      color: 'yellow'
+    });
+    expect(computeDistributionDuration({ sentAt: '2026-10-01', status: 'DIKIRIM', now: '2026-10-31' })).toMatchObject({
+      days: 30,
+      status: 'PERLU_PERHATIAN',
+      color: 'yellow'
+    });
     expect(computeDistributionDuration({ sentAt: '2026-10-01', status: 'DIKIRIM', now: '2026-11-01' })).toMatchObject({
       days: 31,
-      status: 'PERLU_PERHATIAN',
-      color: 'yellow'
-    });
-    expect(computeDistributionDuration({ sentAt: '2026-10-01', status: 'DIKIRIM', now: '2026-11-30' })).toMatchObject({
-      days: 60,
-      status: 'PERLU_PERHATIAN',
-      color: 'yellow'
-    });
-    expect(computeDistributionDuration({ sentAt: '2026-10-01', status: 'DIKIRIM', now: '2026-12-01' })).toMatchObject({
-      days: 61,
       status: 'TERLAMBAT',
       color: 'red'
+    });
+
+    expect(computeSuketProcessDuration({ submittedDate: null, status: 'BERKAS_DISIAPKAN' })).toMatchObject({
+      status: 'BELUM_DIAJUKAN',
+      color: 'neutral',
+      days: null,
+      stopped: false
+    });
+    expect(computeSuketProcessDuration({ submittedDate: '2026-10-01', status: 'DIAJUKAN', now: '2026-10-21' })).toMatchObject({
+      days: 20,
+      status: 'NORMAL',
+      color: 'green',
+      stopped: false
+    });
+    expect(computeSuketProcessDuration({ submittedDate: '2026-10-01', status: 'DALAM_PROSES', now: '2026-10-31' })).toMatchObject({
+      days: 30,
+      status: 'PERLU_PERHATIAN',
+      color: 'yellow',
+      stopped: false
+    });
+    expect(computeSuketProcessDuration({ submittedDate: '2026-10-01', status: 'DALAM_PROSES', now: '2026-11-01' })).toMatchObject({
+      days: 31,
+      status: 'TERLAMBAT',
+      color: 'red',
+      stopped: false
+    });
+    expect(
+      computeSuketProcessDuration({
+        submittedDate: '2026-10-01',
+        issuedDate: '2026-10-15',
+        status: 'TERBIT',
+        now: '2026-12-15'
+      })
+    ).toMatchObject({
+      days: 14,
+      status: 'NORMAL',
+      color: 'green',
+      stopped: true
     });
   });
 
@@ -375,11 +414,11 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
       'base64'
     );
-    prepareLhppDraft = async (objectId, activityId) => {
+    prepareLhppDraft = async (objectId, activityId, targetOrderId = orderId) => {
       const startRes = await request(app)
         .post('/api/v1/inspections/start')
         .set('Authorization', `Bearer ${inspector1Token}`)
-        .send({ orderId, objectId, activityId });
+        .send({ orderId: targetOrderId, objectId, activityId });
       expect([200, 201]).toContain(startRes.status);
       const inspId = startRes.body.inspection.id;
 
@@ -447,10 +486,11 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     try {
       if (clientId) {
         await query('DELETE FROM suket_documents WHERE object_id IN (SELECT id FROM test_objects WHERE client_id = $1)', [clientId]);
-        await query('DELETE FROM lhpp_documents WHERE inspection_id IN (SELECT id FROM inspections WHERE order_id = $1)', [orderId]);
-        await query('DELETE FROM inspections WHERE order_id = $1', [orderId]);
-        await query('DELETE FROM inspection_activities WHERE order_id = $1', [orderId]);
-        await query('DELETE FROM orders WHERE id = $1', [orderId]);
+        await query('DELETE FROM lhpp_documents WHERE inspection_id IN (SELECT id FROM inspections WHERE order_id IN (SELECT id FROM orders WHERE client_id = $1))', [clientId]);
+        await query('DELETE FROM bap_documents WHERE order_id IN (SELECT id FROM orders WHERE client_id = $1)', [clientId]);
+        await query('DELETE FROM inspections WHERE order_id IN (SELECT id FROM orders WHERE client_id = $1)', [clientId]);
+        await query('DELETE FROM inspection_activities WHERE order_id IN (SELECT id FROM orders WHERE client_id = $1)', [clientId]);
+        await query('DELETE FROM orders WHERE client_id = $1', [clientId]);
         await query('DELETE FROM test_objects WHERE client_id = $1', [clientId]);
         await query('DELETE FROM clients WHERE id = $1', [clientId]);
       }
@@ -864,6 +904,12 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(monRes.body.items).toHaveLength(1);
     const row = monRes.body.items[0];
     expect(row.process_days).toBe(8);
+    expect(row.processDuration).toMatchObject({
+      days: 8,
+      status: 'NORMAL',
+      color: 'green',
+      stopped: true
+    });
     expect(row.suket_no).toBe('560/SK-99/DISNAKER/2026');
     expect(row.distribution_status).toBe('DITERIMA_KLIEN');
     expect(row.history.length).toBeGreaterThanOrEqual(2);
@@ -973,5 +1019,166 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(result.rows.map(a=>a.status)).toEqual(['SELESAI','SELESAI','SELESAI']);
     expect((await query('SELECT status FROM lhpp_documents WHERE id=$1',[third.lhppId])).rows[0].status)
       .toBe('MENUNGGU_DISTRIBUSI_ADMIN');
+  });
+
+  it('allows Manager (PIMPINAN) with valid SKP to be assigned and approve/return LHPP while blocking Manager without SKP', async () => {
+    const { rows: sysAdmins } = await query("SELECT * FROM users WHERE role = 'ADMIN_SISTEM' AND is_active = true LIMIT 1");
+    const sysAdminToken = sysAdmins[0] ? makeToken(sysAdmins[0]) : makeToken({ id: adminKantor.id, role: 'ADMIN_SISTEM', full_name: 'SysAdmin' });
+
+    const pwHash = await bcrypt.hash('TestPass123!', 4);
+    const sfx = crypto.randomBytes(3).toString('hex');
+    const createMgr = async (name, prefix) => {
+      const id = crypto.randomUUID();
+      await query(
+        `INSERT INTO users (id, full_name, email, password_hash, role, is_active)
+         VALUES ($1, $2, $3, $4, 'PIMPINAN', true)`,
+        [id, name, `${prefix}.${sfx}@test.local`, pwHash]
+      );
+      createdUserIds.push(id);
+      const { rows } = await query('SELECT * FROM users WHERE id = $1', [id]);
+      return rows[0];
+    };
+
+    const mgrNoSkp = await createMgr(`Manager Tanpa SKP ${sfx}`, 'mgrnoskp');
+    const mgrWithSkp = await createMgr(`Manager Ber-SKP ${sfx}`, 'mgrskp');
+    const mgrNoSkpToken = makeToken(mgrNoSkp);
+    const mgrWithSkpToken = makeToken(mgrWithSkp);
+
+    // Admin Sistem registers active PAA SKP (category 1) for mgrWithSkp via API
+    const addCompRes = await request(app)
+      .post(`/api/v1/inspectors/${mgrWithSkp.id}/competencies`)
+      .set('Authorization', `Bearer ${sysAdminToken}`)
+      .send({
+        categoryId: 1,
+        certificateNo: `SKP-MGR-PAA-${sfx}`,
+        validFrom: '2024-01-01',
+        validUntil: '2029-12-31'
+      });
+    expect(addCompRes.status).toBe(201);
+
+    // /auth/me exposes Manager's SKP competencies
+    const meRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${mgrWithSkpToken}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.user.inspector?.competencies?.some((c) => c.certificateNo === `SKP-MGR-PAA-${sfx}`)).toBe(true);
+
+    // Create a fresh PO & activity on unit2 (category 1 PAA) since orderId is already SELESAI
+    const mgrOrdRes = await request(app)
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${marketingToken}`)
+      .send({
+        clientId,
+        poNumber: `PO-MGR-${sfx}`,
+        poDate: '2026-12-05',
+        serviceType: 'PEMERIKSAAN_BERKALA',
+        source: 'DOKUMEN_PO',
+        objectIds: [unit2Id]
+      });
+    expect(mgrOrdRes.status).toBe(201);
+    const mgrOrderId = mgrOrdRes.body.order.id;
+
+    const actStart = new Date(Date.now() + 86400000 * 185).toISOString();
+    const actEnd = new Date(Date.now() + 86400000 * 185 + 7200000).toISOString();
+    const actRes = await request(app)
+      .post(`/api/v1/orders/${mgrOrderId}/activities`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        objectId: unit2Id,
+        inspectionTypeCode: 'BERKALA',
+        plannedStartAt: actStart,
+        plannedEndAt: actEnd
+      });
+    expect([200, 201]).toContain(actRes.status);
+    const mgrActId = actRes.body.activity.id;
+
+    await request(app)
+      .post(`/api/v1/orders/${mgrOrderId}/activities/${mgrActId}/assign`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ inspectorId: inspector1.id })
+      .expect(200);
+
+    const mgrDraft = await prepareLhppDraft(unit2Id, mgrActId, mgrOrderId);
+    const previewRes = await request(app)
+      .get(`/api/v1/lhpp/${mgrDraft.lhppId}/pdf`)
+      .set('Authorization', `Bearer ${inspector1Token}`);
+    expect(previewRes.status).toBe(200);
+
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/document`)
+      .set('Authorization', `Bearer ${inspector1Token}`)
+      .attach('file', previewRes.body, 'LHPP-MgrTest.pdf')
+      .expect(201);
+
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/submit-to-admin`)
+      .set('Authorization', `Bearer ${inspector1Token}`)
+      .send({ note: 'Siap direview Admin dan disahkan Manager ber-SKP' })
+      .expect(200);
+
+    // Manager STILL cannot perform Admin Kantor review
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/admin-review`)
+      .set('Authorization', `Bearer ${mgrWithSkpToken}`)
+      .send({ decision: 'APPROVE', specialistAk3Id: mgrWithSkp.id })
+      .expect(403);
+
+    // eligible-ak3 lists mgrWithSkp, NOT mgrNoSkp
+    const eligMgr = await request(app)
+      .get(`/api/v1/lhpp/eligible-ak3?lhppId=${mgrDraft.lhppId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const eligIds = eligMgr.body.items.map((x) => x.id);
+    expect(eligIds).toContain(mgrWithSkp.id);
+    expect(eligIds).not.toContain(mgrNoSkp.id);
+
+    // Admin cannot assign mgrNoSkp
+    const badAssign = await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/admin-review`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'APPROVE', specialistAk3Id: mgrNoSkp.id });
+    expect(badAssign.status).toBe(400);
+    expect(badAssign.body.error?.code).toBe('AK3_COMPETENCY_INVALID');
+
+    // Admin assigns mgrWithSkp
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/admin-review`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'APPROVE', specialistAk3Id: mgrWithSkp.id, note: 'Teruskan ke Manager AK3 PAA' })
+      .expect(200);
+
+    // Unassigned Manager without SKP is blocked from ak3-approve
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/ak3-approve`)
+      .set('Authorization', `Bearer ${mgrNoSkpToken}`)
+      .send({})
+      .expect(403);
+
+    // Assigned Manager with valid SKP can return AND approve LHPP
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/ak3-return`)
+      .set('Authorization', `Bearer ${mgrWithSkpToken}`)
+      .send({ note: 'Mohon perjelas kesimpulan pengujian khusus' })
+      .expect(200);
+
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/submit-to-admin`)
+      .set('Authorization', `Bearer ${inspector1Token}`)
+      .send({ note: 'Kesimpulan telah diperbaiki' })
+      .expect(200);
+
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/admin-review`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'APPROVE', specialistAk3Id: mgrWithSkp.id })
+      .expect(200);
+
+    const mgrApprove = await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/ak3-approve`)
+      .set('Authorization', `Bearer ${mgrWithSkpToken}`)
+      .send({ note: 'Disahkan oleh Manager selaku Ahli K3 Spesialis PAA' })
+      .expect(200);
+    expect(mgrApprove.body.lhpp.status).toBe('MENUNGGU_DISTRIBUSI_ADMIN');
+    expect(mgrApprove.body.lhpp.ak3_approved_by).toBe(mgrWithSkp.id);
   });
 });

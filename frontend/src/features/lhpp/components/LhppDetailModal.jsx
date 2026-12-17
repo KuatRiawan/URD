@@ -607,8 +607,15 @@ export function LhppDetailModal({
             </section>
           )}
 
-          {/* Panel Hanya-Baca untuk Admin: Melihat & Mengunduh Dokumen LHPP Unggahan Inspector */}
-          {canManage && !isInspector && (
+          {/* Panel Hanya-Baca untuk Admin & Ahli K3 Pengesah / Manager: Melihat & Mengunduh Dokumen LHPP Unggahan Inspector */}
+          {(canManage || isPimpinan || detailLhpp.specialist_ak3_id === currentUserId) &&
+            !(
+              isInspector &&
+              currentUserId === detailLhpp.inspector_id &&
+              ['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(
+                detailLhpp.status
+              )
+            ) && (
             <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -704,7 +711,9 @@ export function LhppDetailModal({
                     </option>
                     {eligibleAk3.map((ak3) => (
                       <option key={ak3.id} value={ak3.id}>
-                        {ak3.full_name} ({ak3.certificate_no || 'SKP Aktif'} · s/d{' '}
+                        {ak3.full_name}
+                        {['PIMPINAN', 'MANAGER'].includes(ak3.role) ? ' [Manager]' : ''} (
+                        {ak3.certificate_no || 'SKP Aktif'} · s/d{' '}
                         {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
                       </option>
                     ))}
@@ -778,8 +787,8 @@ export function LhppDetailModal({
             </section>
           )}
 
-          {/* Tahap 3: Pengesahan Ahli K3 Spesialis */}
-          {isInspector &&
+          {/* Tahap 3: Pengesahan Ahli K3 Spesialis (Inspector/AK3 atau Manager ber-SKP yang ditunjuk) */}
+          {(isInspector || isPimpinan) &&
             !isMarketing &&
             detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' &&
             detailLhpp.specialist_ak3_id === currentUserId && (
@@ -1235,11 +1244,11 @@ export function LhppDetailModal({
             </div>
           )}
 
-          {isPimpinan && (
+          {isPimpinan && detailLhpp.specialist_ak3_id !== currentUserId && (
             <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-500" />
               <span>
-                <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dokumen dan mengunduh berkas PDF resmi ber-QR verifikasi tanpa memerlukan proses persetujuan administratif.
+                <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dokumen dan mengunduh berkas PDF resmi ber-QR verifikasi (pengesahan LHPP hanya aktif pada dokumen yang menunjuk Anda sebagai Ahli K3 Spesialis ber-SKP).
               </span>
             </div>
           )}

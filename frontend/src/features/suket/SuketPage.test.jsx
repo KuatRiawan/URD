@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { FeedbackProvider } from '../../components/ui/FeedbackProvider.jsx';
 import { api } from '../../lib/api/axios.js';
 import { SuketPage } from './SuketPage.jsx';
+import { CertificateMonitoringView } from './components/CertificateMonitoringView.jsx';
 
 vi.mock('../../app/providers/AuthProvider.jsx', () => ({
   useAuth: () => ({ user: { id: 'admin-1', role: 'ADMIN_KANTOR' } })
@@ -70,5 +71,37 @@ describe('SuketPage registration queue', () => {
     expect(screen.getByLabelText('Objek Uji K3 *')).toHaveValue('object-1');
     expect(screen.getByLabelText('Referensi Dokumen LHPP')).toHaveValue('lhpp-1');
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/dashboard/work-queue'));
+  });
+
+  it('renders Disnaker Suket SLA pills using 1-20 green, 21-30 yellow, and >30 red thresholds', async () => {
+    api.get.mockImplementation((path) => {
+      if (path === '/clients') return Promise.resolve({ data: { items: [] } });
+      if (path === '/suket/monitoring') {
+        return Promise.resolve({
+          data: {
+            total: 3,
+            summary: { total: 3, berkasDisiapkan: 0, diajukan: 1, dalamProses: 2, perluPerbaikan: 0, terbit: 0, distributed: 0 },
+            items: [
+              { id: 's-1', object_name: 'Forklift A', client_name: 'PT A', status: 'DIAJUKAN', process_days: 20 },
+              { id: 's-2', object_name: 'Crane B', client_name: 'PT B', status: 'DALAM_PROSES', process_days: 25 },
+              { id: 's-3', object_name: 'Boiler C', client_name: 'PT C', status: 'DALAM_PROSES', process_days: 31 }
+            ]
+          }
+        });
+      }
+      return Promise.resolve({ data: { items: [] } });
+    });
+
+    render(
+      <FeedbackProvider>
+        <MemoryRouter>
+          <CertificateMonitoringView />
+        </MemoryRouter>
+      </FeedbackProvider>
+    );
+
+    expect((await screen.findAllByText('Normal · 20 hari')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Perlu Perhatian · 25 hari').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Terlambat · 31 hari').length).toBeGreaterThan(0);
   });
 });

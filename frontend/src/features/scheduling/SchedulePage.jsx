@@ -75,7 +75,7 @@ export function SchedulePage() {
 
       const [schedRes, inspRes, catRes] = await Promise.all([
         api.get('/schedules'),
-        api.get('/inspectors'),
+        api.get('/inspectors', { params: { includeManagers: 1 } }),
         api.get('/objects/categories').catch(() => ({ data: { categories: [] } }))
       ]);
       setSchedules(schedRes.data?.items || []);
@@ -237,6 +237,12 @@ export function SchedulePage() {
   };
 
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
+  const fieldInspectors = inspectors.filter((i) => !['PIMPINAN', 'MANAGER'].includes(i.role));
+  const skpPersonnel = canManageSkp
+    ? inspectors
+    : inspectors.filter(
+        (i) => !['PIMPINAN', 'MANAGER'].includes(i.role) || (i.competencies || []).length > 0
+      );
 
   const tabs = [
     { key: 'agenda', label: 'Agenda & Penugasan', icon: CalendarCheck },
@@ -279,7 +285,7 @@ export function SchedulePage() {
         <ErrorBanner message={error} onRetry={loadData} />
       ) : activeTab === 'skp' ? (
         <InspectorCompetencySection
-          inspectors={inspectors}
+          inspectors={skpPersonnel}
           canManage={canManageSkp}
           onOpenAddCompetency={openAddCompetency}
           onDeleteCompetency={handleDeleteCompetency}
@@ -350,7 +356,7 @@ export function SchedulePage() {
       >
         <form id="assign-multi-inspector-form" onSubmit={handleSaveMultiInspectors} className="space-y-3">
           <div className="max-h-72 overflow-y-auto rounded-xl border border-black/[0.08] dark:border-white/[0.10] divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-            {inspectors.map((insp) => {
+            {fieldInspectors.map((insp) => {
               const checked = selectedInspectorIds.includes(insp.id);
               const validCodes = (insp.competencies || [])
                 .filter((c) => c.isValid)

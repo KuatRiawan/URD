@@ -70,7 +70,7 @@ export function InspectorCompetencyTab() {
     setLoading(true);
     setError('');
     try {
-      const res = await api.get('/inspectors');
+      const res = await api.get('/inspectors', { params: { includeManagers: 1 } });
       setInspectors(res.data?.items || []);
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal memuat rekam kompetensi Ahli K3.');
@@ -356,6 +356,11 @@ export function InspectorCompetencyTab() {
                       <span className="font-bold text-sm text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
                         {ins.fullName}
                       </span>
+                      {['PIMPINAN', 'MANAGER'].includes(ins.role) && (
+                        <Badge tone="info" size="xs">
+                          Manager
+                        </Badge>
+                      )}
                       <Badge tone={ins.isActive ? 'success' : 'danger'} size="xs">
                         {ins.isActive ? 'Aktif' : 'Nonaktif'}
                       </Badge>
