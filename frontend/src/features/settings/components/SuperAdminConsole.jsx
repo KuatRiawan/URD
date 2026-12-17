@@ -121,11 +121,12 @@ export function SuperAdminConsole() {
 
   // Form WhatsApp Gateway & Email SMTP
   const [waForm, setWaForm] = useState({
-    provider: 'FONNTE',
-    api_url: 'https://api.fonnte.com/send',
+    provider: 'OPENWA',
+    api_url: '',
     api_key: '',
     sender_number: '',
-    graph_version: 'v27.0',
+    phone_number_id: '',
+    graph_version: 'v22.0'
   });
 
   const [smtpForm, setSmtpForm] = useState({

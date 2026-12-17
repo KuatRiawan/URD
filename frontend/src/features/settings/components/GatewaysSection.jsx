@@ -27,7 +27,8 @@ export function GatewaysSection({
   const [showWaKey, setShowWaKey] = useState(false);
   const [showSmtpPass, setShowSmtpPass] = useState(false);
 
-  const provider = String(waForm.provider || 'FONNTE').trim().toUpperCase();
+  const rawProvider = String(waForm.provider || 'OPENWA').trim().toUpperCase();
+  const provider = rawProvider === 'WABA' ? 'WABA' : 'OPENWA';
   const isOpenWa = provider === 'OPENWA';
   const isWaba = provider === 'WABA';
   const fieldClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800';
@@ -96,15 +97,14 @@ export function GatewaysSection({
                 <label htmlFor="wa-provider" className="mb-1 block font-bold">Provider WhatsApp</label>
                 <select id="wa-provider" value={provider} className={fieldClass} onChange={(event) => {
                   const next = event.target.value;
-                  setWaForm({ provider: next, sender_number: waForm.sender_number, api_key: '',
-                    api_url: next === 'FONNTE' ? 'https://api.fonnte.com/send' : '',
-                    phone_number_id: '', graph_version: 'v27.0' });
+                  setWaForm({
+                    ...waForm,
+                    provider: next,
+                    graph_version: waForm.graph_version || 'v22.0'
+                  });
                 }}>
-                  <option value="OPENWA">OpenWA</option>
-                  <option value="WABA">WABA · Meta Cloud API</option>
-                  <option value="FONNTE">Fonnte</option>
-                  <option value="CUSTOM">Gateway lain</option>
-                  {!['OPENWA', 'WABA', 'FONNTE', 'CUSTOM'].includes(provider) && <option value={provider}>{provider}</option>}
+                  <option value="OPENWA">OpenWA (Perangkat Tertaut / QR)</option>
+                  <option value="WABA">WABA Resmi (Meta Cloud API)</option>
                 </select>
               </div>
 
@@ -120,7 +120,7 @@ export function GatewaysSection({
                   <label className="space-y-1 font-bold">
                     <span>Versi Graph API</span>
                     <input required className={fieldClass} pattern="v[0-9]{1,2}\.0"
-                      value={waForm.graph_version || 'v27.0'}
+                      value={waForm.graph_version || 'v22.0'}
                       onChange={(event) => setWaForm({ ...waForm, graph_version: event.target.value })} />
                   </label>
                   <p className="text-slate-600 dark:text-slate-300 sm:col-span-2">
@@ -129,26 +129,10 @@ export function GatewaysSection({
                 </div>
               )}
 
-              {!isOpenWa && !isWaba && (
+              {isWaba && (
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Endpoint URL API *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={waForm.api_url}
-                  onChange={(e) => setWaForm({ ...waForm, api_url: e.target.value })}
-                  placeholder="https://api.fonnte.com/send"
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono focus:border-[#C81E1E] focus:outline-none"
-                />
-              </div>
-
-              )}
-              {!isOpenWa && (
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  {isWaba ? 'Token Akses Meta' : 'API Key / Token Otorisasi'}
+                  Token Akses Meta
                 </label>
                 <div className="relative">
                   <input

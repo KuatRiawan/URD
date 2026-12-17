@@ -452,8 +452,10 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
 
     it('GatewaysSection provides real testing triggers for WhatsApp and SMTP', async () => {
       const mockWa = {
-        api_url: 'https://api.fonnte.com/send',
-        api_key: 'fonnte-secret-xyz',
+        provider: 'WABA',
+        phone_number_id: '104920192837465',
+        graph_version: 'v22.0',
+        api_key: 'meta-waba-secret-xyz',
         is_active: true
       };
       const mockSmtp = {
@@ -483,7 +485,7 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       );
 
       expect(screen.getByText(/Gateway Notifikasi/i)).toBeDefined();
-      expect(screen.getByDisplayValue(/https:\/\/api.fonnte.com\/send/i)).toBeDefined();
+      expect(screen.getByDisplayValue('104920192837465')).toBeDefined();
       expect(screen.getByDisplayValue(/smtp.mailgun.org/i)).toBeDefined();
 
       expect(screen.queryByText('Perangkat tertaut OpenWA')).toBeNull();
