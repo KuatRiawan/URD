@@ -27,6 +27,10 @@ export function GatewaysSection({
   const [showWaKey, setShowWaKey] = useState(false);
   const [showSmtpPass, setShowSmtpPass] = useState(false);
 
+  const provider = String(waForm.provider || 'FONNTE').trim().toUpperCase();
+  const isOpenWa = provider === 'OPENWA';
+  const isWaba = provider === 'WABA';
+  const fieldClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800';
   const isWaConfigured = Boolean(waForm.has_secret || (waForm.api_key && String(waForm.api_key).trim()));
   const isSmtpConfigured = Boolean(smtpForm.has_secret || (smtpForm.pass && String(smtpForm.pass).trim()));
 
@@ -54,7 +58,7 @@ export function GatewaysSection({
                     <h4 className="font-bold text-slate-900 dark:text-slate-100">
                       WhatsApp Gateway API
                     </h4>
-                    <span
+                    {!isOpenWa && <span
                       className={`text-[10px] font-bold inline-flex items-center gap-1 ${
                         isWaConfigured
                           ? 'text-emerald-700 dark:text-emerald-400'
@@ -72,7 +76,7 @@ export function GatewaysSection({
                           <span>Token Belum Dikonfigurasi</span>
                         </>
                       )}
-                    </span>
+                    </span>}
                   </div>
                 </div>
 
@@ -88,22 +92,44 @@ export function GatewaysSection({
                 </Button>
               </div>
 
-              <OpenWaSession />
-
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Provider WhatsApp Gateway *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={waForm.provider}
-                  onChange={(e) => setWaForm({ ...waForm, provider: e.target.value })}
-                  placeholder="OPENWA / FONNTE / QONTAK / WABLAS"
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono focus:border-[#C81E1E] focus:outline-none"
-                />
+                <label htmlFor="wa-provider" className="mb-1 block font-bold">Provider WhatsApp</label>
+                <select id="wa-provider" value={provider} className={fieldClass} onChange={(event) => {
+                  const next = event.target.value;
+                  setWaForm({ provider: next, sender_number: waForm.sender_number, api_key: '',
+                    api_url: next === 'FONNTE' ? 'https://api.fonnte.com/send' : '',
+                    phone_number_id: '', graph_version: 'v27.0' });
+                }}>
+                  <option value="OPENWA">OpenWA</option>
+                  <option value="WABA">WABA · Meta Cloud API</option>
+                  <option value="FONNTE">Fonnte</option>
+                  <option value="CUSTOM">Gateway lain</option>
+                  {!['OPENWA', 'WABA', 'FONNTE', 'CUSTOM'].includes(provider) && <option value={provider}>{provider}</option>}
+                </select>
               </div>
 
+              {isOpenWa && <OpenWaSession />}
+              {isWaba && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="space-y-1 font-bold">
+                    <span>Phone Number ID</span>
+                    <input required inputMode="numeric" pattern="[0-9]{5,30}" className={fieldClass}
+                      value={waForm.phone_number_id || ''}
+                      onChange={(event) => setWaForm({ ...waForm, phone_number_id: event.target.value })} />
+                  </label>
+                  <label className="space-y-1 font-bold">
+                    <span>Versi Graph API</span>
+                    <input required className={fieldClass} pattern="v[0-9]{1,2}\.0"
+                      value={waForm.graph_version || 'v27.0'}
+                      onChange={(event) => setWaForm({ ...waForm, graph_version: event.target.value })} />
+                  </label>
+                  <p className="text-slate-600 dark:text-slate-300 sm:col-span-2">
+                    Pesan uji memakai template hello_world dari Meta. Pesan teks operasional memerlukan sesi percakapan yang aktif.
+                  </p>
+                </div>
+              )}
+
+              {!isOpenWa && !isWaba && (
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Endpoint URL API *
@@ -118,9 +144,11 @@ export function GatewaysSection({
                 />
               </div>
 
+              )}
+              {!isOpenWa && (
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  API Key / Token Otorisasi
+                  {isWaba ? 'Token Akses Meta' : 'API Key / Token Otorisasi'}
                 </label>
                 <div className="relative">
                   <input
@@ -144,6 +172,7 @@ export function GatewaysSection({
                 </span>
               </div>
 
+              )}
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Nomor WhatsApp penerima pesan uji

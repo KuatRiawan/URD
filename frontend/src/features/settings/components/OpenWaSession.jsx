@@ -4,7 +4,7 @@ import { api } from '../../../lib/api/axios.js';
 import { Button } from '../../../components/ui/Button.jsx';
 
 export function OpenWaSession() {
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(true);
   const [session, setSession] = useState(null);
 
   useEffect(() => {

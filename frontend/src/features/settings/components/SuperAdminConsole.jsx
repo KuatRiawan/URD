@@ -124,7 +124,8 @@ export function SuperAdminConsole() {
     provider: 'FONNTE',
     api_url: 'https://api.fonnte.com/send',
     api_key: '',
-    sender_number: ''
+    sender_number: '',
+    graph_version: 'v27.0',
   });
 
   const [smtpForm, setSmtpForm] = useState({

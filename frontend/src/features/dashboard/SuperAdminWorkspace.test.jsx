@@ -486,7 +486,7 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       expect(screen.getByDisplayValue(/https:\/\/api.fonnte.com\/send/i)).toBeDefined();
       expect(screen.getByDisplayValue(/smtp.mailgun.org/i)).toBeDefined();
 
-      expect(screen.getByRole('button', { name: 'Lihat status dan QR' })).toBeDefined();
+      expect(screen.queryByText('Perangkat tertaut OpenWA')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Kirim Pesan Uji' }));
       expect(onTestWa).toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Uji Koneksi' }));
@@ -495,6 +495,19 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       expect(onSave).toHaveBeenLastCalledWith(expect.anything(), 'whatsapp');
       fireEvent.submit(screen.getByRole('button', { name: 'Simpan SMTP' }).closest('form'));
       expect(onSave).toHaveBeenLastCalledWith(expect.anything(), 'smtp');
+    });
+
+    it('shows the OpenWA QR and WABA settings only for their respective providers', async () => {
+      api.get.mockResolvedValueOnce({ data: { connected: false, qrImage: 'data:image/png;base64,AA==' } });
+      const props = { smtpForm: {}, setWaForm: vi.fn() };
+      const { rerender } = render(<GatewaysSection {...props} waForm={{ provider: 'OpenWA' }} />);
+      expect(await screen.findByAltText('Kode QR penautan WhatsApp OpenWA')).toBeDefined();
+      expect(screen.queryByText('Phone Number ID')).toBeNull();
+      expect(screen.queryByText(/Endpoint URL API/)).toBeNull();
+      rerender(<GatewaysSection {...props} waForm={{ provider: 'WABA' }} />);
+      expect(screen.queryByText('Perangkat tertaut OpenWA')).toBeNull();
+      expect(screen.getByText('Phone Number ID')).toBeDefined();
+      expect(screen.getByText('Token Akses Meta')).toBeDefined();
     });
 
     it('SystemInfoSection renders technical telemetry, immutable triggers, and DB engine', () => {

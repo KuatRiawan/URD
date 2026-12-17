@@ -122,13 +122,30 @@ export async function getSmtpConfig() {
   };
 }
 
+export function resolveWhatsAppProvider(config) {
+  const provider = String(config.provider || 'FONNTE').trim().toUpperCase();
+  if (provider === 'OPENWA') return {
+    ...config, provider, apiUrl: 'http://urd-openwa-bridge:8080/send', token: env.whatsapp.openWaToken
+  };
+  if (provider === 'WABA') {
+    const { phoneNumberId, graphVersion } = config;
+    if (!/^\d{5,30}$/.test(phoneNumberId || '') || !/^v\d{1,2}\.0$/.test(graphVersion || '')) {
+      throw new Error('Isi Phone Number ID dan versi Graph API yang valid.');
+    }
+    return { ...config, provider, apiUrl: `https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages` };
+  }
+  return { ...config, provider };
+}
+
 export async function getWhatsAppConfig() {
   const settings = await getAllSystemSettings();
   const stored = settings.whatsapp_gateway || {};
   return {
     provider: stored.provider || 'FONNTE',
     apiUrl: stored.api_url || env.whatsapp?.apiUrl || 'https://api.fonnte.com/send',
-    token: stored.api_key || stored.token || env.whatsapp?.token,
-    senderNumber: stored.sender_number || ''
+    token: stored.api_key || stored.token || (stored.provider === 'WABA' ? '' : env.whatsapp?.token),
+    senderNumber: stored.sender_number || '',
+    phoneNumberId: stored.phone_number_id || '',
+    graphVersion: stored.graph_version || ''
   };
 }

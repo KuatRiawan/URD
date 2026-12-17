@@ -10,7 +10,8 @@ import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
 import { isMaskedSecret, testSmtpConnection, testWhatsAppConnection } from '../../services/notifier.js';
-import { invalidateSettingsCache } from '../../services/system-settings-service.js';
+import { invalidateSettingsCache, resolveWhatsAppProvider } from '../../services/system-settings-service.js';
+import { env } from '../../config/env.js';
 import { AppError } from '../../utils/http.js';
 
 const router = Router();
@@ -490,11 +491,27 @@ router.put(
         const { rows: existingRows } = await query('SELECT value FROM system_settings WHERE key = $1', [key]);
         const prev = existingRows[0]?.value || {};
         if (key === 'whatsapp_gateway') {
-          if (isMaskedSecret(nextValue.api_key)) {
-            nextValue.api_key = prev.api_key || prev.token || '';
+          const provider = String(nextValue.provider || 'FONNTE').trim().toUpperCase();
+          const sameProvider = provider === String(prev.provider || 'FONNTE').trim().toUpperCase();
+          const supplied = nextValue.api_key || nextValue.token;
+          nextValue.provider = provider;
+          nextValue.api_key = isMaskedSecret(supplied)
+            ? (sameProvider ? prev.api_key || prev.token || '' : '')
+            : supplied;
+          delete nextValue.token;
+          if (provider === 'OPENWA') {
+            if (!env.whatsapp.openWaToken) throw new AppError(400, 'OPENWA_NOT_CONFIGURED', 'OpenWA belum disiapkan di server.');
+            delete nextValue.api_url;
+            delete nextValue.api_key;
           }
-          if (isMaskedSecret(nextValue.token)) {
-            nextValue.token = prev.token || prev.api_key || nextValue.api_key || '';
+          if (provider === 'WABA') {
+            try {
+              resolveWhatsAppProvider({ provider, phoneNumberId: nextValue.phone_number_id, graphVersion: nextValue.graph_version });
+            } catch (error) {
+              throw new AppError(400, 'INVALID_WABA_CONFIG', error.message);
+            }
+            if (!nextValue.api_key) throw new AppError(400, 'INVALID_WABA_CONFIG', 'Isi token akses Meta.');
+            delete nextValue.api_url;
           }
           delete nextValue.has_secret;
         } else if (key === 'smtp_configuration') {

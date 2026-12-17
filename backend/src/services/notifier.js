@@ -3,7 +3,7 @@ import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 import { logger, maskEmail, maskPhone, sendOperationalAlert } from './logger.js';
 import { recordNotificationMetric } from './metrics.js';
-import { getSmtpConfig, getWhatsAppConfig } from './system-settings-service.js';
+import { getSmtpConfig, getWhatsAppConfig, resolveWhatsAppProvider } from './system-settings-service.js';
 
 let cachedTransporterKey = null;
 let cachedTransporter = null;
@@ -198,7 +198,7 @@ export async function sendWhatsApp({ to, message, idempotencyKey }, options = {}
     return { sent: true, deduplicated: true, mode: dedupeHit.mode };
   }
 
-  const dynamicWa = options.waConfig || (await getWhatsAppConfig().catch(() => env.whatsapp));
+  const dynamicWa = resolveWhatsAppProvider(options.waConfig || (await getWhatsAppConfig().catch(() => env.whatsapp)));
   const isProdMode = options.isProd ?? env.isProd;
   const allowSim = options.allowSimulationInProd ?? env.allowSimulationInProd;
 
@@ -220,20 +220,14 @@ export async function sendWhatsApp({ to, message, idempotencyKey }, options = {}
   }
 
   const fetchImpl = options.fetchImpl || fetch;
-  const token = dynamicWa.token || dynamicWa.apiKey;
-  const body = new URLSearchParams({ target: to, message, countryCode: '62' });
+  const waba = dynamicWa.provider === 'WABA';
 
   try {
     await withRetry(
       async () => {
-        const res = await fetchImpl(dynamicWa.apiUrl, {
-          method: 'POST',
-          headers: { Authorization: token },
-          body,
-          signal: AbortSignal.timeout(options.timeoutMs ?? 8000)
-        });
+        const res = await postWhatsApp(dynamicWa, to, message, { fetchImpl, timeout: options.timeoutMs });
         const payload = await res.json().catch(() => ({}));
-        if (!res.ok || payload?.status !== true) {
+        if (!res.ok || (waba ? !payload?.messages?.[0]?.id : payload?.status !== true)) {
           const err = new Error(payload?.reason || payload?.detail || `Gateway WhatsApp menolak permintaan (${res.status})`);
           err.status = res.status;
           err.retryable = res.status >= 500 || res.status === 429;
@@ -241,7 +235,7 @@ export async function sendWhatsApp({ to, message, idempotencyKey }, options = {}
         }
         return payload;
       },
-      { maxRetries: options.maxRetries ?? 2, baseDelayMs: options.baseDelayMs ?? 250 }
+      { maxRetries: ['OPENWA', 'WABA'].includes(dynamicWa.provider) ? 0 : options.maxRetries ?? 2, baseDelayMs: options.baseDelayMs ?? 250 }
     );
     recordNotificationMetric('WA', 'Sent');
     logger.info('notification.wa_sent', { recipient: maskPhone(to) });
@@ -312,15 +306,35 @@ export async function testSmtpConnection(customConfig = null) {
   };
 }
 
+function postWhatsApp(conf, target, message, { fetchImpl = fetch, timeout = 8000, test = false } = {}) {
+  const token = conf.token || conf.apiKey;
+  const waba = conf.provider === 'WABA';
+  const payload = test
+    ? { type: 'template', template: { name: 'hello_world', language: { code: 'en_US' } } }
+    : { type: 'text', text: { body: message } };
+  return fetchImpl(conf.apiUrl, {
+    method: 'POST',
+    headers: waba ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : { Authorization: token },
+    body: waba
+      ? JSON.stringify({ messaging_product: 'whatsapp', to: normalizePhone(target), ...payload })
+      : new URLSearchParams({ target, message, countryCode: '62' }),
+    signal: AbortSignal.timeout(timeout),
+    redirect: waba || conf.provider === 'OPENWA' ? 'error' : 'follow'
+  });
+}
+
 export async function testWhatsAppConnection(customConfig = null) {
   const stored = await getWhatsAppConfig();
   const rawToken = customConfig?.token ?? customConfig?.api_key;
-  const conf = {
+  const provider = (customConfig?.provider || stored.provider || 'FONNTE').trim().toUpperCase();
+  const conf = resolveWhatsAppProvider({
     provider: customConfig?.provider || stored.provider || 'FONNTE',
     apiUrl: customConfig?.apiUrl || customConfig?.api_url || stored.apiUrl,
-    token: !isMaskedSecret(rawToken) ? rawToken : stored.token,
-    senderNumber: customConfig?.senderNumber ?? customConfig?.sender_number ?? stored.senderNumber
-  };
+    token: !isMaskedSecret(rawToken) ? rawToken : provider === stored.provider.trim().toUpperCase() ? stored.token : '',
+    senderNumber: customConfig?.senderNumber ?? customConfig?.sender_number ?? stored.senderNumber,
+    phoneNumberId: customConfig?.phone_number_id ?? stored.phoneNumberId,
+    graphVersion: customConfig?.graph_version ?? stored.graphVersion
+  });
 
   if (!conf.apiUrl) {
     throw new Error('Endpoint URL API WhatsApp Gateway wajib diisi.');
@@ -342,18 +356,13 @@ export async function testWhatsAppConnection(customConfig = null) {
     };
   }
 
-  const res = await fetch(conf.apiUrl, {
-    method: 'POST',
-    headers: { Authorization: conf.token },
-    body: new URLSearchParams({ target, message: 'URD Gateway Connectivity Check' }),
-    signal: AbortSignal.timeout(8000)
-  });
+  const res = await postWhatsApp(conf, target, 'URD Gateway Connectivity Check', { test: true });
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.reason || data.message || `Server WhatsApp Gateway menolak koneksi (HTTP ${res.status}).`);
+    throw new Error(data.reason || data.message || data.error?.message || `Server WhatsApp Gateway menolak koneksi (HTTP ${res.status}).`);
   }
-  if (data?.status !== true) {
+  if (conf.provider === 'WABA' ? !data.messages?.[0]?.id : data?.status !== true) {
     throw new Error(`Gateway WhatsApp (${conf.provider}) menolak otorisasi: ${data?.reason || data?.detail || 'Token API Key tidak valid atau perangkat belum terhubung.'}`);
   }
 

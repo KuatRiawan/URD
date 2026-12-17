@@ -76,6 +76,7 @@ export const env = {
     from: process.env.SMTP_FROM || 'PT Upaya Riksa Daya <urd@upayariksadaya.com>'
   },
   whatsapp: {
+    openWaToken: process.env.WA_OPENWA_TOKEN || '',
     apiUrl: process.env.WA_API_URL || 'https://api.fonnte.com/send',
     token: process.env.WA_API_TOKEN || ''
   },
