@@ -63,7 +63,7 @@ router.get('/', async (req, res, next) => {
     const role = (req.query.role || '').trim();
     const status = (req.query.status || '').trim().toUpperCase();
 
-    const conds = [];
+    const conds = ['u.archived_at IS NULL'];
     const params = [];
     if (search) {
       params.push(`%${search.toLowerCase()}%`);
@@ -199,7 +199,7 @@ router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
     }
 
     const updated = await withTransaction(async (client) => {
-      const { rows: existingRows } = await client.query('SELECT * FROM users WHERE id = $1', [id]);
+      const { rows: existingRows } = await client.query('SELECT * FROM users WHERE id = $1 AND archived_at IS NULL', [id]);
       if (!existingRows[0]) {
         throw new AppError(404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
       }
@@ -304,7 +304,7 @@ router.delete('/:id', async (req, res, next) => {
     }
 
     const result = await withTransaction(async (client) => {
-      const { rows: existingRows } = await client.query('SELECT * FROM users WHERE id = $1', [id]);
+      const { rows: existingRows } = await client.query('SELECT * FROM users WHERE id = $1 AND archived_at IS NULL', [id]);
       if (!existingRows[0]) {
         throw new AppError(404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan.');
       }
