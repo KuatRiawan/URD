@@ -363,10 +363,13 @@ export function SuperAdminConsole() {
     }
   };
 
-  const handleTestEmail = async () => {
+  const handleTestEmail = async (recipient) => {
     try {
-      setTestingConnection('email');
-      const res = await api.post('/system-settings/test-email', { config: smtpForm });
+      setTestingConnection(recipient ? 'email-send' : 'email');
+      const res = await api.post('/system-settings/test-email', {
+        config: smtpForm,
+        ...(recipient ? { recipient } : {})
+      });
       setFeedback({
         type: res.data.success ? 'success' : 'error',
         message: res.data.message || 'Uji koneksi SMTP email berhasil terhubung.'
@@ -374,7 +377,7 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Uji koneksi SMTP gagal terhubung.'
+        message: err.response?.data?.message || (recipient ? 'Gagal mengirim email uji.' : 'Uji koneksi SMTP gagal terhubung.')
       });
     } finally {
       setTestingConnection(null);

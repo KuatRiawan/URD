@@ -1164,10 +1164,13 @@ router.delete('/checklists/items/:id', authorize('ADMIN_SISTEM'), async (req, re
 });
 
 // 8. POST /test-email - Uji koneksi SMTP email
-router.post('/test-email', authorize('ADMIN_SISTEM'), async (req, res, _next) => {
+router.post('/test-email', authorize('ADMIN_SISTEM'), validate(Joi.object({
+  config: Joi.object().unknown(true).allow(null),
+  recipient: Joi.string().trim().max(254).email({ tlds: { allow: false } })
+})), async (req, res, _next) => {
   try {
     const config = req.body?.config || null;
-    const result = await testSmtpConnection(config);
+    const result = await testSmtpConnection(config, req.body.recipient);
     return res.json(result);
   } catch (err) {
     return res.status(400).json({

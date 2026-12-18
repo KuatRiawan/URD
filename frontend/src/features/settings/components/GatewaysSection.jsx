@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Bell,
   CheckCircle,
@@ -62,6 +62,8 @@ export function GatewaysSection({
 }) {
   const [showWaKey, setShowWaKey] = useState(false);
   const [showSmtpPass, setShowSmtpPass] = useState(false);
+  const [smtpTestRecipient, setSmtpTestRecipient] = useState('');
+  const smtpRecipientInput = useRef(null);
 
   const rawProvider = String(waForm.provider || 'OPENWA').trim().toUpperCase();
   const provider = rawProvider === 'WABA' ? 'WABA' : 'OPENWA';
@@ -250,7 +252,8 @@ export function GatewaysSection({
                   size="xs"
                   variant="secondary"
                   loading={testingConnection === 'email'}
-                  onClick={handleTestEmail}
+                  disabled={Boolean(testingConnection)}
+                  onClick={() => handleTestEmail()}
                   icon={PaperPlaneTilt}
                 >
                   Uji Koneksi
@@ -338,6 +341,27 @@ export function GatewaysSection({
                   placeholder="URD Operasional <notifikasi@upayariksadaya.com>"
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 focus:border-[#C81E1E] focus:outline-none"
                 />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="smtp-test-recipient" className="block font-bold">Email penerima uji</label>
+                <input
+                  ref={smtpRecipientInput}
+                  id="smtp-test-recipient"
+                  type="email"
+                  maxLength={254}
+                  placeholder="nama@contoh.com"
+                  value={smtpTestRecipient}
+                  onChange={(event) => setSmtpTestRecipient(event.target.value)}
+                  className={fieldClass}
+                />
+                <Button type="button" size="sm" variant="secondary" icon={PaperPlaneTilt}
+                  loading={testingConnection === 'email-send'}
+                  disabled={!smtpTestRecipient.trim() || Boolean(testingConnection)}
+                  onClick={() => {
+                    if (smtpRecipientInput.current?.reportValidity()) handleTestEmail(smtpTestRecipient.trim());
+                  }}>
+                  Kirim Email Uji
+                </Button>
               </div>
               <div className="flex justify-end pt-2">
                 <Button type="submit" size="md" loading={savingKey === 'smtp'} disabled={Boolean(savingKey)} icon={FloppyDisk}>

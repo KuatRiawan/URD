@@ -269,7 +269,7 @@ export function isMaskedSecret(val) {
   return !val || val === MASKED_SECRET || /^•+$/.test(String(val).trim());
 }
 
-export async function testSmtpConnection(customConfig = null) {
+export async function testSmtpConnection(customConfig = null, recipient = null) {
   const stored = await getSmtpConfig();
   const conf = {
     host: customConfig?.host ?? stored.host,
@@ -279,6 +279,10 @@ export async function testSmtpConnection(customConfig = null) {
     pass: !isMaskedSecret(customConfig?.pass) ? customConfig.pass : stored.pass,
     from: customConfig?.from ?? stored.from
   };
+
+  if (recipient && !conf.from) {
+    throw new Error('Isi nama dan alamat email pengirim sebelum mengirim email uji.');
+  }
 
   if (!conf.host || !conf.user) {
     throw new Error('Konfigurasi SMTP belum lengkap: Host dan Username autentikasi wajib diisi.');
@@ -301,8 +305,24 @@ export async function testSmtpConnection(customConfig = null) {
     secure: conf.secure,
     auth: { user: conf.user, pass: conf.pass },
     connectionTimeout: 5000,
-    greetingTimeout: 5000
+    greetingTimeout: 5000,
+    socketTimeout: 10000
   });
+
+  if (recipient) {
+    const result = await testTransporter.sendMail({
+      from: conf.from,
+      to: recipient,
+      subject: 'Email Uji SMTP URD',
+      text: 'Email ini dikirim untuk menguji pengaturan SMTP PT Upaya Riksa Daya.'
+    });
+    if (!result.accepted?.length) throw new Error('Server SMTP tidak menerima email uji.');
+    return {
+      success: true,
+      mode: 'LIVE',
+      message: 'Email uji diterima oleh server SMTP. Periksa kotak masuk dan folder spam penerima.'
+    };
+  }
 
   await testTransporter.verify();
   return {
