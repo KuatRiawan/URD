@@ -492,7 +492,12 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Kirim Pesan Uji' }));
       expect(onTestWa).toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Uji Koneksi' }));
-      expect(onTestEmail).toHaveBeenCalled();
+      expect(onTestEmail).toHaveBeenCalledWith();
+      const sendEmailTest = screen.getByRole('button', { name: 'Kirim Email Uji' });
+      expect(sendEmailTest.disabled).toBe(true);
+      fireEvent.change(screen.getByLabelText('Email penerima uji'), { target: { value: 'tester@example.com' } });
+      fireEvent.click(sendEmailTest);
+      expect(onTestEmail).toHaveBeenLastCalledWith('tester@example.com');
       fireEvent.submit(screen.getByRole('button', { name: 'Simpan WhatsApp' }).closest('form'));
       expect(onSave).toHaveBeenLastCalledWith(expect.anything(), 'whatsapp');
       fireEvent.submit(screen.getByRole('button', { name: 'Simpan SMTP' }).closest('form'));
