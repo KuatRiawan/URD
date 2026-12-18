@@ -672,12 +672,12 @@ router.get('/summary', async (req, res, next) => {
       `),
       query(`
         SELECT
-          (SELECT count(*)::int FROM users) AS total_users,
+          (SELECT count(*)::int FROM users WHERE archived_at IS NULL) AS total_users,
           (SELECT count(*)::int FROM users WHERE is_active = true) AS active_users,
           (SELECT count(*)::int FROM users WHERE role IN ('AHLI_K3', 'INSPECTOR') AND is_active = true) AS total_inspectors,
-          (SELECT count(*)::int FROM inspector_competencies WHERE valid_until >= CURRENT_DATE) AS valid_skp_count,
-          (SELECT count(*)::int FROM inspector_competencies WHERE valid_until >= CURRENT_DATE AND (valid_until - CURRENT_DATE) <= 30) AS expiring_skp_count,
-          (SELECT count(*)::int FROM inspector_competencies WHERE valid_until < CURRENT_DATE) AS expired_skp_count,
+          (SELECT count(*)::int FROM inspector_competencies ic JOIN users u ON u.id = ic.inspector_id WHERE u.archived_at IS NULL AND ic.valid_until >= CURRENT_DATE) AS valid_skp_count,
+          (SELECT count(*)::int FROM inspector_competencies ic JOIN users u ON u.id = ic.inspector_id WHERE u.archived_at IS NULL AND ic.valid_until >= CURRENT_DATE AND (valid_until - CURRENT_DATE) <= 30) AS expiring_skp_count,
+          (SELECT count(*)::int FROM inspector_competencies ic JOIN users u ON u.id = ic.inspector_id WHERE u.archived_at IS NULL AND ic.valid_until < CURRENT_DATE) AS expired_skp_count,
           (SELECT count(*)::int FROM audit_logs) AS total_audit_logs,
           (SELECT count(*)::int FROM database_backups) AS total_backups,
           pg_size_pretty(pg_database_size(current_database())) AS db_size

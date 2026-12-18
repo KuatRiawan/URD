@@ -75,7 +75,7 @@ router.get('/', async (req, res, next) => {
               COALESCE(i.employee_no, u.employee_id) AS "employeeNo", i.notes
        FROM users u
        LEFT JOIN inspectors i ON i.user_id = u.id
-       WHERE u.role = ANY($1::text[])
+       WHERE u.role = ANY($1::text[]) AND u.archived_at IS NULL
        ORDER BY CASE WHEN u.role IN ('AHLI_K3', 'INSPECTOR') THEN 0 ELSE 1 END, u.full_name ASC`,
       [allowedRoles]
     );
