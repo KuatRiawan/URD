@@ -66,7 +66,7 @@ ${clientName}
 
 Berikut kami sampaikan dokumen Berita Acara Riksa Uji (BAP) dari PT Upaya Riksa Daya:
 • No. BAP: ${bapNo}
-• No. PO: ${poNo}
+• Nomor dokumen: ${poNo}
 • Objek: ${objectName} (SN: ${serialNo})
 • Hasil Riksa Uji: ${conclusionText}
 • Tanggal Riksa Uji: ${inspectionDate}
@@ -208,7 +208,7 @@ Bidang Pemeriksaan dan Pengujian K3`;
                 {bapNo}
               </span>
               <span className="text-xs font-mono text-[#C81E1E] dark:text-rose-400 block">
-                PO: {poNo}
+                Booking: {poNo}
               </span>
             </div>
             <Badge variant={bap.status === 'FINAL' ? 'success' : 'warning'}>
@@ -316,4 +316,3 @@ Bidang Pemeriksaan dan Pengujian K3`;
     </Modal>
   );
 }
-

@@ -107,7 +107,7 @@ export function ObjectTable({
                     onClick={() => onCreateRenewal(obj.id, obj.name)}
                     className="flex-1"
                   >
-                    PO Ulang
+                    Booking Perpanjangan
                   </Button>
                 )}
                 <ActionMenu
@@ -197,9 +197,9 @@ export function ObjectTable({
                           size="xs"
                           icon={ArrowsClockwise}
                           onClick={() => onCreateRenewal(obj.id, obj.name)}
-                          aria-label={`Buat PO Perpanjangan untuk ${obj.name}`}
+                          aria-label={`Buat Booking perpanjangan untuk ${obj.name}`}
                         >
-                          PO Ulang
+                          Booking Perpanjangan
                         </Button>
                       )}
                       <Button

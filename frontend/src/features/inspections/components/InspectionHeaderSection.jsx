@@ -91,7 +91,7 @@ export function InspectionHeaderSection({
               </span>
               <span>•</span>
               <span>
-                <strong className="text-slate-700 dark:text-slate-300">No. PO:</strong> {inspection.po_number || inspection.order_no || '-'}
+                <strong className="text-slate-700 dark:text-slate-300">Nomor dokumen:</strong> {inspection.po_number || inspection.order_no || '-'}
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">

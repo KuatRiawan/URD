@@ -17,12 +17,12 @@ import { compressImage } from '../../lib/utils/image.js';
 import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 
 const TYPE_LABELS = {
-  UNIT_MISMATCH: 'Identitas unit berbeda dari PO', UNIT_UNAVAILABLE: 'Unit tidak tersedia',
+  UNIT_MISMATCH: 'Identitas unit berbeda dari Booking', UNIT_UNAVAILABLE: 'Unit tidak tersedia',
   UNSAFE_CONDITION: 'Kondisi lokasi tidak aman', CHECKLIST_GAP: 'Checklist belum mencakup kondisi',
   MEASURING_TOOL: 'Kendala alat ukur', PIC_ABSENT: 'PIC tidak hadir',
   SIGNATURE_DECLINED: 'PIC menolak tanda tangan', NETWORK_OR_RECOVERY: 'Kendala koneksi atau pemulihan draf',
   UNIT_ADDITIONAL: 'Unit tambahan di lokasi', RESCHEDULE: 'Perlu perubahan jadwal',
-  INSPECTOR_UNAVAILABLE: 'Inspector berhalangan', PO_CHANGE: 'Perubahan PO diminta',
+  INSPECTOR_UNAVAILABLE: 'Inspector berhalangan', PO_CHANGE: 'Perubahan Booking diminta',
   DOCUMENT_DELAY: 'Dokumen terlambat', OTHER: 'Kendala lain'
 };
 const STATUS_LABELS = {
@@ -335,14 +335,14 @@ export function IssuesPage() {
         >
           <form id="create-issue-form" onSubmit={createIssue} className="space-y-4">
             <p className="text-sm text-slate-600 dark:text-slate-300">Laporan diteruskan ke Marketing dan Admin Sistem. Laporan ini tidak mengubah hasil checklist atau identitas unit.</p>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">PO terkait *
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Booking terkait *
               <select required value={form.orderId} onChange={(event) => setForm({ ...form, orderId: event.target.value, objectId: '', inspectionId: '' })} className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950">
-                <option value="">Pilih PO</option>{orders.map((order) => <option key={order.id} value={order.id}>{order.po_number || order.order_no} · {order.client_name}</option>)}
+                <option value="">Pilih Booking</option>{orders.map((order) => <option key={order.id} value={order.id}>{order.po_number || order.order_no} · {order.client_name}</option>)}
               </select>
             </label>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Unit terkait
               <select value={form.objectId} onChange={(event) => setForm({ ...form, objectId: event.target.value })} className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950">
-                <option value="">Kendala umum pada PO</option>{orderObjects.map((object) => <option key={object.id} value={object.id}>{object.name} · {object.serial_number}</option>)}
+                <option value="">Kendala umum pada Booking</option>{orderObjects.map((object) => <option key={object.id} value={object.id}>{object.name} · {object.serial_number}</option>)}
               </select>
             </label>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Jenis kendala *

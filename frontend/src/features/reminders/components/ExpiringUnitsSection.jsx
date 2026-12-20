@@ -7,7 +7,6 @@ import {
 import { EmptyState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
-import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import {
   TableWrapper,
   TableHead,
@@ -204,7 +203,7 @@ export function ExpiringUnitsSection({
                         onClick={() => onCreateRenewalOrder(item.object_id, item.object_name)}
                         className="flex-1"
                       >
-                        PO Baru
+                        Booking Baru
                       </Button>
                     </div>
                   )}
@@ -287,17 +286,15 @@ export function ExpiringUnitsSection({
                               >
                                 Tindak Lanjut
                               </Button>
-                              <ActionMenu
-                                label="Aksi Perpanjangan"
-                                items={[
-                                  {
-                                    key: 'create_po',
-                                    label: '+ Buat PO Perpanjangan',
-                                    icon: ArrowsClockwise,
-                                    onClick: () => onCreateRenewalOrder(item.object_id, item.object_name)
-                                  }
-                                ]}
-                              />
+                              <Button
+                                variant="primary"
+                                size="xs"
+                                icon={ArrowsClockwise}
+                                disabled={submitting}
+                                onClick={() => onCreateRenewalOrder(item.object_id, item.object_name)}
+                              >
+                                Buat Booking Perpanjangan
+                              </Button>
                             </>
                           )}
                         </div>

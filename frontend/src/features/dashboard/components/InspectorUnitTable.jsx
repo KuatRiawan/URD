@@ -17,7 +17,7 @@ export function InspectorUnitTable({
     <TableWrapper containerClassName="border-0 shadow-none rounded-none">
       <TableHead>
         <tr>
-          <TableCell isHeader>Nomor PO &amp; Klien</TableCell>
+          <TableCell isHeader>Booking &amp; Klien</TableCell>
           <TableCell isHeader>Unit Alat &amp; Spesifikasi</TableCell>
           <TableCell isHeader>Jadwal &amp; Layanan</TableCell>
           <TableCell isHeader>Status &amp; Dokumen</TableCell>

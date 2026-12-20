@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   CalendarPlus,
@@ -14,16 +14,8 @@ import {
 import { api } from '../../../lib/api/axios.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
-import { formatDate, formatDateTime } from '../../../lib/utils/format.js';
+import { formatDate } from '../../../lib/utils/format.js';
 import { ACTIVITY_STATUS_LABELS, SCHEDULE_STATUS_LABELS } from '../orderConstants.js';
-
-function toLocalInput(value) {
-  if (!value) return '';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 const SCHEDULE_TONE = {
   BELUM_DIUSULKAN: 'neutral',
@@ -38,12 +30,13 @@ export function InspectionActivitiesSection({
   activities = [],
   inspectors = [],
   user,
+  initialActivityId = '',
   onReload
 }) {
   const toast = useToast();
   const navigate = useNavigate();
-  const canManage = ['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'].includes(user?.role);
-  const canAssign = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+  const canManage = ['ADMIN_SISTEM', 'MARKETING'].includes(user?.role);
+  const canAssign = ['ADMIN_SISTEM', 'MARKETING'].includes(user?.role);
   const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
 
   const [types, setTypes] = useState([]);
@@ -54,16 +47,24 @@ export function InspectionActivitiesSection({
   const [form, setForm] = useState({
     objectId: '',
     inspectionTypeCode: 'BERKALA',
-    plannedStartAt: '',
-    plannedEndAt: '',
+    plannedDate: '',
+    plannedStartTime: '',
     notes: ''
   });
   const [scheduleEditor, setScheduleEditor] = useState(null);
-  const [scheduleForm, setScheduleForm] = useState({ startAt: '', endAt: '', reason: '' });
+  const [scheduleForm, setScheduleForm] = useState({ plannedDate: '', plannedStartTime: '', reason: '' });
   const [assigning, setAssigning] = useState(null);
   const [assignInspectorId, setAssignInspectorId] = useState('');
   const [cancelling, setCancelling] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
+
+  useEffect(() => {
+    if (!initialActivityId) return;
+    document.getElementById(`inspection-activity-${initialActivityId}`)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    });
+  }, [initialActivityId, activities]);
 
   const loadTypes = async () => {
     if (typesLoaded) return;
@@ -71,8 +72,9 @@ export function InspectionActivitiesSection({
       const res = await api.get('/equipment-types/inspection-types');
       setTypes(res.data?.items || []);
       setTypesLoaded(true);
-    } catch {
+    } catch (err) {
       setTypes([]);
+      setError(err.response?.data?.error?.message || 'Jenis pemeriksaan gagal dimuat. Coba lagi sebelum menambahkan aktivitas.');
     }
   };
 
@@ -109,23 +111,25 @@ export function InspectionActivitiesSection({
         api.post(`/orders/${order.id}/activities`, {
           objectId: form.objectId,
           inspectionTypeCode: form.inspectionTypeCode,
-          plannedStartAt: form.plannedStartAt || null,
-          plannedEndAt: form.plannedEndAt || null,
+          plannedDate: form.plannedDate || null,
+          plannedStartTime: form.plannedStartTime || null,
           notes: form.notes || null
         }),
       'Aktivitas pemeriksaan berhasil ditambahkan.'
     );
     if (ok) {
       setAdding(false);
-      setForm({ objectId: '', inspectionTypeCode: 'BERKALA', plannedStartAt: '', plannedEndAt: '', notes: '' });
+      setForm({ objectId: '', inspectionTypeCode: 'BERKALA', plannedDate: '', plannedStartTime: '', notes: '' });
     }
   };
 
   const openScheduleEditor = (activity) => {
     setScheduleEditor(activity.id);
     setScheduleForm({
-      startAt: toLocalInput(activity.planned_start_at),
-      endAt: toLocalInput(activity.planned_end_at),
+      plannedDate: activity.planned_date || (activity.planned_start_at ? new Date(activity.planned_start_at).toISOString().slice(0, 10) : ''),
+      plannedStartTime: activity.planned_start_time
+        ? String(activity.planned_start_time).slice(0, 5)
+        : '',
       reason: ''
     });
     setError('');
@@ -136,8 +140,8 @@ export function InspectionActivitiesSection({
       `schedule-${activityId}`,
       () =>
         api.patch(`/orders/${order.id}/activities/${activityId}/schedule`, {
-          startAt: new Date(scheduleForm.startAt).toISOString(),
-          endAt: new Date(scheduleForm.endAt).toISOString(),
+          plannedDate: scheduleForm.plannedDate,
+          plannedStartTime: scheduleForm.plannedStartTime || null,
           reason: scheduleForm.reason || null
         }),
       'Jadwal aktivitas berhasil ditetapkan.'
@@ -261,7 +265,14 @@ export function InspectionActivitiesSection({
                 onChange={(e) => setForm({ ...form, inspectionTypeCode: e.target.value })}
                 className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs cursor-pointer"
               >
-                {(types.length ? types : [{ code: 'BERKALA', name: 'Pemeriksaan Berkala' }]).map((t) => (
+                {(types.length
+                  ? types.filter((type) => ['PERTAMA', 'BERKALA', 'KHUSUS'].includes(type.code))
+                  : [
+                      { code: 'PERTAMA', name: 'Baru' },
+                      { code: 'BERKALA', name: 'Berkala' },
+                      { code: 'KHUSUS', name: 'Khusus' }
+                    ]
+                ).map((t) => (
                   <option key={t.code} value={t.code}>
                     {t.name}
                   </option>
@@ -269,28 +280,28 @@ export function InspectionActivitiesSection({
               </select>
             </div>
             <div>
-              <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Jadwal Mulai</label>
+              <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Tanggal Pemeriksaan *</label>
               <input
-                type="datetime-local"
-                value={form.plannedStartAt}
-                onChange={(e) => setForm({ ...form, plannedStartAt: e.target.value })}
+                type="date"
+                required
+                value={form.plannedDate}
+                onChange={(e) => setForm({ ...form, plannedDate: e.target.value })}
                 className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs"
               />
             </div>
             <div>
-              <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Jadwal Selesai</label>
+              <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Jam Mulai (Opsional)</label>
               <input
-                type="datetime-local"
-                value={form.plannedEndAt}
-                onChange={(e) => setForm({ ...form, plannedEndAt: e.target.value })}
+                type="time"
+                value={form.plannedStartTime}
+                onChange={(e) => setForm({ ...form, plannedStartTime: e.target.value })}
                 className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs"
               />
             </div>
           </div>
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Jadwal harus berada dalam masa berlaku PO ({formatDate(order.valid_from)} – {formatDate(order.valid_until)}) dan
-              langsung aktif begitu disimpan.
+              Jadwal terhubung ke unit dan aktivitas ini, lalu langsung diteruskan ke Inspector tanpa persetujuan tambahan.
             </p>
             <button
               type="submit"
@@ -311,12 +322,17 @@ export function InspectionActivitiesSection({
         <div className="space-y-2.5">
           {visibleActivities.map((activity) => {
             const activityId = activity.id;
-            const hasSchedule = Boolean(activity.planned_start_at);
+            const hasSchedule = Boolean(activity.planned_date || activity.planned_start_at);
             const closed = ['SELESAI', 'DIBATALKAN'].includes(activity.status);
             return (
               <div
                 key={activityId}
-                className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3"
+                id={`inspection-activity-${activityId}`}
+                className={`rounded-2xl border bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3 ${
+                  activityId === initialActivityId
+                    ? 'border-[#C81E1E] ring-2 ring-[#C81E1E]/15'
+                    : 'border-slate-200/90 dark:border-slate-800'
+                }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1 min-w-0">
@@ -334,10 +350,10 @@ export function InspectionActivitiesSection({
                       {activity.category_name}
                     </p>
                     <p className="text-xs text-slate-700 dark:text-slate-300">
-                      {activity.planned_start_at
-                        ? `${formatDateTime(activity.planned_start_at)} – ${formatDateTime(activity.planned_end_at)}`
+                      {hasSchedule
+                        ? `${formatDate(activity.planned_date || activity.planned_start_at)}${activity.planned_start_time ? ` · ${String(activity.planned_start_time).slice(0, 5)}` : ''}`
                         : 'Belum dijadwalkan'}
-                      {' · '}Ahli K3: {activity.inspector_name || 'Belum ditugaskan'}
+                      {' · '}Inspector: {activity.inspector_name || 'Belum ditugaskan'}
                     </p>
                     {activity.rejection_reason && (
                       <p className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
@@ -380,7 +396,7 @@ export function InspectionActivitiesSection({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
                     >
                       <CalendarPlus size={13} />
-                      <span>{activity.planned_start_at ? 'Ubah Jadwal' : 'Atur Jadwal'}</span>
+                      <span>{hasSchedule ? 'Ubah Jadwal' : 'Jadwalkan Inspeksi'}</span>
                     </button>
                   )}
 
@@ -397,7 +413,7 @@ export function InspectionActivitiesSection({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-xl text-xs font-bold border border-blue-300 dark:border-blue-900/60 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 cursor-pointer"
                     >
                       <UserCheck size={13} />
-                      <span>{activity.inspector_id ? 'Ganti Ahli K3' : 'Tugaskan Ahli K3'}</span>
+                      <span>{activity.inspector_id ? 'Ganti Inspector' : 'Tugaskan Inspector'}</span>
                     </button>
                   )}
 
@@ -445,27 +461,28 @@ export function InspectionActivitiesSection({
                   <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 space-y-2">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[11px] font-semibold mb-1">Mulai *</label>
+                        <label className="block text-[11px] font-semibold mb-1">Tanggal Pemeriksaan *</label>
                         <input
-                          type="datetime-local"
-                          value={scheduleForm.startAt}
-                          onChange={(e) => setScheduleForm({ ...scheduleForm, startAt: e.target.value })}
+                          type="date"
+                          required
+                          value={scheduleForm.plannedDate}
+                          onChange={(e) => setScheduleForm({ ...scheduleForm, plannedDate: e.target.value })}
                           className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold mb-1">Selesai *</label>
+                        <label className="block text-[11px] font-semibold mb-1">Jam Mulai (Opsional)</label>
                         <input
-                          type="datetime-local"
-                          value={scheduleForm.endAt}
-                          onChange={(e) => setScheduleForm({ ...scheduleForm, endAt: e.target.value })}
+                          type="time"
+                          value={scheduleForm.plannedStartTime}
+                          onChange={(e) => setScheduleForm({ ...scheduleForm, plannedStartTime: e.target.value })}
                           className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs"
                         />
                       </div>
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold mb-1">
-                        Alasan perubahan jadwal {activity.planned_start_at ? '*' : ''}
+                        Alasan perubahan jadwal {hasSchedule ? '*' : ''}
                       </label>
                       <input
                         type="text"
@@ -485,14 +502,14 @@ export function InspectionActivitiesSection({
                       </button>
                       <button
                         type="button"
-                        disabled={busy === `schedule-${activityId}` || !scheduleForm.startAt || !scheduleForm.endAt}
+                        disabled={busy === `schedule-${activityId}` || !scheduleForm.plannedDate}
                         onClick={() => submitSchedule(activityId)}
                         className="h-8 px-3 rounded-lg bg-[#C81E1E] text-xs font-bold text-white hover:bg-[#a11616] disabled:opacity-50 cursor-pointer"
                       >
-                        Ajukan Jadwal
+                        Simpan Jadwal
                       </button>
                     </div>
-                    {activity.planned_start_at && (
+                    {hasSchedule && (
                       <p className="text-[11px] text-slate-500">
                         <Warning size={12} className="inline mr-1" />
                         Jadwal sebelumnya akan tersimpan pada riwayat aktivitas.

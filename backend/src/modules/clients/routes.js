@@ -10,6 +10,45 @@ import { AppError, parsePagination } from '../../utils/http.js';
 const router = Router();
 router.use(authenticate);
 
+router.get('/regions/provinces', async (_req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id,
+              CASE id WHEN '31' THEN 'DKI Jakarta'
+                      WHEN '32' THEN 'Jawa Barat'
+                      WHEN '36' THEN 'Banten'
+                      ELSE name END AS name
+       FROM indonesia_provinces
+       ORDER BY name`
+    );
+    return res.json({ items: rows });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/regions/provinces/:provinceId/cities', async (req, res, next) => {
+  try {
+    const { rows: provinceRows } = await query(
+      'SELECT id FROM indonesia_provinces WHERE id = $1',
+      [req.params.provinceId]
+    );
+    if (!provinceRows[0]) {
+      throw new AppError(404, 'PROVINCE_NOT_FOUND', 'Provinsi tidak ditemukan.');
+    }
+    const { rows } = await query(
+      `SELECT id, province_id, name
+       FROM indonesia_regencies
+       WHERE province_id = $1
+       ORDER BY name`,
+      [req.params.provinceId]
+    );
+    return res.json({ items: rows });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 const clientSchema = Joi.object({
   name: Joi.string().min(2).max(160).required(),
   npwp: Joi.string().max(40).allow('', null),
@@ -23,8 +62,15 @@ const clientSchema = Joi.object({
 const locationSchema = Joi.object({
   name: Joi.string().min(2).max(120).required(),
   address: Joi.string().min(3).max(400).required(),
-  city: Joi.string().max(100).allow('', null)
-});
+  city: Joi.string().max(100).allow('', null),
+  provinceId: Joi.string().min(1).max(8).required(),
+  regencyId: Joi.string().min(1).max(8).required()
+}).custom((value, helpers) => {
+  if (Boolean(value.provinceId) !== Boolean(value.regencyId)) {
+    return helpers.error('any.invalid');
+  }
+  return value;
+}, 'province/regency pair');
 
 const contactSchema = Joi.object({
   name: Joi.string().min(2).max(120).required(),
@@ -122,7 +168,16 @@ router.get('/:id', async (req, res, next) => {
     if (!rows[0]) throw new AppError(404, 'CLIENT_NOT_FOUND', 'Data klien tidak ditemukan.');
 
     const [locations, contacts, objects, orders, auditLogs] = await Promise.all([
-      query('SELECT * FROM client_locations WHERE client_id = $1 ORDER BY created_at ASC', [id]),
+      query(
+        `SELECT cl.*, p.name AS province_name,
+                COALESCE(r.name, cl.city) AS regency_name
+         FROM client_locations cl
+         LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+         LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
+         WHERE cl.client_id = $1
+         ORDER BY cl.created_at ASC`,
+        [id]
+      ),
       query(
         `SELECT cc.*, cl.name AS location_name
          FROM client_contacts cc
@@ -218,13 +273,15 @@ router.get('/:id/equipment-history', async (req, res, next) => {
               t.serial_number, t.manufacture_year, t.capacity, t.install_location,
               t.previous_permit_no, t.attributes, t.is_active, t.created_at,
               oc.code AS category_code, oc.name AS category_name,
-              cl.name AS location_name, cl.address AS location_address, cl.city AS location_city,
+              cl.name AS location_name, cl.address AS location_address,
+              COALESCE(r.name, cl.city) AS location_city,
               s.suket_no, s.issued_date AS suket_issued_date, s.valid_until AS suket_valid_until, s.status AS suket_status,
               last_insp.inspected_at AS last_inspected_at, last_insp.conclusion AS last_conclusion,
               last_ord.po_number AS last_po_number, last_ord.order_no AS last_order_no
        FROM test_objects t
        JOIN object_categories oc ON oc.id = t.category_id
        LEFT JOIN client_locations cl ON cl.id = t.location_id
+       LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
        LEFT JOIN LATERAL (
          SELECT s1.suket_no, s1.issued_date, s1.valid_until, s1.status
          FROM suket_documents s1
@@ -405,12 +462,12 @@ router.post(
   async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { name, address, city } = req.body;
+      const { name, address, city, provinceId, regencyId } = req.body;
       const { rows } = await query(
-        `INSERT INTO client_locations (client_id, name, address, city)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO client_locations (client_id, name, address, city, province_id, regency_id)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING *`,
-        [id, name.trim(), address.trim(), city || null]
+        [id, name.trim(), address.trim(), city || null, provinceId || null, regencyId || null]
       );
       await recordAudit({
         userId: req.user.id,

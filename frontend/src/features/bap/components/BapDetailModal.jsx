@@ -284,7 +284,7 @@ export function BapDetailModal({
                 </span>
                 <span>•</span>
                 <span className="font-mono text-slate-500">
-                  PO: {selectedBap.po_number || selectedBap.order_no || '-'}
+                  Booking: {selectedBap.po_number || selectedBap.order_no || '-'}
                 </span>
               </div>
             </div>
@@ -314,7 +314,7 @@ export function BapDetailModal({
                 /* FORM EDIT INFORMASI DOKUMEN BAP */
                 <div className="space-y-3.5 p-3.5 sm:p-4 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/20">
                   <div className="text-[11px] text-rose-800 dark:text-rose-300 font-medium">
-                    Perubahan data di bawah disimpan khusus pada dokumen BAP ini (snapshot dokumen) tanpa mengubah master PO atau data peralatan klien lainnya.
+                    Perubahan data di bawah disimpan khusus pada dokumen BAP ini (snapshot dokumen) tanpa mengubah master Booking atau data peralatan klien lainnya.
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -422,7 +422,7 @@ export function BapDetailModal({
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
-                        Nama PIC Perwakilan Klien (Otomatis dari PO, dapat diedit)
+                        Nama PIC Perwakilan Klien (Otomatis dari Booking, dapat diedit)
                       </label>
                       <input
                         type="text"
@@ -486,13 +486,13 @@ export function BapDetailModal({
                     </div>
                     <div>
                       <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-0.5">
-                        Lokasi Pemeriksaan & PO
+                        Lokasi Pemeriksaan & Booking
                       </span>
                       <span className="font-medium text-slate-800 dark:text-slate-200">
                         {form.install_location || selectedBap.install_location || selectedBap.location_name || '-'}
                       </span>
                       <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 block mt-0.5">
-                        PO: {selectedBap.po_number || selectedBap.order_no || '-'}
+                        Booking: {selectedBap.po_number || selectedBap.order_no || '-'}
                       </span>
                     </div>
                   </div>
@@ -883,7 +883,7 @@ export function BapDetailModal({
                       onClick: () => handleDownloadDocx(selectedBap.id, form.bap_no || selectedBap.bap_no)
                     },
                     {
-                      label: 'Cetak Gabungan BAP 1 PO',
+                      label: 'Cetak Gabungan BAP 1 Booking',
                       icon: FilePdf,
                       onClick: () => handleDownloadBatchPoPdf(selectedBap.order_id, selectedBap.po_number || selectedBap.order_no)
                     },

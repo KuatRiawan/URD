@@ -3,6 +3,7 @@ import { CaretLeft, CaretRight, Clock, MapPin, UsersThree } from '@phosphor-icon
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import {
+  formatDate,
   formatDateTime,
   ORDER_STATUS_LABELS,
   SERVICE_TYPE_LABELS
@@ -32,8 +33,9 @@ function toDateKey(date) {
 }
 
 function getScheduleDates(sch) {
-  if (!sch?.start_at) return [];
-  const start = new Date(sch.start_at);
+  const dateValue = sch?.planned_date || sch?.planned_start_at || sch?.start_at;
+  if (!dateValue) return [];
+  const start = new Date(dateValue);
   if (Number.isNaN(start.getTime())) return [];
   const end = sch.end_at ? new Date(sch.end_at) : start;
   const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
@@ -55,7 +57,9 @@ function getScheduleDates(sch) {
 export function ScheduleCalendarView({
   schedules = [],
   canManageSchedule = false,
-  onOpenAssignInspectors
+  onOpenAssignInspectors,
+  onVisibleMonthChange,
+  onSelectSchedule
 }) {
   const today = useMemo(() => new Date(), []);
   const todayKey = toDateKey(today);
@@ -102,13 +106,31 @@ export function ScheduleCalendarView({
 
   const selectedDayEvents = eventsByDay.get(selectedDayKey) || [];
 
-  const goPrevMonth = () =>
-    setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
-  const goNextMonth = () =>
-    setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+  const goPrevMonth = () => {
+    const next = new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1);
+    setViewMonth(next);
+    onVisibleMonthChange?.(next);
+  };
+  const goNextMonth = () => {
+    const next = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1);
+    setViewMonth(next);
+    onVisibleMonthChange?.(next);
+  };
   const goToday = () => {
-    setViewMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+    const next = new Date(today.getFullYear(), today.getMonth(), 1);
+    setViewMonth(next);
+    onVisibleMonthChange?.(next);
     setSelectedDayKey(todayKey);
+  };
+  const getEventTime = (schedule) => {
+    if (schedule.planned_date || schedule.activityId) {
+      const date = formatDate(schedule.planned_date || schedule.planned_start_at || schedule.start_at);
+      const time = schedule.planned_start_time
+        ? ` · ${String(schedule.planned_start_time).slice(0, 5)}`
+        : '';
+      return `${date}${time}`;
+    }
+    return `${formatDateTime(schedule.start_at)}${schedule.end_at ? ` – ${formatDateTime(schedule.end_at)}` : ''}`;
   };
 
   return (
@@ -173,11 +195,11 @@ export function ScheduleCalendarView({
           {calendarCells.map((cell) => {
             const isSelected = cell.key === selectedDayKey;
             return (
-              <button
+              <div
                 key={cell.key}
-                type="button"
-                onClick={() => setSelectedDayKey(cell.key)}
-                className={`min-h-[76px] sm:min-h-[96px] p-1.5 sm:p-2 text-left align-top flex flex-col gap-1 transition-colors cursor-pointer ${
+                role="gridcell"
+                aria-selected={isSelected}
+                className={`min-h-[76px] sm:min-h-[96px] p-1.5 sm:p-2 text-left align-top flex flex-col gap-1 transition-colors ${
                   isSelected
                     ? 'bg-rose-50/70 dark:bg-rose-950/25 ring-1 ring-inset ring-[#C81E1E]/40'
                     : cell.inCurrentMonth
@@ -186,7 +208,10 @@ export function ScheduleCalendarView({
                 }`}
               >
                 <div className="flex items-center justify-between w-full">
-                  <span
+                  <button
+                    type="button"
+                    aria-label={`Pilih tanggal ${cell.key}`}
+                    onClick={() => setSelectedDayKey(cell.key)}
                     className={`h-6 w-6 inline-flex items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
                       cell.isToday
                         ? 'bg-[#C81E1E] text-white'
@@ -196,7 +221,7 @@ export function ScheduleCalendarView({
                     }`}
                   >
                     {cell.date.getDate()}
-                  </span>
+                  </button>
                   {cell.events.length > 0 && (
                     <span className="sm:hidden h-1.5 w-1.5 rounded-full bg-[#C81E1E]" />
                   )}
@@ -210,17 +235,21 @@ export function ScheduleCalendarView({
                     );
                     const unassigned = activeAsgs.length === 0;
                     return (
-                      <div
+                      <button
                         key={sch.id}
-                        title={`${sch.client_name} (${sch.order_no})`}
-                        className={`truncate rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        type="button"
+                        title={`${sch.object_name || sch.client_name}${sch.planned_start_time ? ` · ${String(sch.planned_start_time).slice(0, 5)}` : ''} (${sch.order_no})`}
+                        aria-label={`Detail jadwal ${sch.object_name || sch.client_name} ${sch.order_no}`}
+                        onClick={() => onSelectSchedule?.(sch)}
+                        className={`truncate text-left rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer hover:ring-1 hover:ring-inset hover:ring-current ${
                           unassigned
                             ? 'bg-rose-100 text-[#C81E1E] dark:bg-rose-950/60 dark:text-rose-300'
                             : 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
                         }`}
                       >
-                        {sch.client_name || sch.order_no}
-                      </div>
+                        {sch.planned_start_time ? `${String(sch.planned_start_time).slice(0, 5)} ` : ''}
+                        {sch.object_name || sch.client_name || sch.order_no}
+                      </button>
                     );
                   })}
                   {cell.events.length > 2 && (
@@ -229,7 +258,7 @@ export function ScheduleCalendarView({
                     </span>
                   )}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -282,16 +311,14 @@ export function ScheduleCalendarView({
                   <div className="space-y-1 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                     <div className="flex items-center gap-1.5">
                       <Clock size={13} className="shrink-0" />
-                      <span>
-                        {formatDateTime(sch.start_at)} – {formatDateTime(sch.end_at)}
-                      </span>
+                      <span>{getEventTime(sch)}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <MapPin size={13} className="shrink-0" />
                       <span>
                         {sch.location_name || 'Lokasi Utama'}
                         {sch.location_city ? ` · ${sch.location_city}` : ''} ·{' '}
-                        {SERVICE_TYPE_LABELS[sch.service_type] || sch.service_type}
+                        {sch.object_name ? `${sch.object_name} · ${sch.inspection_type_name || sch.service_type}` : SERVICE_TYPE_LABELS[sch.service_type] || sch.service_type}
                       </span>
                     </div>
                   </div>
@@ -322,6 +349,16 @@ export function ScheduleCalendarView({
                         onClick={() => onOpenAssignInspectors(sch)}
                       >
                         Atur Petugas
+                      </Button>
+                    )}
+                    {onSelectSchedule && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => onSelectSchedule(sch)}
+                      >
+                        Detail Jadwal
                       </Button>
                     )}
                   </div>

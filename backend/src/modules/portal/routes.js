@@ -122,7 +122,12 @@ router.get('/access/:token', async (req, res, next) => {
     // Ambil order riksa uji klien beserta unit dan dokumen final
     const { rows: orders } = await query(
       `SELECT o.id, o.order_no, o.po_number, o.po_date, o.service_type, o.status, o.created_at,
-              cl.name AS location_name, cl.city AS location_city,
+              cl.name AS location_name,
+              concat_ws(', ', NULLIF(COALESCE(r.name, cl.city), ''),
+                NULLIF(CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                                 WHEN '32' THEN 'Jawa Barat'
+                                 WHEN '36' THEN 'Banten'
+                                 ELSE p.name END, '')) AS location_city,
               s.start_at, s.end_at,
               coalesce(
                 (SELECT json_agg(json_build_object(
@@ -152,6 +157,8 @@ router.get('/access/:token', async (req, res, next) => {
               ) AS objects
        FROM orders o
        LEFT JOIN client_locations cl ON cl.id = o.location_id
+       LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+       LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
        LEFT JOIN schedules s ON s.order_id = o.id
        WHERE o.client_id = $1
        ORDER BY o.created_at DESC`,

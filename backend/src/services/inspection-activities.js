@@ -118,13 +118,33 @@ export function assertScheduleWithinPoValidity(order, startAt, endAt = null) {
 
 export async function findInspectorScheduleConflicts(
   db,
-  { inspectorId, startAt, endAt, excludeActivityId = null, excludeOrderId = null }
+  {
+    inspectorId,
+    startAt,
+    endAt,
+    plannedDate = null,
+    plannedStartTime = null,
+    excludeActivityId = null,
+    excludeOrderId = null
+  }
 ) {
-  const params = [inspectorId, startAt, endAt, excludeActivityId || null, excludeOrderId || null];
+  const params = [
+    inspectorId,
+    startAt || null,
+    endAt || null,
+    excludeActivityId || null,
+    excludeOrderId || null,
+    plannedDate || null,
+    plannedStartTime || null
+  ];
   const { rows } = await db.query(
     `SELECT 'AKTIVITAS' AS source, ia.id AS activity_id, ia.order_id,
             o.order_no, o.po_number, c.name AS client_name,
-            ia.planned_start_at AS start_at, ia.planned_end_at AS end_at
+            COALESCE(
+              ia.planned_start_at,
+              (ia.planned_date + COALESCE(ia.planned_start_time, TIME '00:00')) AT TIME ZONE 'Asia/Jakarta'
+            ) AS start_at,
+            ia.planned_end_at AS end_at, ia.planned_date, ia.planned_start_time
      FROM inspection_activities ia
      JOIN orders o ON o.id = ia.order_id
      JOIN clients c ON c.id = o.client_id
@@ -132,13 +152,19 @@ export async function findInspectorScheduleConflicts(
        AND ia.status NOT IN ('DIBATALKAN', 'SELESAI')
        AND ($4::uuid IS NULL OR ia.id <> $4::uuid)
        AND ($5::uuid IS NULL OR ia.order_id <> $5::uuid)
-       AND ia.planned_start_at IS NOT NULL
-       AND ia.planned_end_at IS NOT NULL
-       AND tstzrange(ia.planned_start_at, ia.planned_end_at) && tstzrange($2::timestamptz, $3::timestamptz)
+       AND (
+         ($2::timestamptz IS NOT NULL AND $3::timestamptz IS NOT NULL
+          AND ia.planned_start_at IS NOT NULL AND ia.planned_end_at IS NOT NULL
+          AND tstzrange(ia.planned_start_at, ia.planned_end_at) && tstzrange($2::timestamptz, $3::timestamptz))
+         OR ($2::timestamptz IS NOT NULL AND ia.planned_start_at = $2::timestamptz)
+         OR ($6::date IS NOT NULL AND $7::time IS NOT NULL
+             AND ia.planned_date = $6::date AND ia.planned_start_time = $7::time)
+       )
      UNION ALL
      SELECT 'ORDER' AS source, NULL AS activity_id, a.order_id,
             o.order_no, o.po_number, c.name AS client_name,
-            s.start_at, s.end_at
+            s.start_at, s.end_at, NULL::date AS planned_date,
+            NULL::time AS planned_start_time
      FROM assignments a
      JOIN orders o ON o.id = a.order_id
      JOIN clients c ON c.id = o.client_id
@@ -147,7 +173,14 @@ export async function findInspectorScheduleConflicts(
        AND a.status IN ('MENUNGGU', 'DITERIMA')
        AND o.status NOT IN ('SELESAI', 'DIBATALKAN')
        AND ($5::uuid IS NULL OR a.order_id <> $5::uuid)
-       AND tstzrange(s.start_at, s.end_at) && tstzrange($2::timestamptz, $3::timestamptz)`,
+       AND (
+         ($2::timestamptz IS NOT NULL AND $3::timestamptz IS NOT NULL
+          AND tstzrange(s.start_at, s.end_at) && tstzrange($2::timestamptz, $3::timestamptz))
+         OR ($2::timestamptz IS NOT NULL AND s.start_at = $2::timestamptz)
+         OR ($6::date IS NOT NULL AND $7::time IS NOT NULL
+             AND (s.start_at AT TIME ZONE 'Asia/Jakarta')::date = $6::date
+             AND (s.start_at AT TIME ZONE 'Asia/Jakarta')::time = $7::time)
+       )`,
     params
   );
   return rows;

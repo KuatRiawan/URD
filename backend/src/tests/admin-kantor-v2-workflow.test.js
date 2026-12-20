@@ -80,7 +80,7 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
     );
   });
 
-  it('1. menyiapkan PO multi-unit (2 unit alat PAA) dan menjadwalkan Ahli K3', async () => {
+  it('1. Marketing membuat Booking multi-unit dan menjadwalkan Inspector per aktivitas', async () => {
     const suffix = Date.now().toString().slice(-6);
     const clientRes = await request(app)
       .post('/api/v1/clients')
@@ -131,7 +131,7 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
 
     const orderRes = await request(app)
       .post('/api/v1/orders')
-      .set('Authorization', `Bearer ${adminKantorToken}`)
+      .set('Authorization', `Bearer ${marketingToken}`)
       .send({
         clientId,
         poNumber: `PO-URD-V2-${suffix}`,
@@ -144,28 +144,24 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
     expect(orderRes.status).toBe(201);
     orderId = orderRes.body.order.id;
 
-    const slotOffsetMs = (Number(suffix) % 40000) * 600000;
-    const startAt = new Date(Date.UTC(2027, 0, 1) + slotOffsetMs).toISOString();
-    const endAt = new Date(Date.UTC(2027, 0, 1) + slotOffsetMs + 300000).toISOString();
-    const schedRes = await request(app)
-      .post(`/api/v1/orders/${orderId}/schedule`)
-      .set('Authorization', `Bearer ${adminKantorToken}`)
-      .send({
-        startAt,
-        endAt,
-        notes: 'Jadwal pengujian V2'
-      });
-    expect([200, 201]).toContain(schedRes.status);
-
-    for (const objectId of [unit1Id, unit2Id]) {
-      const assignRes = await request(app)
-        .post(`/api/v1/orders/${orderId}/assignments`)
-        .set('Authorization', `Bearer ${adminKantorToken}`)
+    for (const [index, objectId] of [unit1Id, unit2Id].entries()) {
+      const activityRes = await request(app)
+        .post(`/api/v1/orders/${orderId}/activities`)
+        .set('Authorization', `Bearer ${marketingToken}`)
         .send({
           objectId,
-          inspectorIds: [inspectorUser.id]
+          inspectionTypeCode: 'PERTAMA',
+          plannedDate: '2027-01-10',
+          plannedStartTime: index === 0 ? '08:00' : '10:00',
+          notes: 'Jadwal pengujian V2'
         });
-      expect([200, 201]).toContain(assignRes.status);
+      expect(activityRes.status).toBe(201);
+
+      const assignRes = await request(app)
+        .post(`/api/v1/orders/${orderId}/activities/${activityRes.body.activity.id}/assign`)
+        .set('Authorization', `Bearer ${marketingToken}`)
+        .send({ inspectorId: inspectorUser.id });
+      expect(assignRes.status).toBe(200);
     }
   });
 

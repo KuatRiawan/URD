@@ -5,15 +5,15 @@ import { app } from '../app.js';
 import { query } from '../database/pool.js';
 import { env } from '../config/env.js';
 
-const activityPayload = (objectId, inspectionTypeCode, start, end, notes = null) => ({
+const activityPayload = (objectId, inspectionTypeCode, plannedDate, plannedStartTime = null, notes = null) => ({
   objectId,
   inspectionTypeCode,
-  plannedStartAt: start ? new Date(start).toISOString() : null,
-  plannedEndAt: end ? new Date(end).toISOString() : null,
+  plannedDate,
+  plannedStartTime,
   notes
 });
 
-describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
+describe('Aktivitas Pemeriksaan Mandiri, Penjadwalan Marketing & BAP Awal', () => {
   let marketingToken;
   let pimpinanToken;
   let adminKantorToken;
@@ -116,15 +116,15 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     clientId = client[0].id;
   });
 
-  it('membuat satu PO dengan banyak unit dan banyak aktivitas pemeriksaan berbeda jadwal', async () => {
+  it('membuat satu Booking tanpa masa berlaku wajib dan menjadwalkan aktivitas per unit', async () => {
     const res = await request(app)
       .post('/api/v1/orders')
       .set(auth(marketingToken))
       .send({
+        bookingDocumentType: 'PO_SP',
         poNumber: `PO-URD-ACT-${Date.now()}`,
         poDate: '2026-01-02',
-        validFrom: '2026-01-01',
-        validUntil: '2026-12-31',
+        inspectionTypeCode: 'BERKALA',
         clientId,
         serviceType: 'PEMERIKSAAN_BERKALA',
         source: 'DOKUMEN_PO',
@@ -136,8 +136,8 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
 
     expect(res.status).toBe(201);
     orderId = res.body.order.id;
-    expect(res.body.order.valid_from).toBeTruthy();
-    expect(res.body.order.valid_until).toBeTruthy();
+    expect(res.body.order.valid_from).toBeNull();
+    expect(res.body.order.valid_until).toBeNull();
 
     const detail = await request(app).get(`/api/v1/orders/${orderId}`).set(auth(marketingToken));
     expect(detail.status).toBe(200);
@@ -149,14 +149,14 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     const first = await request(app)
       .post(`/api/v1/orders/${orderId}/activities`)
       .set(auth(marketingToken))
-      .send(activityPayload(unitA.id, 'PERTAMA', '2026-02-10T08:00:00.000Z', '2026-02-10T16:00:00.000Z'));
+      .send(activityPayload(unitA.id, 'PERTAMA', '2026-02-10', '08:00'));
     expect(first.status, JSON.stringify(first.body)).toBe(201);
     expect(first.body.activity.inspection_type_code).toBe('PERTAMA');
 
     const second = await request(app)
       .post(`/api/v1/orders/${orderId}/activities`)
       .set(auth(marketingToken))
-      .send(activityPayload(unitB.id, 'BERKALA', '2026-03-12T08:00:00.000Z', '2026-03-12T16:00:00.000Z'));
+      .send(activityPayload(unitB.id, 'BERKALA', '2026-03-12'));
     expect(second.status).toBe(201);
     expect(second.body.activity.schedule_status).toBe('DISETUJUI');
     expect(second.body.activity.status).toBe('TERJADWAL');
@@ -164,7 +164,7 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     const third = await request(app)
       .post(`/api/v1/orders/${orderId}/activities`)
       .set(auth(marketingToken))
-      .send(activityPayload(unitA.id, 'KHUSUS', '2026-06-15T08:00:00.000Z', '2026-06-15T16:00:00.000Z'));
+      .send(activityPayload(unitA.id, 'KHUSUS', '2026-06-15', '08:30'));
     expect(third.status).toBe(201);
 
     const detail2 = await request(app).get(`/api/v1/orders/${orderId}`).set(auth(marketingToken));
@@ -172,31 +172,96 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     expect(new Set(types).size).toBe(3);
     expect(detail2.body.activities).toHaveLength(3);
 
+    const calendar = await request(app)
+      .get('/api/v1/schedules/activities?from=2026-02-01&to=2026-06-30')
+      .set(auth(marketingToken));
+    expect(calendar.status, JSON.stringify(calendar.body)).toBe(200);
+    expect(calendar.body.items.map((item) => item.order_id)).toContain(orderId);
+    expect(calendar.body.items.some((item) => item.object_name === 'Forklift Unit A')).toBe(true);
+
     const duplicate = await request(app)
       .post(`/api/v1/orders/${orderId}/activities`)
       .set(auth(marketingToken))
-      .send(activityPayload(unitA.id, 'PERTAMA', '2026-04-10T08:00:00.000Z', '2026-04-10T16:00:00.000Z'));
+      .send(activityPayload(unitA.id, 'PERTAMA', '2026-04-10', '08:00'));
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.error.code).toBe('DUPLICATE_ACTIVITY');
   });
 
-  it('menolak jadwal di luar masa berlaku PO dan mencatat riwayat perubahan jadwal', async () => {
-    const detail = await request(app).get(`/api/v1/orders/${orderId}`).set(auth(marketingToken));
-    const unit = detail.body.objects[0];
-    const outside = await request(app)
-      .post(`/api/v1/orders/${orderId}/activities`)
+  it('menyimpan nomor SPK dan jenis pemeriksaan tanpa tanggal masa berlaku', async () => {
+    const serialNumber = `ACT-SPK-${Date.now()}`;
+    const missingNumber = await request(app)
+      .post('/api/v1/orders')
       .set(auth(marketingToken))
-      .send(activityPayload(unit.id, 'ULANG', '2027-02-10T08:00:00.000Z', '2027-02-10T16:00:00.000Z'));
-    expect(outside.status).toBe(400);
-    expect(outside.body.error.code).toBe('SCHEDULE_OUTSIDE_PO_VALIDITY');
+      .send({
+        bookingDocumentType: 'SPK',
+        inspectionTypeCode: 'KHUSUS',
+        clientId,
+        serviceType: 'PEMERIKSAAN_BERKALA',
+        source: 'EMAIL',
+        units: [{ categoryId, name: 'Unit SPK', serialNumber }]
+      });
+    expect(missingNumber.status).toBe(400);
+    expect(missingNumber.body.error.code).toBe('BOOKING_DOCUMENT_REQUIRED');
 
+    const created = await request(app)
+      .post('/api/v1/orders')
+      .set(auth(marketingToken))
+      .send({
+        bookingDocumentType: 'SPK',
+        poNumber: `SPK-ACT-${Date.now()}`,
+        inspectionTypeCode: 'KHUSUS',
+        clientId,
+        serviceType: 'PEMERIKSAAN_BERKALA',
+        source: 'EMAIL',
+        units: [{ categoryId, name: 'Unit SPK', serialNumber }]
+      });
+
+    expect(created.status).toBe(201);
+    expect(created.body.order.booking_document_type).toBe('SPK');
+    expect(created.body.order.inspection_type_code).toBe('KHUSUS');
+    expect(created.body.order.po_number).toMatch(/^SPK-ACT-/);
+    expect(created.body.order.valid_from).toBeNull();
+    expect(created.body.order.valid_until).toBeNull();
+  });
+
+  it('mengizinkan Booking Non PO tanpa nomor dokumen dan menyimpan jenis pemeriksaan khusus', async () => {
+    const created = await request(app)
+      .post('/api/v1/orders')
+      .set(auth(marketingToken))
+      .send({
+        bookingDocumentType: 'NON_PO',
+        inspectionTypeCode: 'KHUSUS',
+        serviceType: 'PEMERIKSAAN_KHUSUS',
+        clientId,
+        units: [{
+          categoryId,
+          name: 'Unit Non PO',
+          serialNumber: `ACT-NON-PO-${Date.now()}`
+        }]
+      });
+
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body.order.booking_document_type).toBe('NON_PO');
+    expect(created.body.order.po_number).toBeNull();
+    expect(created.body.order.source).toBe('LAINNYA');
+    expect(created.body.order.inspection_type_code).toBe('KHUSUS');
+    expect(created.body.order.service_type).toBe('PEMERIKSAAN_KHUSUS');
+  });
+
+  it('mencatat perubahan jadwal tanpa end time dan menolak perubahan oleh Admin Kantor', async () => {
     const activity = (await activityByType(orderId, 'KHUSUS'))[0];
-    const reschedule = await request(app)
+    const adminKantorAttempt = await request(app)
       .patch(`/api/v1/orders/${orderId}/activities/${activity.id}/schedule`)
       .set(auth(adminKantorToken))
+      .send({ plannedDate: '2026-07-01', plannedStartTime: '08:30' });
+    expect(adminKantorAttempt.status).toBe(403);
+
+    const reschedule = await request(app)
+      .patch(`/api/v1/orders/${orderId}/activities/${activity.id}/schedule`)
+      .set(auth(marketingToken))
       .send({
-        startAt: new Date('2026-07-01T08:00:00.000Z').toISOString(),
-        endAt: new Date('2026-07-01T16:00:00.000Z').toISOString(),
+        plannedDate: '2026-07-01',
+        plannedStartTime: '08:30',
         reason: 'Permintaan perubahan jadwal dari PIC klien'
       });
     expect(reschedule.status).toBe(200);
@@ -210,9 +275,20 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     const changed = history.find((h) => h.action === 'SCHEDULE_CHANGED');
     expect(changed.snapshot.previous.startAt).toBeTruthy();
     expect(changed.note).toContain('PIC klien');
+
+    const historyResponse = await request(app)
+      .get(`/api/v1/orders/${orderId}/activity-history`)
+      .set(auth(marketingToken));
+    expect(historyResponse.status).toBe(200);
+    expect(historyResponse.body.items.some((item) => item.action === 'SCHEDULE_CHANGED')).toBe(true);
+
+    const unauthorizedHistory = await request(app)
+      .get(`/api/v1/orders/${orderId}/activity-history`)
+      .set(auth(inspectorToken));
+    expect(unauthorizedHistory.status).toBe(403);
   });
 
-  it('Manager murni monitoring (read-only) tanpa aksi persetujuan jadwal; Admin Kantor dapat mengelola status jadwal', async () => {
+  it('Marketing menetapkan jadwal langsung; Manager dan Admin Kantor tidak mengubah alur jadwal', async () => {
     const berkala = (await activityByType(orderId, 'BERKALA'))[0];
 
     // Manager murni monitoring (read-only) — dilarang melakukan mutasi persetujuan jadwal
@@ -225,20 +301,19 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     const noReason = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${berkala.id}/approval`)
       .set(auth(adminKantorToken))
-      .send({ decision: 'DITOLAK' });
-    expect(noReason.status).toBe(400);
-
-    const rejected = await request(app)
-      .post(`/api/v1/orders/${orderId}/activities/${berkala.id}/approval`)
-      .set(auth(adminKantorToken))
-      .send({ decision: 'DITOLAK', reason: 'Unit belum siap dioperasikan pada tanggal tersebut' });
-    expect(rejected.status).toBe(200);
-    expect(rejected.body.activity.schedule_status).toBe('DITOLAK');
-    expect(rejected.body.activity.rejection_reason).toContain('belum siap');
+      .send({ decision: 'DITOLAK', reason: 'Admin Kantor tidak mengelola jadwal aktivitas' });
+    expect(noReason.status).toBe(403);
 
     const khusus = (await activityByType(orderId, 'KHUSUS'))[0];
     expect(khusus.schedule_status).toBe('DISETUJUI');
     expect(khusus.status).toBe('TERJADWAL');
+
+    const assigned = await request(app)
+      .post(`/api/v1/orders/${orderId}/activities/${khusus.id}/assign`)
+      .set(auth(marketingToken))
+      .send({ inspectorId });
+    expect(assigned.status).toBe(200);
+    expect(assigned.body.activity.inspector_id).toBe(inspectorId);
 
     const inspectorAttempt = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${khusus.id}/approval`)
@@ -257,7 +332,7 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
       `SELECT action, schedule_status FROM inspection_activity_history WHERE activity_id = $1 ORDER BY id ASC`,
       [berkala.id]
     );
-    expect(history.some((h) => h.action === 'SCHEDULE_REJECTED')).toBe(true);
+    expect(history.some((h) => h.action === 'SCHEDULE_REJECTED')).toBe(false);
   });
 
   it('menjaga progres unit tetap mandiri setelah satu jadwal disetujui dan lainnya ditolak', async () => {
@@ -269,27 +344,20 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
     );
     const activeStatuses = units.map((u) => u.unit_status);
     expect(activeStatuses).toContain('TERJADWAL');
-    expect(activeStatuses).toContain('BELUM_DIJADWALKAN');
-    // Unit yang jadwalnya dikembalikan tidak memblokir unit lain yang sudah terjadwal.
+    expect(activeStatuses).toContain('DITUGASKAN');
+    // Unit yang sudah ditugaskan tetap memiliki status mandiri dari unit yang baru dijadwalkan.
     expect(new Set(activeStatuses).size).toBeGreaterThan(1);
   });
 
-  it('penugasan Ahli K3 langsung aktif begitu jadwal ditetapkan dan bukan oleh Marketing', async () => {
+  it('Admin Kantor tidak dapat menggantikan Marketing untuk menetapkan Inspector', async () => {
     const khusus = (await activityByType(orderId, 'KHUSUS'))[0];
 
-    const marketingAssign = await request(app)
-      .post(`/api/v1/orders/${orderId}/activities/${khusus.id}/assign`)
-      .set(auth(marketingToken))
-      .send({ inspectorId });
-    expect(marketingAssign.status).toBe(403);
-
-    const assigned = await request(app)
+    const adminKantorAssign = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${khusus.id}/assign`)
       .set(auth(adminKantorToken))
       .send({ inspectorId });
-    expect(assigned.status, JSON.stringify(assigned.body)).toBe(200);
-    expect(assigned.body.activity.status).toBe('DITUGASKAN');
-    expect(assigned.body.activity.inspector_id).toBe(inspectorId);
+    expect(adminKantorAssign.status).toBe(403);
+    expect(khusus.inspector_id).toBe(inspectorId);
   });
 
   it('Inspector dapat memproses BAP sebelum checklist selesai tanpa menandai pemeriksaan selesai', async () => {
@@ -364,11 +432,23 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
       });
     expect(edited.status).toBe(200);
 
+    await query('UPDATE inspections SET inspected_at = COALESCE(inspected_at, now()) WHERE id = $1', [
+      inspectionId
+    ]);
+    const uploaded = await request(app)
+      .post(`/api/v1/lhpp/${lhppId}/document`)
+      .set(auth(inspectorToken))
+      .attach('file', Buffer.from('%PDF-1.4\n% synthetic workflow test document\n'), {
+        filename: 'lhpp-revisi.pdf',
+        contentType: 'application/pdf'
+      });
+    expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(201);
+
     const resubmitted = await request(app)
       .post(`/api/v1/lhpp/${lhppId}/submit-finalization`)
       .set(auth(inspectorToken));
-    expect(resubmitted.status).toBe(200);
-    expect(resubmitted.body.lhpp.status).toBe('SIAP_PREVIEW');
+    expect(resubmitted.status, JSON.stringify(resubmitted.body)).toBe(200);
+    expect(resubmitted.body.lhpp.status).toBe('MENUNGGU_REVIEW_ADMIN');
     expect(resubmitted.body.lhpp.version).toBe(2);
 
     const { rows: history } = await query(
@@ -376,7 +456,7 @@ describe('Aktivitas Pemeriksaan Mandiri, Persetujuan Jadwal & BAP Awal', () => {
       [lhppId]
     );
     expect(history.some((h) => h.action === 'RETURNED')).toBe(true);
-    expect(history.some((h) => h.action === 'SUBMIT_FINALIZATION')).toBe(true);
+    expect(history.some((h) => h.action === 'RESUBMITTED_TO_ADMIN')).toBe(true);
   });
 
   it('menyimpan fase kerja Lapangan/Kantor di server dan menegakkan validasi mode kantor', async () => {

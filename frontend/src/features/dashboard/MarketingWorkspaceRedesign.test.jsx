@@ -5,7 +5,6 @@ import { MemoryRouter } from 'react-router';
 import { MarketingDashboardView } from './components/MarketingDashboardView.jsx';
 import { ClientDetailModal } from '../clients/components/ClientDetailModal.jsx';
 import { ObjectTable } from '../objects/components/ObjectTable.jsx';
-import { StepPoSchedule } from '../orders/components/StepPoSchedule.jsx';
 import { ExpiringUnitsSection } from '../reminders/components/ExpiringUnitsSection.jsx';
 import { HistoryDetailModal } from '../history/components/HistoryDetailModal.jsx';
 
@@ -122,7 +121,7 @@ describe('Marketing Workspace Redesign: Comprehensive Verification Suite', () =>
   });
 
   // Test 2: ClientDetailModal
-  it('2. ClientDetailModal: renders segmented tab switcher with PIC, equipment, and PO history', () => {
+  it('2. ClientDetailModal: renders segmented tab switcher with PIC, equipment, and Booking history', () => {
     const mockClientData = {
       client: {
         id: 'cli-1',
@@ -204,7 +203,7 @@ describe('Marketing Workspace Redesign: Comprehensive Verification Suite', () =>
         serial_number: 'GC-25T-88',
         client_name: 'PT Pelabuhan Prima',
         active_suket_no: '566/DISNAKER/2025',
-        active_suket_valid_until: '2026-01-01T00:00:00.000Z' // Expired, should show PO Ulang
+        active_suket_valid_until: '2026-01-01T00:00:00.000Z' // Expired, should show Booking Perpanjangan
       }
     ];
 
@@ -227,29 +226,13 @@ describe('Marketing Workspace Redesign: Comprehensive Verification Suite', () =>
     expect(screen.getAllByText('GC-25T-88').length).toBeGreaterThan(0);
 
     // Trigger renewal
-    const renewalBtn = screen.getAllByText('PO Ulang')[0];
+    const renewalBtn = screen.getAllByText('Booking Perpanjangan')[0];
     fireEvent.click(renewalBtn);
     expect(handleRenewal).toHaveBeenCalledWith('obj-99', 'Gantry Crane 25T');
   });
 
-  // Test 4: StepPoSchedule Role Separation
-  it('4. StepPoSchedule: Marketing role sees administrative notice rather than assignment inputs', () => {
-    render(
-      <StepPoSchedule
-        createForm={{ requestedDate: '2026-12-01', inspectorIds: [], notes: '' }}
-        setCreateForm={vi.fn()}
-        inspectors={[]}
-        user={{ role: 'MARKETING' }}
-      />
-    );
-
-    // Verify informational banner is shown to Marketing
-    expect(screen.getByText(/Alur Penugasan Ahli K3 & Jadwal Resmi/i)).toBeDefined();
-    expect(screen.getAllByText(/Admin Kantor/i).length).toBeGreaterThan(0);
-  });
-
   // Test 5: ExpiringUnitsSection
-  it('5. ExpiringUnitsSection: shows urgency badges and quick "+ Buat PO Perpanjangan" CTA', () => {
+  it('5. ExpiringUnitsSection: shows urgency badges and quick Booking renewal CTA', () => {
     const handleCreateRenewal = vi.fn();
 
     const mockDatedUnits = [
@@ -287,7 +270,7 @@ describe('Marketing Workspace Redesign: Comprehensive Verification Suite', () =>
     expect(screen.getAllByText(/14 hari lagi/i).length).toBeGreaterThan(0);
 
     // Trigger renewal order
-    const actionBtn = screen.getAllByText(/PO Baru/i)[0];
+    const actionBtn = screen.getAllByText(/Buat Booking Perpanjangan/i)[0];
     fireEvent.click(actionBtn);
     expect(handleCreateRenewal).toHaveBeenCalledWith('u-1', 'Forklift 3 Ton');
   });

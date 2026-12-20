@@ -86,7 +86,7 @@ export function StepPoUnits({
                         )}
                         {obj.capacity && (
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            · SWL: {obj.capacity}
+                            · Kapasitas: {obj.capacity}
                           </span>
                         )}
                       </div>
@@ -100,7 +100,7 @@ export function StepPoUnits({
                           <span>Belum ada Suket tercatat</span>
                         )}
                         {obj.last_po_number && (
-                          <span>· PO Terakhir: {obj.last_po_number}</span>
+                          <span>· Booking Terakhir: {obj.last_po_number}</span>
                         )}
                       </div>
                     </div>
@@ -116,7 +116,7 @@ export function StepPoUnits({
       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="font-bold text-slate-900 dark:text-white">
-            B. Tambah Unit Alat Baru Langsung ke PO
+            B. Tambah Unit Alat Baru Langsung ke Booking
           </label>
           <div className="flex items-center gap-2">
             <button
@@ -179,7 +179,7 @@ export function StepPoUnits({
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Kapasitas / Beban Maksimal (SWL)
+              Kapasitas / Beban Maksimal
             </label>
             <input
               type="text"
@@ -266,7 +266,7 @@ export function StepPoUnits({
                   <button
                     type="button"
                     onClick={() => removeInlineUnit(idx)}
-                    title="Hapus unit dari PO"
+                    title="Hapus unit dari Booking"
                     className="p-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/20 text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 transition-all cursor-pointer shadow-2xs"
                   >
                     <Trash size={14} />

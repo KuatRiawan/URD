@@ -243,7 +243,7 @@ export function UserDetailDrawer({
                   {user.role === 'ADMIN_KANTOR' && 'Pengelolaan operasional harian: penjadwalan Ahli K3, review QC teknis LHPP, registrasi Suket K3, dan pengiriman BAST.'}
                   {['AHLI_K3', 'INSPECTOR'].includes(user.role) && 'Pelaksanaan inspeksi lapangan, pengisian checklist K3, perekaman foto bukti, dan penandatanganan Berita Acara (BAP).'}
                   {['PIMPINAN', 'MANAGER'].includes(user.role) && 'Pengawasan eksekutif, analisis tren performa SLA tim, produktivitas kerja, serta pengesahan resmi LHPP apabila memiliki SKP Ahli K3 Spesialis aktif sesuai kategori alat.'}
-                  {user.role === 'MARKETING' && 'Pengelolaan data klien & PIC, pencatatan PO multi-unit, dan tindak lanjut perpanjangan sertifikat Suket K3 (repeat order).'}
+                  {user.role === 'MARKETING' && 'Pengelolaan data klien & PIC, pencatatan Booking multi-unit, dan tindak lanjut perpanjangan sertifikat Suket K3 (repeat order).'}
                 </p>
               </div>
             </div>

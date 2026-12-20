@@ -68,8 +68,6 @@ export function LhppDetailModal({
   const [returnMode, setReturnMode] = useState(false);
   const [returnNote, setReturnNote] = useState('');
   const [returnError, setReturnError] = useState('');
-  const [validating, setValidating] = useState(false);
-  const [validationResult, setValidationResult] = useState(null);
   const [sourceDocFile, setSourceDocFile] = useState(null);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [eligibleAk3, setEligibleAk3] = useState([]);
@@ -124,7 +122,7 @@ export function LhppDetailModal({
       !open ||
       !canManage ||
       !detailLhpp?.id ||
-      detailLhpp.status !== 'MENUNGGU_REVIEW_ADMIN'
+      !['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(detailLhpp.status)
     ) {
       return;
     }
@@ -159,25 +157,6 @@ export function LhppDetailModal({
       return () => clearTimeout(timer);
     }
   }, [open, focusUpload, detailLhpp?.id]);
-
-  const handleValidate = async () => {
-    if (!detailLhpp?.id) return;
-    setValidating(true);
-    try {
-      const res = await api.post(`/lhpp/${detailLhpp.id}/validate`);
-      const val = res.data?.data || res.data;
-      setValidationResult(val);
-      if (val.valid) {
-        toast('Semua persyaratan teknis dan dokumen LHPP lengkap. Siap difinalisasi.', 'success');
-      } else {
-        toast(`Ditemukan ${val.missingCount || (val.missingFields || []).length} butir data belum lengkap.`, 'warning');
-      }
-    } catch (err) {
-      toast(err.response?.data?.error?.message || 'Gagal memvalidasi kelengkapan LHPP.', 'error');
-    } finally {
-      setValidating(false);
-    }
-  };
 
   const handleUpdatePhotoCaption = async (photoId, caption) => {
     if (!detailLhpp?.id || !photoId) return;
@@ -357,7 +336,7 @@ export function LhppDetailModal({
                   {LHPP_STATUS_LABELS[detailLhpp.status] || detailLhpp.status}
                 </Badge>
                 <span className="text-xs font-mono text-slate-700 dark:text-slate-300 font-semibold">
-                  PO: {detailLhpp.po_number || detailLhpp.order_no}
+                  Booking: {detailLhpp.po_number || detailLhpp.order_no}
                 </span>
                 {detailLhpp.bap_no && (
                   <span className="text-xs font-mono text-[#C81E1E] dark:text-red-400 font-bold">
@@ -382,36 +361,6 @@ export function LhppDetailModal({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {canManage && detailLhpp.status === 'SIAP_PREVIEW' && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  icon={ShieldCheck}
-                  disabled={validating || submitting}
-                  loading={validating}
-                  onClick={handleValidate}
-                >
-                  Validasi Kelengkapan
-                </Button>
-              )}
-              {detailLhpp.status === 'SIAP_PREVIEW' && canManage && (
-                <>
-                  <Button
-                    type="button"
-                    variant="danger"
-                    size="sm"
-                    icon={ArrowCounterClockwise}
-                    disabled={submitting}
-                    onClick={() => {
-                      setReturnError('');
-                      setReturnMode((v) => !v);
-                    }}
-                  >
-                    Kembalikan
-                  </Button>
-                </>
-              )}
               {detailLhpp.status === 'DIKEMBALIKAN' && (
                 <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-400">
                   Menunggu perbaikan Ahli K3. Dokumen tidak dapat difinalisasi sebelum diajukan ulang.
@@ -679,7 +628,7 @@ export function LhppDetailModal({
           )}
 
           {/* Tahap 2: Panel Review Admin Kantor & Penunjukan Ahli K3 Spesialis */}
-          {canManage && !isInspector && detailLhpp.status === 'MENUNGGU_REVIEW_ADMIN' && (
+          {canManage && !isInspector && ['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(detailLhpp.status) && (
             <section className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -712,7 +661,6 @@ export function LhppDetailModal({
                     {eligibleAk3.map((ak3) => (
                       <option key={ak3.id} value={ak3.id}>
                         {ak3.full_name}
-                        {['PIMPINAN', 'MANAGER'].includes(ak3.role) ? ' [Manager]' : ''} (
                         {ak3.certificate_no || 'SKP Aktif'} · s/d{' '}
                         {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
                       </option>
@@ -787,8 +735,8 @@ export function LhppDetailModal({
             </section>
           )}
 
-          {/* Tahap 3: Pengesahan Ahli K3 Spesialis (Inspector/AK3 atau Manager ber-SKP yang ditunjuk) */}
-          {(isInspector || isPimpinan) &&
+          {/* Tahap 3: Pengesahan oleh Ahli K3 Spesialis yang ditunjuk */}
+          {isInspector &&
             !isMarketing &&
             detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' &&
             detailLhpp.specialist_ak3_id === currentUserId && (
@@ -1133,47 +1081,6 @@ export function LhppDetailModal({
             </div>
           </div>
 
-          {/* Hasil Validasi Kelengkapan Dokumen */}
-          {validationResult && (
-            <div
-              className={`rounded-2xl p-4 text-xs space-y-2 border ${
-                validationResult.valid
-                  ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
-                  : 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-bold">
-                  {validationResult.valid ? (
-                    <CheckCircle size={16} className="text-emerald-600 dark:text-emerald-400" weight="fill" />
-                  ) : (
-                    <WarningCircle size={16} className="text-amber-600 dark:text-amber-400" weight="fill" />
-                  )}
-                  <span>
-                    {validationResult.valid
-                      ? 'Validasi Berhasil: Dokumen LHPP Lengkap & Memenuhi Standar Kemnaker'
-                      : `Validasi Kelengkapan: Ditemukan ${validationResult.missingFields?.length || 0} Data Belum Lengkap`}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setValidationResult(null)}
-                  className="text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
-                >
-                  Tutup
-                </button>
-              </div>
-
-              {!validationResult.valid && (validationResult.missingFields || []).length > 0 && (
-                <ul className="list-disc list-inside space-y-0.5 text-[11px] opacity-90 pl-1">
-                  {validationResult.missingFields.map((field, idx) => (
-                    <li key={idx}>{field}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
           {returnMode && (
             <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 p-4 space-y-3">
               <div>
@@ -1248,7 +1155,7 @@ export function LhppDetailModal({
             <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-500" />
               <span>
-                <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dokumen dan mengunduh berkas PDF resmi ber-QR verifikasi (pengesahan LHPP hanya aktif pada dokumen yang menunjuk Anda sebagai Ahli K3 Spesialis ber-SKP).
+                <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dan mengunduh dokumen. Pengesahan teknis dilakukan oleh Ahli K3 Spesialis yang ditunjuk.
               </span>
             </div>
           )}
@@ -1305,4 +1212,3 @@ export function LhppDetailModal({
     </Modal>
   );
 }
-

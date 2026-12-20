@@ -76,7 +76,7 @@ export function UpdateDistributionModal({
               ({selectedItem.recipient_name || selectedItem.client_name})
             </p>
             <p className="text-slate-500 dark:text-slate-400 font-mono">
-              No. PO: {selectedItem.po_number || selectedItem.order_no || '-'} | Unit: {selectedItem.object_name} (SN: {selectedItem.serial_number})
+              Nomor dokumen: {selectedItem.po_number || selectedItem.order_no || '-'} | Unit: {selectedItem.object_name} (SN: {selectedItem.serial_number})
             </p>
           </div>
 
@@ -179,4 +179,3 @@ export function UpdateDistributionModal({
     </Modal>
   );
 }
-

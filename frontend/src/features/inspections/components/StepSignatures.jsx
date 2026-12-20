@@ -383,7 +383,7 @@ export function StepSignatures({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
             <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block">1. Data Umum (BAB I)</span>
-              <span className="font-bold text-emerald-600 block mt-0.5">Terisi dari PO</span>
+              <span className="font-bold text-emerald-600 block mt-0.5">Terisi dari Booking</span>
             </div>
             <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block">2. Dokumentasi (BAB VIII)</span>

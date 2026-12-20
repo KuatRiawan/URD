@@ -163,7 +163,7 @@ export function VerificationPage() {
                     {data.client?.name || '-'}
                   </p>
                   <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5">
-                    No. PO: {data.orderNo || '-'}
+                    Nomor dokumen: {data.orderNo || '-'}
                   </p>
                 </div>
 

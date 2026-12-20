@@ -284,7 +284,7 @@ export function LhppPhotosSection({
                 type="text"
                 value={photoCaption}
                 onChange={(e) => setPhotoCaption(e.target.value)}
-                placeholder="Keterangan foto (mis: Uji Beban 100% SWL)..."
+                placeholder="Keterangan foto (mis: Uji Beban 100% kapasitas)..."
                 className="w-full rounded border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -304,4 +304,3 @@ export function LhppPhotosSection({
     </div>
   );
 }
-

@@ -10,7 +10,7 @@ const FOLLOWUP_LABELS = {
   BELUM_DITINDAKLANJUTI: 'Belum Ditindaklanjuti',
   SUDAH_DIHUBUNGI: 'Sudah Dihubungi',
   MENUNGGU_KONFIRMASI_KLIEN: 'Menunggu Konfirmasi',
-  SUDAH_JADI_PO_BARU: 'Sudah Jadi PO',
+  SUDAH_JADI_PO_BARU: 'Booking Baru Dibuat',
   TERJADWAL: 'Terjadwal',
   DITUNDA: 'Ditunda'
 };
@@ -129,7 +129,7 @@ export function UnitValidityModal({
             <option value="BELUM_DITINDAKLANJUTI">Belum Ditindaklanjuti</option>
             <option value="SUDAH_DIHUBUNGI">Sudah Dihubungi (Follow-up)</option>
             <option value="MENUNGGU_KONFIRMASI_KLIEN">Menunggu Konfirmasi Klien</option>
-            <option value="SUDAH_JADI_PO_BARU">Sudah Jadi PO Baru</option>
+            <option value="SUDAH_JADI_PO_BARU">Booking Baru Dibuat</option>
             <option value="DITUNDA">Ditunda oleh Klien</option>
           </select>
         </div>

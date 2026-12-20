@@ -59,7 +59,7 @@ router.get('/approvals', authorize('PIMPINAN', 'ADMIN_KANTOR', 'ADMIN_SISTEM'), 
     const { rows } = await query(
       `SELECT ia.id, ia.order_id, ia.object_id, ia.order_object_id,
               ia.inspection_type_code, it.name AS inspection_type_name,
-              ia.planned_start_at, ia.planned_end_at, ia.schedule_status,
+              ia.planned_start_at, ia.planned_end_at, ia.planned_date, ia.planned_start_time, ia.schedule_status,
               ia.status, ia.rejection_reason, ia.proposed_at, ia.notes,
               o.order_no, o.po_number, o.valid_from, o.valid_until,
               c.name AS client_name,
@@ -86,10 +86,10 @@ router.get('/approvals', authorize('PIMPINAN', 'ADMIN_KANTOR', 'ADMIN_SISTEM'), 
 });
 
 // Agenda aktivitas pemeriksaan yang sudah disetujui (per rentang tanggal).
-router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'AHLI_K3', 'INSPECTOR'), async (req, res, next) => {
+router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING', 'PIMPINAN', 'AHLI_K3', 'INSPECTOR'), async (req, res, next) => {
   try {
-    const from = req.query.from ? new Date(req.query.from).toISOString() : null;
-    const to = req.query.to ? new Date(req.query.to).toISOString() : null;
+    const from = req.query.from ? String(req.query.from).slice(0, 10) : null;
+    const to = req.query.to ? String(req.query.to).slice(0, 10) : null;
     const params = [];
     const conds = ["ia.schedule_status = 'DISETUJUI'", "ia.status <> 'DIBATALKAN'"];
 
@@ -99,18 +99,25 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 
     }
     if (from) {
       params.push(from);
-      conds.push(`ia.planned_end_at >= $${params.length}::timestamptz`);
+      conds.push(`COALESCE(ia.planned_date, (ia.planned_start_at AT TIME ZONE 'Asia/Jakarta')::date) >= $${params.length}::date`);
     }
     if (to) {
       params.push(to);
-      conds.push(`ia.planned_start_at <= $${params.length}::timestamptz`);
+      conds.push(`COALESCE(ia.planned_date, (ia.planned_start_at AT TIME ZONE 'Asia/Jakarta')::date) <= $${params.length}::date`);
     }
 
     const { rows } = await query(
-      `SELECT ia.id, ia.order_id, ia.object_id, ia.inspection_type_code,
+      `SELECT ia.id, ia.order_id, ia.object_id, ia.inspection_type_code, ia.inspector_id,
               it.name AS inspection_type_name,
-              ia.planned_start_at, ia.planned_end_at, ia.status,
-              o.order_no, o.po_number, c.name AS client_name,
+              ia.planned_start_at, ia.planned_end_at, ia.planned_date, ia.planned_start_time, ia.status,
+              o.order_no, o.po_number, o.status AS order_status, o.service_type,
+              c.name AS client_name,
+              cl.name AS location_name,
+              concat_ws(', ', NULLIF(COALESCE(r.name, cl.city), ''),
+                NULLIF(CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                                 WHEN '32' THEN 'Jawa Barat'
+                                 WHEN '36' THEN 'Banten'
+                                 ELSE p.name END, '')) AS location_city,
               t.name AS object_name, t.serial_number, t.install_location,
               oc.name AS category_name, u.full_name AS inspector_name
        FROM inspection_activities ia
@@ -119,9 +126,12 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 
        JOIN test_objects t ON t.id = ia.object_id
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN inspection_types it ON it.code = ia.inspection_type_code
+       LEFT JOIN client_locations cl ON cl.id = o.location_id
+       LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+       LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
        LEFT JOIN users u ON u.id = ia.inspector_id
        WHERE ${conds.join(' AND ')}
-       ORDER BY ia.planned_start_at ASC`,
+       ORDER BY ia.planned_date ASC NULLS LAST, ia.planned_start_time ASC NULLS LAST, ia.planned_start_at ASC NULLS LAST`,
       params
     );
     return res.json({ items: rows });
@@ -155,7 +165,12 @@ router.get('/', async (req, res, next) => {
     const { rows } = await query(
       `SELECT s.*, o.order_no, o.status AS order_status, o.service_type,
               c.name AS client_name,
-              cl.name AS location_name, cl.city AS location_city,
+              cl.name AS location_name,
+              concat_ws(', ', NULLIF(COALESCE(r.name, cl.city), ''),
+                NULLIF(CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                                 WHEN '32' THEN 'Jawa Barat'
+                                 WHEN '36' THEN 'Banten'
+                                 ELSE p.name END, '')) AS location_city,
               coalesce(
                 (SELECT json_agg(json_build_object(
                   'id', a.id,
@@ -171,6 +186,8 @@ router.get('/', async (req, res, next) => {
        JOIN orders o ON o.id = s.order_id
        JOIN clients c ON c.id = o.client_id
        LEFT JOIN client_locations cl ON cl.id = o.location_id
+       LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+       LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
        ${whereSql}
        ORDER BY s.start_at ASC`,
       params

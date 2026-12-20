@@ -121,7 +121,7 @@ describe('PT Upaya Riksa Daya Frontend Routing, Auth & Guard', () => {
 
   it('renders all internal feature pages without blank screens when authenticated as ADMIN_SISTEM', async () => {
     const pagesToVerify = [
-      { path: '/app/orders', heading: /PO & Order Pemeriksaan/i },
+      { path: '/app/orders', heading: /Booking & Pemeriksaan/i },
       { path: '/app/schedule', heading: /Jadwal/i },
       { path: '/app/bap', heading: /Berita Acara/i },
       { path: '/app/lhpp', heading: /LHPP/i },

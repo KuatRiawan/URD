@@ -284,7 +284,7 @@ export function TemplateDocxUploadModal({ open, onClose, template, onUpdated }) 
                   <code className="font-mono text-[#C81E1E] dark:text-red-400">{'{dokumentasi_foto}'}</code>.
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Gunakan <code>{'{item_no}'}</code> untuk identitas unit dan <code>{'{nomor_po}'}</code> untuk PO.
+                  Gunakan <code>{'{item_no}'}</code> untuk identitas unit dan <code>{'{nomor_po}'}</code> untuk nomor dokumen Booking.
                   Untuk data teknis, tambahkan awalan <code>teknis_</code> pada kunci data,
                   misalnya <code>{'{teknis_tegangan_sistem}'}</code>. Nilai yang belum diisi akan kosong.
                   Letakkan placeholder foto dan tanda tangan di isi dokumen. Gunakan paragraf tersendiri untuk tabel foto.
@@ -362,7 +362,7 @@ export function TemplateDocxUploadModal({ open, onClose, template, onUpdated }) 
                   Panduan Placeholder Resmi (Klik untuk Menyalin)
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Tempelkan kode berikut di dalam file Word (`.docx`) Anda agar terisi otomatis dari PO, Form Lapangan Inspector, Tanda Tangan, dan Foto BAB VIII.
+                  Tempelkan kode berikut di dalam file Word (`.docx`) Anda agar terisi otomatis dari Booking, Form Lapangan Inspector, Tanda Tangan, dan Foto BAB VIII.
                 </p>
               </div>
               <div className="space-y-3 max-h-64 overflow-y-auto pr-1">

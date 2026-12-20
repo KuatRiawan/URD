@@ -96,7 +96,7 @@ describe('Executive Management Workspace Redesign Tests', () => {
     expect(screen.getByText(/Perhatian Diperlukan/i)).toBeDefined();
 
     // 4 Core Executive Metric Cards
-    expect(screen.getByText(/PO Aktif Diproses/i)).toBeDefined();
+    expect(screen.getByText(/Booking Aktif Diproses/i)).toBeDefined();
     expect(screen.getByText(/Unit Sedang Riksa Uji/i)).toBeDefined();
     expect(screen.getAllByText(/Unit Perlu Revisi/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Suket Habis/i)).toBeDefined();

@@ -104,7 +104,7 @@ describe('Security Hardening & Penetration Defense Test Suite', () => {
 
     await request(app)
       .post(`/api/v1/orders/${order1Id}/assignments`)
-      .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+      .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
       .send({
         objectId: object1Id,
         inspectorIds: [inspMap['ahlik3.paa@upayariksadaya.com']]
@@ -112,7 +112,7 @@ describe('Security Hardening & Penetration Defense Test Suite', () => {
 
     await request(app)
       .post(`/api/v1/orders/${order1Id}/assignments`)
-      .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+      .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
       .send({
         objectId: object2Id,
         inspectorIds: [inspMap['ahlik3.listrik@upayariksadaya.com']]

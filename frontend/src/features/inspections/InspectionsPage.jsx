@@ -401,7 +401,7 @@ export function InspectionsPage() {
               />
               <input
                 type="text"
-                placeholder="Cari nomor PO, order, alat, atau klien..."
+                placeholder="Cari Booking, nomor PO/SPK, alat, atau klien..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full h-9 pl-9 pr-4 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
@@ -441,7 +441,7 @@ export function InspectionsPage() {
                       key={item.id}
                       className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-xs space-y-3"
                     >
-                      {/* Baris Atas: Nomor PO & Status Badge */}
+                      {/* Baris Atas: Nomor Booking & Status Badge */}
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="font-mono text-xs font-bold text-[#C81E1E] dark:text-red-400">

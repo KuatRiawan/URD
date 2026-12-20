@@ -374,7 +374,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
     it('2.1 Admin Kantor menetapkan tanggal rentang jadwal inspeksi PO', async () => {
       const res = await request(app)
         .post(`/api/v1/orders/${orderId}/schedule`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           startAt: '2026-11-15T08:00:00.000Z',
           endAt: '2026-11-15T17:00:00.000Z',
@@ -388,7 +388,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
     it('2.2 Penugasan Lapangan: Inspector tanpa SKP bidang tetap dapat ditugaskan (SKP wajib saat pengesahan LHPP)', async () => {
       const res = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           objectId: unitAId, // Kategori PAA
           inspectorIds: [userIds.INSPECTOR_EXPIRED]
@@ -434,7 +434,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
       // 2. Sekarang coba tugaskan Inspector A ke orderId pada rentang waktu yang sama
       const res = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           objectId: unitAId,
           inspectorIds: [userIds.INSPECTOR_A]
@@ -451,7 +451,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
       // Tugaskan Inspector A untuk Unit A (Overhead Crane - PAA)
       const resA = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           objectId: unitAId,
           inspectorIds: [userIds.INSPECTOR_A]
@@ -463,7 +463,7 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
       // Tugaskan Inspector B untuk Unit B (Air Receiver Tank - PUBT)
       const resB = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           objectId: unitBId,
           inspectorIds: [userIds.INSPECTOR_B]

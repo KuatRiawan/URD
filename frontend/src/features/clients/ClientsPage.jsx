@@ -47,7 +47,12 @@ export function ClientsPage() {
 
   const [detailData, setDetailData] = useState(null);
   const [portalTokens, setPortalTokens] = useState([]);
-  const [locForm, setLocForm] = useState({ name: '', address: '', city: '' });
+  const [locForm, setLocForm] = useState({
+    name: '',
+    address: '',
+    provinceId: '',
+    regencyId: ''
+  });
   const [picForm, setPicForm] = useState({ name: '', position: '', phone: '', email: '' });
   const [subFeedback, setSubFeedback] = useState('');
 
@@ -180,10 +185,13 @@ export function ClientsPage() {
 
   const handleAddLocation = async (e) => {
     e.preventDefault();
-    if (!detailData || !locForm.name.trim() || !locForm.address.trim()) return;
+    if (!detailData || !locForm.name.trim() || !locForm.provinceId || !locForm.regencyId) return;
     try {
-      await api.post(`/clients/${detailData.client.id}/locations`, locForm);
-      setLocForm({ name: '', address: '', city: '' });
+      await api.post(`/clients/${detailData.client.id}/locations`, {
+        ...locForm,
+        address: locForm.name.trim()
+      });
+      setLocForm({ name: '', address: '', provinceId: '', regencyId: '' });
       setSubFeedback('Lokasi cabang/site berhasil ditambahkan.');
       openDetail(detailData.client.id);
       loadClients();
@@ -254,7 +262,7 @@ export function ClientsPage() {
     try {
       const res = await api.post(`/reminders/units/${objectId}/create-renewal-order`);
       const order = res.data?.order || res.data;
-      setSubFeedback(`Draft PO Perpanjangan berhasil dibuat: ${order.po_number || order.order_no || ''}`);
+      setSubFeedback(`Draf Booking perpanjangan berhasil dibuat: ${order.po_number || order.order_no || ''}`);
       setDetailData(null);
       navigate('/app/orders');
     } catch (err) {

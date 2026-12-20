@@ -59,7 +59,7 @@ export function AuditLogPage() {
     { id: 'ALL', label: 'Semua Aktivitas' },
     { id: 'AUTH', label: 'Autentikasi & Akun', prefixes: ['USER_', 'LOGIN_'] },
     { id: 'COMP', label: 'Kompetensi & SKP', prefixes: ['INSPECTOR_'] },
-    { id: 'ORDER', label: 'PO & Order Riksa', prefixes: ['ORDER_'] },
+    { id: 'ORDER', label: 'Booking & Order Riksa', prefixes: ['ORDER_'] },
     { id: 'INSP', label: 'Inspeksi & QC', prefixes: ['INSPECTION_', 'CHECKLIST_'] },
     { id: 'LHPP', label: 'LHPP & Suket K3', prefixes: ['LHPP_', 'SUKET_'] },
     { id: 'SYSTEM', label: 'Konfigurasi & Master Data', prefixes: ['SYSTEM_', 'MASTER_', 'CALIBRATION_'] },
@@ -171,7 +171,7 @@ export function AuditLogPage() {
             <option value="inspection_template_items">Item Template</option>
             <option value="clients">Klien (clients)</option>
             <option value="inspection_objects">Objek Uji K3 (inspection_objects)</option>
-            <option value="orders">Purchase Order (orders)</option>
+            <option value="orders">Booking (data order)</option>
             <option value="inspections">Form Inspeksi Lapangan (inspections)</option>
             <option value="lhpp">Laporan LHPP (lhpp)</option>
             <option value="suket">Registri Suket K3 (suket)</option>

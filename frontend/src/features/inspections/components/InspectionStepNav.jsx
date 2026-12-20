@@ -1,10 +1,10 @@
 import { Camera, IdentificationBadge } from '@phosphor-icons/react';
 
 // Form lapangan Inspector hanya memiliki DUA tab utama:
-// 1. DATA UMUM (BAB I LHPP dari PO & unit alat)
+// 1. DATA UMUM (BAB I LHPP dari Booking & unit alat)
 // 2. DOKUMENTASI (BAB VIII dengan kategori dinamis buatan Inspector)
 export const INSPECTION_TABS = [
-  { id: 1, title: 'DATA UMUM', sub: 'Identitas PO & Unit', icon: IdentificationBadge },
+  { id: 1, title: 'DATA UMUM', sub: 'Identitas Booking & Unit', icon: IdentificationBadge },
   { id: 2, title: 'DOKUMENTASI', sub: 'Foto Lapangan', icon: Camera }
 ];
 

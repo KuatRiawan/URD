@@ -119,7 +119,7 @@ export function DistributionTable({
               {/* Info Klien, Unit, dan Dokumen */}
               <div className="space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Klien / PO:</span>
+                  <span className="text-slate-500 dark:text-slate-400">Klien / Booking:</span>
                   <span className="font-bold text-slate-900 dark:text-white text-right truncate max-w-[200px]">
                     {item.client_name || '-'} ({item.po_number || item.order_no || '-'})
                   </span>

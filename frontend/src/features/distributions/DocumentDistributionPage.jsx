@@ -125,9 +125,9 @@ export function DocumentDistributionPage() {
         responseType: 'blob'
       });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      const filename = `BAST-${(refName || 'PO').replace(/[/\s]/g, '-')}.pdf`;
+      const filename = `BAST-${(refName || 'Booking').replace(/[/\s]/g, '-')}.pdf`;
       setBastPreviewUrl(url);
-      setBastPreviewTitle(`Pratinjau BAST: ${refName || 'PO'}`);
+      setBastPreviewTitle(`Pratinjau BAST: ${refName || 'Booking'}`);
       setBastPreviewFilename(filename);
       setBastPreviewOpen(true);
     } catch (err) {
@@ -149,7 +149,7 @@ export function DocumentDistributionPage() {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `BAST-${(refName || 'PO').replace(/[/\s]/g, '-')}.pdf`);
+      link.setAttribute('download', `BAST-${(refName || 'Booking').replace(/[/\s]/g, '-')}.pdf`);
       document.body.appendChild(link);
       link.click();
       link.remove();

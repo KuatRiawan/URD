@@ -82,7 +82,7 @@ export function CreatePoWizardModal({
           loading={submitting}
           onClick={handleCreateOrder}
         >
-          {submitting ? 'Menyimpan...' : 'Simpan Purchase Order'}
+          {submitting ? 'Menyimpan...' : 'Simpan Booking'}
         </Button>
       )}
     </div>
@@ -92,7 +92,7 @@ export function CreatePoWizardModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Buat Purchase Order (PO)"
+      title="Buat Booking"
       subtitle={`Langkah ${poWizardStep} dari ${totalSteps}: ${PO_WIZARD_STEPS[poWizardStep - 1]}`}
       maxWidth="max-w-4xl"
       size="xl"

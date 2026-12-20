@@ -174,7 +174,7 @@ export function AssignmentDetailModal({
                 {u.category_code} &bull; {u.category_name || 'Riksa Uji K3'}
               </span>
               <span className="font-mono text-slate-500 dark:text-slate-400 font-bold">
-                PO: {u.po_number || u.order_no}
+                Booking: {u.po_number || u.order_no}
               </span>
             </div>
             <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
@@ -353,4 +353,3 @@ export function AssignmentDetailModal({
     </Modal>
   );
 }
-

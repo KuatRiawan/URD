@@ -40,7 +40,7 @@ function formatActivitySummary(act) {
       return `Sesi login (${summary.role || 'Marketing'})`;
     }
     if (act.action === 'CREATE_ORDER') {
-      return `PO Baru: ${summary.poNumber || summary.orderNo || 'PO Klien'}`;
+      return `Booking Baru: ${summary.poNumber || summary.orderNo || 'Dokumen Klien'}`;
     }
     if (summary.message) return String(summary.message);
     if (summary.note) return String(summary.note);
@@ -100,7 +100,7 @@ export function MarketingDashboardView({
       {/* Header Workspace Marketing */}
       <PageHeader
         title={`${greetingTime}, ${user?.fullName || 'Tim Marketing'}`}
-        subtitle="Monitoring klien, Purchase Order pemeriksaan, dan perpanjangan riksa uji K3."
+        subtitle="Monitoring klien, Booking pemeriksaan, dan perpanjangan riksa uji K3."
         actions={
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <Link
@@ -116,7 +116,7 @@ export function MarketingDashboardView({
               className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#C81E1E] px-4 text-xs font-bold text-white hover:bg-[#a11616] shadow-2xs cursor-pointer transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E]"
             >
               <Plus size={15} weight="bold" />
-              <span>Buat PO Baru</span>
+              <span>Buat Booking Baru</span>
             </button>
           </div>
         }
@@ -150,7 +150,7 @@ export function MarketingDashboardView({
           className="group text-left p-4.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] hover:border-black/[0.12] dark:hover:border-white/[0.14] transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E]/30"
         >
           <div className="flex items-center justify-between text-[#6E6E73] dark:text-[#98989D] mb-2">
-            <span className="text-xs font-semibold">PO Menunggu Jadwal</span>
+            <span className="text-xs font-semibold">Booking Menunggu Jadwal</span>
             <span className="p-1.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 transition-colors">
               <HourglassMedium size={16} />
             </span>
@@ -169,7 +169,7 @@ export function MarketingDashboardView({
           className="group text-left p-4.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] hover:border-black/[0.12] dark:hover:border-white/[0.14] transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E]/30"
         >
           <div className="flex items-center justify-between text-[#6E6E73] dark:text-[#98989D] mb-2">
-            <span className="text-xs font-semibold">PO Sedang Berjalan</span>
+            <span className="text-xs font-semibold">Booking Sedang Berjalan</span>
             <span className="p-1.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 transition-colors">
               <Briefcase size={16} />
             </span>
@@ -242,7 +242,7 @@ export function MarketingDashboardView({
         </Link>
       </div>
 
-      {/* Grid Analisis Volume PO & PO Terbaru */}
+      {/* Grid Analisis Volume Booking & Booking Terbaru */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Kolom Kiri (7 Col): Tren Volume Order & Riksa Uji */}
         <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-2xs space-y-4">
@@ -277,7 +277,7 @@ export function MarketingDashboardView({
           {/* Legend */}
           <div className="flex items-center gap-5 text-xs">
             <span className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 font-medium">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#C81E1E]" /> PO Didaftarkan
+              <span className="w-2.5 h-2.5 rounded-full bg-[#C81E1E]" /> Booking Didaftarkan
             </span>
             <span className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 font-medium">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Riksa Uji Tuntas
@@ -290,13 +290,13 @@ export function MarketingDashboardView({
           </div>
         </div>
 
-        {/* Kolom Kanan (5 Col): PO Terbaru Didaftarkan */}
+        {/* Kolom Kanan (5 Col): Booking Terbaru Didaftarkan */}
         <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-2xs flex flex-col justify-between space-y-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="font-bold text-xs uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
                 <Briefcase size={16} className="text-[#C81E1E]" weight="bold" />
-                <span>PO Terbaru Didaftarkan</span>
+                <span>Booking Terbaru Didaftarkan</span>
               </h3>
               <Link
                 to="/app/orders"
@@ -308,7 +308,7 @@ export function MarketingDashboardView({
 
             {recentOrders.length === 0 ? (
               <p className="text-xs text-slate-400 dark:text-slate-500 py-8 text-center">
-                Belum ada PO pemeriksaan terdaftar.
+                Belum ada Booking pemeriksaan terdaftar.
               </p>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -345,7 +345,7 @@ export function MarketingDashboardView({
           {/* Quick Footer Strip */}
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
             <span className="text-slate-500 dark:text-slate-400">
-              Total PO: <strong className="text-slate-900 dark:text-white">{metrics.totalOrders ?? recentOrders.length}</strong>
+              Total Booking: <strong className="text-slate-900 dark:text-white">{metrics.totalOrders ?? recentOrders.length}</strong>
             </span>
             <button
               type="button"
@@ -353,7 +353,7 @@ export function MarketingDashboardView({
               className="text-xs font-bold text-[#C81E1E] hover:underline inline-flex items-center gap-1 min-h-9 cursor-pointer"
             >
               <Plus size={13} weight="bold" />
-              <span>Buat PO Baru</span>
+              <span>Buat Booking Baru</span>
             </button>
           </div>
         </div>

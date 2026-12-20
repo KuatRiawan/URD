@@ -42,10 +42,10 @@ const ACTION_LABELS = {
   AUTH_LOGOUT: 'Keluar Sesi Pengguna',
   USER_UPDATE_PROFILE: 'Pembaruan Profil Pengguna',
   USER_CHANGE_PASSWORD: 'Perubahan Kata Sandi Akun',
-  CREATE_ORDER: 'Pendaftaran PO / Order Baru',
-  ORDER_CREATE: 'Pendaftaran PO / Order Baru',
-  UPDATE_ORDER: 'Pembaruan Rincian PO / Order',
-  ORDER_UPDATE: 'Pembaruan Rincian PO / Order',
+  CREATE_ORDER: 'Pendaftaran Booking Baru',
+  ORDER_CREATE: 'Pendaftaran Booking Baru',
+  UPDATE_ORDER: 'Pembaruan Rincian Booking',
+  ORDER_UPDATE: 'Pembaruan Rincian Booking',
   SCHEDULE_CREATE: 'Penjadwalan Riksa Uji Lapangan',
   ORDER_ASSIGN_INSPECTORS: 'Penugasan / Perubahan Ahli K3',
   ORDER_ACTIVITY_ASSIGN: 'Penugasan / Perubahan Ahli K3',
@@ -88,7 +88,7 @@ function formatActivitySummary(act) {
       return String(summary.message || summary.note);
     }
     const details = [];
-    if (summary.poNumber || summary.po_number) details.push(`No. PO: ${summary.poNumber || summary.po_number}`);
+    if (summary.poNumber || summary.po_number) details.push(`No. dokumen: ${summary.poNumber || summary.po_number}`);
     if (summary.orderNo || summary.order_no) details.push(`Order: ${summary.orderNo || summary.order_no}`);
     if (summary.clientName || summary.client_name) details.push(`Klien: ${summary.clientName || summary.client_name}`);
     if (summary.fullName || summary.full_name) details.push(`Nama: ${summary.fullName || summary.full_name}`);
@@ -259,14 +259,14 @@ export function ExecutiveDashboardView({
         <div className="space-y-5">
           {/* A. 4 Key Executive Counters — 2x2 di mobile, 4 kolom di desktop */}
           <section aria-label="Ringkasan Operasional Utama" className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {/* Card 1: PO Aktif */}
+            {/* Card 1: Booking Aktif */}
             <Link
               to="/app/orders"
               className={`${SURFACE_CARD} group p-3.5 sm:p-5 hover:border-black/[0.14] dark:hover:border-white/[0.16] transition-all block`}
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-[11px] sm:text-xs font-medium text-[#6E6E73] dark:text-[#98989D] leading-snug">
-                  PO Aktif Diproses
+                  Booking Aktif Diproses
                 </span>
                 <span className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                   <Briefcase size={15} weight="bold" aria-hidden="true" />
@@ -603,7 +603,7 @@ export function ExecutiveDashboardView({
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="bg-[#F5F5F7]/70 dark:bg-white/[0.03] border-b border-black/[0.06] dark:border-white/[0.07] text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
-                          <th className="py-2.5 px-4">PO &amp; Klien</th>
+                          <th className="py-2.5 px-4">Booking &amp; Klien</th>
                           <th className="py-2.5 px-4">Unit &amp; Jenis Riksa Uji</th>
                           <th className="py-2.5 px-4">Inspector</th>
                           <th className="py-2.5 px-4">Tgl Periksa</th>
@@ -930,7 +930,7 @@ export function ExecutiveDashboardView({
       )}
 
       {/* ========================================================= */}
-      {/* PERSPECTIVE 2: MONITORING PO & PROGRESS UNIT              */}
+      {/* PERSPECTIVE 2: MONITORING BOOKING & PROGRESS UNIT         */}
       {/* ========================================================= */}
       {activeTab === 'ORDERS' && (
         <div className="space-y-4">
@@ -941,7 +941,7 @@ export function ExecutiveDashboardView({
                 type="search"
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
-                placeholder="Cari nomor PO, nomor order, nama klien, atau layanan..."
+                placeholder="Cari nomor dokumen PO/SPK, nomor Booking, nama klien, atau layanan..."
                 className="w-full h-9 pl-9 pr-3 text-xs rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-[#F5F5F7]/50 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#6E6E73] focus:outline-hidden focus:ring-1 focus:ring-[#C81E1E]"
               />
             </div>
@@ -965,7 +965,7 @@ export function ExecutiveDashboardView({
                 to="/app/orders"
                 className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-[#C81E1E] text-white text-xs font-semibold hover:bg-[#a11616] transition-colors shrink-0"
               >
-                <span>Buka Registri PO</span>
+                <span>Buka Registri Booking</span>
                 <ArrowRight size={13} weight="bold" />
               </Link>
             </div>
@@ -976,7 +976,7 @@ export function ExecutiveDashboardView({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-[#F5F5F7]/70 dark:bg-white/[0.03] border-b border-black/[0.06] dark:border-white/[0.07] text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
-                    <th className="py-3 px-3 sm:px-4">PO &amp; Klien</th>
+                    <th className="py-3 px-3 sm:px-4">Booking &amp; Klien</th>
                     <th className="py-3 px-3 sm:px-4">Progres Unit Alat</th>
                     <th className="hidden lg:table-cell py-3 px-4">Tanggal Masuk</th>
                     <th className="hidden sm:table-cell py-3 px-4">Status Order</th>
@@ -1110,7 +1110,7 @@ export function ExecutiveDashboardView({
                 <thead>
                   <tr className="bg-[#F5F5F7]/70 dark:bg-white/[0.03] border-b border-black/[0.06] dark:border-white/[0.07] text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
                     <th className="py-3 px-3 sm:px-4">Personel Ahli K3</th>
-                    <th className="hidden md:table-cell py-3 px-4 text-center">PO Aktif</th>
+                    <th className="hidden md:table-cell py-3 px-4 text-center">Booking Aktif</th>
                     <th className="py-3 px-3 sm:px-4 text-center">Unit Ditugaskan</th>
                     <th className="hidden lg:table-cell py-3 px-4 text-center">Draf / Revisi</th>
                     <th className="hidden md:table-cell py-3 px-4 text-center">Selesai</th>

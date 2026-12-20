@@ -230,7 +230,7 @@ function resolveFactualIdentityPrefill(item, ctx, seenAddressRef) {
   } else if (label.includes('standar')) {
     textVal = DOMAIN_STANDARD_MAP[(ctx.domain_code || ctx.category_code || '').toUpperCase()] || null;
   } else if (label.includes('tanggal diperiksa') || label.includes('tanggal pemeriksaan')) {
-    const dt = ctx.planned_start_at || ctx.inspected_at || new Date();
+    const dt = ctx.planned_date || ctx.planned_start_at || ctx.inspected_at || new Date();
     if (t === 'DATE') {
       dateVal = new Date(dt).toISOString().slice(0, 10);
     } else {
@@ -913,6 +913,11 @@ async function seedIdentityPrefillIfEmpty(db, inspectionId, templateVersionId, o
   const { rows: ctxRows } = await db.query(
     `SELECT c.name AS client_name, c.address AS client_address,
             cl.name AS location_name, cl.address AS location_address,
+            COALESCE(r.name, cl.city) AS location_city,
+            CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                      WHEN '32' THEN 'Jawa Barat'
+                      WHEN '36' THEN 'Banten'
+                      ELSE p.name END AS location_province,
             cc.name AS contact_name,
             t.name AS object_name, t.brand, t.model, t.manufacturer, t.serial_number,
             t.manufacture_year, t.capacity, t.capacity_unit, t.install_location, t.previous_permit_no,
@@ -921,10 +926,12 @@ async function seedIdentityPrefillIfEmpty(db, inspectionId, templateVersionId, o
             eq.name AS equipment_type_name,
             COALESCE(act.inspection_type_code, t.inspection_type_code) AS inspection_type_code,
             itype.name AS inspection_type_name,
-            act.planned_start_at
+            act.planned_start_at, act.planned_date
      FROM orders o
      JOIN clients c ON c.id = o.client_id
      LEFT JOIN client_locations cl ON cl.id = o.location_id
+     LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+     LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
      LEFT JOIN client_contacts cc ON cc.id = o.contact_id
      JOIN test_objects t ON t.id = $2
      JOIN object_categories oc ON oc.id = t.category_id
@@ -978,7 +985,7 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
           throw new AppError(400, 'ACTIVITY_CANCELLED', 'Aktivitas pemeriksaan ini telah dibatalkan.');
         }
         if (orderId && activity.order_id !== orderId) {
-          throw new AppError(400, 'ACTIVITY_MISMATCH', 'Aktivitas bukan bagian dari PO yang dipilih.');
+          throw new AppError(400, 'ACTIVITY_MISMATCH', 'Aktivitas bukan bagian dari Booking yang dipilih.');
         }
         orderId = activity.order_id;
         objectId = activity.object_id;
@@ -1200,11 +1207,17 @@ router.get('/:id', async (req, res, next) => {
     const { rows } = await query(
       `SELECT i.*, o.order_no, o.po_number, o.po_date, o.status AS order_status, o.notes AS order_notes,
               c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
-              cl.name AS location_name, cl.address AS location_address, cl.city AS location_city,
+              cl.name AS location_name, cl.address AS location_address,
+              concat_ws(', ', NULLIF(COALESCE(r.name, cl.city), ''),
+                NULLIF(CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                                 WHEN '32' THEN 'Jawa Barat'
+                                 WHEN '36' THEN 'Banten'
+                                 ELSE p.name END, '')) AS location_city,
               cc.name AS contact_name, cc.phone AS contact_phone, cc.email AS contact_email,
               s.start_at AS schedule_start_at, s.end_at AS schedule_end_at, s.notes AS schedule_notes,
               act.inspection_type_code, itype.name AS inspection_type_name,
               act.planned_start_at AS activity_start_at, act.planned_end_at AS activity_end_at,
+              act.planned_date AS activity_date, act.planned_start_time AS activity_start_time,
               act.schedule_status AS activity_schedule_status,
               t.name AS object_name, t.serial_number, t.brand, t.manufacturer, t.model, t.capacity, t.capacity_unit,
               t.manufacture_year, t.install_location, t.previous_permit_no,
@@ -1245,6 +1258,8 @@ router.get('/:id', async (req, res, next) => {
        JOIN orders o ON o.id = i.order_id
        JOIN clients c ON c.id = o.client_id
        LEFT JOIN client_locations cl ON cl.id = o.location_id
+       LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+       LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
        LEFT JOIN client_contacts cc ON cc.id = o.contact_id
        LEFT JOIN schedules s ON s.order_id = o.id
        LEFT JOIN inspection_activities act ON act.id = i.activity_id

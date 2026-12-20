@@ -134,14 +134,14 @@ export function RemindersPage() {
     try {
       const res = await api.post(`/reminders/units/${objectId}/create-renewal-order`);
       setFeedback(
-        `PO Perpanjangan baru (${res.data?.order?.po_number || res.data?.order?.order_no}) berhasil dibuat untuk unit ${objectName}.`
+        `Booking perpanjangan baru (${res.data?.order?.po_number || res.data?.order?.order_no}) berhasil dibuat untuk unit ${objectName}.`
       );
       await loadData();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal membuat PO perpanjangan unit.'
+          'Gagal membuat Booking perpanjangan unit.'
       );
     } finally {
       setSubmitting(false);

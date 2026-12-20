@@ -109,7 +109,7 @@ describe('Negative Permission & Security Enforcement Test Suite', () => {
     expect(poRes.status).toBe(201);
     order1Id = poRes.body.order.id;
 
-    // Admin Kantor menjadwalkan & menugaskan:
+    // Admin Kantor hanya dapat melihat data jadwal, bukan membuat jadwal atau penugasan.
     // Unit 1 (PAA) -> Inspector A (Budi Santoso - PAA)
     // Unit 2 (LIS) -> Inspector B (Rizky Pratama - Listrik)
     const { rows: inspUsers } = await pool.query(
@@ -117,9 +117,24 @@ describe('Negative Permission & Security Enforcement Test Suite', () => {
     );
     const inspMap = Object.fromEntries(inspUsers.map(u => [u.email, u.id]));
 
-    const schedRes = await request(app)
+    const deniedSchedule = await request(app)
       .post(`/api/v1/orders/${order1Id}/schedule`)
       .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+      .send({
+        startAt: '2026-11-10T08:00:00.000Z',
+        endAt: '2026-11-10T17:00:00.000Z'
+      });
+    expect(deniedSchedule.status).toBe(403);
+
+    const deniedAssignment = await request(app)
+      .post(`/api/v1/orders/${order1Id}/assignments`)
+      .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+      .send({ inspectorIds: [inspMap['ahlik3.paa@upayariksadaya.com']] });
+    expect(deniedAssignment.status).toBe(403);
+
+    const schedRes = await request(app)
+      .post(`/api/v1/orders/${order1Id}/schedule`)
+      .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
       .send({
         startAt: '2026-11-10T08:00:00.000Z',
         endAt: '2026-11-10T17:00:00.000Z',
@@ -130,7 +145,7 @@ describe('Negative Permission & Security Enforcement Test Suite', () => {
     // Tugaskan Inspector A untuk Unit 1
     const assignARes = await request(app)
       .post(`/api/v1/orders/${order1Id}/assignments`)
-      .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+      .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
       .send({
         objectId: object1Id,
         inspectorIds: [inspMap['ahlik3.paa@upayariksadaya.com']]
@@ -140,7 +155,7 @@ describe('Negative Permission & Security Enforcement Test Suite', () => {
     // Tugaskan Inspector B untuk Unit 2
     const assignBRes = await request(app)
       .post(`/api/v1/orders/${order1Id}/assignments`)
-      .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+      .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
       .send({
         objectId: object2Id,
         inspectorIds: [inspMap['ahlik3.listrik@upayariksadaya.com']]
@@ -463,7 +478,7 @@ describe('Negative Permission & Security Enforcement Test Suite', () => {
       .get('/api/v1/dashboard/export-recap.csv?period=30D')
       .set('Authorization', `Bearer ${tokens.PIMPINAN}`);
     expect(csvRes.status).toBe(200);
-    expect(csvRes.text).toContain('Nomor Order,Nomor PO,Status Order');
+    expect(csvRes.text).toContain('Nomor Order,Nomor Booking,Status Order');
     expect(csvRes.text).toContain('Status Unit');
 
     const getEndpoints = [

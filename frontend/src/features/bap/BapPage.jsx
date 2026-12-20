@@ -363,7 +363,7 @@ export function BapPage() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.error?.message || 'Gagal mengunduh PDF gabungan BAP PO.'
+        message: err.response?.data?.error?.message || 'Gagal mengunduh PDF gabungan BAP Booking.'
       });
     }
   };
@@ -498,10 +498,10 @@ export function BapPage() {
             />
             <input
               type="search"
-              aria-label="Cari Nomor BAP, PO, Klien, Objek Alat, atau Nomor Seri"
+              aria-label="Cari Nomor BAP, Booking, Klien, Objek Alat, atau Nomor Seri"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari No. BAP, PO, Klien, Objek Alat, No. Seri..."
+              placeholder="Cari No. BAP, Booking, Klien, Objek Alat, No. Seri..."
               className="w-full h-11 sm:h-10 pl-10 pr-3.5 text-xs border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] rounded-xl focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
             />
           </div>
@@ -538,7 +538,7 @@ export function BapPage() {
           description={
             statusFilter
               ? 'Semua Berita Acara pada kategori filter ini sudah selesai atau belum tersedia.'
-              : 'BAP dibuat otomatis untuk setiap unit alat pada PO yang aktif (1 Unit = 1 BAP). Pastikan unit alat sudah ditambahkan pada menu PO & Order Masuk.'
+              : 'BAP dibuat otomatis untuk setiap unit alat pada Booking aktif (1 Unit = 1 BAP). Pastikan unit alat sudah ditambahkan pada menu Booking & Order Masuk.'
           }
         />
       ) : (

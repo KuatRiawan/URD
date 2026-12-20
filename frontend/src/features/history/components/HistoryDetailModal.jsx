@@ -44,7 +44,7 @@ export function HistoryDetailModal({ selectedRecord, onClose }) {
               <div>
                 <span className="font-bold block text-sm">Status Masa Berlaku: {formatDate(effectiveValidity)}</span>
                 <span className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-                  Pengingat berkala resmi (H-30, H-14, H-7), log notifikasi, dan konversi PO perpanjangan dikelola terpusat.
+                  Pengingat berkala resmi (H-30, H-14, H-7), log notifikasi, dan konversi Booking perpanjangan dikelola terpusat.
                 </span>
               </div>
             </div>
@@ -68,9 +68,9 @@ export function HistoryDetailModal({ selectedRecord, onClose }) {
             </span>
           </div>
           <div>
-            <span className="text-slate-500 dark:text-slate-400 block font-medium">2. Purchase Order (PO) &amp; Order</span>
+            <span className="text-slate-500 dark:text-slate-400 block font-medium">2. Booking &amp; Order</span>
             <span className="font-mono font-bold text-[#C81E1E] dark:text-red-400">
-              PO: {selectedRecord.po_number || '-'} <span className="text-slate-500 font-sans font-normal">({selectedRecord.order_no})</span>
+              Booking: {selectedRecord.po_number || '-'} <span className="text-slate-500 font-sans font-normal">({selectedRecord.order_no})</span>
             </span>
           </div>
           <div>

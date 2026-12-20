@@ -118,7 +118,7 @@ export function StepChecklist({
                   </span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Data otomatis dari PO, Klien, dan Master Alat. Verifikasi kelengkapan identitas unit sebelum penyusunan LHPP.
+                  Data otomatis dari Booking, Klien, dan Master Alat. Verifikasi kelengkapan identitas unit sebelum penyusunan LHPP.
                 </p>
               </div>
             </div>
@@ -275,7 +275,7 @@ export function StepChecklist({
                   )}
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60">
-                  <span className="text-[11px] text-slate-400 dark:text-slate-400 block">Kapasitas Angkat / SWL</span>
+                  <span className="text-[11px] text-slate-400 dark:text-slate-400 block">Kapasitas Angkat</span>
                   {isEditingDataUmum ? (
                     <div className="flex gap-1 mt-1">
                       <input
@@ -758,7 +758,7 @@ export function StepChecklist({
             </h4>
             <ol className="list-decimal pl-5 space-y-1.5 text-slate-700 dark:text-slate-300">
               <li>Unit hanya boleh dioperasikan oleh operator yang memiliki Lisensi K3 (SIO) yang masih berlaku.</li>
-              <li>Beban angkat tidak boleh melebihi kapasitas beban maksimum (SWL) sesuai load chart unit.</li>
+              <li>Beban angkat tidak boleh melebihi kapasitas beban maksimum sesuai load chart unit.</li>
               <li>Dilarang menggunakan forklift untuk mengangkat manusia tanpa perlengkapan work platform resmi yang disetujui.</li>
               <li>Lakukan pemeriksaan harian (pre-operational checklist) sebelum unit mulai dioperasikan setiap shift kerja.</li>
               <li>Lakukan perawatan dan pemeliharaan berkala sesuai petunjuk buku manual pabrik pembuat.</li>

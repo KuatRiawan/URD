@@ -503,7 +503,7 @@ router.post(
             obj.client_id,
             obj.location_id || null,
             obj.next_inspection_date || now.toISOString().slice(0, 10),
-            `PO Perpanjangan Riksa Uji untuk unit ${obj.name} (${obj.serial_number})`,
+            `Booking Perpanjangan Riksa Uji untuk unit ${obj.name} (${obj.serial_number})`,
             obj.suket_id,
             req.user.id
           ]
@@ -519,14 +519,14 @@ router.post(
 
         await db.query(
           `INSERT INTO order_status_history (order_id, from_status, to_status, note, changed_by)
-           VALUES ($1, NULL, $3, 'PO perpanjangan dibuat dari pengingat masa berlaku unit', $2)`,
+           VALUES ($1, NULL, $3, 'Booking perpanjangan dibuat dari pengingat masa berlaku unit', $2)`,
           [order.id, req.user.id, order.status]
         );
 
         await db.query(
           `INSERT INTO renewal_followups (suket_id, object_id, status, note, recorded_by)
            VALUES ($1, $2, 'SUDAH_JADI_PO_BARU', $3, $4)`,
-          [obj.suket_id, obj.id, `PO perpanjangan dibuat: ${order.po_number} (${order.order_no})`, req.user.id]
+          [obj.suket_id, obj.id, `Booking perpanjangan dibuat: ${order.po_number} (${order.order_no})`, req.user.id]
         );
 
         await recordAudit(

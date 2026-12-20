@@ -26,8 +26,8 @@ export const ROLE_ALIASES = {
 };
 
 export const PO_SUBMENUS = [
-  { to: '/app/orders', label: 'Semua PO', statusKey: '', isDefault: true },
-  { to: '/app/orders?status=ORDER_BARU', label: 'PO Baru', statusKey: 'ORDER_BARU' },
+  { to: '/app/orders', label: 'Semua Booking', statusKey: '', isDefault: true },
+  { to: '/app/orders?status=ORDER_BARU', label: 'Booking Baru', statusKey: 'ORDER_BARU' },
   { to: '/app/orders?status=TERJADWAL', label: 'Terjadwal', statusKey: 'TERJADWAL' },
   { to: '/app/orders?status=SEDANG_DIPERIKSA', label: 'Diperiksa', statusKey: 'SEDANG_DIPERIKSA' },
   { to: '/app/orders?status=MENUNGGU_DOKUMEN', label: 'Tunggu Dokumen', statusKey: 'MENUNGGU_DOKUMEN' },
@@ -36,7 +36,7 @@ export const PO_SUBMENUS = [
 
 export const EXECUTIVE_DASHBOARD_SUBMENUS = [
   { to: '/app/dashboard?tab=overview', label: 'Ringkasan Eksekutif', isDefault: true },
-  { to: '/app/dashboard?tab=orders', label: 'Monitoring PO & Unit' },
+  { to: '/app/dashboard?tab=orders', label: 'Monitoring Booking & Unit' },
   { to: '/app/dashboard?tab=workload', label: 'Beban Kerja Tim K3' },
   { to: '/app/dashboard?tab=documents', label: 'Dokumen & Kepatuhan' },
   { to: '/app/dashboard?tab=activities', label: 'Jejak Aktivitas' }
@@ -100,7 +100,7 @@ export const USERS_SUBMENUS = [
 export const AUDIT_SUBMENUS = [
   { to: '/app/audit-logs', label: 'Semua Aktivitas', isDefault: true },
   { to: '/app/audit-logs?category=AUTH', label: 'Autentikasi & Akun' },
-  { to: '/app/audit-logs?category=ORDER', label: 'PO & Order Riksa' },
+  { to: '/app/audit-logs?category=ORDER', label: 'Booking & Order Riksa' },
   { to: '/app/audit-logs?category=INSP', label: 'Inspeksi & QC' },
   { to: '/app/audit-logs?category=LHPP', label: 'LHPP & Suket K3' },
   { to: '/app/audit-logs?category=SYSTEM', label: 'Konfigurasi & Master' }
@@ -301,7 +301,7 @@ export const NAV_ITEMS = [
   {
     to: '/app/orders',
     group: 'Operasional',
-    label: 'PO & Order Masuk',
+    label: 'Booking & Order Masuk',
     icon: ClipboardText,
     submenus: PO_SUBMENUS,
     roles: ['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'INSPECTOR', 'AHLI_K3', 'PIMPINAN', 'MANAGER']
@@ -426,7 +426,7 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Pelaksanaan Lapangan',
-        label: 'PO & Order Masuk',
+        label: 'Booking & Order Masuk',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
@@ -481,7 +481,7 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Monitoring Operasional',
-        label: 'PO & Order Masuk',
+        label: 'Booking & Order Masuk',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
@@ -572,9 +572,15 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Komersial & CRM',
-        label: 'PO & Order Masuk',
+        label: 'Booking & Order Masuk',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
+      },
+      {
+        to: '/app/schedule',
+        group: 'Komersial & CRM',
+        label: 'Kalender Jadwal Inspeksi',
+        icon: CalendarCheck
       },
       {
         to: '/app/clients',
@@ -639,14 +645,14 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Operasional & Jadwal',
-        label: 'PO & Order Masuk',
+        label: 'Booking & Order Masuk',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
       {
         to: '/app/schedule',
         group: 'Operasional & Jadwal',
-        label: 'Jadwal & Penugasan K3',
+        label: 'Monitoring Jadwal & Penugasan K3',
         icon: CalendarCheck
       },
       {
@@ -736,7 +742,7 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Operasional Lapangan',
-        label: 'PO & Order Masuk',
+        label: 'Booking & Order Masuk',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
@@ -839,7 +845,7 @@ export function getMobileNavConfig(role) {
           title: 'Pelaksanaan Lapangan',
           items: [
             { to: '/app/objects', label: 'Objek Uji K3', icon: Cube },
-            { to: '/app/orders', label: 'PO & Order Masuk', icon: ClipboardText, submenus: PO_SUBMENUS },
+            { to: '/app/orders', label: 'Booking & Order Masuk', icon: ClipboardText, submenus: PO_SUBMENUS },
             { to: '/app/schedule', label: 'Jadwal & Agenda', icon: CalendarCheck }
           ]
         },
@@ -865,7 +871,7 @@ export function getMobileNavConfig(role) {
     return {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
-        { to: '/app/orders', label: 'PO Masuk', icon: ClipboardText },
+        { to: '/app/orders', label: 'Booking Masuk', icon: ClipboardText },
         { to: '/app/schedule', label: 'Jadwal Tim', icon: CalendarCheck },
         { to: '/app/lhpp', label: 'Dokumen', icon: Scroll }
       ],
@@ -905,7 +911,7 @@ export function getMobileNavConfig(role) {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
         { to: '/app/users', label: 'Pengguna', icon: Users },
-        { to: '/app/orders', label: 'PO & Order', icon: ClipboardText },
+        { to: '/app/orders', label: 'Booking & Order', icon: ClipboardText },
         { to: '/app/audit-logs', label: 'Log Audit', icon: Article }
       ],
       moreGroups: [
@@ -950,9 +956,9 @@ export function getMobileNavConfig(role) {
     return {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
-        { to: '/app/orders', label: 'Order PO', icon: ClipboardText },
+        { to: '/app/orders', label: 'Booking', icon: ClipboardText },
+        { to: '/app/schedule', label: 'Kalender', icon: CalendarCheck },
         { to: '/app/clients', label: 'Data Klien', icon: Buildings },
-        { to: '/app/reminders', label: 'Pengingat', icon: Alarm }
       ],
       moreGroups: [
         {
@@ -965,6 +971,7 @@ export function getMobileNavConfig(role) {
         {
           title: 'Layanan & Monitoring',
           items: [
+            { to: '/app/reminders', label: 'Pengingat Suket Klien', icon: Alarm },
             { to: '/app/lhpp-monitoring', label: 'Monitoring LHPP', icon: Scroll },
             { to: '/app/certificate-monitoring', label: 'Monitoring Sertifikat', icon: ShieldCheck },
             { to: '/app/issues', label: 'Kendala Operasional', icon: WarningOctagon }
@@ -985,7 +992,7 @@ export function getMobileNavConfig(role) {
     return {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
-        { to: '/app/orders', label: 'PO Masuk', icon: ClipboardText },
+        { to: '/app/orders', label: 'Booking Masuk', icon: ClipboardText },
         { to: '/app/schedule', label: 'Jadwal K3', icon: CalendarCheck },
         { to: '/app/lhpp', label: 'QC Dokumen', icon: Scroll }
       ],
@@ -1023,7 +1030,7 @@ export function getMobileNavConfig(role) {
   return {
     primary: [
       { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
-      { to: '/app/orders', label: 'Purchase Order', icon: ClipboardText },
+      { to: '/app/orders', label: 'Booking', icon: ClipboardText },
       { to: '/app/schedule', label: 'Jadwal', icon: CalendarCheck },
       { to: '/app/lhpp', label: 'Dokumen', icon: Scroll }
     ],

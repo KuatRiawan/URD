@@ -1,4 +1,4 @@
-import { SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { INSPECTION_TYPE_OPTIONS } from '../orderConstants.js';
 
 export function StepPoReview({
   createForm,
@@ -6,25 +6,30 @@ export function StepPoReview({
   clientMode,
   clients
 }) {
+  const inspectionTypeLabel =
+    INSPECTION_TYPE_OPTIONS.find(({ value }) => value === createForm.inspectionTypeCode)?.label || '-';
 
   return (
     <div className="space-y-4 text-xs">
       <div className="bg-slate-50/70 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
         <div className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-          Ringkasan Data Purchase Order (PO)
+          Ringkasan Booking
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1">
-            <div className="text-slate-400 text-[11px] font-semibold uppercase">Identitas PO</div>
+            <div className="text-slate-400 text-[11px] font-semibold uppercase">Identitas Dokumen</div>
             <div className="font-mono font-bold text-slate-900 dark:text-white">
-              {createForm.poNumber || 'Nomor PO Otomatis'}
+              {createForm.poNumber || 'Tanpa nomor PO/SPK'}
             </div>
             <div className="text-slate-600 dark:text-slate-300">
-              Tanggal PO: {createForm.poDate || '-'}
+              Sumber: {createForm.bookingDocumentType === 'NON_PO' ? 'Non PO' : 'PO/SPK'}
             </div>
             <div className="text-slate-600 dark:text-slate-300">
-              Layanan: {SERVICE_TYPE_LABELS[createForm.serviceType] || createForm.serviceType}
+              Jenis Pemeriksaan: {inspectionTypeLabel}
+            </div>
+            <div className="text-slate-600 dark:text-slate-300">
+              Tanggal Booking: {createForm.poDate || '-'}
             </div>
           </div>
 
@@ -67,7 +72,7 @@ export function StepPoReview({
             htmlFor="po-notes"
             className="block text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400"
           >
-            Catatan Khusus PO / Instruksi Pelaksanaan (Opsional)
+            Catatan Booking / Instruksi Pelaksanaan (Opsional)
           </label>
           <textarea
             id="po-notes"

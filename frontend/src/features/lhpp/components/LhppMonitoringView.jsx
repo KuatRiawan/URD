@@ -531,7 +531,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                 aria-label="Cari Monitoring LHPP"
                 value={filters.q}
                 onChange={(e) => updateFilter('q', e.target.value)}
-                placeholder="Cari PO, LHPP, klien, unit..."
+                placeholder="Cari Booking, LHPP, klien, unit..."
                 className="w-full h-9 pl-8.5 pr-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#C81E1E]"
               />
             </div>
@@ -857,7 +857,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             <TableWrapper>
               <TableHead>
                 <tr>
-                  <TableCell isHeader>PO &amp; Unit Alat</TableCell>
+                  <TableCell isHeader>Booking &amp; Unit Alat</TableCell>
                   <TableCell isHeader>Inspector &amp; Tgl Periksa</TableCell>
                   <TableCell isHeader>Progres Tahap</TableCell>
                   <TableCell isHeader>Durasi &amp; SLA</TableCell>

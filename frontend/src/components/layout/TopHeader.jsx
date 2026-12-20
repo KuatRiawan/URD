@@ -305,7 +305,7 @@ export function TopHeader({
         >
           <MagnifyingGlass size={14} className="text-[#6E6E73] dark:text-[#98989D] shrink-0" aria-hidden="true" />
           <span className="hidden md:inline xl:hidden">Cari...</span>
-          <span className="hidden xl:inline">Cari nomor PO, klien, alat...</span>
+          <span className="hidden xl:inline">Cari nomor Booking, klien, alat...</span>
         </button>
 
         {/* Status Offline & Sinkronisasi Khusus Inspector */}

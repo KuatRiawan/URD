@@ -9,6 +9,7 @@ import {
   User,
   X
 } from '@phosphor-icons/react';
+import { IndonesianRegionFields } from '../../clients/components/IndonesianRegionFields.jsx';
 
 export function StepPoClient({
   createForm,
@@ -120,7 +121,9 @@ export function StepPoClient({
         locationId: '',
         locationName: '',
         locationAddress: '',
-        locationCity: ''
+        locationCity: '',
+        locationProvinceId: '',
+        locationRegencyId: ''
       }));
       return;
     }
@@ -131,7 +134,9 @@ export function StepPoClient({
         locationId: loc.id,
         locationName: loc.name,
         locationAddress: loc.address,
-        locationCity: loc.city || ''
+        locationCity: loc.regency_name || loc.city || '',
+        locationProvinceId: loc.province_id || '',
+        locationRegencyId: loc.regency_id || ''
       }));
     }
   };
@@ -382,71 +387,49 @@ export function StepPoClient({
                 <option value="">+ Input Lokasi / Site Baru Manual...</option>
                 {clientLocations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
-                    {loc.name} {loc.city ? `(${loc.city})` : ''} · {loc.address}
+                    {loc.name} {loc.regency_name || loc.city ? `(${loc.regency_name || loc.city})` : ''} · {loc.address}
                   </option>
                 ))}
               </select>
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="po-location-name" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Nama Lokasi / Site *
+                Alamat / Site *
               </label>
               <input
                 id="po-location-name"
                 type="text"
-                value={createForm.locationName}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({
-                    ...prev,
-                    locationName: e.target.value,
-                    locationId: ''
-                  }))
-                }
-                placeholder="Misal: Plant Cikarang / Workshop A"
-                className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
-              />
-            </div>
-            <div>
-              <label htmlFor="po-location-address" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Alamat Lokasi Pemeriksaan
-              </label>
-              <input
-                id="po-location-address"
-                type="text"
+                required
                 value={createForm.locationAddress}
                 onChange={(e) =>
                   setCreateForm((prev) => ({
                     ...prev,
+                    locationName: e.target.value,
                     locationAddress: e.target.value,
                     locationId: ''
                   }))
                 }
-                placeholder="Jl. Industri Raya Blok..."
+                placeholder="Masukkan alamat atau nama site pemeriksaan"
                 className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
               />
             </div>
-            <div>
-              <label htmlFor="po-location-city" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Kota / Kabupaten
-              </label>
-              <input
-                id="po-location-city"
-                type="text"
-                value={createForm.locationCity}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({
-                    ...prev,
-                    locationCity: e.target.value,
-                    locationId: ''
-                  }))
-                }
-                placeholder="Misal: Bekasi / Karawang"
-                className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
-              />
-            </div>
+            <IndonesianRegionFields
+              provinceId={createForm.locationProvinceId}
+              regencyId={createForm.locationRegencyId}
+              required={!createForm.locationId}
+              onChange={(provinceId, regencyId) =>
+                setCreateForm((prev) => ({
+                  ...prev,
+                  locationId: '',
+                  locationProvinceId: provinceId,
+                  locationRegencyId: regencyId,
+                  locationCity: ''
+                }))
+              }
+            />
           </div>
         </div>
 

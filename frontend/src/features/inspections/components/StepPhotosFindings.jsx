@@ -54,7 +54,7 @@ export const PHOTO_CATEGORIES = [
     key: 'FOTO_BEBAN',
     tag: '[8.4 Foto Uji Beban]',
     label: '8.4 Foto Uji Beban / Pengujian Teknis',
-    subtitle: 'Pengujian beban kerja aman (SWL), defleksi, pengukuran alat ukur, atau NDT',
+    subtitle: 'Pengujian beban kerja aman, defleksi, pengukuran alat ukur, atau NDT',
     matcher: (p) => {
       const cat = String(p.doc_category || p.docCategory || '').toUpperCase();
       if (cat) return cat === 'FOTO_BEBAN';

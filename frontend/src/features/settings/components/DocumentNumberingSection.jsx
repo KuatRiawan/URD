@@ -108,7 +108,7 @@ export function DocumentNumberingSection({
           <form onSubmit={handleSaveNumbering} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[
-                { field: 'order_prefix', label: 'Pola Nomor Purchase Order (PO) *', preview: simulatedPreviews.po },
+                { field: 'order_prefix', label: 'Pola Nomor Booking *', preview: simulatedPreviews.po },
                 { field: 'assignment_prefix', label: 'Pola Nomor Surat Tugas Ahli K3 (ST) *', preview: simulatedPreviews.st },
                 { field: 'bap_prefix', label: 'Pola Nomor Berita Acara (BAP) *', preview: simulatedPreviews.bap },
                 { field: 'lhpp_prefix', label: 'Pola Nomor Laporan LHPP Resmi *', preview: simulatedPreviews.lhpp },
@@ -275,4 +275,3 @@ export function DocumentNumberingSection({
     </div>
   );
 }
-

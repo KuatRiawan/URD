@@ -1,7 +1,7 @@
 import { query } from '../database/pool.js';
 import { publishedLhppSql } from './lhpp-status.js';
 
-// Satu baris per unit. Suket harus terkait dengan LHPP pada PO yang sama.
+// Satu baris per unit. Suket harus terkait dengan LHPP pada Booking yang sama.
 export async function listBastUnits(orderId) {
   const { rows } = await query(
     `SELECT oo.unit_status, t.id AS object_id, t.name AS object_name, t.serial_number,

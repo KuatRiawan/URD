@@ -341,7 +341,7 @@ function buildForkliftDocxDocument(data, report, companyProfile) {
     rows: [
       ['Perusahaan', clientName || '............................................................'],
       ...(itemNo ? [['Item No', itemNo]] : []),
-      ...(poNoRef ? [['No. PO', poNoRef]] : []),
+      ...(poNoRef ? [['Nomor Booking', poNoRef]] : []),
       ['Jenis', `PAA / ${equipmentTitle || 'Forklift'}`],
       ['SN', [serialNo, capacityStr, yearStr].filter(Boolean).join(' / ') || '............................................................'],
       ['Lokasi', location || '............................................................'],

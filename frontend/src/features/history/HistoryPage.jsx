@@ -129,7 +129,7 @@ export function HistoryPage() {
       ) : items.length === 0 ? (
         <EmptyState
           title="Belum Ada Riwayat Pengujian"
-          description="Riwayat pengujian unit akan tercatat otomatis setiap kali pemeriksaan dilaksanakan pada suatu PO."
+          description="Riwayat pengujian unit akan tercatat otomatis setiap kali pemeriksaan dilaksanakan pada suatu Booking."
         />
       ) : (
         <div className="space-y-4">

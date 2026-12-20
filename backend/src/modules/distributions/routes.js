@@ -92,7 +92,7 @@ async function validateDistributionDocument(db, input) {
     throw new AppError(400, 'DOCUMENT_NUMBER_MISMATCH', 'Nomor dokumen tidak sesuai dengan dokumen yang dipilih.');
   }
   if (document.order_id !== input.orderId || document.object_id !== input.objectId) {
-    throw new AppError(400, 'DOCUMENT_REFERENCE_MISMATCH', 'Dokumen tidak sesuai dengan PO atau unit yang dipilih.');
+    throw new AppError(400, 'DOCUMENT_REFERENCE_MISMATCH', 'Dokumen tidak sesuai dengan Booking atau unit yang dipilih.');
   }
   return document;
 }
@@ -462,7 +462,7 @@ router.get(
       );
 
       if (!orderRes.rows.length) {
-        throw new AppError(404, 'ORDER_NOT_FOUND', 'PO tidak ditemukan.');
+        throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
       }
       const order = orderRes.rows[0];
 

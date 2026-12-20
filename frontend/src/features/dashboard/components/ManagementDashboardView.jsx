@@ -126,7 +126,7 @@ export function ManagementDashboardView({
   const roleHeader = isMarketing
     ? {
         title: 'Dasbor Komersial & Relasi Klien',
-        subtitle: 'Pemantauan relasi klien, progres PO masuk, dan peluang perpanjangan Suket K3 berkala'
+        subtitle: 'Pemantauan relasi klien, progres Booking masuk, dan peluang perpanjangan Suket K3 berkala'
       }
     : isAdminKantor
     ? {
@@ -145,14 +145,14 @@ export function ManagementDashboardView({
         subtitle={roleHeader.subtitle}
         actions={
           <div className="flex items-center gap-2">
-            {['ADMIN_KANTOR', 'ADMIN_SISTEM', 'MARKETING'].includes(role) && (
+            {['ADMIN_SISTEM', 'MARKETING'].includes(role) && (
               <button
                 type="button"
                 onClick={() => setPoCreatorOpen(true)}
                 className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-[#C81E1E] px-3.5 text-xs font-bold text-white hover:bg-[#a61717] transition-all shadow-xs cursor-pointer"
               >
                 <Plus size={16} weight="bold" aria-hidden="true" />
-                <span>Buat PO Baru</span>
+                <span>Buat Booking Baru</span>
               </button>
             )}
             <a
@@ -198,7 +198,7 @@ export function ManagementDashboardView({
       <section aria-label="Metrik Operasional Utama" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {isMarketing ? (
           <>
-            {/* Marketing Card 1: PO & Order Berjalan */}
+            {/* Marketing Card 1: Booking & Order Berjalan */}
             <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
               <div className="flex items-center">
                 <div className="h-11 w-11 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
@@ -206,14 +206,14 @@ export function ManagementDashboardView({
                 </div>
                 <div className="flex-1 min-w-0 ms-3.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Order PO Berjalan
+                    Booking Berjalan
                   </p>
                   <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
                     {m.activeOrders || 0}
                   </div>
                   <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1.5">
                     <ArrowUp size={12} weight="bold" />
-                    <span>{m.newOrders || 0} PO baru</span>
+                    <span>{m.newOrders || 0}                     Booking Baru</span>
                     <span className="text-slate-400 dark:text-slate-600 font-normal">· {m.completedOrders || 0} selesai</span>
                   </div>
                 </div>
@@ -283,7 +283,7 @@ export function ManagementDashboardView({
           </>
         ) : isAdminKantor ? (
           <>
-            {/* Admin Kantor Card 1: PO Menunggu Jadwal */}
+            {/* Admin Kantor Card 1: Booking Menunggu Jadwal */}
             <Link
               to="/app/schedule"
               className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer block"
@@ -294,7 +294,7 @@ export function ManagementDashboardView({
                 </div>
                 <div className="flex-1 min-w-0 ms-3.5">
                   <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] mb-0.5">
-                    PO Menunggu Jadwal
+                    Booking Menunggu Jadwal
                   </p>
                   <div className="text-2xl sm:text-3xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
                     {m.newOrders || 0}
@@ -566,7 +566,7 @@ export function ManagementDashboardView({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Sub-card 1: Status Siklus PO Klien */}
+            {/* Sub-card 1: Status Siklus Booking Klien */}
             <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                 <span className="flex items-center gap-1.5">
@@ -576,7 +576,7 @@ export function ManagementDashboardView({
               </div>
               <div className="grid grid-cols-4 gap-2 text-center">
                 <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70">
-                  <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">PO Baru</p>
+                  <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">Booking Baru</p>
                   <p className="text-base font-extrabold text-slate-800 dark:text-slate-200 mt-0.5">{m.newOrders || 0}</p>
                 </div>
                 <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70">
@@ -855,27 +855,27 @@ export function ManagementDashboardView({
                 </div>
               </div>
 
-              {/* 2. Pemantauan Status PO Klien Terkini */}
+              {/* 2. Pemantauan Status Booking Klien Terkini */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
                 <div className="border-b border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 px-5 py-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Briefcase size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
                     <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                      PO Klien Terkini Dipantau
+                      Booking Klien Terkini Dipantau
                     </h2>
                   </div>
                   <Link
                     to="/app/orders"
                     className="inline-flex items-center min-h-9 text-[11px] font-bold text-[#C81E1E] dark:text-rose-400 hover:underline"
                   >
-                    Semua PO
+                    Semua Booking
                   </Link>
                 </div>
 
                 <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[380px] overflow-y-auto">
                   {(data?.recentOrders || []).length === 0 ? (
                     <p className="text-xs text-slate-400 dark:text-slate-500 text-center py-6">
-                      Belum ada PO aktif tercatat.
+                      Belum ada Booking aktif tercatat.
                     </p>
                   ) : (
                     (data?.recentOrders || []).slice(0, 5).map((ord) => (
@@ -920,7 +920,7 @@ export function ManagementDashboardView({
                   >
                     <span className="flex items-center gap-2">
                       <Plus size={15} weight="bold" />
-                      <span>Buat PO Baru Multi-Unit</span>
+                      <span>Buat Booking Baru Multi-Unit</span>
                     </span>
                     <ArrowRight size={13} weight="bold" />
                   </button>
@@ -964,7 +964,7 @@ export function ManagementDashboardView({
                   >
                     <span className="flex items-center gap-2">
                       <CalendarCheck size={15} weight="bold" />
-                      <span>Kelola Jadwal &amp; Penugasan K3</span>
+                      <span>Pantau Jadwal &amp; Penugasan K3</span>
                     </span>
                     <ArrowRight size={13} weight="bold" />
                   </Link>

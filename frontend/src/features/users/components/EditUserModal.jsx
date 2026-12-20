@@ -29,7 +29,7 @@ export function EditUserModal({
     AHLI_K3: 'Petugas berwenang pengujian lapangan: pemeriksaan fisik, pengisian checklist K3, perekaman foto bukti, dan penandatanganan digital BAP.',
     INSPECTOR: 'Petugas inspeksi lapangan (ekuivalen Ahli K3) untuk pelaksanaan riksa uji dan pengisian form teknis.',
     PIMPINAN: 'Akses pengawasan eksekutif terhadap SLA pengerjaan, beban kerja Ahli K3, laporan riksa uji, dan log audit operasional.',
-    MARKETING: 'Mengelola hubungan klien (CRM), pencatatan pesanan PO, registrasi unit baru, dan memantau perpanjangan masa berlaku Suket.'
+    MARKETING: 'Mengelola hubungan klien (CRM), pencatatan Booking, registrasi unit baru, dan memantau perpanjangan masa berlaku Suket.'
   };
 
   const modalFooter = (

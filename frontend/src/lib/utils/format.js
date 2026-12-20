@@ -18,7 +18,7 @@ export const ROLE_OPTIONS = [
 
 export const ORDER_STATUS_LABELS = {
   ORDER_BARU: 'Order Baru',
-  TERDAFTAR: 'PO Terdaftar',
+  TERDAFTAR: 'Booking Terdaftar',
   TERJADWAL: 'Terjadwal',
   DIJADWALKAN: 'Dijadwalkan',
   DITUGASKAN: 'Ditugaskan',
@@ -42,7 +42,7 @@ export const UNIT_STATUS_LABELS = {
   FORM_TERKIRIM: 'Form Terkirim',
   LHPP_DRAF: 'Draf LHPP',
   LHPP_DIPROSES: 'LHPP Diproses',
-  LHPP_SIAP_PREVIEW: 'LHPP Siap Finalisasi',
+  LHPP_SIAP_PREVIEW: 'LHPP Menunggu Review Admin',
   LHPP_MENUNGGU_REVIEW_ADMIN: 'LHPP Menunggu Review Admin',
   LHPP_MENUNGGU_PENGESAHAN_AK3: 'LHPP Menunggu Pengesahan Ahli K3',
   LHPP_MENUNGGU_DISTRIBUSI: 'LHPP Menunggu Distribusi Admin',
@@ -85,13 +85,14 @@ export const DISTRIBUTION_DOC_TYPE_LABELS = {
 export const SERVICE_TYPE_LABELS = {
   PEMERIKSAAN_PERTAMA: 'Pemeriksaan Pertama',
   PEMERIKSAAN_BERKALA: 'Pemeriksaan Berkala',
+  PEMERIKSAAN_KHUSUS: 'Pemeriksaan Khusus',
   PERPANJANGAN: 'Perpanjangan Suket K3',
   PEMERIKSAAN_ULANG: 'Pemeriksaan Ulang'
 };
 
 export const LHPP_STATUS_LABELS = {
   DRAF: 'Draf',
-  SIAP_PREVIEW: 'Menunggu Review QC',
+  SIAP_PREVIEW: 'Menunggu Review Admin',
   MENUNGGU_REVIEW_ADMIN: 'Menunggu Review Admin',
   REVISI_INSPECTOR: 'Revisi Inspector',
   PERLU_REVISI: 'Perlu Revisi',
@@ -133,8 +134,8 @@ export const FOLLOWUP_STATUS_LABELS = {
   SEDANG_PENAWARAN: 'Sedang Penawaran',
   MENUNGGU_KEPUTUSAN: 'Menunggu Keputusan',
   MENUNGGU_KONFIRMASI_KLIEN: 'Menunggu Konfirmasi',
-  MENUNGGU_PO: 'Menunggu PO',
-  SUDAH_JADI_PO_BARU: 'Sudah Jadi PO Baru',
+  MENUNGGU_PO: 'Menunggu Booking',
+  SUDAH_JADI_PO_BARU: 'Booking Baru Dibuat',
   SETUJU_PERPANJANG: 'Setuju Perpanjang',
   DITUNDA: 'Ditunda',
   TIDAK_LANJUT: 'Tidak Dilanjutkan',

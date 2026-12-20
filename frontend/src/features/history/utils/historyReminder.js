@@ -15,7 +15,7 @@ export function buildInquiryMessage(item) {
     `Salam hormat dari PT Upaya Riksa Daya. Kami ingin mengonfirmasi dan berkoordinasi mengenai riwayat pemeriksaan unit K3 berikut:`,
     `- Unit Alat: ${item.object_name || '-'} (${item.category_code || '-'})`,
     `- Nomor Seri: ${item.serial_number || '-'}`,
-    `- Nomor PO: ${item.po_number || item.order_no || '-'}`,
+    `- Nomor Booking: ${item.po_number || item.order_no || '-'}`,
     `- Dokumen: BAP (${item.bap_no || '-'}) / LHPP (${item.lhpp_no || '-'})`,
     '',
     'Apabila ada informasi teknis atau dokumen yang perlu dikonfirmasikan lebih lanjut, silakan beri tahu kami.',
@@ -34,7 +34,7 @@ export function buildWhatsAppUrl(item) {
 export function buildEmailUrl(item) {
   const email = item.contact_email || item.client_email || '';
   const subject = encodeURIComponent(
-    `Koordinasi Teknis Unit K3: ${item.object_name || 'Unit Alat'} - PO ${item.po_number || item.order_no || '-'}`
+    `Koordinasi Teknis Unit K3: ${item.object_name || 'Unit Alat'} - Booking ${item.po_number || item.order_no || '-'}`
   );
   const body = encodeURIComponent(buildInquiryMessage(item));
   return `mailto:${email}?subject=${subject}&body=${body}`;

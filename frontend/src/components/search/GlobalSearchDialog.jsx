@@ -117,7 +117,7 @@ export function GlobalSearchDialog({ isOpen, onClose }) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari nomor PO, nama klien, nomor seri alat, nomor BAP, atau LHPP..."
+            placeholder="Cari Booking, nomor PO/SPK, nama klien, nomor seri alat, nomor BAP, atau LHPP..."
             className="w-full border-0 bg-transparent py-1.5 text-[15px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#636366] focus:outline-hidden focus:ring-0"
           />
           {query && (
@@ -153,7 +153,7 @@ export function GlobalSearchDialog({ isOpen, onClose }) {
             <div className="py-10 text-center">
               <p className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Tidak ada hasil ditemukan</p>
               <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#98989D]">
-                Tidak ada data PO, klien, alat, BAP, atau LHPP yang cocok dengan "{query}".
+                Tidak ada data Booking, klien, alat, BAP, atau LHPP yang cocok dengan "{query}".
               </p>
             </div>
           )}

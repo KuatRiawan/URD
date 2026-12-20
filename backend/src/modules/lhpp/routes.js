@@ -412,7 +412,9 @@ router.get('/', async (req, res, next) => {
       params.push(req.user.id);
       conds.push(`(i.inspector_id = $${params.length} OR l.specialist_ak3_id = $${params.length})`);
     }
-    if (status) {
+    if (status === 'MENUNGGU_REVIEW_ADMIN') {
+      conds.push(`l.status IN ('MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW')`);
+    } else if (status) {
       params.push(status);
       conds.push(`l.status = $${params.length}`);
     }
@@ -544,7 +546,7 @@ router.get(
          JOIN inspector_competencies ic ON ic.inspector_id = u.id
          JOIN object_categories oc ON oc.id = ic.category_id
          WHERE u.is_active = true
-           AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
+           AND u.role IN ('AHLI_K3', 'INSPECTOR')
            AND ic.category_id = $1
            AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
            AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
@@ -617,7 +619,9 @@ router.get(
         params.push(String(inspectionTypeCode).trim());
         conds.push(`COALESCE(act.inspection_type_code, l.inspection_type_code, t.inspection_type_code) = $${params.length}`);
       }
-      if (status) {
+      if (String(status).trim() === 'MENUNGGU_REVIEW_ADMIN') {
+        conds.push(`l.status IN ('MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW')`);
+      } else if (status) {
         params.push(String(status).trim());
         conds.push(`l.status = $${params.length}`);
       }
@@ -1120,89 +1124,99 @@ router.post(
   }
 );
 
-router.post('/:id/submit-finalization', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const submitted = await withTransaction(async (db) => {
-      await db.query('SELECT id FROM lhpp_documents WHERE id=$1 FOR UPDATE', [id]);
-      const cur = await fetchFullLhppContext(db, id);
-      if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-      const hasAccess = req.user.role === 'ADMIN_SISTEM' || cur.inspector_id === req.user.id;
-      if (!hasAccess) {
-        throw new AppError(403, 'FORBIDDEN', 'Hanya Ahli K3 / Inspector penyusun yang dapat mengajukan LHPP ini.');
-      }
-      if (!['DRAF', 'SIAP_PREVIEW', 'DIKEMBALIKAN'].includes(cur.status)) {
-        throw new AppError(400, 'INVALID_STATE', 'LHPP tidak berada pada status yang dapat dikirim untuk finalisasi.');
-      }
+router.post(
+  '/:id/submit-finalization',
+  authorize('AHLI_K3', 'INSPECTOR'),
+  validate(submitToAdminSchema),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { note } = req.body || {};
+      const submitted = await withTransaction(async (db) => {
+        await db.query('SELECT id FROM lhpp_documents WHERE id = $1 FOR UPDATE', [id]);
+        const cur = await fetchFullLhppContext(db, id);
+        if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
+        if (cur.inspector_id !== req.user.id) {
+          throw new AppError(403, 'FORBIDDEN', 'Hanya Inspector penyusun yang dapat mengirim LHPP ke Admin Kantor.');
+        }
+        if (!['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(cur.status)) {
+          throw new AppError(409, 'INVALID_LHPP_STATE', 'LHPP tidak berada pada tahap draf atau revisi Inspector.');
+        }
+        if (!cur.inspected_at) {
+          throw new AppError(400, 'INSPECTION_DATE_REQUIRED', 'Tanggal pemeriksaan aktual wajib diisi sebelum mengirim LHPP.');
+        }
+        if (!cur.source_file_id) {
+          throw new AppError(400, 'LHPP_FILE_REQUIRED', 'Unggah dokumen LHPP (.docx / .pdf) terlebih dahulu sebelum mengirim ke review Admin.');
+        }
 
-      const nextVer = cur.status === 'DIKEMBALIKAN' ? cur.version + 1 : cur.version;
-      const { rows } = await db.query(
-        `UPDATE lhpp_documents
-         SET status = 'SIAP_PREVIEW', version = $1, updated_at = now()
-         WHERE id = $2
-         RETURNING *`,
-        [nextVer, id]
-      );
-
-      await db.query(
-        `INSERT INTO lhpp_revisions (lhpp_id, version, action, note, snapshot, actor_id)
-         VALUES ($1, $2, 'SUBMIT_FINALIZATION', 'Diajukan ke Admin Kantor untuk pratinjau dan finalisasi', $3, $4)`,
-        [
-          id,
-          nextVer,
+        const isResubmission = ['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI'].includes(cur.status);
+        const nextVersion = Number(cur.version || 1) + (isResubmission ? 1 : 0);
+        const { rows } = await db.query(
+          `UPDATE lhpp_documents
+           SET status = 'MENUNGGU_REVIEW_ADMIN',
+               version = $1,
+               first_submitted_at = COALESCE(first_submitted_at, now()),
+               submitted_to_admin_at = now(),
+               submitted_by = $2,
+               admin_received_at = now(),
+               admin_review_status = 'BELUM_DIREVIEW',
+               updated_at = now()
+           WHERE id = $3
+           RETURNING *`,
+          [nextVersion, req.user.id, id]
+        );
+        await db.query(
+          `INSERT INTO lhpp_revisions (lhpp_id, version, action, note, snapshot, actor_id)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
+          [
+            id,
+            nextVersion,
+            isResubmission ? 'RESUBMITTED_TO_ADMIN' : 'SUBMITTED_TO_ADMIN',
+            note || (isResubmission ? 'Inspector mengirim ulang LHPP hasil revisi ke Admin Kantor' : 'Inspector mengirim LHPP ke Admin Kantor untuk direview'),
+            JSON.stringify({ status: 'MENUNGGU_REVIEW_ADMIN', source_file_id: cur.source_file_id }),
+            req.user.id
+          ]
+        );
+        await syncOrderUnitStatus(db, {
+          orderId: cur.order_id,
+          objectId: cur.object_id,
+          unitStatus: 'LHPP_MENUNGGU_REVIEW_ADMIN',
+          actorId: req.user.id
+        });
+        await db.query(
+          "UPDATE orders SET status = 'MENUNGGU_DOKUMEN', updated_at = now() WHERE id = $1 AND status <> 'SELESAI'",
+          [cur.order_id]
+        );
+        await notifyRoles(
           {
-            method_summary: cur.method_summary,
-            technical_notes: cur.technical_notes,
-            recommendations: cur.recommendations,
-            technical_data: cur.technical_data
+            roles: ['ADMIN_KANTOR', 'ADMIN_SISTEM'],
+            type: 'LHPP_SUBMITTED_TO_ADMIN',
+            title: `LHPP Dikirim Inspector: ${cur.object_name}`,
+            body: `Booking ${cur.po_number || cur.order_no} (${cur.client_name}) menunggu review Admin Kantor.`,
+            link: '/app/lhpp'
           },
-          req.user.id
-        ]
-      );
-
-      await syncOrderUnitStatus(db, {
-        orderId: cur.order_id,
-        objectId: cur.object_id,
-        unitStatus: 'LHPP_SIAP_PREVIEW',
-        actorId: req.user.id
+          db
+        );
+        await recordAudit(
+          {
+            userId: req.user.id,
+            action: 'LHPP_SUBMIT_TO_ADMIN',
+            entity: 'lhpp_documents',
+            entityId: id,
+            summary: { version: nextVersion, orderNo: cur.order_no, isResubmission },
+            ip: req.ip
+          },
+          db
+        );
+        return rows[0];
       });
-
-      await db.query(
-        "UPDATE orders SET status = 'MENUNGGU_DOKUMEN', updated_at = now() WHERE id = $1 AND status <> 'SELESAI'",
-        [cur.order_id]
-      );
-
-      await notifyRoles(
-        {
-          roles: ['ADMIN_KANTOR', 'ADMIN_SISTEM'],
-          type: 'LHPP_READY_TO_FINALIZE',
-          title: `LHPP Siap Difinalisasi: ${cur.object_name}`,
-          body: `Order ${cur.order_no} (${cur.client_name}) siap dipratinjau dan difinalisasi.`,
-          link: `/app/lhpp`
-        },
-        db
-      );
-
-      await recordAudit(
-        {
-          userId: req.user.id,
-          action: 'LHPP_SUBMIT_REVIEW',
-          entity: 'lhpp_documents',
-          entityId: id,
-          summary: { version: nextVer, orderNo: cur.order_no },
-          ip: req.ip
-        },
-        db
-      );
-
-      return rows[0];
-    });
-
-    return res.json({ lhpp: submitted });
-  } catch (err) {
-    return next(err);
+      const full = await fetchFullLhppContext({ query }, submitted.id);
+      return res.json({ lhpp: full });
+    } catch (err) {
+      return next(err);
+    }
   }
-});
+);
 
 // Klien lama tidak boleh melewati review Admin dan pengesahan spesialis.
 router.post('/:id/finalize', authorize('ADMIN_KANTOR', 'ADMIN_SISTEM'), (_req, _res, next) => {
@@ -1379,7 +1393,7 @@ async function hasValidAk3Competency(db, userId, categoryId) {
      WHERE ic.inspector_id = $1
        AND ic.category_id = $2
        AND u.is_active = true
-       AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
+       AND u.role IN ('AHLI_K3', 'INSPECTOR')
        AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
        AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
      ORDER BY ic.valid_until DESC
@@ -1392,7 +1406,7 @@ async function hasValidAk3Competency(db, userId, categoryId) {
 // Tahap 1: Inspector mengirim LHPP yang telah diunggah ke Admin Kantor untuk review
 router.post(
   '/:id/submit-to-admin',
-  authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'),
+  authorize('AHLI_K3', 'INSPECTOR'),
   validate(submitToAdminSchema),
   async (req, res, next) => {
     try {
@@ -1404,7 +1418,7 @@ router.post(
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
 
-        if (req.user.role !== 'ADMIN_SISTEM' && cur.inspector_id !== req.user.id) {
+        if (cur.inspector_id !== req.user.id) {
           throw new AppError(403, 'FORBIDDEN', 'Hanya Inspector penyusun yang dapat mengirim LHPP ke Admin Kantor.');
         }
         if (!['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(cur.status)) {
@@ -1469,7 +1483,7 @@ router.post(
             roles: ['ADMIN_KANTOR', 'ADMIN_SISTEM'],
             type: 'LHPP_SUBMITTED_TO_ADMIN',
             title: `LHPP Dikirim Inspector: ${cur.object_name}`,
-            body: `PO ${cur.po_number || cur.order_no} (${cur.client_name}) menunggu review Admin Kantor.`,
+            body: `Booking ${cur.po_number || cur.order_no} (${cur.client_name}) menunggu review Admin Kantor.`,
             link: '/app/lhpp'
           },
           db
@@ -1513,7 +1527,7 @@ router.post(
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
 
-        if (cur.status !== 'MENUNGGU_REVIEW_ADMIN') {
+        if (!['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(cur.status)) {
           throw new AppError(
             409,
             'LHPP_NOT_SUBMITTED_TO_ADMIN',
@@ -1630,7 +1644,7 @@ router.post(
             userId: specialistAk3Id,
             type: 'LHPP_AK3_TASK_ASSIGNED',
             title: `Tugas Pengesahan LHPP: ${cur.object_name}`,
-            body: `Admin Kantor meneruskan LHPP PO ${cur.po_number || cur.order_no} (${cur.client_name}) untuk pengesahan Ahli K3 Spesialis.`,
+            body: `Admin Kantor meneruskan LHPP Booking ${cur.po_number || cur.order_no} (${cur.client_name}) untuk pengesahan Ahli K3 Spesialis.`,
             link: '/app/lhpp'
           },
           db
@@ -1673,7 +1687,7 @@ router.post(
 // Tahap 3A: Pengesahan resmi oleh Ahli K3 Spesialis (termasuk Manager/Pimpinan yang memiliki SKP aktif sesuai bidang unit)
 router.post(
   '/:id/ak3-approve',
-  authorizeAk3Approval('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'),
+  authorizeAk3Approval('AHLI_K3', 'INSPECTOR'),
   validate(ak3ApproveSchema),
   async (req, res, next) => {
     try {
@@ -1843,7 +1857,7 @@ router.post(
 // Tahap 3B: Ahli K3 Spesialis (termasuk Manager/Pimpinan ber-SKP) mengembalikan dokumen untuk perbaikan disertai catatan
 router.post(
   '/:id/ak3-return',
-  authorizeAk3Approval('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'),
+  authorizeAk3Approval('AHLI_K3', 'INSPECTOR'),
   validate(ak3ReturnSchema),
   async (req, res, next) => {
     try {

@@ -61,11 +61,15 @@ export function OrderTable({
                     : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
               }`}
             >
-              {/* Header Kartu: Nomor PO & Status */}
+              {/* Ringkasan nomor dokumen Booking dan status */}
               <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <div>
                   <span className="font-mono font-bold text-sm text-[#C81E1E] dark:text-red-400 block">
-                    {order.po_number || order.order_no}
+                    {order.booking_document_type === 'NON_PO'
+                      ? 'Non PO'
+                      : order.booking_document_type === 'PO_SP'
+                        ? 'PO/SPK'
+                        : order.booking_document_type || 'PO'} · {order.po_number || order.order_no}
                   </span>
                   <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                     Order: {order.order_no}
@@ -124,7 +128,7 @@ export function OrderTable({
                   </div>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Tgl PO</span>
+                  <span className="text-slate-500 dark:text-slate-400">Tgl Dokumen</span>
                   <span className="text-slate-600 dark:text-slate-400">
                     {formatDate(order.po_date || order.requested_date)}
                   </span>
@@ -148,7 +152,7 @@ export function OrderTable({
                 </Button>
                 {((!isMarketing && hasAssignments) || (isCompleted && handleDownloadBastPdf)) && (
                   <ActionMenu
-                    label="Dokumen PO"
+                    label="Dokumen Booking"
                     items={[
                       !isMarketing && hasAssignments && {
                         label: 'Pratinjau Surat Tugas',
@@ -179,7 +183,7 @@ export function OrderTable({
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader className="min-w-[175px]">Nomor PO &amp; Order</TableCell>
+              <TableCell isHeader className="min-w-[175px]">Nomor Booking &amp; Order</TableCell>
               <TableCell isHeader className="min-w-[200px]">Klien &amp; Layanan</TableCell>
               <TableCell isHeader className="min-w-[170px]">Progres Unit</TableCell>
               <TableCell isHeader className="min-w-[140px]">Ahli K3</TableCell>
@@ -215,7 +219,13 @@ export function OrderTable({
                           : ''
                     }`}
                   >
-                    <div className="font-bold text-[#C81E1E] dark:text-red-400">{order.po_number || order.order_no}</div>
+                    <div className="font-bold text-[#C81E1E] dark:text-red-400">
+                      {order.booking_document_type === 'NON_PO'
+                        ? 'Non PO'
+                        : order.booking_document_type === 'PO_SP'
+                          ? 'PO/SPK'
+                          : order.booking_document_type || 'PO'} · {order.po_number || order.order_no}
+                    </div>
                     <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5">
                       {order.order_no} · <span className="font-sans">{formatDate(order.po_date || order.requested_date)}</span>
                     </div>
@@ -299,7 +309,7 @@ export function OrderTable({
                       </Button>
                       {((!isMarketing && hasAssignments) || (isCompleted && handleDownloadBastPdf)) && (
                         <ActionMenu
-                          label="Dokumen PO"
+                          label="Dokumen Booking"
                           items={[
                             !isMarketing && hasAssignments && {
                               label: 'Pratinjau Surat Tugas',

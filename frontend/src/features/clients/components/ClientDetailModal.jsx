@@ -23,6 +23,7 @@ import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
 import { formatDate, formatRelativeTime, ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
+import { IndonesianRegionFields } from './IndonesianRegionFields.jsx';
 
 export function ClientDetailModal({
   detailData,
@@ -63,7 +64,8 @@ export function ClientDetailModal({
   const [internalLocForm, setInternalLocForm] = useState({
     name: '',
     address: '',
-    city: ''
+    provinceId: '',
+    regencyId: ''
   });
 
   const activePicForm = picForm || internalPicForm;
@@ -210,7 +212,7 @@ export function ClientDetailModal({
             }`}
           >
             <Briefcase size={15} />
-            <span>Riwayat PO ({orders.length})</span>
+            <span>Riwayat Booking ({orders.length})</span>
           </button>
           <button
             type="button"
@@ -740,9 +742,9 @@ export function ClientDetailModal({
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-slate-900 dark:text-white text-xs">{loc.name}</span>
-                        {loc.city && (
+                        {(loc.regency_name || loc.province_name || loc.city) && (
                           <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            {loc.city}
+                            {[loc.regency_name || loc.city, loc.province_name].filter(Boolean).join(', ')}
                           </span>
                         )}
                       </div>
@@ -764,44 +766,30 @@ export function ClientDetailModal({
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block font-semibold mb-1">Nama Site / Lokasi *</label>
+                      <label className="block font-semibold mb-1">Alamat / Site *</label>
                       <input
                         type="text"
                         required
                         value={activeLocForm.name}
-                        onChange={(e) => handleUpdateLocForm({ ...activeLocForm, name: e.target.value })}
-                        placeholder="Contoh: Pabrik Cikarang Bay 3"
+                        onChange={(e) => handleUpdateLocForm({ ...activeLocForm, name: e.target.value, address: e.target.value })}
+                        placeholder="Alamat atau nama site pemeriksaan"
                         className="w-full min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-slate-900 dark:text-slate-100"
                       />
                     </div>
-                    <div>
-                      <label className="block font-semibold mb-1">Alamat Lengkap Site *</label>
-                      <input
-                        type="text"
-                        required
-                        value={activeLocForm.address}
-                        onChange={(e) => handleUpdateLocForm({ ...activeLocForm, address: e.target.value })}
-                        placeholder="Jl. Industri Selatan No. 10"
-                        className="w-full min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold mb-1">Kota / Kabupaten</label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={activeLocForm.city}
-                          onChange={(e) => handleUpdateLocForm({ ...activeLocForm, city: e.target.value })}
-                          placeholder="Kab. Bekasi"
-                          className="flex-1 min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-slate-900 dark:text-slate-100"
-                        />
-                        <button
-                          type="submit"
-                          className="h-9 px-4 rounded-lg bg-[#C81E1E] text-white hover:bg-[#a11616] font-bold text-xs cursor-pointer shadow-2xs transition-colors"
-                        >
-                          Simpan
-                        </button>
-                      </div>
+                    <IndonesianRegionFields
+                      provinceId={activeLocForm.provinceId}
+                      regencyId={activeLocForm.regencyId}
+                      onChange={(provinceId, regencyId) =>
+                        handleUpdateLocForm({ ...activeLocForm, provinceId, regencyId })
+                      }
+                    />
+                    <div className="sm:col-span-3 flex justify-end">
+                      <button
+                        type="submit"
+                        className="h-9 px-4 rounded-lg bg-[#C81E1E] text-white hover:bg-[#a11616] font-bold text-xs cursor-pointer shadow-2xs transition-colors"
+                      >
+                        Simpan
+                      </button>
                     </div>
                   </div>
                 </form>
@@ -897,7 +885,7 @@ export function ClientDetailModal({
                           icon={Plus}
                           onClick={() => onCreateRenewalOrder(obj.id, obj.name)}
                         >
-                          PO Ulang
+                          Booking Perpanjangan
                         </Button>
                       )}
                     </div>
@@ -909,20 +897,20 @@ export function ClientDetailModal({
         )}
 
         {/* ======================================================== */}
-        {/* TAB 4: Riwayat Purchase Order (PO)                       */}
+        {/* TAB 4: Riwayat Booking                                    */}
         {/* ======================================================== */}
         {activeTab === 'ORDERS' && (
           <div className="space-y-3.5">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
               <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                 <Briefcase size={18} className="text-[#C81E1E]" weight="bold" />
-                <span>Riwayat Transaksi Purchase Order (PO) Klien ({orders.length})</span>
+                <span>Riwayat Transaksi Booking Klien ({orders.length})</span>
               </h3>
             </div>
 
             {orders.length === 0 ? (
               <p className="text-xs text-slate-500 italic p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl">
-                Belum ada riwayat PO yang tercatat untuk klien ini.
+                Belum ada riwayat Booking yang tercatat untuk klien ini.
               </p>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
@@ -939,7 +927,7 @@ export function ClientDetailModal({
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                        Tanggal PO: {formatDate(ord.po_date || ord.created_at)} · {ord.unit_count || 1} Unit Alat
+                        Tanggal dokumen: {formatDate(ord.po_date || ord.created_at)} · {ord.unit_count || 1} Unit Alat
                       </p>
                     </div>
 
@@ -959,7 +947,7 @@ export function ClientDetailModal({
                         }}
                         title="Buka detail di modul Order"
                       >
-                        Lihat PO
+                        Lihat Booking
                       </Button>
                     </div>
                   </div>

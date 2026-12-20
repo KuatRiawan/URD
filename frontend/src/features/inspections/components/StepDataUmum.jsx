@@ -109,7 +109,7 @@ export function StepDataUmum({
             I. DATA UMUM (BAB I LHPP)
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Terisi otomatis dari PO &amp; unit alat. Perubahan hanya berlaku untuk LHPP dokumen ini dan tidak mengubah data PO asli.
+            Terisi otomatis dari Booking &amp; unit alat. Perubahan hanya berlaku untuk LHPP dokumen ini dan tidak mengubah data Booking asli.
           </p>
         </div>
         {modifiedCount > 0 && (
@@ -149,8 +149,8 @@ export function StepDataUmum({
                         <button
                           type="button"
                           onClick={() => handleResetField(f.key)}
-                          title="Kembalikan ke nilai PO"
-                          aria-label={`Kembalikan ${f.label} ke nilai PO`}
+                          title="Kembalikan ke nilai Booking"
+                          aria-label={`Kembalikan ${f.label} ke nilai Booking`}
                           className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                         >
                           <ArrowCounterClockwise size={13} weight="bold" />
@@ -159,7 +159,7 @@ export function StepDataUmum({
                     </>
                   ) : hasPoDefault ? (
                     <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      Dari PO
+                      Dari Booking
                     </span>
                   ) : null}
                 </div>

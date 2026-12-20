@@ -23,10 +23,10 @@ export function HistoryFilterBar({
         />
         <input
           type="search"
-          aria-label="Cari Unit, No. Seri, PO, Klien"
+          aria-label="Cari Unit, No. Seri, Booking, Klien"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari unit alat, nomor seri, nomor PO, atau klien..."
+          placeholder="Cari unit alat, nomor seri, nomor Booking, atau klien..."
           className="w-full h-9 pl-9 pr-3 text-xs border border-black/[0.08] dark:border-white/[0.10] rounded-xl bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
         />
       </div>

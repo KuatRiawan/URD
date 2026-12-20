@@ -286,7 +286,12 @@ export async function fetchFullBapContext(db, id) {
             o.order_no, o.po_number, o.po_date, o.service_type,
             c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
             COALESCE(cc.name, (SELECT cc2.name FROM client_contacts cc2 WHERE cc2.client_id = c.id AND cc2.is_active = true ORDER BY cc2.is_primary DESC, cc2.created_at DESC LIMIT 1)) AS contact_name,
-            cl.name AS location_name, cl.address AS location_address, cl.city AS location_city,
+            cl.name AS location_name, cl.address AS location_address,
+            concat_ws(', ', NULLIF(COALESCE(r.name, cl.city), ''),
+              NULLIF(CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                               WHEN '32' THEN 'Jawa Barat'
+                               WHEN '36' THEN 'Banten'
+                               ELSE p.name END, '')) AS location_city,
             t.name AS object_name, t.brand, t.model, t.manufacturer,
             t.serial_number, t.manufacture_year, t.capacity, t.capacity_unit,
             t.install_location, t.previous_permit_no, t.attributes,
@@ -309,6 +314,8 @@ export async function fetchFullBapContext(db, id) {
      JOIN clients c ON c.id = o.client_id
      LEFT JOIN client_contacts cc ON cc.id = o.contact_id
      LEFT JOIN client_locations cl ON cl.id = o.location_id
+     LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+     LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
      JOIN test_objects t ON t.id = b.object_id
      JOIN object_categories oc ON oc.id = t.category_id
      LEFT JOIN equipment_types eq ON eq.id = COALESCE(t.equipment_name_id, t.equipment_type_id)
@@ -448,7 +455,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
         [orderId]
       );
       const order = ordRows[0];
-      if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'PO tidak ditemukan.');
+      if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
 
       let activity = null;
       if (activityId) {
@@ -457,7 +464,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
           [activityId, orderId]
         );
         activity = rows[0];
-        if (!activity) throw new AppError(404, 'ACTIVITY_NOT_FOUND', 'Aktivitas pemeriksaan tidak ditemukan pada PO ini.');
+        if (!activity) throw new AppError(404, 'ACTIVITY_NOT_FOUND', 'Aktivitas pemeriksaan tidak ditemukan pada Booking ini.');
       } else if (objectId) {
         const { rows } = await db.query(
           `SELECT * FROM inspection_activities
@@ -481,7 +488,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
         [orderId, resolvedObjectId]
       );
       const unit = unitRows[0];
-      if (!unit) throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak terdaftar pada PO ini.');
+      if (!unit) throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak terdaftar pada Booking ini.');
 
       if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
         const ownsActivity = activity?.inspector_id === req.user.id;
@@ -599,7 +606,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
           roles: ['ADMIN_KANTOR', 'ADMIN_SISTEM'],
           type: 'BAP_PREPARED',
           title: `Draf BAP Disiapkan: ${unit.name}`,
-          body: `Draf BAP ${bapNo} telah disiapkan pada PO ${order.po_number || order.order_no}. Checklist lapangan belum tentu selesai.`,
+          body: `Draf BAP ${bapNo} telah disiapkan pada Booking ${order.po_number || order.order_no}. Checklist lapangan belum tentu selesai.`,
           link: '/app/bap'
         },
         db
@@ -628,7 +635,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
 
 router.get('/', async (req, res, next) => {
   try {
-    // Otomatis pastikan setiap unit alat pada PO memiliki dokumen BAP (1 Unit = 1 BAP)
+    // Otomatis pastikan setiap unit alat pada Booking memiliki dokumen BAP (1 Unit = 1 BAP)
     try {
       await ensureBapsForOrderUnits({ query }, { userId: req.user?.id });
     } catch (syncErr) {
@@ -1379,7 +1386,7 @@ router.get('/order/:orderId/batch-pdf', async (req, res, next) => {
       throw new AppError(
         404,
         'NO_BAP_IN_ORDER',
-        'Belum ada dokumen BAP yang terbentuk untuk PO/Order ini.'
+        'Belum ada dokumen BAP yang terbentuk untuk Booking ini.'
       );
     }
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role) && rows.some((row) => row.inspector_id !== req.user.id)) {

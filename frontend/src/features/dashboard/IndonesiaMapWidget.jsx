@@ -58,7 +58,7 @@ export function IndonesiaMapWidget({ regions = [] }) {
           </span>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
             <Briefcase size={14} weight="bold" />
-            <span>{totalOrders} PO</span>
+            <span>{totalOrders} Booking</span>
           </span>
         </div>
       </div>
@@ -72,7 +72,7 @@ export function IndonesiaMapWidget({ regions = [] }) {
             Belum ada sebaran wilayah riksa uji tercatat.
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-            Lokasi operasional akan otomatis terpetakan setelah Purchase Order dan lokasi site klien didaftarkan.
+            Lokasi operasional akan otomatis terpetakan setelah Booking dan lokasi site klien didaftarkan.
           </p>
           <div className="pt-2">
             <Link
@@ -118,7 +118,7 @@ export function IndonesiaMapWidget({ regions = [] }) {
 
                     <div className="flex items-center justify-between text-[11px] text-[#6E6E73] dark:text-[#98989D] pt-0.5">
                       <span>{uCount} Unit Alat</span>
-                      <span>{reg.client_count ?? reg.clients ?? 0} Klien · {reg.order_count ?? reg.orders ?? 0} PO</span>
+                      <span>{reg.client_count ?? reg.clients ?? 0} Klien · {reg.order_count ?? reg.orders ?? 0} Booking</span>
                     </div>
                   </div>
                 );
@@ -133,7 +133,7 @@ export function IndonesiaMapWidget({ regions = [] }) {
                 <tr>
                   <th scope="col" className="px-3.5 py-2.5">Wilayah / Kota Site</th>
                   <th scope="col" className="px-3.5 py-2.5 text-center">Klien Aktif</th>
-                  <th scope="col" className="px-3.5 py-2.5 text-center">PO Riksa Uji</th>
+                  <th scope="col" className="px-3.5 py-2.5 text-center">Booking Riksa Uji</th>
                   <th scope="col" className="px-3.5 py-2.5 text-center">Volume Unit Alat</th>
                   <th scope="col" className="px-3.5 py-2.5">Proporsi Portofolio</th>
                   <th scope="col" className="px-3.5 py-2.5 text-right">Aksi</th>

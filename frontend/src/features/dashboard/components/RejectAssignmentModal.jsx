@@ -53,8 +53,8 @@ export function RejectAssignmentModal({
       <div className="space-y-4 text-xs">
         <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
           {rejectModalData?.isCancel
-            ? `Apakah Anda yakin ingin membatalkan penerimaan penugasan untuk PO/Order ${rejectModalData?.poNo}? Unit akan dikembalikan ke status Terjadwal agar dapat ditugaskan kembali.`
-            : `Mohon tuliskan alasan penolakan penugasan PO/Order ${rejectModalData?.poNo} (misal: jadwal bentrok atau berhalangan).`}
+            ? `Apakah Anda yakin ingin membatalkan penerimaan penugasan untuk Booking ${rejectModalData?.poNo}? Unit akan dikembalikan ke status Terjadwal agar dapat ditugaskan kembali.`
+            : `Mohon tuliskan alasan penolakan penugasan Booking ${rejectModalData?.poNo} (misal: jadwal bentrok atau berhalangan).`}
         </p>
         <div>
           <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5">

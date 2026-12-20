@@ -185,7 +185,7 @@ export function ClientPortalPage() {
                 {/* KPI Ringkas */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div className="rounded-xl bg-[#F5F5F7] dark:bg-[#11141C] border border-black/[0.05] dark:border-white/[0.06] px-3.5 py-2.5">
-                    <span className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] block">Total PO</span>
+                    <span className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] block">Total Booking</span>
                     <span className="text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums">{data.summary?.totalOrders || 0}</span>
                   </div>
                   <div className="rounded-xl bg-[#F5F5F7] dark:bg-[#11141C] border border-black/[0.05] dark:border-white/[0.06] px-3.5 py-2.5">
@@ -204,7 +204,7 @@ export function ClientPortalPage() {
               </div>
             </div>
 
-            {/* Filter Kontrak / PO */}
+            {/* Filter Booking */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                 Daftar Unit &amp; Dokumen Pemeriksaan
@@ -212,7 +212,7 @@ export function ClientPortalPage() {
 
               <div className="flex items-center gap-2">
                 <label htmlFor="portal-po-filter" className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D]">
-                  Kontrak PO:
+                  Booking:
                 </label>
                 <select
                   id="portal-po-filter"
@@ -220,7 +220,7 @@ export function ClientPortalPage() {
                   onChange={(e) => setSelectedOrderId(e.target.value)}
                   className="rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
                 >
-                  <option value="ALL">Semua PO ({data.orders?.length || 0})</option>
+                  <option value="ALL">Semua Booking ({data.orders?.length || 0})</option>
                   {(data.orders || []).map((ord) => (
                     <option key={ord.id} value={ord.id}>
                       {ord.poNumber || ord.orderNo} ({ord.progressPct}% Selesai)
@@ -236,7 +236,7 @@ export function ClientPortalPage() {
                 <thead>
                   <tr>
                     <th>Objek / Peralatan K3</th>
-                    <th>Kontrak PO</th>
+                    <th>Booking</th>
                     <th>Jadwal & Ahli K3</th>
                     <th>Status Uji</th>
                     <th>Masa Berlaku</th>

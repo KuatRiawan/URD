@@ -6,6 +6,7 @@ import { SidebarNav } from '../../components/layout/SidebarNav.jsx';
 import { getVisibleNav, PO_SUBMENUS } from '../../components/layout/navConfig.js';
 import { OrderDetailModal } from './components/OrderDetailModal.jsx';
 import { CreatePoWizardModal } from './components/CreatePoWizardModal.jsx';
+import { StepPoIdentity } from './components/StepPoIdentity.jsx';
 
 // Mock AuthProvider
 vi.mock('../../app/providers/AuthProvider.jsx', () => ({
@@ -19,13 +20,43 @@ vi.mock('../../app/providers/AuthProvider.jsx', () => ({
   })
 }));
 
-describe('PO Sidebar Dropdown & Modal Verification', () => {
-  it('SidebarNav renders PO & Order Masuk with expandable submenus', () => {
+describe('Booking Sidebar Dropdown & Modal Verification', () => {
+  it('switches the document number label between PO and SPK and exposes inspection type', () => {
+    function ControlledIdentity() {
+      const [createForm, setCreateForm] = React.useState({
+        bookingDocumentType: 'PO_SP',
+        poNumber: '',
+        poDate: '',
+        inspectionTypeCode: 'BERKALA',
+      });
+      return <StepPoIdentity createForm={createForm} setCreateForm={setCreateForm} />;
+    }
+
+    render(<ControlledIdentity />);
+
+    expect(screen.getByRole('option', { name: 'Dari PO/SPK' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Non PO' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Nomor PO\/SPK \*/i)).toBeRequired();
+    expect(screen.getByLabelText('Tanggal Booking *')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Jenis Pemeriksaan \*/i)).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Pemeriksaan Pertama' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Pemeriksaan Berkala' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Pemeriksaan Khusus' })).toBeInTheDocument();
+    expect(screen.queryByText('Jenis Layanan Riksa Uji *')).not.toBeInTheDocument();
+    expect(screen.queryByText('Saluran Permohonan *')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Sumber Booking \*/i), { target: { value: 'NON_PO' } });
+
+    expect(screen.getByLabelText(/Nomor PO\/SPK \(Opsional\)/i)).not.toBeRequired();
+    expect(screen.getByLabelText(/Nomor PO\/SPK \(Opsional\)/i)).toHaveAttribute('placeholder', 'Opsional');
+  });
+
+  it('SidebarNav renders Booking & Order Masuk with expandable submenus', () => {
     const navItems = getVisibleNav('ADMIN_KANTOR');
     const poItem = navItems.find((item) => item.to === '/app/orders');
 
     expect(poItem).toBeDefined();
-    expect(poItem.label).toBe('PO & Order Masuk');
+    expect(poItem.label).toBe('Booking & Order Masuk');
     expect(poItem.submenus).toHaveLength(6);
 
     render(
@@ -35,13 +66,13 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
     );
 
     // Parent item is rendered
-    const parentBtn = screen.getByRole('button', { name: /PO & Order Masuk/i });
+    const parentBtn = screen.getByRole('button', { name: /Booking & Order Masuk/i });
     expect(parentBtn).toBeInTheDocument();
     expect(parentBtn).toHaveAttribute('aria-expanded', 'true');
 
     // All 6 submenus are visible
-    expect(screen.getByRole('menuitem', { name: /Semua PO/i })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: /PO Baru/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Semua Booking/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Booking Baru/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Terjadwal/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Diperiksa/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Tunggu Dokumen/i })).toBeInTheDocument();
@@ -49,11 +80,11 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
 
     // Clicking parent button collapses the submenu
     fireEvent.click(parentBtn);
-    expect(screen.queryByRole('menuitem', { name: /Semua PO/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Semua Booking/i })).not.toBeInTheDocument();
 
     // Clicking parent button again expands it
     fireEvent.click(parentBtn);
-    expect(screen.getByRole('menuitem', { name: /Semua PO/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Semua Booking/i })).toBeInTheDocument();
   });
 
   it('shows the pending-work dot on the relevant sidebar section and sub-page, and clears when resolved', () => {
@@ -67,10 +98,10 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
       </MemoryRouter>
     );
 
-    // Parent menu + sub-page PO Baru keduanya menampilkan indikator pekerjaan menunggu
+    // Parent menu + sub-page Booking Baru keduanya menampilkan indikator pekerjaan menunggu
     expect(screen.getAllByLabelText('Ada pekerjaan menunggu')).toHaveLength(2);
-    const poBaruItem = screen.getByRole('menuitem', { name: /PO Baru/i });
-    expect(poBaruItem.querySelector('[aria-label="Ada pekerjaan menunggu"]')).toBeInTheDocument();
+    const bookingBaruItem = screen.getByRole('menuitem', { name: /Booking Baru/i });
+    expect(bookingBaruItem.querySelector('[aria-label="Ada pekerjaan menunggu"]')).toBeInTheDocument();
 
     // Submenu aktif tanpa pending work tidak menampilkan dot dekoratif
     const terjadwalItem = screen.getByRole('menuitem', { name: /Terjadwal/i });
@@ -127,11 +158,11 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Aksi PO' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Ubah Data PO' }));
-    expect(screen.getByText('Ubah Rincian Purchase Order')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Aksi Booking' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ubah Data Booking' }));
+    expect(screen.getByText('Ubah Rincian Booking')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Aksi PO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aksi Booking' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Impor Unit CSV' }));
     expect(handleOpenCsvImport).toHaveBeenCalledWith('order-1');
   });
@@ -144,14 +175,12 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
     const createForm = {
       poNumber: 'PO-TEST-001',
       poDate: '2026-11-17',
-      validFrom: '2026-11-17',
-      validUntil: '2027-11-17',
-      serviceType: 'PEMERIKSAAN_BERKALA',
+      bookingDocumentType: 'PO_SP',
+      inspectionTypeCode: 'PERTAMA',
       source: 'DOKUMEN_PO',
       clientId: '',
       objectIds: [],
       units: [],
-      inspectorIds: []
     };
 
     render(
@@ -188,17 +217,18 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
     );
 
     // Dialog is visible
-    const dialog = screen.getByRole('dialog', { name: /Buat Purchase Order \(PO\)/i });
+    const dialog = screen.getByRole('dialog', { name: /Buat Booking/i });
     expect(dialog).toBeInTheDocument();
 
     // Header context & close button
-    expect(screen.getByText(/Langkah 1 dari 4: Info PO & Layanan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Langkah 1 dari 4: Info Booking/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Tutup dialog/i })).toBeInTheDocument();
 
     // Content fields are rendered
-    expect(screen.getByLabelText(/Nomor PO Pelanggan \(Opsional\)/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Tanggal PO \*/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Jenis Layanan Riksa Uji \*/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Nomor PO\/SPK \*/i)).toBeRequired();
+    expect(screen.getByLabelText(/Tanggal Booking \*/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Masa Berlaku Dokumen/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Jenis Layanan Riksa Uji \*/i)).not.toBeInTheDocument();
 
     // Footer buttons: Batal and Lanjut
     const cancelBtn = screen.getByRole('button', { name: /Batal/i });
@@ -215,4 +245,3 @@ describe('PO Sidebar Dropdown & Modal Verification', () => {
     expect(mockOnClose).toHaveBeenCalledTimes(1);
   });
 });
-

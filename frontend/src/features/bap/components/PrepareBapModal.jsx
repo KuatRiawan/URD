@@ -39,7 +39,7 @@ export function PrepareBapModal({
         const res = await api.get('/orders', { params: { limit: 100 } });
         setOrders(res.data.items || res.data.orders || []);
       } catch (err) {
-        setError(err.response?.data?.error?.message || 'Gagal memuat daftar PO.');
+        setError(err.response?.data?.error?.message || 'Gagal memuat daftar Booking.');
       } finally {
         setLoadingOrders(false);
       }
@@ -61,7 +61,7 @@ export function PrepareBapModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedOrderId) {
-      setError('Pilih Purchase Order (PO) terlebih dahulu.');
+      setError('Pilih Booking terlebih dahulu.');
       return;
     }
     if (!selectedObjectId) {
@@ -127,10 +127,10 @@ export function PrepareBapModal({
           <strong>Prinsip 1 Unit = 1 BAP:</strong> Setiap unit alat riksa uji memiliki dokumen Berita Acara tersendiri. BAP dapat disiapkan dan ditandatangani kapan saja secara mandiri, termasuk sebelum pemeriksaan fisik dimulai.
         </div>
 
-        {/* 1. Pilih PO */}
+        {/* 1. Pilih Booking */}
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            1. Pilih Purchase Order (PO) *
+            1. Pilih Booking *
           </label>
           <select
             value={selectedOrderId}
@@ -141,7 +141,7 @@ export function PrepareBapModal({
             }}
             className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
           >
-            <option value="">-- Pilih Nomor PO / Klien --</option>
+            <option value="">-- Pilih Booking / Klien --</option>
             {orders.map((ord) => (
               <option key={ord.id} value={ord.id}>
                 {ord.po_number || ord.order_no} · {ord.client_name || ord.client?.name || 'Klien'} ({ord.units?.length || ord.test_objects?.length || 0} unit)
@@ -157,7 +157,7 @@ export function PrepareBapModal({
               2. Pilih Unit Alat Riksa Uji (1 BAP = 1 Unit) *
             </label>
             {units.length === 0 ? (
-              <p className="text-slate-500 italic">Tidak ada unit alat terdaftar pada PO ini.</p>
+              <p className="text-slate-500 italic">Tidak ada unit alat terdaftar pada Booking ini.</p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-1">
                 {units.map((u) => {
@@ -239,4 +239,3 @@ export function PrepareBapModal({
     </Modal>
   );
 }
-

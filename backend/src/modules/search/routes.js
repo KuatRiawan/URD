@@ -5,7 +5,7 @@ import { authenticate } from '../../middleware/authenticate.js';
 const router = Router();
 router.use(authenticate);
 
-// Global Search endpoint: mencari nomor PO, klien, nomor seri unit, nomor BAP, dan nomor LHPP
+// Global Search endpoint: mencari Booking, klien, nomor seri unit, nomor BAP, dan nomor LHPP
 router.get('/', async (req, res, next) => {
   try {
     const q = (req.query.q || '').trim();
@@ -18,7 +18,7 @@ router.get('/', async (req, res, next) => {
     const userId = req.user.id;
     const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(role);
 
-    // 1. Cari PO / Orders
+    // 1. Cari Booking
     const orderSql = isInspector
       ? `SELECT o.id, o.order_no, o.po_number, o.status, c.name AS client_name, o.service_type
          FROM orders o
@@ -150,10 +150,10 @@ router.get('/', async (req, res, next) => {
 
     for (const r of ordersRes.rows) {
       results.push({
-        category: 'PO / Order',
+        category: 'Booking',
         type: 'ORDER',
         id: r.id,
-        title: r.po_number ? `PO: ${r.po_number} (${r.order_no})` : `Order: ${r.order_no}`,
+        title: `Booking ${r.po_number || r.order_no}`,
         subtitle: `${r.client_name} - Layanan: ${r.service_type}`,
         status: r.status,
         link: '/app/orders'
@@ -231,4 +231,3 @@ router.get('/', async (req, res, next) => {
 });
 
 export default router;
-

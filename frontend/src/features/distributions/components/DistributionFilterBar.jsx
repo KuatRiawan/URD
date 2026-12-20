@@ -23,7 +23,7 @@ export function DistributionFilterBar({
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Cari nomor resi, PO, BAP, klien, atau objek uji..."
+          placeholder="Cari nomor resi, Booking, nomor PO/SPK, BAP, klien, atau objek uji..."
           className="w-full h-9 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] pl-9 pr-3 text-xs text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
         />
       </div>

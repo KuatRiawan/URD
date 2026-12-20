@@ -1,29 +1,45 @@
-import { SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { INSPECTION_TYPE_OPTIONS } from '../orderConstants.js';
 
 export function StepPoIdentity({ createForm, setCreateForm }) {
+  const isNonPo = createForm.bookingDocumentType === 'NON_PO';
+  const requiresDocumentNumber = !isNonPo;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
         <div>
+          <label htmlFor="booking-document-type" className="block font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+            Sumber Booking *
+          </label>
+          <select
+            id="booking-document-type"
+            required
+            value={createForm.bookingDocumentType}
+            onChange={(e) => setCreateForm((prev) => ({ ...prev, bookingDocumentType: e.target.value, poNumber: '' }))}
+            className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+          >
+            <option value="PO_SP">Dari PO/SPK</option>
+            <option value="NON_PO">Non PO</option>
+          </select>
+        </div>
+
+        <div>
           <label htmlFor="po-number" className="block font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-            Nomor PO Pelanggan (Opsional)
+            Nomor PO/SPK{requiresDocumentNumber ? ' *' : ' (Opsional)'}
           </label>
           <input
             id="po-number"
             type="text"
+            required={requiresDocumentNumber}
             value={createForm.poNumber}
             onChange={(e) => setCreateForm((prev) => ({ ...prev, poNumber: e.target.value }))}
-            placeholder="Contoh: PO-URD-2026-001"
-            className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 font-mono text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
+            placeholder={requiresDocumentNumber ? 'Masukkan nomor PO/SPK' : 'Opsional'}
+            className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 font-mono text-xs text-slate-900 dark:text-slate-100"
           />
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Bila dikosongkan, nomor order internal sistem akan otomatis digunakan sebagai acuan.
-          </p>
         </div>
 
         <div>
           <label htmlFor="po-date" className="block font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-            Tanggal PO *
+            Tanggal Booking *
           </label>
           <input
             id="po-date"
@@ -31,75 +47,24 @@ export function StepPoIdentity({ createForm, setCreateForm }) {
             required
             value={createForm.poDate}
             onChange={(e) => setCreateForm((prev) => ({ ...prev, poDate: e.target.value }))}
-            className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
+            className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100"
           />
         </div>
 
         <div>
-          <label htmlFor="po-valid-from" className="block font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-            PO Berlaku Mulai
-          </label>
-          <input
-            id="po-valid-from"
-            type="date"
-            value={createForm.validFrom || ''}
-            onChange={(e) => setCreateForm((prev) => ({ ...prev, validFrom: e.target.value }))}
-            className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="po-valid-until" className="block font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-            PO Berlaku Sampai (maks. 1 tahun)
-          </label>
-          <input
-            id="po-valid-until"
-            type="date"
-            value={createForm.validUntil || ''}
-            onChange={(e) => setCreateForm((prev) => ({ ...prev, validUntil: e.target.value }))}
-            className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
-          />
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Satu PO dapat mencakup beberapa unit dan beberapa aktivitas pemeriksaan selama masa berlaku ini.
-          </p>
-        </div>
-
-        <div>
-          <label htmlFor="po-service-type" className="block font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-            Jenis Layanan Riksa Uji *
+          <label htmlFor="inspection-type" className="block font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+            Jenis Pemeriksaan *
           </label>
           <select
-            id="po-service-type"
-            value={createForm.serviceType}
-            onChange={(e) =>
-              setCreateForm((prev) => ({ ...prev, serviceType: e.target.value }))
-            }
+            id="inspection-type"
+            required
+            value={createForm.inspectionTypeCode}
+            onChange={(e) => setCreateForm((prev) => ({ ...prev, inspectionTypeCode: e.target.value }))}
             className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-slate-400"
           >
-            {Object.entries(SERVICE_TYPE_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
+            {INSPECTION_TYPE_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
             ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="po-source" className="block font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-            Sumber Permohonan *
-          </label>
-          <select
-            id="po-source"
-            value={createForm.source}
-            onChange={(e) => setCreateForm((prev) => ({ ...prev, source: e.target.value }))}
-            className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-slate-400"
-          >
-            <option value="DOKUMEN_PO">Dokumen PO Resmi</option>
-            <option value="EMAIL">Email Resmi</option>
-            <option value="WHATSAPP">WhatsApp</option>
-            <option value="TELEPON">Telepon Kantor</option>
-            <option value="LANGSUNG">Kunjungan Langsung</option>
-            <option value="LAINNYA">Lainnya</option>
           </select>
         </div>
       </div>

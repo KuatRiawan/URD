@@ -3,6 +3,7 @@ import {
   CalendarPlus,
   Check,
   ClipboardText,
+  ClockCounterClockwise,
   DownloadSimple,
   Eye,
   FileCsv,
@@ -36,10 +37,12 @@ export function OrderDetailModal({
   onClose,
   activeOrder,
   detailData,
+  initialActivityId = '',
   unitProgress,
   nextStatuses,
   canManage,
   canManageSchedule: propCanManageSchedule,
+  canManageActivitySchedule: propCanManageActivitySchedule,
   canManageStatus: propCanManageStatus,
   user,
   inspectors,
@@ -72,9 +75,25 @@ export function OrderDetailModal({
 }) {
   const { confirm } = useFeedback();
   const [activeTab, setActiveTab] = useState('UNITS');
-  const [showPerUnitActivities, setShowPerUnitActivities] = useState(false);
-  const canManageSchedule = propCanManageSchedule ?? ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+  const [showScheduleInline, setShowScheduleInline] = useState(false);
+  const [showActivityHistory, setShowActivityHistory] = useState(false);
+  const [activityHistory, setActivityHistory] = useState([]);
+  const [activityHistoryLoading, setActivityHistoryLoading] = useState(false);
+  const [activityHistoryError, setActivityHistoryError] = useState('');
+  const [showPerUnitActivities, setShowPerUnitActivities] = useState(
+    ['MARKETING', 'ADMIN_KANTOR'].includes(user?.role)
+  );
+  const canManageSchedule = propCanManageSchedule ?? user?.role === 'ADMIN_SISTEM';
+  const canManageActivitySchedule =
+    propCanManageActivitySchedule ?? ['ADMIN_SISTEM', 'MARKETING'].includes(user?.role);
   const canManageStatus = propCanManageStatus ?? ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+
+  useEffect(() => {
+    setShowScheduleInline(Boolean(initialActivityId));
+    setShowActivityHistory(false);
+    setActivityHistory([]);
+    setActivityHistoryError('');
+  }, [activeOrder?.id, initialActivityId]);
 
   const [editingPo, setEditingPo] = useState(false);
   const [poForm, setPoForm] = useState({
@@ -104,6 +123,35 @@ export function OrderDetailModal({
     quantity: 1,
     unitNotes: ''
   });
+
+  const loadActivityHistory = async () => {
+    setActivityHistoryLoading(true);
+    setActivityHistoryError('');
+    setShowActivityHistory(true);
+    try {
+      const res = await api.get(`/orders/${activeOrder.id}/activity-history`);
+      setActivityHistory(res.data?.items || []);
+      setShowActivityHistory(true);
+    } catch (err) {
+      setActivityHistoryError(
+        err.response?.data?.error?.message || 'Riwayat jadwal gagal dimuat. Coba lagi.'
+      );
+    } finally {
+      setActivityHistoryLoading(false);
+    }
+  };
+
+  const activityHistoryLabel = (action) => ({
+    CREATED: 'Aktivitas dibuat',
+    SCHEDULE_ASSIGNED: 'Jadwal ditetapkan',
+    SCHEDULE_CHANGED: 'Jadwal diubah',
+    SCHEDULE_APPROVED: 'Jadwal disetujui',
+    SCHEDULE_REJECTED: 'Jadwal ditolak',
+    INSPECTOR_ASSIGNED: 'Inspector ditugaskan',
+    INSPECTOR_REASSIGNED: 'Inspector diganti',
+    CANCELLED: 'Aktivitas dibatalkan',
+    UPDATED: 'Aktivitas diperbarui'
+  }[action] || action?.replaceAll('_', ' '));
 
   const [editingUnitId, setEditingUnitId] = useState(null);
   const [editUnitForm, setEditUnitForm] = useState({
@@ -217,10 +265,8 @@ export function OrderDetailModal({
   const isCompleted = activeOrder?.status === 'SELESAI';
 
   const titleText = activeOrder
-    ? activeOrder.po_number?.toUpperCase().startsWith('PO')
-      ? `Detail ${activeOrder.po_number}`
-      : `Detail PO ${activeOrder.po_number || activeOrder.order_no}`
-    : 'Detail PO';
+    ? `Detail Booking ${activeOrder.po_number || activeOrder.order_no}`
+    : 'Detail Booking';
 
   const subtitleText = activeOrder
     ? `${activeOrder.client_name} · ${SERVICE_TYPE_LABELS[activeOrder.service_type] || activeOrder.service_type}`
@@ -237,7 +283,7 @@ export function OrderDetailModal({
         <div className="flex w-full items-center justify-between gap-3">
           <div className="text-xs text-slate-500">
             {activeOrder && (
-              <span>Status PO: <strong className="text-slate-800 dark:text-slate-200">{ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}</strong></span>
+              <span>Status Booking: <strong className="text-slate-800 dark:text-slate-200">{ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}</strong></span>
             )}
           </div>
           <Button variant="secondary" size="md" onClick={onClose}>
@@ -266,17 +312,19 @@ export function OrderDetailModal({
               >
                 Unit &amp; Dokumen ({totalUnits})
               </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('SCHEDULE')}
-                className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                  activeTab === 'SCHEDULE'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-              >
-                Jadwal &amp; Tim K3
-              </button>
+              {user?.role !== 'MARKETING' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('SCHEDULE')}
+                  className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                    activeTab === 'SCHEDULE'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Jadwal &amp; Tim K3
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveTab('STATUS')}
@@ -296,7 +344,7 @@ export function OrderDetailModal({
           {/* ======================================================== */}
           {activeTab === 'UNITS' && (
             <div key="tab-units" className="space-y-4 animate-section-in">
-              {/* Kartu Hero Informasi PO */}
+              {/* Ringkasan Booking */}
               <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -304,11 +352,11 @@ export function OrderDetailModal({
                       Order: {activeOrder.order_no}
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400 block mt-0.5">
-                      Tgl PO: {formatDate(activeOrder.po_date || activeOrder.requested_date)}
+                      Tanggal dokumen: {formatDate(activeOrder.po_date || activeOrder.requested_date)}
                     </span>
                     {(activeOrder.valid_from || activeOrder.valid_until) && (
                       <span className="text-xs text-slate-500 dark:text-slate-400 block mt-0.5">
-                        Masa berlaku PO: {formatDate(activeOrder.valid_from)} – {formatDate(activeOrder.valid_until)}
+                        Masa berlaku historis: {formatDate(activeOrder.valid_from)} – {formatDate(activeOrder.valid_until)}
                       </span>
                     )}
                   </div>
@@ -349,10 +397,10 @@ export function OrderDetailModal({
 
                   {canManage && activeOrder.status !== 'SELESAI' && activeOrder.status !== 'DIBATALKAN' && (
                     <ActionMenu
-                      label="Aksi PO"
+                      label="Aksi Booking"
                       items={[
                         {
-                          label: editingPo ? 'Tutup Edit PO' : 'Ubah Data PO',
+                          label: editingPo ? 'Tutup Edit Booking' : 'Ubah Data Booking',
                           icon: Pencil,
                           onClick: () => setEditingPo((current) => !current)
                         },
@@ -376,7 +424,7 @@ export function OrderDetailModal({
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <Pencil size={14} className="text-[#C81E1E]" />
-                      <span>Ubah Rincian Purchase Order</span>
+                      <span>Ubah Rincian Booking</span>
                     </h4>
                     <button
                       type="button"
@@ -389,11 +437,13 @@ export function OrderDetailModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
                       <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                        Nomor PO Klien *
+                        {activeOrder.booking_document_type === 'NON_PO'
+                          ? 'Nomor Booking'
+                          : `Nomor ${activeOrder.booking_document_type === 'PO_SP' ? 'PO/SPK' : activeOrder.booking_document_type || 'PO'} Klien *`}
                       </label>
                       <input
                         type="text"
-                        required
+                        required={activeOrder.booking_document_type !== 'NON_PO'}
                         value={poForm.poNumber}
                         onChange={(e) => setPoForm({ ...poForm, poNumber: e.target.value })}
                         className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100"
@@ -401,7 +451,7 @@ export function OrderDetailModal({
                     </div>
                     <div>
                       <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                        Tanggal Dokumen PO
+                        Tanggal Dokumen
                       </label>
                       <input
                         type="date"
@@ -410,28 +460,32 @@ export function OrderDetailModal({
                         className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100"
                       />
                     </div>
-                    <div>
-                      <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                        PO Berlaku Mulai
-                      </label>
-                      <input
-                        type="date"
-                        value={poForm.validFrom}
-                        onChange={(e) => setPoForm({ ...poForm, validFrom: e.target.value })}
-                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                        PO Berlaku Sampai (maks. 1 tahun)
-                      </label>
-                      <input
-                        type="date"
-                        value={poForm.validUntil}
-                        onChange={(e) => setPoForm({ ...poForm, validUntil: e.target.value })}
-                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
+                    {user?.role !== 'MARKETING' && (
+                    <>
+                      <div>
+                        <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                          Masa Berlaku Dokumen Mulai
+                        </label>
+                        <input
+                          type="date"
+                          value={poForm.validFrom}
+                          onChange={(e) => setPoForm({ ...poForm, validFrom: e.target.value })}
+                          className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                          Masa Berlaku Dokumen Sampai (maks. 1 tahun)
+                        </label>
+                        <input
+                          type="date"
+                          value={poForm.validUntil}
+                          onChange={(e) => setPoForm({ ...poForm, validUntil: e.target.value })}
+                          className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                    </>
+                    )}
                     <div>
                       <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                         Jenis Layanan Pemeriksaan *
@@ -449,23 +503,6 @@ export function OrderDetailModal({
                     </div>
                     <div>
                       <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                        Sumber Order *
-                      </label>
-                      <select
-                        value={poForm.source}
-                        onChange={(e) => setPoForm({ ...poForm, source: e.target.value })}
-                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
-                      >
-                        <option value="DOKUMEN_PO">Dokumen PO Resmi</option>
-                        <option value="EMAIL">Email Penawaran</option>
-                        <option value="WHATSAPP">WhatsApp</option>
-                        <option value="TELEPON">Telepon</option>
-                        <option value="LANGSUNG">Kunjungan Langsung</option>
-                        <option value="LAINNYA">Lainnya</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                         Target Tanggal Riksa Diminta
                       </label>
                       <input
@@ -477,7 +514,7 @@ export function OrderDetailModal({
                     </div>
                     <div>
                       <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                        Catatan Khusus PO
+                        Catatan Khusus Booking
                       </label>
                       <input
                         type="text"
@@ -501,13 +538,13 @@ export function OrderDetailModal({
                       disabled={submitting}
                       className="h-8 px-4 rounded-lg bg-[#C81E1E] text-xs font-bold text-white hover:bg-[#a11616] disabled:opacity-50 cursor-pointer"
                     >
-                      {submitting ? 'Menyimpan...' : 'Simpan Perubahan PO'}
+                      {submitting ? 'Menyimpan...' : 'Simpan Perubahan Booking'}
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* Lampiran Dokumen PO Resmi */}
+              {/* Lampiran dokumen Booking */}
               <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
@@ -515,10 +552,10 @@ export function OrderDetailModal({
                   </div>
                   <div>
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                      Lampiran Dokumen PO Resmi
+                      Lampiran Dokumen Booking
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {detailData?.order?.po_attachment_name || activeOrder.po_attachment_name || 'Belum ada berkas PO yang diunggah'}
+                      {detailData?.order?.po_attachment_name || activeOrder.po_attachment_name || 'Belum ada dokumen Booking yang diunggah'}
                     </span>
                   </div>
                 </div>
@@ -537,7 +574,7 @@ export function OrderDetailModal({
                   {canManage && activeOrder.status !== 'SELESAI' && activeOrder.status !== 'DIBATALKAN' && (
                     <label className="h-8 px-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">
                       <UploadSimple size={13} />
-                      <span>{detailData?.order?.po_attachment_id || activeOrder.po_attachment_id ? 'Ganti Berkas' : 'Unggah Berkas PO'}</span>
+                      <span>{detailData?.order?.po_attachment_id || activeOrder.po_attachment_id ? 'Ganti Berkas' : 'Unggah Dokumen Booking'}</span>
                       <input
                         type="file"
                         accept=".pdf,.png,.jpg,.jpeg"
@@ -545,7 +582,7 @@ export function OrderDetailModal({
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           if (f && handleUploadPoAttachment) {
-                            handleUploadPoAttachment(activeOrder.id, f, 'Lampiran Dokumen PO');
+                            handleUploadPoAttachment(activeOrder.id, f, 'Lampiran Dokumen Booking');
                           }
                         }}
                       />
@@ -604,7 +641,97 @@ export function OrderDetailModal({
                 </div>
               </div>
 
-              {/* Daftar Unit Alat pada PO */}
+              {user?.role === 'MARKETING' && (
+                <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">Jadwal Inspeksi</h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Atur tanggal dan Inspector per unit tanpa berpindah halaman.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {!['SELESAI', 'DIBATALKAN'].includes(activeOrder.status) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowScheduleInline((visible) => !visible);
+                            setShowActivityHistory(false);
+                          }}
+                          aria-expanded={showScheduleInline}
+                          className="min-h-10 inline-flex items-center gap-1.5 px-3 rounded-xl bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a11616] cursor-pointer"
+                        >
+                          <CalendarPlus size={15} />
+                          {showScheduleInline ? 'Tutup Jadwal' : 'Jadwalkan Inspeksi'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (showActivityHistory) {
+                            setShowActivityHistory(false);
+                            return;
+                          }
+                          loadActivityHistory();
+                        }}
+                        aria-expanded={showActivityHistory}
+                        className="min-h-10 inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                      >
+                        <ClockCounterClockwise size={15} />
+                        Riwayat Jadwal
+                      </button>
+                    </div>
+                  </div>
+
+                  {showScheduleInline && (
+                    <InspectionActivitiesSection
+                      order={activeOrder}
+                      units={detailData?.objects || []}
+                      activities={detailData?.activities || []}
+                      inspectors={inspectors}
+                      user={user}
+                      initialActivityId={initialActivityId}
+                      onReload={() => openOrderDetail?.(activeOrder.id)}
+                    />
+                  )}
+
+                  {showActivityHistory && (
+                    <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-3" aria-live="polite">
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        Riwayat Perubahan Jadwal
+                      </h5>
+                      {activityHistoryError && (
+                        <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
+                          {activityHistoryError}
+                        </p>
+                      )}
+                      {activityHistoryLoading ? (
+                        <p className="text-xs text-slate-500">Memuat riwayat…</p>
+                      ) : activityHistory.length ? (
+                        <ol className="space-y-3">
+                          {activityHistory.map((entry) => (
+                            <li key={entry.id} className="border-l-2 border-slate-200 dark:border-slate-700 pl-3">
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                {activityHistoryLabel(entry.action)} · {entry.object_name} · {entry.inspection_type_name}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {formatDateTime(entry.created_at)} · {entry.actor_name || 'Sistem'}
+                                {entry.note ? ` · ${entry.note}` : ''}
+                              </p>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : !activityHistoryError && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Belum ada riwayat perubahan jadwal.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Daftar unit alat pada Booking */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
@@ -625,7 +752,7 @@ export function OrderDetailModal({
                   )}
                 </div>
 
-                {/* Form Tambah Unit Alat ke PO Berjalan */}
+                {/* Form tambah unit alat ke Booking berjalan */}
                 {addingUnits && (
                   <form
                     onSubmit={handleAddUnitsSubmit}
@@ -762,7 +889,7 @@ export function OrderDetailModal({
                           </p>
                         ) : clientEquipments.length === 0 ? (
                           <p className="text-[11px] text-slate-500 italic py-2">
-                            Tidak ada unit alat klien lain yang belum masuk ke PO ini.
+                            Tidak ada unit alat klien lain yang belum masuk ke Booking ini.
                           </p>
                         ) : (
                           <div className="max-h-48 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
@@ -817,7 +944,7 @@ export function OrderDetailModal({
                         disabled={submitting}
                         className="h-8 px-4 rounded-lg bg-[#C81E1E] text-xs font-bold text-white hover:bg-[#a11616] disabled:opacity-50 cursor-pointer shadow-2xs"
                       >
-                        {submitting ? 'Menyimpan...' : 'Simpan Unit ke PO'}
+                        {submitting ? 'Menyimpan...' : 'Simpan Unit ke Booking'}
                       </button>
                     </div>
                   </form>
@@ -991,17 +1118,17 @@ export function OrderDetailModal({
           {/* ======================================================== */}
           {activeTab === 'SCHEDULE' && (
             <div key="tab-schedule" className="space-y-4 animate-section-in">
-              {canManageSchedule && (
+              {canManageActivitySchedule && (
                 <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 text-xs">
                   <span className="text-slate-600 dark:text-slate-300">
-                    Butuh jadwal berbeda untuk tiap unit alat?
+                    Penjadwalan dan penugasan dilakukan per unit pemeriksaan.
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowPerUnitActivities((prev) => !prev)}
                     className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline cursor-pointer shrink-0"
                   >
-                    {showPerUnitActivities ? 'Tutup Jadwal Per Unit' : 'Atur Jadwal Per Unit →'}
+                    {showPerUnitActivities ? 'Sembunyikan Jadwal Per Unit' : 'Atur Jadwal Per Unit'}
                   </button>
                 </div>
               )}
@@ -1098,7 +1225,7 @@ export function OrderDetailModal({
                       <span>Tugaskan / Ubah Ahli K3 Sesuai Bidang</span>
                     </h4>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      1 jadwal / PO dapat dikerjakan beberapa Inspector sekaligus. Penugasan lapangan tidak wajib SKP AK3 Spesialis (sertifikat AK3 aktif sesuai bidang tetap diwajibkan saat pengesahan LHPP).
+                      1 jadwal Booking dapat dikerjakan beberapa Inspector sekaligus. Penugasan lapangan tidak wajib SKP AK3 Spesialis (sertifikat AK3 aktif sesuai bidang tetap diwajibkan saat pengesahan LHPP).
                     </p>
 
                     {scheduleConflicts.length > 0 && (
@@ -1163,15 +1290,15 @@ export function OrderDetailModal({
                   </form>
                 </div>
               )}
-              {!canManageSchedule && (
+              {!canManageSchedule && user?.role !== 'MARKETING' && (
                 <div className="space-y-4">
-                  {user?.role === 'MARKETING' && (
+                  {user?.role === 'ADMIN_KANTOR' && (
                     <div className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5 shadow-2xs">
                       <Info size={18} weight="bold" className="shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
                       <div className="space-y-1">
                         <span className="font-bold">Mode Pemantauan Jadwal &amp; Ahli K3</span>
                         <p className="text-[11px] leading-relaxed text-blue-800 dark:text-blue-300">
-                          Sesuai SOP PT Upaya Riksa Daya, penetapan jadwal resmi inspeksi dan penugasan Ahli K3 berlisensi SKP Kemnaker dikelola oleh <strong>Admin Kantor</strong>. Tim Marketing dapat memantau kesiapan tim dan progres jadwal pada panel di bawah ini.
+                          Penjadwalan dan penugasan Inspector per unit/aktivitas dikelola oleh <strong>Marketing</strong>. Admin Kantor dapat memantau ringkasan jadwal dan progres inspeksi di panel ini.
                         </p>
                       </div>
                     </div>
@@ -1182,7 +1309,7 @@ export function OrderDetailModal({
                       <div className="space-y-1">
                         <span className="font-bold">Mode Pengawasan Manajemen (Monitoring)</span>
                         <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-                          Penetapan jadwal resmi inspeksi dan penugasan Ahli K3 berlisensi SKP Kemnaker dikelola oleh <strong>Admin Kantor</strong>. Pimpinan memantau beban penugasan, kesiapan teknis tim, dan target tanggal pemeriksaan.
+                          Penjadwalan per unit dan penugasan Inspector dikelola oleh <strong>Marketing</strong>. Pimpinan memantau beban penugasan, kesiapan tim, dan target tanggal pemeriksaan.
                         </p>
                       </div>
                     </div>
@@ -1202,7 +1329,7 @@ export function OrderDetailModal({
                       </>
                     ) : (
                       <p className="text-xs text-slate-600 dark:text-slate-400">
-                        Jadwal rinci belum ditetapkan oleh Admin Kantor. Target permintaan klien: <strong>{formatDate(activeOrder.requested_date)}</strong>.
+                        Belum ada jadwal Booking tingkat umum. Lihat jadwal rinci pada aktivitas setiap unit. Target permintaan klien: <strong>{formatDate(activeOrder.requested_date)}</strong>.
                       </p>
                     )}
                   </section>
@@ -1244,7 +1371,7 @@ export function OrderDetailModal({
           )}
 
           {/* ======================================================== */}
-          {/* TAB 3: STATUS PO & WORKFLOW                              */}
+          {/* TAB 3: STATUS BOOKING & WORKFLOW                         */}
           {/* ======================================================== */}
           {activeTab === 'STATUS' && (
             <div key="tab-status" className="space-y-4 animate-section-in">
@@ -1252,7 +1379,7 @@ export function OrderDetailModal({
               {canManageStatus && nextStatuses?.length > 0 && (
                 <div className="border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-3 bg-slate-50 dark:bg-slate-800/40">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                    Perbarui Status Tahapan PO
+                    Perbarui Status Tahapan Booking
                   </h4>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
@@ -1271,9 +1398,9 @@ export function OrderDetailModal({
                           onClick={async () => {
                             if (st === 'DIBATALKAN') {
                               const ok = await confirm({
-                                title: 'Batalkan PO Pemeriksaan?',
-                                message: 'PO yang dibatalkan akan menghentikan seluruh proses riksa uji pada order ini. Pastikan catatan alasan pembatalan sudah diisi.',
-                                confirmLabel: 'Ya, Batalkan PO',
+                                title: 'Batalkan Booking Pemeriksaan?',
+                                message: 'Booking yang dibatalkan akan menghentikan seluruh proses riksa uji pada order ini. Pastikan catatan alasan pembatalan sudah diisi.',
+                                confirmLabel: 'Ya, Batalkan Booking',
                                 tone: 'danger'
                               });
                               if (!ok) return;
@@ -1296,7 +1423,7 @@ export function OrderDetailModal({
               {!canManageStatus && (
                 <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 space-y-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    Riwayat Status PO
+                    Riwayat Status Booking
                   </h4>
                   {(detailData?.history || []).length ? (
                     detailData.history.map((entry) => (
@@ -1312,7 +1439,7 @@ export function OrderDetailModal({
               )}
 
               <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Riwayat revisi PO</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Riwayat revisi Booking</h4>
                 {(detailData?.revisions || []).length ? (
                   <ol className="mt-3 space-y-3">
                     {detailData.revisions.map((revision) => (
@@ -1323,7 +1450,7 @@ export function OrderDetailModal({
                     ))}
                   </ol>
                 ) : (
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">Belum ada snapshot revisi untuk PO ini.</p>
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">Belum ada snapshot revisi untuk Booking ini.</p>
                 )}
               </section>
             </div>

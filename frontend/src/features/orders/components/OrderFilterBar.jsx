@@ -16,10 +16,10 @@ export function OrderFilterBar({ q, setQ, statusFilter, setStatusFilter }) {
           />
           <input
             type="search"
-            aria-label="Cari nomor PO, nomor order, atau nama klien"
+            aria-label="Cari nomor Booking, nomor PO/SPK, atau nama klien"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari nomor PO, nomor order, atau nama klien..."
+            placeholder="Cari nomor Booking, nomor PO/SPK, atau nama klien..."
             className="w-full h-9 pl-9 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
           />
         </div>
@@ -30,7 +30,7 @@ export function OrderFilterBar({ q, setQ, statusFilter, setStatusFilter }) {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer focus:outline-hidden focus:border-[#C81E1E]"
           >
-            <option value="">Semua Status PO</option>
+            <option value="">Semua Status Booking</option>
             {Object.entries(ORDER_STATUS_LABELS).map(([key, label]) => (
               <option key={key} value={key}>
                 {label}

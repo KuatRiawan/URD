@@ -2,6 +2,7 @@ import { responseFilename } from '../../../lib/utils/document-filename.js';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../../lib/api/axios.js';
+import { INSPECTION_TYPE_OPTIONS } from '../orderConstants.js';
 
 export function useOrderManagement() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -59,12 +60,9 @@ export function useOrderManagement() {
   const [clientMode, setClientMode] = useState('EXISTING');
   const [clientObjects, setClientObjects] = useState([]);
   const [createForm, setCreateForm] = useState({
+    bookingDocumentType: 'PO_SP',
     poNumber: '',
     poDate: new Date().toISOString().slice(0, 10),
-    validFrom: new Date().toISOString().slice(0, 10),
-    validUntil: new Date(new Date().setFullYear(new Date().getFullYear() + 1) - 86400000)
-      .toISOString()
-      .slice(0, 10),
     clientId: '',
     newClientName: '',
     newClientIndustry: '',
@@ -72,17 +70,17 @@ export function useOrderManagement() {
     locationName: '',
     locationAddress: '',
     locationCity: '',
+    locationProvinceId: '',
+    locationRegencyId: '',
     contactName: '',
     contactPosition: 'PIC K3 / HSE',
     contactPhone: '',
     contactEmail: '',
-    serviceType: 'PEMERIKSAAN_BERKALA',
-    source: 'DOKUMEN_PO',
+    inspectionTypeCode: 'BERKALA',
     requestedDate: new Date().toISOString().slice(0, 10),
     notes: '',
     objectIds: [],
     units: [],
-    inspectorIds: []
   });
   const [newUnitRow, setNewUnitRow] = useState({
     categoryId: 1,
@@ -139,7 +137,7 @@ export function useOrderManagement() {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal memuat daftar PO & order pemeriksaan.'
+          'Gagal memuat daftar Booking & order pemeriksaan.'
       );
     } finally {
       if (!isSilent) {
@@ -153,7 +151,21 @@ export function useOrderManagement() {
   }, [loadOrders]);
 
   const handleClientChange = async (clientId) => {
-    setCreateForm((prev) => ({ ...prev, clientId, objectIds: [] }));
+    setCreateForm((prev) => ({
+      ...prev,
+      clientId,
+      objectIds: [],
+      locationId: '',
+      locationName: '',
+      locationAddress: '',
+      locationCity: '',
+      locationProvinceId: '',
+      locationRegencyId: '',
+      contactId: '',
+      contactName: '',
+      contactPhone: '',
+      contactEmail: ''
+    }));
     if (!clientId) {
       setClientObjects([]);
       return;
@@ -185,7 +197,7 @@ export function useOrderManagement() {
 
   const handleAddInlineUnit = () => {
     if (!newUnitRow.name?.trim()) {
-      setError('Nama jenis alat wajib diisi saat menambah unit baru di PO.');
+      setError('Nama jenis alat wajib diisi saat menambah unit baru di Booking.');
       return;
     }
     const resolvedSerial =
@@ -230,7 +242,16 @@ export function useOrderManagement() {
     setError('');
     if (poWizardStep === 1) {
       if (!createForm.poDate) {
-        setError('Tanggal PO wajib diisi.');
+        setError('Tanggal dokumen wajib diisi.');
+        return;
+      }
+      if (!createForm.bookingDocumentType ||
+          (createForm.bookingDocumentType !== 'NON_PO' && !createForm.poNumber?.trim())) {
+        setError('Pilih sumber Booking dan isi nomor PO/SPK jika menggunakan dokumen.');
+        return;
+      }
+      if (!['PERTAMA', 'BERKALA', 'KHUSUS'].includes(createForm.inspectionTypeCode)) {
+        setError('Jenis pemeriksaan wajib dipilih.');
         return;
       }
       setPoWizardStep(2);
@@ -291,7 +312,7 @@ export function useOrderManagement() {
       (clientMode === 'NEW' && Boolean(createForm.newClientName?.trim()));
     if (!hasClient || (createForm.objectIds.length === 0 && pendingUnits.length === 0)) {
       setError(
-        'Pilih klien (atau isi Nama Perusahaan Klien baru) dan daftarkan minimal 1 unit alat K3 pada PO.'
+        'Pilih klien (atau isi Nama Perusahaan Klien baru) dan daftarkan minimal 1 unit alat K3 pada Booking.'
       );
       return;
     }
@@ -299,10 +320,10 @@ export function useOrderManagement() {
     setError('');
     try {
       await api.post('/orders', {
+        bookingDocumentType: createForm.bookingDocumentType,
         poNumber: createForm.poNumber?.trim() || null,
         poDate: createForm.poDate || null,
-        validFrom: createForm.validFrom || null,
-        validUntil: createForm.validUntil || null,
+        inspectionTypeCode: createForm.inspectionTypeCode,
         clientId: clientMode === 'EXISTING' ? createForm.clientId || null : null,
         newClient:
           clientMode === 'NEW'
@@ -318,8 +339,9 @@ export function useOrderManagement() {
           createForm.locationName?.trim() || createForm.locationAddress?.trim()
             ? {
                 name: createForm.locationName?.trim() || 'Lokasi Utama Pabrik / Site',
-                address: createForm.locationAddress?.trim() || createForm.newClientAddress?.trim() || '',
-                city: createForm.locationCity?.trim() || ''
+                address: createForm.locationAddress?.trim() || '',
+                provinceId: createForm.locationProvinceId || '',
+                regencyId: createForm.locationRegencyId || ''
               }
             : null,
         newContact:
@@ -333,17 +355,18 @@ export function useOrderManagement() {
                 email: createForm.contactEmail?.trim() || ''
               }
             : null,
-        serviceType: createForm.serviceType,
-        source: createForm.source,
+        serviceType:
+          INSPECTION_TYPE_OPTIONS.find(({ value }) => value === createForm.inspectionTypeCode)?.serviceType ||
+          'PEMERIKSAAN_BERKALA',
         requestedDate: createForm.requestedDate,
         notes: createForm.notes?.trim() || null,
         objectIds: createForm.objectIds,
         units: pendingUnits,
-        inspectorIds: createForm.inspectorIds
       });
       setCreateOpen(false);
       setPoWizardStep(1);
       setCreateForm({
+        bookingDocumentType: 'PO_SP',
         poNumber: '',
         poDate: new Date().toISOString().slice(0, 10),
         clientId: '',
@@ -353,17 +376,17 @@ export function useOrderManagement() {
         locationName: '',
         locationAddress: '',
         locationCity: '',
+        locationProvinceId: '',
+        locationRegencyId: '',
         contactName: '',
         contactPosition: 'PIC K3 / HSE',
         contactPhone: '',
         contactEmail: '',
-        serviceType: 'PEMERIKSAAN_BERKALA',
-        source: 'DOKUMEN_PO',
+        inspectionTypeCode: 'BERKALA',
         requestedDate: new Date().toISOString().slice(0, 10),
         notes: '',
         objectIds: [],
         units: [],
-        inspectorIds: []
       });
       setNewUnitRow({
         categoryId: 1,
@@ -374,13 +397,13 @@ export function useOrderManagement() {
         installLocation: '',
         quantity: 1
       });
-      setFeedback('Order Purchase Order (PO) & daftar alat riksa uji berhasil didaftarkan.');
+      setFeedback('Booking dan daftar unit riksa uji berhasil didaftarkan.');
       loadOrders();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal membuat PO pemeriksaan.'
+          'Gagal membuat Booking pemeriksaan.'
       );
     } finally {
       setSubmitting(false);
@@ -415,7 +438,7 @@ export function useOrderManagement() {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal memuat detail PO.'
+          'Gagal memuat detail Booking.'
       );
     }
   };
@@ -493,14 +516,14 @@ export function useOrderManagement() {
         note: statusNote || null
       });
       setStatusNote('');
-      setFeedback(`Status PO berhasil diubah menjadi ${nextStatus}.`);
+      setFeedback(`Status Booking berhasil diubah menjadi ${nextStatus}.`);
       await openOrderDetail(detailData.order.id);
       loadOrders();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal mengubah status order PO.'
+          'Gagal mengubah status order Booking.'
       );
     } finally {
       setSubmitting(false);
@@ -524,14 +547,14 @@ export function useOrderManagement() {
       try {
         const res = await api.post(`/orders/${csvTargetOrderId}/import-units-csv`, { csvText });
         setCsvModalOpen(false);
-        setFeedback(`Berhasil mengimpor ${res.data?.importedCount || 0} unit alat ke PO.`);
+        setFeedback(`Berhasil mengimpor ${res.data?.importedCount || 0} unit alat ke Booking.`);
         await openOrderDetail(csvTargetOrderId);
         loadOrders();
       } catch (err) {
         setError(
           err.response?.data?.error?.message ||
             err.response?.data?.message ||
-            'Gagal mengimpor unit CSV ke PO.'
+            'Gagal mengimpor unit CSV ke Booking.'
         );
       } finally {
         setSubmitting(false);
@@ -583,7 +606,7 @@ export function useOrderManagement() {
     setError('');
     try {
       const res = await api.patch(`/orders/${orderId}`, updateData);
-      setFeedback('Data Purchase Order berhasil diperbarui.');
+      setFeedback('Data Booking berhasil diperbarui.');
       await openOrderDetail(orderId);
       loadOrders();
       return res.data;
@@ -591,7 +614,7 @@ export function useOrderManagement() {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal memperbarui data PO.'
+          'Gagal memperbarui data Booking.'
       );
       throw err;
     } finally {
@@ -604,7 +627,7 @@ export function useOrderManagement() {
     setError('');
     try {
       const res = await api.post(`/orders/${orderId}/units`, { units });
-      setFeedback(`Berhasil menambahkan ${res.data?.addedObjectIds?.length || units.length} unit ke PO.`);
+      setFeedback(`Berhasil menambahkan ${res.data?.addedObjectIds?.length || units.length} unit ke Booking.`);
       await openOrderDetail(orderId);
       loadOrders();
       return res.data;
@@ -612,7 +635,7 @@ export function useOrderManagement() {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal menambahkan unit ke PO.'
+          'Gagal menambahkan unit ke Booking.'
       );
       throw err;
     } finally {
@@ -630,7 +653,7 @@ export function useOrderManagement() {
       const res = await api.post(`/orders/${orderId}/po-attachment`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      setFeedback('Lampiran dokumen PO resmi berhasil diunggah.');
+      setFeedback('Lampiran dokumen Booking berhasil diunggah.');
       await openOrderDetail(orderId);
       loadOrders();
       return res.data;
@@ -638,7 +661,7 @@ export function useOrderManagement() {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal mengunggah lampiran PO.'
+          'Gagal mengunggah lampiran Booking.'
       );
       throw err;
     } finally {
@@ -651,7 +674,7 @@ export function useOrderManagement() {
     setError('');
     try {
       const res = await api.patch(`/orders/${orderId}/units/${objectId}`, unitData);
-      setFeedback('Data unit alat pada PO berhasil diperbarui.');
+      setFeedback('Data unit alat pada Booking berhasil diperbarui.');
       await openOrderDetail(orderId);
       loadOrders();
       return res.data;
@@ -733,7 +756,7 @@ export function useOrderManagement() {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', responseFilename(res, `BAP-PO-${(poNumber || orderId).replace(/\//g, '-')}.pdf`));
+      link.setAttribute('download', responseFilename(res, `BAP-Booking-${(poNumber || orderId).replace(/\//g, '-')}.pdf`));
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -741,7 +764,7 @@ export function useOrderManagement() {
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
-          'Belum ada BAP pada PO ini untuk dicetak secara gabungan.'
+          'Belum ada BAP pada Booking ini untuk dicetak secara gabungan.'
       );
     }
   };
@@ -779,7 +802,7 @@ export function useOrderManagement() {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const link = document.createElement('a');
       link.href = url;
-      const ref = (poNumber || orderNo || 'PO').replace(/[/\s]/g, '-');
+      const ref = (poNumber || orderNo || 'Booking').replace(/[/\s]/g, '-');
       link.setAttribute('download', `BAST-${ref}.pdf`);
       document.body.appendChild(link);
       link.click();

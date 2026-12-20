@@ -257,10 +257,10 @@ export function InspectorDashboardView({
         <div className="relative">
           <input
             type="search"
-            aria-label="Cari alat, nomor seri, klien, atau nomor PO"
+            aria-label="Cari alat, nomor seri, klien, atau nomor dokumen PO/SPK"
             value={fieldSearch}
             onChange={(e) => setFieldSearch(e.target.value)}
-            placeholder="Cari alat, nomor seri, klien, PO..."
+            placeholder="Cari alat, nomor seri, klien, nomor PO/SPK..."
             className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E] shadow-2xs"
           />
           {fieldSearch ? (
@@ -532,8 +532,8 @@ export function InspectorDashboardView({
                 />
                 <input
                   type="search"
-                  aria-label="Cari nama objek alat, nomor seri, nama klien, atau nomor PO"
-                  placeholder="Cari nama objek alat, nomor seri, nama klien, atau nomor PO..."
+                  aria-label="Cari nama objek alat, nomor seri, nama klien, atau nomor dokumen PO/SPK"
+                  placeholder="Cari nama objek alat, nomor seri, nama klien, atau nomor PO/SPK..."
                   value={fieldSearch}
                   onChange={(e) => setFieldSearch(e.target.value)}
                   className="w-full pl-9 pr-9 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E]"

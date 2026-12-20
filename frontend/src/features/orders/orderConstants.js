@@ -44,9 +44,26 @@ export const SCHEDULE_STATUS_LABELS = {
 };
 
 export const PO_WIZARD_STEPS = [
-  'Info PO & Layanan',
+  'Info Booking',
   'Data Klien & PIC',
   'Unit Alat K3',
   'Review & Simpan'
 ];
 
+export const INSPECTION_TYPE_OPTIONS = [
+  {
+    value: 'PERTAMA',
+    label: 'Pemeriksaan Pertama',
+    serviceType: 'PEMERIKSAAN_PERTAMA'
+  },
+  {
+    value: 'BERKALA',
+    label: 'Pemeriksaan Berkala',
+    serviceType: 'PEMERIKSAAN_BERKALA'
+  },
+  {
+    value: 'KHUSUS',
+    label: 'Pemeriksaan Khusus',
+    serviceType: 'PEMERIKSAAN_KHUSUS'
+  }
+];

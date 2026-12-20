@@ -20,10 +20,11 @@ export function OrdersPage() {
   const { user } = useAuth();
   const toast = useToast();
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
-  const canCreatePo = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
-  const canManageSchedule = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+  const canCreateBooking = ['ADMIN_SISTEM', 'MARKETING'].includes(user?.role);
+  const canManageSchedule = user?.role === 'ADMIN_SISTEM';
+  const canManageActivitySchedule = ['ADMIN_SISTEM', 'MARKETING'].includes(user?.role);
   const canManageStatus = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
-  const canManage = canCreatePo;
+  const canManage = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
 
   const {
     orders,
@@ -101,6 +102,7 @@ export function OrdersPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const paramOrderNo = searchParams.get('orderNo') || searchParams.get('orderId') || searchParams.get('q');
+  const paramActivityId = searchParams.get('activityId') || '';
   const openedParamRef = useRef(null);
   const userClosedRef = useRef(false);
 
@@ -111,7 +113,7 @@ export function OrdersPage() {
     }
   }, [feedback, toast, setFeedback]);
 
-  // Otomatis deteksi parameter URL dari notifikasi untuk membuka detail PO secara instan
+  // Buka detail Booking dari tautan notifikasi.
   useEffect(() => {
     if (!paramOrderNo) {
       userClosedRef.current = false;
@@ -164,7 +166,7 @@ export function OrdersPage() {
     };
   }, [paramOrderNo, orders, detailOpen, openOrderDetail, setQ]);
 
-  // Listener event global ketika notifikasi diklik saat pengguna sudah berada di halaman PO
+  // Listener event global untuk membuka Booking dari notifikasi.
   useEffect(() => {
     const handleCustomOpen = (e) => {
       const targetIdOrNo = e.detail?.identifier;
@@ -234,11 +236,11 @@ export function OrdersPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={isPimpinan ? 'Monitoring PO & Order Pemeriksaan' : 'PO & Order Pemeriksaan'}
+        title={isPimpinan ? 'Monitoring Booking & Pemeriksaan' : 'Booking & Pemeriksaan'}
         subtitle={
           total > 0
-            ? `${total} PO terdaftar · Pendaftaran dan pemantauan progres riksa uji K3.`
-            : 'Pendaftaran dan monitoring Purchase Order riksa uji K3.'
+            ? `${total} Booking terdaftar · Pengelolaan dan pemantauan progres riksa uji K3.`
+            : 'Kelola Booking dan pantau progres riksa uji K3.'
         }
         actions={
           canManage && (
@@ -252,19 +254,21 @@ export function OrdersPage() {
               >
                 Impor CSV
               </Button>
-              <Button
-                variant="primary"
-                size="md"
-                icon={Plus}
-                onClick={() => {
-                  setError('');
-                  setCreateOpen(true);
-                  setPoWizardStep(1);
-                }}
-                className="flex-1 sm:flex-initial"
-              >
-                Buat PO Baru
-              </Button>
+              {canCreateBooking && (
+                <Button
+                  variant="primary"
+                  size="md"
+                  icon={Plus}
+                  onClick={() => {
+                    setError('');
+                    setCreateOpen(true);
+                    setPoWizardStep(1);
+                  }}
+                  className="flex-1 sm:flex-initial"
+                >
+                  Buat Booking
+                </Button>
+              )}
             </div>
           )
         }
@@ -278,13 +282,13 @@ export function OrdersPage() {
       />
 
       {loading ? (
-        <LoadingState label="Memuat daftar PO & order pemeriksaan..." />
+        <LoadingState label="Memuat daftar Booking dan pemeriksaan..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadOrders} />
       ) : orders.length === 0 ? (
         <EmptyState
-          title="Belum ada PO pemeriksaan"
-          description="Purchase Order (PO) pemeriksaan riksa uji K3 yang terdaftar akan tampil di halaman ini."
+          title="Belum ada Booking pemeriksaan"
+          description="Booking pemeriksaan riksa uji K3 yang terdaftar akan tampil di halaman ini."
         />
       ) : (
         <OrderTable
@@ -304,7 +308,7 @@ export function OrdersPage() {
         />
       )}
 
-      {/* Modal Buat PO & Order Multi-Unit (Guided 5-Step Wizard) */}
+      {/* Modal pembuatan Booking multi-unit */}
       <CreatePoWizardModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
@@ -335,26 +339,29 @@ export function OrdersPage() {
         user={user}
       />
 
-      {/* Modal Detail & Pengelolaan PO */}
+      {/* Modal detail dan pengelolaan Booking */}
       <OrderDetailModal
         open={detailOpen}
         onClose={() => {
           userClosedRef.current = true;
           setDetailOpen(false);
           openedParamRef.current = null;
-          if (searchParams.has('orderNo') || searchParams.has('orderId')) {
+          if (searchParams.has('orderNo') || searchParams.has('orderId') || searchParams.has('activityId')) {
             const nextParams = new URLSearchParams(searchParams);
             nextParams.delete('orderNo');
             nextParams.delete('orderId');
+            nextParams.delete('activityId');
             setSearchParams(nextParams, { replace: true });
           }
         }}
         activeOrder={activeOrder}
         detailData={detailData}
+        initialActivityId={paramActivityId}
         unitProgress={unitProgress}
         nextStatuses={nextStatuses}
         canManage={canManage}
         canManageSchedule={canManageSchedule}
+        canManageActivitySchedule={canManageActivitySchedule}
         canManageStatus={canManageStatus}
         user={user}
         inspectors={inspectors}

@@ -158,7 +158,7 @@ export function buildEquipmentDocxDocument(
     rows: [
       ['Perusahaan', clientName || '............................................................'],
       ...(itemNo ? [['Item No', itemNo]] : []),
-      ...(poNoRef ? [['No. PO', poNoRef]] : []),
+      ...(poNoRef ? [['Nomor Booking', poNoRef]] : []),
       ['Jenis', equipmentName || '............................................................'],
       ['SN', [serialNo, capacityStr].filter(Boolean).join(' / ') || '............................................................'],
       ['Lokasi', location || '............................................................'],

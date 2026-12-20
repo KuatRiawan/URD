@@ -343,7 +343,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
     it('membuat order pemeriksaan, menjadwalkan, dan memverifikasi kompetensi Ahli K3', async () => {
       const ordRes = await request(app)
         .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
           clientId,
           locationId,
@@ -387,7 +387,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
 
       const schedRes = await request(app)
         .post(`/api/v1/orders/${orderId}/schedule`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           startAt: '2026-11-05T08:00:00.000Z',
           endAt: '2026-11-05T16:00:00.000Z',
@@ -398,7 +398,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       // Aturan baru: penugasan lapangan tidak wajib SKP AK3 Spesialis & 1 jadwal/PO bisa dikerjakan beberapa Inspector
       const multiAsgRes = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({ inspectorIds: [userIds.AHLI_K3_PAA, userIds.AHLI_K3_LIS] });
       expect(multiAsgRes.status).toBe(201);
       expect(multiAsgRes.body.assignments.length).toBe(2);
@@ -406,7 +406,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       // Kembalikan ke penugasan utama Ahli K3 PAA untuk tahapan uji berikutnya
       const validAsgRes = await request(app)
         .post(`/api/v1/orders/${orderId}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({ inspectorIds: [userIds.AHLI_K3_PAA] });
       expect(validAsgRes.status).toBe(201);
       expect(validAsgRes.body.assignments[0].status).toBe('DITERIMA');
@@ -427,7 +427,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
     it('mendeteksi jadwal bentrok saat Ahli K3 yang sama ditugaskan pada jam yang beririsan (M2-04)', async () => {
       const ord2 = await request(app)
         .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
           clientId,
           serviceType: 'PEMERIKSAAN_BERKALA',
@@ -438,7 +438,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
 
       await request(app)
         .post(`/api/v1/orders/${order2Id}/schedule`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           startAt: '2026-11-05T10:00:00.000Z',
           endAt: '2026-11-05T14:00:00.000Z'
@@ -446,7 +446,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
 
       const conflictRes = await request(app)
         .post(`/api/v1/orders/${order2Id}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({ inspectorIds: [userIds.AHLI_K3_PAA] });
       expect(conflictRes.status).toBe(409);
       expect(conflictRes.body.error.code).toBe('SCHEDULE_CONFLICT');
@@ -487,7 +487,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
 
       const rescheduled = await request(app)
         .post(`/api/v1/orders/${orderId}/schedule`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           startAt: '2026-11-06T08:00:00.000Z',
           endAt: '2026-11-06T16:00:00.000Z',
@@ -509,7 +509,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
     it('Pemberi tugas (Admin Kantor) dapat mengganti Inspector yang bertugas sebelum pemeriksaan dikirim', async () => {
       const reassignOrdRes = await request(app)
         .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
           clientId,
           serviceType: 'PEMERIKSAAN_BERKALA',
@@ -521,7 +521,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
 
       await request(app)
         .post(`/api/v1/orders/${reassignOrderId}/schedule`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           startAt: '2026-12-10T08:00:00.000Z',
           endAt: '2026-12-10T16:00:00.000Z'
@@ -529,7 +529,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
 
       const firstAssign = await request(app)
         .post(`/api/v1/orders/${reassignOrderId}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({ inspectorIds: [userIds.AHLI_K3_PAA] });
       expect(firstAssign.status).toBe(201);
       expect(firstAssign.body.assignments[0].status).toBe('DITERIMA');
@@ -551,7 +551,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       try {
         const reassignRes = await request(app)
           .post(`/api/v1/orders/${reassignOrderId}/assignments`)
-          .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+          .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
           .send({ inspectorIds: [userIds.AHLI_K3_LIS] });
         expect(reassignRes.status).toBe(201);
         expect(reassignRes.body.assignments[0].inspector_id).toBe(userIds.AHLI_K3_LIS);
@@ -970,7 +970,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
     it('Langkah 1: Admin membuat 1 PO dengan 3 unit alat berbeda (Overhead Crane PAA, Forklift PTP, Bejana Tekan PUBT) dan menolak duplikasi nomor PO', async () => {
       const poRes = await request(app)
         .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
           clientId,
           locationId,
@@ -1047,7 +1047,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       // Pastikan duplikasi nomor PO ditolak
       const dupPoRes = await request(app)
         .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
           clientId,
           poNumber: 'po-urd-2026-001',
@@ -1056,13 +1056,13 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
           objectIds: [poUnitIds[0]]
         });
       expect(dupPoRes.status).toBe(409);
-      expect(dupPoRes.body.error.code).toBe('DUPLICATE_PO_NUMBER');
+      expect(dupPoRes.body.error.code).toBe('DUPLICATE_BOOKING_DOCUMENT');
     });
 
     it('Langkah 2: Admin menjadwalkan PO & menugaskan Ahli K3; unit berubah status menjadi DITUGASKAN', async () => {
       const schedRes = await request(app)
         .post(`/api/v1/orders/${poOrderId}/schedule`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           startAt: '2026-11-12T08:00:00.000Z',
           endAt: '2026-11-12T17:00:00.000Z',
@@ -1072,7 +1072,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
 
       const asgRes = await request(app)
         .post(`/api/v1/orders/${poOrderId}/assignments`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({ inspectorIds: [userIds.AHLI_K3_PAA] });
       expect(asgRes.status).toBe(201);
       expect(asgRes.body.assignments[0].status).toBe('DITERIMA');
@@ -1649,7 +1649,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       // Buat 1 PO draf baru untuk pengujian impor CSV
       const draftPoRes = await request(app)
         .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
           clientId,
           locationId,
@@ -1767,7 +1767,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       // PO baru lahir dengan status TERDAFTAR (default DB) dan riwayat awalnya ikut tercatat.
       const created = await request(app)
         .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
           clientId,
           locationId,
@@ -1812,7 +1812,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       // Status akhir bersifat terminal: tidak boleh dijadwalkan atau dipindah ke TERJADWAL lagi.
       const rescheduleClosed = await request(app)
         .post(`/api/v1/orders/${cancelOrderId}/schedule`)
-        .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`)
         .send({
           startAt: '2026-11-12T08:00:00.000Z',
           endAt: '2026-11-12T16:00:00.000Z',

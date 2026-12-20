@@ -110,7 +110,7 @@ export function InspectorUnitCard({
               {u.category_code}
             </span>
             <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-              PO: {u.po_number || u.order_no}
+              Booking: {u.po_number || u.order_no}
             </span>
           </div>
           <StatusBadge status={u.unit_status} />

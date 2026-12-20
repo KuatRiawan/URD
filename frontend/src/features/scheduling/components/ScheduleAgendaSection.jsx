@@ -17,22 +17,37 @@ import {
   TableCell
 } from '../../../components/ui/TableWrapper.jsx';
 import {
+  formatDate,
   formatDateTime,
   ORDER_STATUS_LABELS,
   SERVICE_TYPE_LABELS
 } from '../../../lib/utils/format.js';
 import { ScheduleCalendarView } from './ScheduleCalendarView.jsx';
 
+function formatScheduleTime(schedule) {
+  if (schedule.activityId || schedule.planned_date) {
+    const date = formatDate(schedule.planned_date || schedule.start_at);
+    const time = schedule.planned_start_time
+      ? ` · ${String(schedule.planned_start_time).slice(0, 5)} WIB`
+      : '';
+    return `${date}${time}`;
+  }
+  return `${formatDateTime(schedule.start_at)}${schedule.end_at ? ` – ${formatDateTime(schedule.end_at)}` : ''}`;
+}
+
 export function ScheduleAgendaSection({
   schedules,
   canManageSchedule = false,
-  onOpenAssignInspectors
+  onOpenAssignInspectors,
+  initialViewMode = 'list',
+  onCalendarMonthChange,
+  onSelectSchedule
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlStatus = (searchParams.get('status') || 'ALL').toUpperCase();
   const [filterStatus, setFilterStatus] = useState(urlStatus);
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('list');
+  const [viewMode, setViewMode] = useState(initialViewMode);
 
   useEffect(() => {
     setFilterStatus(urlStatus);
@@ -139,10 +154,10 @@ export function ScheduleAgendaSection({
             <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]" />
             <input
               type="search"
-              aria-label="Cari PO, Klien, atau Inspector"
+              aria-label="Cari Booking, Klien, atau Inspector"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari PO, Klien, atau Inspector..."
+              placeholder="Cari Booking, Klien, atau Inspector..."
               className="w-full h-9 pl-8 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
             />
           </div>
@@ -187,12 +202,14 @@ export function ScheduleAgendaSection({
           schedules={filteredSchedules}
           canManageSchedule={canManageSchedule}
           onOpenAssignInspectors={onOpenAssignInspectors}
+          onVisibleMonthChange={onCalendarMonthChange}
+          onSelectSchedule={onSelectSchedule}
         />
       ) : schedules.length === 0 ? (
         <div className="p-6">
           <EmptyState
             title="Belum ada jadwal pemeriksaan"
-            description="Atur jadwal pemeriksaan melalui menu PO & Order Masuk untuk menampilkannya di agenda ini."
+            description="Atur jadwal pemeriksaan melalui menu Booking & Order Masuk untuk menampilkannya di agenda ini."
           />
         </div>
       ) : filteredSchedules.length === 0 ? (
@@ -249,7 +266,7 @@ export function ScheduleAgendaSection({
 
                   <div className="rounded-xl bg-[#F5F5F7]/70 dark:bg-white/[0.04] p-2.5 text-xs space-y-1">
                     <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                      {formatDateTime(sch.start_at)} – {formatDateTime(sch.end_at)}
+                      {formatScheduleTime(sch)}
                     </div>
                     <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                       {SERVICE_TYPE_LABELS[sch.service_type] || sch.service_type}
@@ -320,10 +337,7 @@ export function ScheduleAgendaSection({
                         className={`text-xs ${needsAssignment ? 'border-l-[3px] border-l-[#C81E1E]' : ''}`}
                       >
                         <div className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7] font-mono tabular-nums">
-                          {formatDateTime(sch.start_at)}
-                        </div>
-                        <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                          s/d {formatDateTime(sch.end_at)}
+                          {formatScheduleTime(sch)}
                         </div>
                         {needsAssignment && (
                           <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C81E1E] dark:text-rose-400">

@@ -17,12 +17,12 @@ const WA_OPERATIONAL_EVENTS = [
   {
     key: 'assignment',
     title: 'Penugasan & Perubahan Jadwal Inspector',
-    desc: 'Kirim WA ke Inspector saat ditugaskan pada PO/unit baru, diganti, atau jadwal diubah.'
+    desc: 'Kirim WA ke Inspector saat ditugaskan pada Booking/unit baru, diganti, atau jadwal diubah.'
   },
   {
     key: 'order',
-    title: 'PO / Order Pemeriksaan Baru Masuk',
-    desc: 'Kirim WA ke Admin Kantor saat Marketing mendaftarkan PO baru.'
+    title: 'Booking Pemeriksaan Baru Masuk',
+    desc: 'Kirim WA ke Admin Kantor saat Marketing mendaftarkan Booking baru.'
   },
   {
     key: 'lhpp_review',
@@ -457,4 +457,3 @@ export function GatewaysSection({
     </Card>
   );
 }
-

@@ -1116,7 +1116,7 @@ export function buildLhppReportContent(inputData) {
         ],
     metadata: [
       `Nomor LHPP: ${data.lhpp_no || 'DRAF (Belum Terbit)'}`,
-      `Referensi BAP: ${data.bap_no || '-'} | Nomor PO/Order: ${data.po_number || data.order_no || '-'}`,
+      `Referensi BAP: ${data.bap_no || '-'} | Nomor Booking: ${data.po_number || data.order_no || '-'}`,
       `Versi: ${hasReportValue(data.version) ? `v${data.version}` : '-'} | Status: ${data.status || '-'} | Kode Verifikasi: ${data.verification_code || '-'}`
     ],
     coverInfoRows: [
@@ -3873,7 +3873,7 @@ export async function generateAssignmentLetterPdfBuffer(data) {
         ['Perusahaan / Klien', dashText(data.client_name)],
         ['Lokasi Pelaksanaan', locationDisplay],
         ['Kontak PIC', picDisplay],
-        ['Nomor PO / Order', poOrderRef],
+        ['Nomor Booking', poOrderRef],
         ['Jenis Layanan', serviceDisplay],
         ['Jadwal Pelaksanaan', scheduleDisplay]
       ];
@@ -4116,7 +4116,7 @@ export async function generateBastPdfBuffer(data) {
       .text(`   Nama        : ${data.recipient_name || data.contact_name || 'Perwakilan Klien'}`)
       .text(`   Perusahaan  : ${data.client_name || '-'}`)
       .text(`   Alamat      : ${data.client_address || data.location_address || '-'}`)
-      .text(`   Nomor PO    : ${data.po_number || data.order_no || '-'}`)
+      .text(`   Nomor Booking: ${data.po_number || data.order_no || '-'}`)
       .moveDown(0.8);
 
     doc

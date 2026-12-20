@@ -161,7 +161,7 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
 
       expect(screen.getByText(/Matriks Peran & Hak Akses/i)).toBeDefined();
       expect(screen.getByText(/Operasional & Lapangan/i)).toBeDefined();
-      expect(screen.getByText(/PO & Order Masuk/i)).toBeDefined();
+      expect(screen.getByText(/Booking & Order Masuk/i)).toBeDefined();
       expect(screen.getByText(/Dokumen LHPP/i)).toBeDefined();
       expect(screen.getByText(/Registri Suket K3/i)).toBeDefined();
     });
@@ -358,9 +358,9 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
           id: 1,
           code: 'PAA',
           name: 'Pesawat Angkat & Pesawat Angkut',
-          default_bap_scopes: ['Pemeriksaan Visual', 'Pengujian Beban Kerja Aman (SWL)'],
+          default_bap_scopes: ['Pemeriksaan Visual', 'Pengujian Beban Kerja Aman'],
           attribute_schema: [
-            { key: 'kapasitas_angkut', label: 'Kapasitas Angkut (SWL)', required: true }
+            { key: 'kapasitas_angkut', label: 'Kapasitas Angkut', required: true }
           ]
         }
       ];

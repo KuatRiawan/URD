@@ -12,7 +12,7 @@ const SECTIONS = [
     title: '1. Jenis Data Pribadi yang Diproses',
     items: [
       'Data identitas & akun personel internal PT Upaya Riksa Daya (URD): nama lengkap, alamat email kerja, nomor telepon, peran akses, nomor SKP/kompetensi Ahli K3, dan gambar tanda tangan digital untuk pengesahan BAP/LHPP.',
-      'Data kontak klien & Penanggung Jawab (PIC) pada Purchase Order (PO), lokasi unit, jadwal pemeriksaan, Berita Acara Pemeriksaan (BAP), dan Laporan Hasil Pemeriksaan dan Pengujian (LHPP).',
+      'Data kontak klien & Penanggung Jawab (PIC) pada Booking dengan dokumen PO/SPK, lokasi unit, jadwal pemeriksaan, Berita Acara Pemeriksaan (BAP), dan Laporan Hasil Pemeriksaan dan Pengujian (LHPP).',
       'Dokumentasi foto lapangan beserta keterangan unit peralatan K3 serta rekaman log aktivitas (audit trail, alamat IP, dan X-Request-Id) guna keamanan sistem dan pembuktian layanan.'
     ]
   },
@@ -21,7 +21,7 @@ const SECTIONS = [
     icon: Scales,
     title: '2. Tujuan & Dasar Pemrosesan Data (UU No. 27 Tahun 2022)',
     items: [
-      'Pelaksanaan kewajiban perjanjian jasa riksa uji K3 antara klien dan PT Upaya Riksa Daya (mulai dari penerimaan PO, penjadwalan, inspeksi lapangan, penerbitan BAP/LHPP, hingga distribusi arsip).',
+      'Pelaksanaan kewajiban perjanjian jasa riksa uji K3 antara klien dan PT Upaya Riksa Daya (mulai dari penerimaan Booking, penjadwalan, inspeksi lapangan, penerbitan BAP/LHPP, hingga distribusi arsip).',
       'Pemenuhan kewajiban hukum di bidang Keselamatan dan Kesehatan Kerja (K3) serta ketelusuran dokumen pemeriksaan resmi.',
       'Kepentingan sah pengendali data untuk pengamanan sistem informasi, pencegahan akses tidak sah (RBAC/audit log), dan pengingat masa berlaku pemeriksaan berkala.'
     ]

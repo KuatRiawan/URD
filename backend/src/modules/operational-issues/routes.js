@@ -134,24 +134,24 @@ router.post('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'INSPECTOR'), validat
     const issue = await withTransaction(async (db) => {
       const { rows: orders } = await db.query('SELECT id, order_no, po_number FROM orders WHERE id = $1', [input.orderId]);
       const order = orders[0];
-      if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'PO tidak ditemukan.');
+      if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
       if (isInspector(req.user.role)) {
         const { rows: assigned } = await db.query(
           "SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU','DITERIMA') LIMIT 1",
           [input.orderId, req.user.id]
         );
-        if (!assigned[0]) throw new AppError(403, 'ORDER_NOT_ASSIGNED', 'Kendala hanya dapat dilaporkan untuk PO yang ditugaskan kepada Anda.');
+        if (!assigned[0]) throw new AppError(403, 'ORDER_NOT_ASSIGNED', 'Kendala hanya dapat dilaporkan untuk Booking yang ditugaskan kepada Anda.');
       }
       if (input.objectId) {
         const { rows: object } = await db.query('SELECT 1 FROM order_objects WHERE order_id = $1 AND object_id = $2', [input.orderId, input.objectId]);
-        if (!object[0]) throw new AppError(400, 'OBJECT_NOT_IN_ORDER', 'Unit tersebut tidak tercantum pada PO.');
+        if (!object[0]) throw new AppError(400, 'OBJECT_NOT_IN_ORDER', 'Unit tersebut tidak tercantum pada Booking.');
       }
       if (input.inspectionId) {
         const { rows: inspection } = await db.query(
           'SELECT 1 FROM inspections WHERE id = $1 AND order_id = $2 AND ($3::uuid IS NULL OR object_id = $3)',
           [input.inspectionId, input.orderId, input.objectId || null]
         );
-        if (!inspection[0]) throw new AppError(400, 'INSPECTION_MISMATCH', 'Pemeriksaan tidak sesuai dengan PO atau unit.');
+        if (!inspection[0]) throw new AppError(400, 'INSPECTION_MISMATCH', 'Pemeriksaan tidak sesuai dengan Booking atau unit.');
       }
       const { rows: seq } = await db.query("SELECT nextval('operational_issue_no_seq') AS value");
       const now = new Date();
@@ -173,7 +173,7 @@ router.post('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'INSPECTOR'), validat
         roles: ['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'],
         type: 'OPERATIONAL_ISSUE',
         title: `Kendala baru ${issueNo}`,
-        body: `${created.title} · PO ${order.po_number || order.order_no}`,
+        body: `${created.title} · Booking ${order.po_number || order.order_no}`,
         link: `/app/issues?issueId=${created.id}`
       }, db);
       await recordAudit({

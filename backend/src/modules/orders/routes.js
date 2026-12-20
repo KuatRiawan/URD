@@ -66,7 +66,9 @@ const inlineUnitSchema = Joi.object({
 });
 
 const createOrderSchema = Joi.object({
+  bookingDocumentType: Joi.string().valid('PO', 'SPK', 'PO_SP', 'NON_PO'),
   poNumber: Joi.string().max(120).allow('', null),
+  inspectionTypeCode: Joi.string().valid('PERTAMA', 'BERKALA', 'KHUSUS'),
   poDate: Joi.date().iso().allow('', null),
   validFrom: Joi.date().iso().allow('', null),
   validUntil: Joi.date().iso().allow('', null),
@@ -83,7 +85,9 @@ const createOrderSchema = Joi.object({
   newLocation: Joi.object({
     name: Joi.string().max(200).allow('', null),
     address: Joi.string().max(500).allow('', null),
-    city: Joi.string().max(120).allow('', null)
+    city: Joi.string().max(120).allow('', null),
+    provinceId: Joi.string().max(8).allow('', null),
+    regencyId: Joi.string().max(8).allow('', null)
   }).allow(null),
   contactId: Joi.string().uuid().allow('', null),
   newContact: Joi.object({
@@ -93,17 +97,15 @@ const createOrderSchema = Joi.object({
     email: Joi.string().max(160).allow('', null)
   }).allow(null),
   serviceType: Joi.string()
-    .valid('PEMERIKSAAN_PERTAMA', 'PEMERIKSAAN_BERKALA', 'PERPANJANGAN', 'PEMERIKSAAN_ULANG')
+    .valid('PEMERIKSAAN_PERTAMA', 'PEMERIKSAAN_BERKALA', 'PEMERIKSAAN_KHUSUS', 'PERPANJANGAN', 'PEMERIKSAAN_ULANG')
     .required(),
   source: Joi.string()
-    .valid('TELEPON', 'EMAIL', 'WHATSAPP', 'LANGSUNG', 'DOKUMEN_PO', 'LAINNYA')
-    .required(),
+    .valid('TELEPON', 'EMAIL', 'WHATSAPP', 'LANGSUNG', 'DOKUMEN_PO', 'LAINNYA'),
   requestedDate: Joi.date().iso().allow('', null),
   notes: Joi.string().max(1000).allow('', null),
   objectIds: Joi.array().items(Joi.string().uuid()).default([]),
   units: Joi.array().items(inlineUnitSchema).default([]),
-  renewalOfSuket: Joi.string().uuid().allow('', null),
-  inspectorIds: Joi.array().items(Joi.string().uuid()).default([])
+  renewalOfSuket: Joi.string().uuid().allow('', null)
 });
 
 const updateOrderSchema = Joi.object({
@@ -112,7 +114,7 @@ const updateOrderSchema = Joi.object({
   validFrom: Joi.date().iso().allow('', null),
   validUntil: Joi.date().iso().allow('', null),
   serviceType: Joi.string()
-    .valid('PEMERIKSAAN_PERTAMA', 'PEMERIKSAAN_BERKALA', 'PERPANJANGAN', 'PEMERIKSAAN_ULANG'),
+    .valid('PEMERIKSAAN_PERTAMA', 'PEMERIKSAAN_BERKALA', 'PEMERIKSAAN_KHUSUS', 'PERPANJANGAN', 'PEMERIKSAAN_ULANG'),
   source: Joi.string()
     .valid('TELEPON', 'EMAIL', 'WHATSAPP', 'LANGSUNG', 'DOKUMEN_PO', 'LAINNYA'),
   requestedDate: Joi.date().iso().allow('', null),
@@ -189,21 +191,40 @@ const assignSchema = Joi.object({
 const activityCreateSchema = Joi.object({
   objectId: Joi.string().uuid().required(),
   inspectionTypeCode: Joi.string().max(40).required(),
+  plannedDate: Joi.date().iso().allow('', null),
+  plannedStartTime: Joi.string().pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/).allow('', null),
   plannedStartAt: Joi.date().iso().allow('', null),
   plannedEndAt: Joi.date().iso().allow('', null),
   inspectorId: Joi.string().uuid().allow('', null),
   notes: Joi.string().max(1000).allow('', null)
-});
+}).custom((value, helpers) => {
+  if (value.plannedStartTime && !value.plannedDate) {
+    return helpers.error('any.invalid');
+  }
+  if (!value.plannedDate && Boolean(value.plannedStartAt) !== Boolean(value.plannedEndAt)) {
+    return helpers.error('any.invalid');
+  }
+  return value;
+}, 'activity schedule');
 
 const activityUpdateSchema = Joi.object({
   notes: Joi.string().max(1000).allow('', null)
 });
 
 const activityScheduleSchema = Joi.object({
-  startAt: Joi.date().iso().required(),
-  endAt: Joi.date().iso().greater(Joi.ref('startAt')).required(),
+  plannedDate: Joi.date().iso(),
+  plannedStartTime: Joi.string().pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/).allow('', null),
+  startAt: Joi.date().iso().allow('', null),
+  endAt: Joi.date().iso().allow('', null),
   reason: Joi.string().max(500).allow('', null)
-});
+}).or('plannedDate', 'startAt')
+  .custom((value, helpers) => {
+    if (!value.plannedDate && !value.startAt) return helpers.error('any.invalid');
+    if (value.plannedStartTime && !value.plannedDate) return helpers.error('any.invalid');
+    if (value.endAt && !value.startAt) return helpers.error('any.invalid');
+    if (value.startAt && value.endAt && value.endAt <= value.startAt) return helpers.error('any.invalid');
+    return value;
+  }, 'activity schedule');
 
 const activityApprovalSchema = Joi.object({
   decision: Joi.string().valid('DISETUJUI', 'DITOLAK').required(),
@@ -262,30 +283,25 @@ async function loadActivityContext(db, orderId, activityId) {
     [orderId, activityId]
   );
   if (!rows[0]) {
-    throw new AppError(404, 'ACTIVITY_NOT_FOUND', 'Aktivitas pemeriksaan tidak ditemukan pada PO ini.');
+    throw new AppError(404, 'ACTIVITY_NOT_FOUND', 'Aktivitas pemeriksaan tidak ditemukan pada Booking ini.');
   }
   return rows[0];
 }
 
-function resolvePoValidity({ poDate, validFrom, validUntil }) {
+function resolvePoValidity({ validFrom, validUntil }) {
   const toDate = (v) => (v ? new Date(v).toISOString().slice(0, 10) : null);
-  const base = toDate(validFrom || poDate) || new Date().toISOString().slice(0, 10);
-  const resolvedFrom = toDate(validFrom) || base;
-  let resolvedUntil = toDate(validUntil);
-  if (!resolvedUntil) {
-    const d = new Date(`${base}T00:00:00.000Z`);
-    d.setUTCFullYear(d.getUTCFullYear() + 1);
-    d.setUTCDate(d.getUTCDate() - 1);
-    resolvedUntil = d.toISOString().slice(0, 10);
+  const resolvedFrom = toDate(validFrom);
+  const resolvedUntil = toDate(validUntil);
+  if (resolvedFrom && resolvedUntil && resolvedUntil < resolvedFrom) {
+    throw new AppError(400, 'INVALID_PO_VALIDITY', 'Masa berlaku Booking berakhir sebelum tanggal mulainya.');
   }
-  if (resolvedUntil < resolvedFrom) {
-    throw new AppError(400, 'INVALID_PO_VALIDITY', 'Masa berlaku PO berakhir sebelum tanggal mulainya.');
+  const maxUntil = resolvedFrom ? new Date(`${resolvedFrom}T00:00:00.000Z`) : null;
+  if (maxUntil) {
+    maxUntil.setUTCFullYear(maxUntil.getUTCFullYear() + 1);
+    maxUntil.setUTCDate(maxUntil.getUTCDate() - 1);
   }
-  const maxUntil = new Date(`${resolvedFrom}T00:00:00.000Z`);
-  maxUntil.setUTCFullYear(maxUntil.getUTCFullYear() + 1);
-  maxUntil.setUTCDate(maxUntil.getUTCDate() - 1);
-  if (resolvedUntil > maxUntil.toISOString().slice(0, 10)) {
-    throw new AppError(400, 'PO_VALIDITY_TOO_LONG', 'Masa berlaku satu PO maksimal satu tahun.');
+  if (maxUntil && resolvedUntil && resolvedUntil > maxUntil.toISOString().slice(0, 10)) {
+    throw new AppError(400, 'PO_VALIDITY_TOO_LONG', 'Masa berlaku Booking maksimal satu tahun.');
   }
   return { validFrom: resolvedFrom, validUntil: resolvedUntil };
 }
@@ -326,7 +342,7 @@ async function resolveAndInsertOrderUnits(db, { orderId, clientId, locationId, o
   }
 
   if (normalizedUnits.length === 0) {
-    throw new AppError(400, 'NO_UNITS', 'Minimal 1 unit alat K3 wajib didaftarkan ke dalam PO.');
+    throw new AppError(400, 'NO_UNITS', 'Minimal 1 unit alat K3 wajib didaftarkan ke dalam Booking.');
   }
 
   const insertedObjectIds = [];
@@ -378,7 +394,7 @@ async function resolveAndInsertOrderUnits(db, { orderId, clientId, locationId, o
       throw new AppError(
         400,
         'INCOMPLETE_UNIT_DATA',
-        'Unit baru pada PO wajib memiliki kategori dan nama jenis alat.'
+        'Unit baru pada Booking wajib memiliki kategori dan nama jenis alat.'
       );
     }
 
@@ -456,7 +472,7 @@ async function resolveAndInsertOrderUnits(db, { orderId, clientId, locationId, o
     }
   }
 
-  // Otomatis pastikan setiap unit alat pada PO ini memiliki dokumen BAP (1 Unit = 1 BAP)
+  // Otomatis pastikan setiap unit alat pada Booking ini memiliki dokumen BAP (1 Unit = 1 BAP)
   try {
     await ensureBapsForOrderUnits(db, { orderId, userId });
   } catch (err) {
@@ -574,12 +590,19 @@ router.get('/:id', async (req, res, next) => {
 
     const { rows } = await query(
       `SELECT o.*, c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
-              cl.name AS location_name, cl.address AS location_address, cl.city AS location_city,
+              cl.name AS location_name, cl.address AS location_address,
+              COALESCE(r.name, cl.city) AS location_city,
+              CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                        WHEN '32' THEN 'Jawa Barat'
+                        WHEN '36' THEN 'Banten'
+                        ELSE p.name END AS location_province,
               cc.name AS contact_name, cc.phone AS contact_phone, cc.email AS contact_email,
               fa.original_name AS po_attachment_name
        FROM orders o
        JOIN clients c ON c.id = o.client_id
        LEFT JOIN client_locations cl ON cl.id = o.location_id
+       LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+       LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
        LEFT JOIN client_contacts cc ON cc.id = o.contact_id
        LEFT JOIN file_attachments fa ON fa.id = o.po_attachment_id
        WHERE o.id = $1`,
@@ -687,11 +710,23 @@ router.get('/:id', async (req, res, next) => {
 
 router.post(
   '/',
-  authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'),
+  authorize('ADMIN_SISTEM', 'MARKETING'),
   validate(createOrderSchema),
   async (req, res, next) => {
     try {
       const b = req.body;
+      const documentType = b.bookingDocumentType || 'PO';
+      const bookingSource = b.source || (documentType === 'NON_PO' ? 'LAINNYA' : 'DOKUMEN_PO');
+      if (req.user.role === 'MARKETING' &&
+          (!b.bookingDocumentType ||
+           (documentType !== 'NON_PO' && !b.poNumber?.trim()) ||
+           !b.inspectionTypeCode)) {
+        throw new AppError(400, 'BOOKING_DOCUMENT_REQUIRED', 'Pilih sumber Booking, isi nomor PO/SPK jika menggunakan dokumen, dan pilih jenis pemeriksaan.');
+      }
+      if (b.newLocation && (b.newLocation.provinceId || b.newLocation.regencyId) &&
+          (!b.newLocation.provinceId || !b.newLocation.regencyId)) {
+        throw new AppError(400, 'REGION_REQUIRED', 'Provinsi dan Kota/Kabupaten harus dipilih berpasangan.');
+      }
 
       if (b.poNumber && b.poNumber.trim()) {
         const { rows: dupPo } = await query(
@@ -701,8 +736,8 @@ router.post(
         if (dupPo[0]) {
           throw new AppError(
             409,
-            'DUPLICATE_PO_NUMBER',
-            `Nomor PO "${b.poNumber.trim()}" sudah terdaftar pada order ${dupPo[0].order_no}.`
+            'DUPLICATE_BOOKING_DOCUMENT',
+            `Nomor dokumen ${documentType} "${b.poNumber.trim()}" sudah terdaftar pada Booking ${dupPo[0].order_no}.`
           );
         }
       }
@@ -712,7 +747,7 @@ router.post(
         let resolvedLocationId = b.locationId || null;
         let resolvedContactId = b.contactId || null;
 
-        // 1. Jika Admin menginput Klien baru langsung dari form PO
+        // 1. Jika Admin menginput Klien baru langsung dari form Booking
         if (!resolvedClientId && b.newClient?.name && b.newClient.name.trim()) {
           const cleanName = b.newClient.name.trim();
           const { rows: existingCli } = await db.query(
@@ -761,24 +796,54 @@ router.post(
           throw new AppError(
             400,
             'CLIENT_REQUIRED',
-            'Pilih perusahaan klien atau isi Nama Perusahaan Klien baru pada form PO.'
+            'Pilih perusahaan klien atau isi Nama Perusahaan Klien baru pada form Booking.'
           );
         }
 
-        // 2. Jika Admin menginput Lokasi / Site baru di dalam form PO
+        // 2. Jika Marketing menginput lokasi baru di dalam formulir Booking
         if (!resolvedLocationId && (b.newLocation?.name?.trim() || b.newLocation?.address?.trim())) {
+          if (req.user.role === 'MARKETING' && (!b.newLocation.provinceId || !b.newLocation.regencyId)) {
+            throw new AppError(400, 'REGION_REQUIRED', 'Pilih Provinsi dan Kota/Kabupaten untuk lokasi pemeriksaan.');
+          }
           const locName = b.newLocation.name?.trim() || 'Lokasi Utama Pabrik / Site';
           const locAddr =
             b.newLocation.address?.trim() ||
             b.newClient?.address?.trim() ||
             locName;
           const { rows: locRows } = await db.query(
-            `INSERT INTO client_locations (client_id, name, address, city)
-             VALUES ($1, $2, $3, $4)
+            `INSERT INTO client_locations (client_id, name, address, city, province_id, regency_id)
+             VALUES ($1, $2, $3, $4, $5, $6)
              RETURNING *`,
-            [resolvedClientId, locName, locAddr, b.newLocation.city?.trim() || null]
+            [
+              resolvedClientId,
+              locName,
+              locAddr,
+              b.newLocation.city?.trim() || null,
+              b.newLocation.provinceId || null,
+              b.newLocation.regencyId || null
+            ]
           );
           resolvedLocationId = locRows[0].id;
+        }
+
+        if (resolvedLocationId) {
+          const { rows: locationRows } = await db.query(
+            'SELECT id FROM client_locations WHERE id = $1 AND client_id = $2',
+            [resolvedLocationId, resolvedClientId]
+          );
+          if (!locationRows[0]) {
+            throw new AppError(400, 'INVALID_BOOKING_LOCATION', 'Lokasi tidak terdaftar pada klien yang dipilih.');
+          }
+        }
+
+        if (resolvedContactId) {
+          const { rows: contactRows } = await db.query(
+            'SELECT id FROM client_contacts WHERE id = $1 AND client_id = $2',
+            [resolvedContactId, resolvedClientId]
+          );
+          if (!contactRows[0]) {
+            throw new AppError(400, 'INVALID_BOOKING_CONTACT', 'Kontak tidak terdaftar pada klien yang dipilih.');
+          }
         }
 
         // 3. Jika Admin menginput Kontak PIC (Nama / No. WA / Email) di dalam form PO
@@ -815,19 +880,23 @@ router.post(
         const now = new Date();
         const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
         const orderNo = `ORD/${ym}/${String(seqRes.rows[0].seq).padStart(4, '0')}`;
-        const poNo = b.poNumber && b.poNumber.trim() ? b.poNumber.trim() : `PO-${orderNo.replace(/\//g, '-')}`;
+        const poNo = b.poNumber && b.poNumber.trim()
+          ? b.poNumber.trim()
+          : documentType === 'NON_PO'
+            ? null
+            : `${documentType}-${orderNo.replace(/\//g, '-')}`;
 
         const poDate = b.poDate || b.requestedDate || now.toISOString().slice(0, 10);
         const poValidity = resolvePoValidity({
-          poDate,
           validFrom: b.validFrom,
           validUntil: b.validUntil
         });
 
         const { rows } = await db.query(
           `INSERT INTO orders
-             (order_no, po_number, po_date, valid_from, valid_until, client_id, location_id, contact_id, service_type, source, requested_date, notes, renewal_of_suket, created_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+             (order_no, po_number, po_date, valid_from, valid_until, booking_document_type, inspection_type_code,
+              client_id, location_id, contact_id, service_type, source, requested_date, notes, renewal_of_suket, created_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
            RETURNING *`,
           [
             orderNo,
@@ -835,11 +904,13 @@ router.post(
             poDate,
             poValidity.validFrom,
             poValidity.validUntil,
+            documentType,
+            b.inspectionTypeCode || normalizeInspectionTypeCode(b.serviceType),
             resolvedClientId,
             resolvedLocationId,
             resolvedContactId,
             b.serviceType,
-            b.source,
+            bookingSource,
             b.requestedDate || null,
             b.notes || null,
             b.renewalOfSuket || null,
@@ -864,81 +935,35 @@ router.post(
           locationId: resolvedLocationId,
           objectIds: b.objectIds || [],
           units: enrichedUnits,
-          defaultServiceType: b.serviceType,
+          defaultServiceType: b.inspectionTypeCode || b.serviceType,
           userId: req.user.id
         });
 
         await db.query(
           `INSERT INTO order_status_history (order_id, from_status, to_status, note, changed_by)
            VALUES ($1, NULL, $2, $3, $4)`,
-          [order.id, order.status, `PO ${poNo} dicatat dengan ${insertedIds.length} unit alat`, req.user.id]
+          [
+            order.id,
+            order.status,
+            `Booking ${poNo || order.order_no} dicatat dengan ${insertedIds.length} unit alat`,
+            req.user.id
+          ]
         );
-
-        // Jika Admin Sistem / Admin Kantor langsung menugaskan Inspector saat membuat PO, buat jadwal otomatis & penugasan
-        // Catatan: Marketing tidak berwenang menugaskan Ahli K3; PO oleh Marketing tetap berstatus menunggu jadwal/verifikasi Admin Kantor
-        if (['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(req.user.role) && Array.isArray(b.inspectorIds) && b.inspectorIds.length > 0) {
-          const baseDateStr = b.requestedDate
-            ? b.requestedDate instanceof Date
-              ? b.requestedDate.toISOString().slice(0, 10)
-              : String(b.requestedDate).slice(0, 10)
-            : now.toISOString().slice(0, 10);
-          const startIso = new Date(`${baseDateStr}T08:00:00.000Z`).toISOString();
-          const endIso = new Date(`${baseDateStr}T16:00:00.000Z`).toISOString();
-          await db.query(
-            `INSERT INTO schedules (order_id, start_at, end_at, notes, created_by)
-             VALUES ($1, $2, $3, $4, $5)
-             ON CONFLICT (order_id) DO NOTHING`,
-            [order.id, startIso, endIso, b.notes || null, req.user.id]
-          );
-          for (const inspId of b.inspectorIds) {
-            await db.query(
-              `INSERT INTO assignments (order_id, inspector_id, status, responded_at, assigned_by)
-               VALUES ($1, $2, 'DITERIMA', now(), $3)
-               ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA')
-               DO UPDATE SET status = 'DITERIMA', responded_at = COALESCE(assignments.responded_at, now()), assigned_by = EXCLUDED.assigned_by`,
-              [order.id, inspId, req.user.id]
-            );
-            await createNotification(
-              {
-                userId: inspId,
-                type: 'ASSIGNMENT_NEW',
-                title: 'Penugasan Baru Riksa Uji',
-                body: `Anda ditugaskan pada order ${order.order_no} (PO: ${poNo}). Penugasan langsung aktif dan siap dilaksanakan.`,
-                link: `/app/orders?orderNo=${encodeURIComponent(order.order_no)}`
-              },
-              db
-            );
-          }
-          await db.query(
-            `UPDATE order_objects
-             SET unit_status = 'DITUGASKAN', inspector_id = COALESCE(inspector_id, $1), updated_at = now()
-             WHERE order_id = $2`,
-            [b.inspectorIds[0], order.id]
-          );
-          await db.query("UPDATE orders SET status = 'DITUGASKAN', updated_at = now() WHERE id = $1", [
-            order.id
-          ]);
-          await db.query(
-            `INSERT INTO order_status_history (order_id, from_status, to_status, note, changed_by)
-             VALUES ($1, $2, 'DITUGASKAN', 'Ahli K3 ditugaskan saat PO dicatat', $3)`,
-            [order.id, order.status, req.user.id]
-          );
-        }
 
         await recordOrderRevision(db, {
           orderId: order.id,
           actorId: req.user.id,
           version: order.po_revision_no,
-          reason: 'PO dicatat pertama kali'
+          reason: 'Booking dicatat pertama kali'
         });
 
-        // Notifikasi internal ke Admin Kantor dan Admin Sistem untuk penjadwalan & penugasan
+        // Notifikasi internal agar Admin Kantor dan Admin Sistem mengetahui Booking baru.
         await notifyRoles(
           {
             roles: ['ADMIN_KANTOR', 'ADMIN_SISTEM'],
             type: 'ORDER_NEW',
-            title: `PO Baru Didaftarkan: ${order.po_number || order.order_no}`,
-            body: `PO ${order.po_number || order.order_no} berhasil didaftarkan (${insertedIds.length} unit alat). Menunggu verifikasi jadwal dan penugasan Ahli K3.`,
+            title: `Booking Baru Didaftarkan: ${order.po_number || order.order_no}`,
+            body: `Booking ${order.po_number || order.order_no} berhasil didaftarkan (${insertedIds.length} unit alat). Marketing dapat melengkapi jadwal dan penugasan Ahli K3 per aktivitas.`,
             link: '/app/orders'
           },
           db
@@ -1007,9 +1032,9 @@ router.patch(
       const result = await withTransaction(async (db) => {
         const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
         const order = ordRows[0];
-        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order PO tidak ditemukan.');
+        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
         if (order.status === 'SELESAI' || order.status === 'DIBATALKAN') {
-          throw new AppError(400, 'ORDER_CLOSED', 'PO yang sudah selesai atau dibatalkan tidak dapat diubah.');
+          throw new AppError(400, 'ORDER_CLOSED', 'Booking yang sudah selesai atau dibatalkan tidak dapat diubah.');
         }
 
         if (b.poNumber !== undefined && b.poNumber !== null && b.poNumber.trim()) {
@@ -1021,7 +1046,7 @@ router.patch(
             throw new AppError(
               409,
               'DUPLICATE_PO_NUMBER',
-              `Nomor PO "${b.poNumber.trim()}" sudah terdaftar pada order ${dupPo[0].order_no}.`
+              `Nomor dokumen "${b.poNumber.trim()}" sudah terdaftar pada Booking ${dupPo[0].order_no}.`
             );
           }
         }
@@ -1059,7 +1084,6 @@ router.patch(
         }
         if (b.validFrom !== undefined || b.validUntil !== undefined) {
           const validity = resolvePoValidity({
-            poDate: b.poDate !== undefined ? b.poDate : order.po_date,
             validFrom: b.validFrom !== undefined ? b.validFrom : order.valid_from,
             validUntil: b.validUntil !== undefined ? b.validUntil : order.valid_until
           });
@@ -1146,7 +1170,7 @@ router.patch(
   }
 );
 
-// Tambah unit ke PO yang sudah berjalan
+// Tambah unit ke Booking yang sudah berjalan
 router.post(
   '/:id/units',
   authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'),
@@ -1159,9 +1183,9 @@ router.post(
       const result = await withTransaction(async (db) => {
         const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
         const order = ordRows[0];
-        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order PO tidak ditemukan.');
+        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
         if (order.status === 'SELESAI' || order.status === 'DIBATALKAN') {
-          throw new AppError(400, 'ORDER_CLOSED', 'PO yang sudah selesai atau dibatalkan tidak dapat ditambah unit baru.');
+          throw new AppError(400, 'ORDER_CLOSED', 'Booking yang sudah selesai atau dibatalkan tidak dapat ditambah unit baru.');
         }
 
         const insertedIds = await resolveAndInsertOrderUnits(db, {
@@ -1181,7 +1205,7 @@ router.post(
           orderId: id,
           actorId: req.user.id,
           version: versionRows[0].po_revision_no,
-          reason: `Penambahan ${insertedIds.length} unit pada PO`
+          reason: `Penambahan ${insertedIds.length} unit pada Booking`
         });
 
         await recordAudit(
@@ -1206,7 +1230,7 @@ router.post(
   }
 );
 
-// Perbarui detail unit di dalam PO (identitas alat, jenis riksa uji, scope BAP, jadwal usulan, catatan unit, status unit)
+// Perbarui detail unit di dalam Booking (identitas alat, jenis riksa uji, scope BAP, jadwal, catatan unit, status unit)
 router.patch(
   '/:id/units/:objectId',
   authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'AHLI_K3'),
@@ -1222,7 +1246,7 @@ router.patch(
           [id, objectId]
         );
         if (!cur[0]) {
-          throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak ditemukan di dalam PO ini.');
+          throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak ditemukan di dalam Booking ini.');
         }
 
         if (b.unitStatus === 'SELESAI') {
@@ -1323,7 +1347,7 @@ router.patch(
           orderId: id,
           actorId: req.user.id,
           version: versionRows[0].po_revision_no,
-          reason: 'Pembaruan data rincian unit alat pada PO'
+          reason: 'Pembaruan data rincian unit alat pada Booking'
         });
 
         return rows[0];
@@ -1336,7 +1360,7 @@ router.patch(
   }
 );
 
-// Hapus unit alat dari PO (hanya jika riksa uji belum dilaksanakan / selesai)
+// Hapus unit alat dari Booking (hanya jika riksa uji belum dilaksanakan / selesai)
 router.delete(
   '/:id/units/:objectId',
   authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'),
@@ -1347,9 +1371,9 @@ router.delete(
       const result = await withTransaction(async (db) => {
         const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
         const order = ordRows[0];
-        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order PO tidak ditemukan.');
+        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
         if (order.status === 'SELESAI' || order.status === 'DIBATALKAN') {
-          throw new AppError(400, 'ORDER_CLOSED', 'PO yang sudah selesai atau dibatalkan tidak dapat diubah unitnya.');
+          throw new AppError(400, 'ORDER_CLOSED', 'Booking yang sudah selesai atau dibatalkan tidak dapat diubah unitnya.');
         }
 
         const { rows: unitRows } = await db.query(
@@ -1357,7 +1381,7 @@ router.delete(
           [id, objectId]
         );
         if (!unitRows[0]) {
-          throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak ditemukan pada PO ini.');
+          throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak ditemukan pada Booking ini.');
         }
         const unit = unitRows[0];
 
@@ -1367,7 +1391,7 @@ router.delete(
           throw new AppError(
             400,
             'UNIT_INSPECTION_STARTED',
-            'Unit yang sedang diperiksa atau sudah memiliki draf BAP/LHPP tidak dapat dihapus dari PO.'
+            'Unit yang sedang diperiksa atau sudah memiliki draf BAP/LHPP tidak dapat dihapus dari Booking.'
           );
         }
 
@@ -1379,7 +1403,7 @@ router.delete(
           [id, objectId]
         );
 
-        // Hapus unit dari PO
+        // Hapus unit dari Booking
         await db.query(
           'DELETE FROM order_objects WHERE order_id = $1 AND object_id = $2',
           [id, objectId]
@@ -1394,7 +1418,7 @@ router.delete(
           orderId: id,
           actorId: req.user.id,
           version: versionRows[0].po_revision_no,
-          reason: 'Penghapusan unit alat dari PO'
+          reason: 'Penghapusan unit alat dari Booking'
         });
 
         await recordAudit(
@@ -1418,14 +1442,14 @@ router.delete(
         return { orderId: id, objectId, unitProgress };
       });
 
-      return res.json({ message: 'Unit berhasil dihapus dari PO.', ...result });
+      return res.json({ message: 'Unit berhasil dihapus dari Booking.', ...result });
     } catch (err) {
       return next(err);
     }
   }
 );
 
-// Unggah dokumen lampiran PO resmi
+// Unggah dokumen lampiran Booking
 router.post(
   '/:id/po-attachment',
   authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'),
@@ -1433,7 +1457,7 @@ router.post(
   async (req, res, next) => {
     try {
       const { id } = req.params;
-      if (!req.file) throw new AppError(400, 'NO_FILE', 'Berkas lampiran PO wajib dipilih.');
+      if (!req.file) throw new AppError(400, 'NO_FILE', 'Berkas lampiran Booking wajib dipilih.');
 
       const saved = await withTransaction(async (db) => {
         const file = await saveUploadedFile(
@@ -1443,7 +1467,7 @@ router.post(
             mimeType: req.file.mimetype,
             ownerType: 'PO_ATTACHMENT',
             ownerId: id,
-            caption: req.body.caption || 'Dokumen Purchase Order (PO)',
+            caption: req.body.caption || 'Dokumen Booking',
             uploadedBy: req.user.id
           },
           db
@@ -1463,7 +1487,7 @@ router.post(
   }
 );
 
-// Impor unit alat sekaligus dari CSV ke PO yang sedang dibuat / ditinjau
+// Impor unit alat sekaligus dari CSV ke Booking yang sedang dibuat / ditinjau
 router.post(
   '/:id/import-units-csv',
   authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'),
@@ -1477,9 +1501,9 @@ router.post(
 
       const { rows: ordRows } = await query('SELECT * FROM orders WHERE id = $1', [id]);
       const order = ordRows[0];
-      if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order PO tidak ditemukan.');
+      if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
       if (order.status === 'SELESAI' || order.status === 'DIBATALKAN') {
-        throw new AppError(400, 'ORDER_CLOSED', 'PO sudah selesai atau dibatalkan.');
+        throw new AppError(400, 'ORDER_CLOSED', 'Booking sudah selesai atau dibatalkan.');
       }
 
       const { rows: cats } = await query('SELECT id, code, default_bap_scopes FROM object_categories');
@@ -1544,7 +1568,7 @@ router.post(
           orderId: id,
           actorId: req.user.id,
           version: versionRows[0].po_revision_no,
-          reason: `Impor CSV menambahkan ${createdIds.length} unit pada PO`
+          reason: `Impor CSV menambahkan ${createdIds.length} unit pada Booking`
         });
         await recordAudit({
           userId: req.user.id, action: 'ORDER_IMPORT_UNITS', entity: 'orders', entityId: id,
@@ -1566,7 +1590,7 @@ router.post(
 
 router.post(
   '/:id/schedule',
-  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'),
+  authorize('ADMIN_SISTEM'),
   validate(scheduleSchema),
   async (req, res, next) => {
     try {
@@ -1675,7 +1699,7 @@ router.post(
 // M2-02, M2-03, M2-04: Penugasan Ahli K3 dengan pemeriksaan kompetensi & konflik jadwal
 router.post(
   '/:id/assignments',
-  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'),
+  authorize('ADMIN_SISTEM'),
   validate(assignSchema),
   async (req, res, next) => {
     try {
@@ -1800,7 +1824,7 @@ router.post(
               throw new AppError(
                 409,
                 'INSPECTOR_HAS_SUBMITTED_INSPECTION',
-                'Inspector yang akan diganti sudah mengirim hasil pemeriksaan pada PO ini. Gunakan penggantian pada unit atau aktivitas lain yang belum selesai.'
+                'Inspector yang akan diganti sudah mengirim hasil pemeriksaan pada Booking ini. Gunakan penggantian pada unit atau aktivitas lain yang belum selesai.'
               );
             }
 
@@ -1817,7 +1841,7 @@ router.post(
                   userId: removedId,
                   type: 'ASSIGNMENT_REASSIGNED',
                   title: `Perubahan Penugasan: ${order.order_no}`,
-                  body: `Penugasan Anda pada PO ${order.po_number || order.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
+                  body: `Penugasan Anda pada Booking ${order.po_number || order.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
                   link: '/app/orders'
                 },
                 db
@@ -1919,7 +1943,7 @@ router.post(
                   userId: prevId,
                   type: 'ASSIGNMENT_REASSIGNED',
                   title: `Perubahan Penugasan: ${order.order_no}`,
-                  body: `Penugasan Anda pada PO ${order.po_number || order.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
+                  body: `Penugasan Anda pada Booking ${order.po_number || order.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
                   link: '/app/orders'
                 },
                 db
@@ -2030,7 +2054,7 @@ router.patch(
             throw new AppError(
               400,
               'PO_UNITS_INCOMPLETE',
-              'PO belum dapat ditandai SELESAI karena masih ada unit alat yang belum menyelesaikan tahapan BAP dan penerbitan LHPP.'
+              'Booking belum dapat ditandai SELESAI karena masih ada unit alat yang belum menyelesaikan tahapan BAP dan penerbitan LHPP.'
             );
           }
         }
@@ -2108,12 +2132,19 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
 
     const { rows } = await query(
       `SELECT o.*, c.name AS client_name, c.address AS client_address,
-              cl.name AS location_name, cl.address AS location_address, cl.city AS location_city,
+              cl.name AS location_name, cl.address AS location_address,
+              COALESCE(r.name, cl.city) AS location_city,
+              CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                        WHEN '32' THEN 'Jawa Barat'
+                        WHEN '36' THEN 'Banten'
+                        ELSE p.name END AS location_province,
               cc.name AS contact_name, cc.phone AS contact_phone, cc.position AS contact_position,
               s.start_at, s.end_at, s.notes AS schedule_notes
        FROM orders o
        JOIN clients c ON c.id = o.client_id
        LEFT JOIN client_locations cl ON cl.id = o.location_id
+       LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+       LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
        LEFT JOIN client_contacts cc ON cc.id = o.contact_id
        LEFT JOIN schedules s ON s.order_id = o.id
        WHERE o.id = $1`,
@@ -2246,7 +2277,7 @@ router.get('/:id/bast.pdf', authorize('ADMIN_SISTEM','ADMIN_KANTOR','PIMPINAN','
     );
 
     if (!orderRes.rows.length) {
-      throw new AppError(404, 'ORDER_NOT_FOUND', 'PO tidak ditemukan.');
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
     }
     const order = orderRes.rows[0];
 
@@ -2289,7 +2320,7 @@ router.get('/:id/activities', async (req, res, next) => {
          LIMIT 1`,
         [id, req.user.id]
       );
-      if (!own[0]) throw new AppError(403, 'FORBIDDEN', 'PO ini tidak ditugaskan kepada Anda.');
+      if (!own[0]) throw new AppError(403, 'FORBIDDEN', 'Booking ini tidak ditugaskan kepada Anda.');
     }
     const activities = await listOrderActivities(query, id);
     return res.json({ activities });
@@ -2298,10 +2329,59 @@ router.get('/:id/activities', async (req, res, next) => {
   }
 });
 
-// Tambah aktivitas pemeriksaan (jenis pemeriksaan + jadwal) pada unit dalam PO.
+router.get(
+  '/:id/activity-history',
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING', 'AHLI_K3', 'INSPECTOR', 'PIMPINAN'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+        const { rows: own } = await query(
+          `SELECT 1 FROM inspection_activities
+           WHERE order_id = $1 AND inspector_id = $2 AND status <> 'DIBATALKAN'
+           LIMIT 1`,
+          [id, req.user.id]
+        );
+        if (!own[0]) {
+          throw new AppError(403, 'FORBIDDEN', 'Riwayat ini bukan bagian dari penugasan Anda.');
+        }
+      }
+
+      const { rows: orderRows } = await query('SELECT id FROM orders WHERE id = $1', [id]);
+      if (!orderRows[0]) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
+
+      const params = [id];
+      let inspectorFilter = '';
+      if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+        params.push(req.user.id);
+        inspectorFilter = `AND ia.inspector_id = $${params.length}`;
+      }
+      const { rows } = await query(
+        `SELECT h.id, h.activity_id, h.action, h.from_status, h.to_status,
+                h.schedule_status, h.note, h.snapshot, h.created_at,
+                actor.full_name AS actor_name,
+                object.name AS object_name, object.serial_number,
+                it.name AS inspection_type_name
+         FROM inspection_activity_history h
+         JOIN inspection_activities ia ON ia.id = h.activity_id
+         JOIN test_objects object ON object.id = ia.object_id
+         JOIN inspection_types it ON it.code = ia.inspection_type_code
+         LEFT JOIN users actor ON actor.id = h.actor_id
+         WHERE ia.order_id = $1 ${inspectorFilter}
+         ORDER BY h.created_at DESC, h.id DESC`,
+        params
+      );
+      return res.json({ items: rows });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// Tambah aktivitas pemeriksaan (jenis pemeriksaan + jadwal) pada unit dalam Booking.
 router.post(
   '/:id/activities',
-  authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'),
+  authorize('ADMIN_SISTEM', 'MARKETING'),
   validate(activityCreateSchema),
   async (req, res, next) => {
     try {
@@ -2311,9 +2391,9 @@ router.post(
       const created = await withTransaction(async (db) => {
         const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
         const order = ordRows[0];
-        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'PO tidak ditemukan.');
+        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
         if (['SELESAI', 'DIBATALKAN'].includes(order.status)) {
-          throw new AppError(400, 'ORDER_CLOSED', 'PO yang sudah selesai atau dibatalkan tidak dapat ditambah aktivitas.');
+          throw new AppError(400, 'ORDER_CLOSED', 'Booking yang sudah selesai atau dibatalkan tidak dapat ditambah aktivitas.');
         }
 
         const { rows: unitRows } = await db.query(
@@ -2323,7 +2403,7 @@ router.post(
           [id, b.objectId]
         );
         const unit = unitRows[0];
-        if (!unit) throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak terdaftar pada PO ini.');
+        if (!unit) throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak terdaftar pada Booking ini.');
         if (unit.unit_status === 'DIBATALKAN') {
           throw new AppError(400, 'UNIT_CANCELLED', 'Unit yang dibatalkan tidak dapat dijadwalkan ulang.');
         }
@@ -2350,20 +2430,35 @@ router.post(
           );
         }
 
-        const hasSchedule = Boolean(b.plannedStartAt || b.plannedEndAt);
-        if (hasSchedule && (!b.plannedStartAt || !b.plannedEndAt)) {
-          throw new AppError(400, 'INCOMPLETE_SCHEDULE', 'Tanggal mulai dan selesai aktivitas wajib diisi bersamaan.');
-        }
-        if (hasSchedule) assertScheduleWithinPoValidity(order, b.plannedStartAt, b.plannedEndAt);
+        const hasSchedule = Boolean(b.plannedDate || b.plannedStartAt || b.plannedEndAt);
+        const plannedDate = b.plannedDate || null;
+        const plannedStartAt = b.plannedStartAt ||
+          (plannedDate && b.plannedStartTime
+            ? new Date(`${new Date(plannedDate).toISOString().slice(0, 10)}T${b.plannedStartTime}:00+07:00`)
+            : null);
+        const plannedEndAt = b.plannedEndAt || null;
+        if (hasSchedule) assertScheduleWithinPoValidity(order, plannedDate || plannedStartAt, plannedDate || plannedEndAt);
 
-        if (b.inspectorId && !['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(req.user.role)) {
-          throw new AppError(403, 'FORBIDDEN', 'Penugasan Ahli K3 dilakukan oleh Admin Kantor.');
+        if (b.inspectorId && !['ADMIN_SISTEM', 'MARKETING'].includes(req.user.role)) {
+          throw new AppError(403, 'FORBIDDEN', 'Penugasan Inspector dilakukan oleh Marketing atau Admin Sistem.');
         }
         if (b.inspectorId) {
           await resolveActivityInspector(db, b.inspectorId, {
             categoryId: unit.category_id,
-            scheduleDate: hasSchedule ? b.plannedStartAt : null
+            scheduleDate: hasSchedule ? plannedDate || plannedStartAt : null
           });
+          if (hasSchedule) {
+            const conflicts = await findInspectorScheduleConflicts(db, {
+              inspectorId: b.inspectorId,
+              startAt: plannedStartAt,
+              endAt: plannedEndAt,
+              plannedDate: plannedDate,
+              plannedStartTime: b.plannedStartTime || null
+            });
+            if (conflicts.length) {
+              throw new AppError(409, 'INSPECTOR_SCHEDULE_CONFLICT', 'Inspector sudah memiliki jadwal yang bertabrakan pada waktu tersebut.', { conflicts });
+            }
+          }
         }
 
         const { rows: seqRows } = await db.query(
@@ -2377,9 +2472,13 @@ router.post(
         const { rows } = await db.query(
           `INSERT INTO inspection_activities
              (order_id, order_object_id, object_id, inspection_type_code, sequence_no,
-              planned_start_at, planned_end_at, schedule_status, proposed_by, proposed_at,
+              planned_start_at, planned_end_at, planned_date, planned_start_time,
+              schedule_status, proposed_by, proposed_at,
               approved_by, approved_at, inspector_id, status, notes, created_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,
+                   COALESCE($8::date, ($6::timestamptz AT TIME ZONE 'Asia/Jakarta')::date),
+                   COALESCE($9::time, ($6::timestamptz AT TIME ZONE 'Asia/Jakarta')::time),
+                   $10,$11,$12,$13,$14,$15,$16,$17,$18)
            RETURNING *`,
           [
             id,
@@ -2387,8 +2486,10 @@ router.post(
             b.objectId,
             b.inspectionTypeCode,
             seqRows[0].next,
-            b.plannedStartAt || null,
-            b.plannedEndAt || null,
+            plannedStartAt,
+            plannedEndAt,
+            plannedDate,
+            b.plannedStartTime || null,
             scheduleStatus,
             hasSchedule ? req.user.id : null,
             hasSchedule ? new Date() : null,
@@ -2407,7 +2508,7 @@ router.post(
           action: 'CREATED',
           toStatus: activity.status,
           scheduleStatus: activity.schedule_status,
-          note: `Aktivitas ${typeRows[0].name} ditambahkan ke PO`,
+          note: `Aktivitas ${typeRows[0].name} ditambahkan ke Booking`,
           snapshot: { inspectionTypeCode: b.inspectionTypeCode, objectId: b.objectId },
           actorId: req.user.id
         });
@@ -2415,23 +2516,13 @@ router.post(
         if (hasSchedule) {
           await recordActivityHistory(db, {
             activityId: activity.id,
-            action: 'SCHEDULE_PROPOSED',
+            action: 'SCHEDULE_ASSIGNED',
             toStatus: activity.status,
-            scheduleStatus: 'DIUSULKAN',
-            note: 'Jadwal diajukan untuk persetujuan Manager',
-            snapshot: { startAt: activity.planned_start_at, endAt: activity.planned_end_at },
+            scheduleStatus: 'DISETUJUI',
+            note: 'Jadwal ditetapkan oleh Marketing/Admin',
+            snapshot: { date: activity.planned_date, startTime: activity.planned_start_time },
             actorId: req.user.id
           });
-          await notifyRoles(
-            {
-              roles: ['PIMPINAN'],
-              type: 'SCHEDULE_APPROVAL_REQUESTED',
-              title: `Persetujuan Jadwal: ${order.po_number || order.order_no}`,
-              body: `Jadwal ${typeRows[0].name} untuk unit ${b.objectId ? 'pada PO ini' : ''} diajukan dan menunggu persetujuan Manager.`,
-              link: '/app/schedules'
-            },
-            db
-          );
         }
 
         await syncUnitStatusFromActivities(db, {
@@ -2464,7 +2555,7 @@ router.post(
 
 router.patch(
   '/:id/activities/:activityId',
-  authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'),
+  authorize('ADMIN_SISTEM', 'MARKETING'),
   validate(activityUpdateSchema),
   async (req, res, next) => {
     try {
@@ -2496,12 +2587,16 @@ router.patch(
 // Ajukan / ubah jadwal aktivitas. Riwayat jadwal lama tetap tersimpan.
 router.patch(
   '/:id/activities/:activityId/schedule',
-  authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'),
+  authorize('ADMIN_SISTEM', 'MARKETING'),
   validate(activityScheduleSchema),
   async (req, res, next) => {
     try {
       const { id, activityId } = req.params;
-      const { startAt, endAt, reason } = req.body;
+      const { plannedDate, plannedStartTime, startAt, endAt, reason } = req.body;
+      const scheduleStartAt = plannedDate && plannedStartTime
+        ? new Date(`${new Date(plannedDate).toISOString().slice(0, 10)}T${plannedStartTime}:00+07:00`)
+        : startAt || null;
+      const scheduleDate = plannedDate || startAt || null;
 
       const updated = await withTransaction(async (db) => {
         const cur = await loadActivityContext(db, id, activityId);
@@ -2520,52 +2615,73 @@ router.patch(
             'Pemeriksaan lapangan sudah berjalan; perubahan jadwal tidak lagi mengubah jadwal aktivitas ini.'
           );
         }
-        if (cur.planned_start_at && (!reason || reason.trim().length < 3)) {
+        if ((cur.planned_date || cur.planned_start_at) && (!reason || reason.trim().length < 3)) {
           throw new AppError(400, 'RESCHEDULE_REASON_REQUIRED', 'Alasan perubahan jadwal wajib diisi.');
         }
-        assertScheduleWithinPoValidity(order, startAt, endAt);
+        assertScheduleWithinPoValidity(order, scheduleDate, endAt);
+        if (cur.inspector_id) {
+          await resolveActivityInspector(db, cur.inspector_id, {
+            categoryId: cur.category_id,
+            scheduleDate
+          });
+          const conflicts = await findInspectorScheduleConflicts(db, {
+            inspectorId: cur.inspector_id,
+            startAt: scheduleStartAt,
+            endAt: endAt || null,
+            plannedDate: plannedDate || null,
+            plannedStartTime: plannedStartTime || null,
+            excludeActivityId: activityId
+          });
+          if (conflicts.length) {
+            throw new AppError(409, 'INSPECTOR_SCHEDULE_CONFLICT', 'Inspector sudah memiliki jadwal yang bertabrakan pada waktu tersebut.', { conflicts });
+          }
+        }
 
         const { rows } = await db.query(
           `UPDATE inspection_activities
            SET planned_start_at = $1,
                planned_end_at = $2,
+               planned_date = COALESCE($3::date, ($1::timestamptz AT TIME ZONE 'Asia/Jakarta')::date),
+               planned_start_time = COALESCE($4::time, ($1::timestamptz AT TIME ZONE 'Asia/Jakarta')::time),
                schedule_status = 'DISETUJUI',
                rejection_reason = NULL,
-               proposed_by = $3,
+               proposed_by = $6,
                proposed_at = now(),
-               approved_by = $3,
+               approved_by = $6,
                approved_at = now(),
                status = CASE WHEN inspector_id IS NOT NULL THEN 'DITUGASKAN' ELSE 'TERJADWAL' END,
                updated_at = now()
-           WHERE id = $4
+           WHERE id = $5
            RETURNING *`,
-          [startAt, endAt, req.user.id, activityId]
+          [scheduleStartAt, endAt || null, plannedDate || null, plannedStartTime || null, activityId, req.user.id]
         );
 
         await recordActivityHistory(db, {
           activityId,
-          action: cur.planned_start_at ? 'SCHEDULE_CHANGED' : 'SCHEDULE_PROPOSED',
+          action: cur.planned_date || cur.planned_start_at ? 'SCHEDULE_CHANGED' : 'SCHEDULE_ASSIGNED',
           fromStatus: cur.status,
           toStatus: rows[0].status,
           scheduleStatus: 'DISETUJUI',
-          note: reason?.trim() || 'Jadwal pemeriksaan ditetapkan oleh Admin Kantor',
+          note: reason?.trim() || 'Jadwal pemeriksaan ditetapkan oleh Marketing/Admin',
           snapshot: {
-            previous: { startAt: cur.planned_start_at, endAt: cur.planned_end_at },
-            proposed: { startAt, endAt }
+            previous: { date: cur.planned_date, startAt: cur.planned_start_at, endAt: cur.planned_end_at },
+            proposed: { date: rows[0].planned_date, startTime: rows[0].planned_start_time }
           },
           actorId: req.user.id
         });
 
-        await notifyRoles(
-          {
-            roles: ['PIMPINAN'],
-            type: 'SCHEDULE_UPDATED',
-            title: `Jadwal Lapangan Ditetapkan: ${order.po_number || order.order_no}`,
-            body: `Jadwal ${cur.inspection_type_name} untuk unit ${cur.object_name} telah ditetapkan oleh Admin Kantor.`,
-            link: '/app/schedules'
-          },
-          db
-        );
+        if (cur.inspector_id) {
+          await createNotification(
+            {
+              userId: cur.inspector_id,
+              type: 'SCHEDULE_UPDATED',
+              title: `Jadwal Pemeriksaan: ${cur.object_name}`,
+              body: `Jadwal ${cur.inspection_type_name} telah ditetapkan pada ${rows[0].planned_date}${rows[0].planned_start_time ? ` pukul ${String(rows[0].planned_start_time).slice(0, 5)}` : ''}.`,
+              link: '/app/schedule'
+            },
+            db
+          );
+        }
 
         await syncUnitStatusFromActivities(db, {
           orderId: id,
@@ -2579,7 +2695,7 @@ router.patch(
             action: 'ORDER_ACTIVITY_SCHEDULE_PROPOSE',
             entity: 'inspection_activities',
             entityId: activityId,
-            summary: { orderId: id, startAt, endAt, reason: reason || null },
+            summary: { orderId: id, plannedDate: rows[0].planned_date, plannedStartTime: rows[0].planned_start_time, reason: reason || null },
             ip: req.ip
           },
           db
@@ -2599,7 +2715,7 @@ router.patch(
 // untuk jadwal, bukan persetujuan teknis atau finalisasi dokumen.
 router.post(
   '/:id/activities/:activityId/approval',
-  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'),
+  authorize('ADMIN_SISTEM'),
   validate(activityApprovalSchema),
   async (req, res, next) => {
     try {
@@ -2690,7 +2806,7 @@ router.post(
 // Penugasan Ahli K3 untuk satu aktivitas (setelah jadwal disetujui).
 router.post(
   '/:id/activities/:activityId/assign',
-  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'),
+  authorize('ADMIN_SISTEM', 'MARKETING'),
   validate(activityAssignSchema),
   async (req, res, next) => {
     try {
@@ -2699,8 +2815,8 @@ router.post(
 
       const updated = await withTransaction(async (db) => {
         const cur = await loadActivityContext(db, id, activityId);
-        if (!cur.planned_start_at) {
-          throw new AppError(409, 'SCHEDULE_REQUIRED', 'Jadwal aktivitas wajib ditetapkan sebelum penugasan Ahli K3.');
+        if (!cur.planned_date && !cur.planned_start_at) {
+          throw new AppError(409, 'SCHEDULE_REQUIRED', 'Tanggal aktivitas wajib ditetapkan sebelum penugasan Inspector.');
         }
         if (['SELESAI', 'DIBATALKAN'].includes(cur.status)) {
           throw new AppError(400, 'ACTIVITY_CLOSED', 'Aktivitas yang selesai/dibatalkan tidak dapat ditugaskan.');
@@ -2727,13 +2843,15 @@ router.post(
 
         const inspector = await resolveActivityInspector(db, inspectorId, {
           categoryId: cur.category_id,
-          scheduleDate: cur.planned_start_at
+          scheduleDate: cur.planned_date || cur.planned_start_at
         });
 
         const conflicts = await findInspectorScheduleConflicts(db, {
           inspectorId,
           startAt: cur.planned_start_at,
           endAt: cur.planned_end_at,
+          plannedDate: cur.planned_date,
+          plannedStartTime: cur.planned_start_time,
           excludeActivityId: activityId
         });
         if (conflicts[0]) {
@@ -2797,7 +2915,7 @@ router.post(
                 userId: prevInspectorId,
                 type: 'ASSIGNMENT_REASSIGNED',
                 title: `Perubahan Penugasan: ${cur.object_name}`,
-                body: `Penugasan Anda untuk ${cur.inspection_type_name} pada PO ${cur.po_number || cur.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
+                body: `Penugasan Anda untuk ${cur.inspection_type_name} pada Booking ${cur.po_number || cur.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
                 link: '/app/orders'
               },
               db
@@ -2823,7 +2941,7 @@ router.post(
             userId: inspectorId,
             type: 'ASSIGNMENT_NEW',
             title: `Penugasan Baru: ${cur.object_name}`,
-            body: `Anda ditugaskan untuk ${cur.inspection_type_name} pada PO ${cur.po_number || cur.order_no}. Penugasan langsung aktif dan siap dilaksanakan.`,
+            body: `Anda ditugaskan untuk ${cur.inspection_type_name} pada Booking ${cur.po_number || cur.order_no}. Penugasan langsung aktif dan siap dilaksanakan.`,
             link: '/app/schedules'
           },
           db
@@ -2859,7 +2977,7 @@ router.post(
 
 router.post(
   '/:id/activities/:activityId/cancel',
-  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'),
+  authorize('ADMIN_SISTEM', 'MARKETING'),
   validate(activityCancelSchema),
   async (req, res, next) => {
     try {

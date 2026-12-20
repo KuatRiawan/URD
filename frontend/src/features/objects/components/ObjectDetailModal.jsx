@@ -46,7 +46,7 @@ export function ObjectDetailModal({
                 Perpanjangan Riksa Uji Unit
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Buat draft Purchase Order baru untuk jadwal pemeriksaan berkala unit alat ini.
+                Buat Booking baru untuk menjadwalkan pemeriksaan berkala unit alat ini.
               </p>
             </div>
             <Button
@@ -59,7 +59,7 @@ export function ObjectDetailModal({
                 onCreateRenewal(obj.id, obj.name);
               }}
             >
-              Buat PO Perpanjangan
+              Buat Booking Perpanjangan
             </Button>
           </div>
         )}

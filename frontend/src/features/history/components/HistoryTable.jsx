@@ -130,7 +130,7 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader className="min-w-[240px]">Unit Alat &amp; PO</TableCell>
+              <TableCell isHeader className="min-w-[240px]">Unit Alat &amp; Booking</TableCell>
               <TableCell isHeader className="min-w-[170px]">Pemeriksaan</TableCell>
               <TableCell isHeader className="w-[180px]">Hasil &amp; Masa Berlaku</TableCell>
               <TableCell isHeader className="w-[155px]">Dokumen</TableCell>
@@ -151,7 +151,7 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                   isClickable
                   onClick={() => onSelectRecord(item)}
                 >
-                  {/* Kolom 1: Unit Alat & PO */}
+                  {/* Kolom 1: Unit Alat & Booking */}
                   <TableCell className="text-xs">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[200px]">

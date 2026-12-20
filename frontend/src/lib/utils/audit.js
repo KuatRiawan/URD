@@ -9,10 +9,10 @@ export const AUDIT_ACTION_LABELS = {
   LOGOUT: 'Keluar dari sistem',
   USER_UPDATE_PROFILE: 'Pembaruan profil pengguna',
   USER_CHANGE_PASSWORD: 'Perubahan kata sandi',
-  CREATE_ORDER: 'PO baru didaftarkan',
-  ORDER_CREATE: 'PO baru didaftarkan',
-  UPDATE_ORDER: 'Rincian PO diperbarui',
-  ORDER_UPDATE: 'Rincian PO diperbarui',
+  CREATE_ORDER: 'Booking baru didaftarkan',
+  ORDER_CREATE: 'Booking baru didaftarkan',
+  UPDATE_ORDER: 'Rincian Booking diperbarui',
+  ORDER_UPDATE: 'Rincian Booking diperbarui',
   SCHEDULE_CREATE: 'Jadwal pemeriksaan dibuat',
   SCHEDULE_APPROVED: 'Persetujuan jadwal pemeriksaan',
   SCHEDULE_REJECTED: 'Penolakan jadwal pemeriksaan',
@@ -80,7 +80,7 @@ export function formatAuditSummary(entry) {
   if (actor) parts.push(actor);
   if (role) parts.push(role);
   if (data.clientName) parts.push(`Klien: ${data.clientName}`);
-  if (data.poNumber || data.orderNo) parts.push(`PO: ${data.poNumber || data.orderNo}`);
+  if (data.poNumber || data.orderNo) parts.push(`Booking: ${data.poNumber || data.orderNo}`);
   if (data.message) parts.push(String(data.message));
   if (data.reason) parts.push(`Alasan: ${data.reason}`);
   if (decision && !parts.length) parts.push(`Keputusan: ${decision}`);

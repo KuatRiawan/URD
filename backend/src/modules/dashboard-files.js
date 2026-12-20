@@ -882,7 +882,7 @@ router.get('/work-queue', async (req, res, next) => {
       availableTotal += Number(rows[0]?.row_total ?? rows.length) || 0;
     };
 
-    // 1. PO Baru belum dijadwalkan (khusus Admin & Pimpinan)
+    // 1. Booking baru yang masih perlu diproses.
     if (isOperationalAdmin || isMarketing) {
       const { rows: newOrders } = await query(`
         SELECT o.id, o.order_no, o.po_number, o.created_at, c.name AS client_name, o.service_type,
@@ -899,10 +899,10 @@ router.get('/work-queue', async (req, res, next) => {
           id: `po-${r.id}`,
           type: 'ORDER_SCHEDULING',
           urgency: 'TINGGI',
-          title: `PO Baru Perlu Penjadwalan: ${r.po_number || r.order_no}`,
+          title: `Booking Baru: ${r.po_number || r.order_no}`,
           description: `Klien: ${r.client_name} - Layanan: ${r.service_type}`,
           createdAt: r.created_at,
-          actionLabel: isPimpinan ? 'Pantau PO' : 'Jadwalkan & Tugaskan',
+          actionLabel: isMarketing ? 'Jadwalkan & Tugaskan' : isPimpinan ? 'Pantau Booking' : 'Lihat Booking',
           link: '/app/orders'
         });
       }
@@ -1119,7 +1119,7 @@ router.get('/work-queue', async (req, res, next) => {
           type: 'BAP_PROCESSING',
           urgency: 'TINGGI',
           title: `BAP Perlu Diproses & TTD: ${r.object_name}`,
-          description: `Klien: ${r.client_name} (PO: ${r.po_number || r.order_no})`,
+          description: `Klien: ${r.client_name} (Booking: ${r.po_number || r.order_no})`,
           createdAt: r.created_at,
           actionLabel: isPimpinan ? 'Pantau BAP' : 'Buka BAP',
           link: '/app/bap'
@@ -1215,7 +1215,7 @@ router.get('/work-queue', async (req, res, next) => {
           type: 'OPERATIONAL_ISSUE',
           urgency: r.priority === 'TINGGI' ? 'TINGGI' : 'SEDANG',
           title: `Kendala Lapangan: ${r.title}`,
-          description: `${r.issue_type} · Klien: ${r.client_name} (PO: ${r.po_number || r.order_no})`,
+          description: `${r.issue_type} · Klien: ${r.client_name} (Booking: ${r.po_number || r.order_no})`,
           createdAt: r.created_at,
           actionLabel: isPimpinan ? 'Pantau Kendala' : 'Tindak Lanjuti',
           link: '/app/issues'
@@ -1315,7 +1315,7 @@ router.get(
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const header = [
         'Nomor Order',
-        'Nomor PO',
+        'Nomor Booking',
         'Status Order',
         'Jenis Layanan',
         'Nama Klien',

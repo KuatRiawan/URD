@@ -15,6 +15,7 @@ import { STATUS_TONE } from '../lhppConstants.js';
 function getLhppAttention(item) {
   switch (item.status) {
     case 'MENUNGGU_REVIEW_ADMIN':
+    case 'SIAP_PREVIEW':
       return { tone: 'danger', label: 'Perlu review Admin' };
     case 'REVISI_INSPECTOR':
     case 'DIKEMBALIKAN':
@@ -25,7 +26,6 @@ function getLhppAttention(item) {
     case 'MENUNGGU_DISTRIBUSI_ADMIN':
       return { tone: 'warning', label: 'Siap didistribusikan' };
     case 'DRAF':
-    case 'SIAP_PREVIEW':
       return { tone: 'warning', label: 'Perlu dilengkapi & diunggah' };
     default:
       return null;
@@ -107,7 +107,7 @@ export function LhppTable({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Klien / PO:</span>
+                <span className="text-slate-500 dark:text-slate-400">Klien / Booking:</span>
                 <span className="font-medium text-slate-800 dark:text-slate-200 text-right truncate max-w-[200px]">
                   {item.client_name} ({item.po_number || item.order_no})
                 </span>
@@ -192,7 +192,7 @@ export function LhppTable({
           <TableHead>
             <tr>
               <TableCell isHeader className="!px-3">Nomor LHPP</TableCell>
-              <TableCell isHeader className="!px-3">Klien &amp; PO</TableCell>
+              <TableCell isHeader className="!px-3">Klien &amp; Booking</TableCell>
               <TableCell isHeader className="!px-3">Objek Uji K3</TableCell>
               <TableCell isHeader className="!px-3 hidden 2xl:table-cell">Ahli K3 &amp; Hasil</TableCell>
               <TableCell isHeader className="!px-3">Status</TableCell>
@@ -239,7 +239,7 @@ export function LhppTable({
                 <TableCell className="!px-3 text-xs max-w-[165px]">
                   <div className="font-bold text-slate-900 dark:text-slate-100 truncate">{item.client_name}</div>
                   <div className="font-mono text-slate-500 dark:text-slate-400 truncate">
-                    PO: {item.po_number || item.order_no}
+                    Booking: {item.po_number || item.order_no}
                   </div>
                 </TableCell>
                 <TableCell className="!px-3 text-xs max-w-[175px]">

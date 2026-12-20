@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { CalendarCheck, Certificate } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
@@ -19,16 +19,23 @@ export function SchedulePage() {
   const confirm = useConfirm();
   const toast = useToast();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-
-  const activeTab = (searchParams.get('tab') || '').toLowerCase() === 'skp' ? 'skp' : 'agenda';
 
   // Hanya ADMIN_SISTEM yang boleh menambah / menghapus SKP & Lisensi AK3
   const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
+  const isMarketing = user?.role === 'MARKETING';
   const canManageSkp = user?.role === 'ADMIN_SISTEM';
-  const canManageSchedule = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+  const canManageSchedule = user?.role === 'ADMIN_SISTEM';
+  const isScheduleMonitor = ['ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'].includes(user?.role);
+  const activeTab =
+    canManageSkp && (searchParams.get('tab') || '').toLowerCase() === 'skp' ? 'skp' : 'agenda';
 
   const [schedules, setSchedules] = useState([]);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
   const [inspectors, setInspectors] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +80,43 @@ export function SchedulePage() {
         return;
       }
 
+      if (isMarketing) {
+        const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+        const firstWeekdayOffset = (monthStart.getDay() + 6) % 7;
+        const rangeStart = new Date(monthStart.getFullYear(), monthStart.getMonth(), 1 - firstWeekdayOffset);
+        const monthEnd = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0);
+        const lastWeekdayOffset = (7 - ((monthEnd.getDay() + 6) % 7) - 1 + 7) % 7;
+        const rangeEnd = new Date(monthEnd.getFullYear(), monthEnd.getMonth(), monthEnd.getDate() + lastWeekdayOffset);
+        const dateKey = (date) =>
+          `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        const activityRes = await api.get('/schedules/activities', {
+          params: { from: dateKey(rangeStart), to: dateKey(rangeEnd) }
+        });
+        setSchedules(
+          (activityRes.data?.items || []).map((activity) => ({
+            ...activity,
+            activityId: activity.id,
+            activity_status: activity.status,
+            start_at:
+              activity.planned_start_at ||
+              `${activity.planned_date}T${activity.planned_start_time || '00:00:00'}+07:00`,
+            end_at: activity.planned_end_at || null,
+            service_type: activity.inspection_type_name,
+            assignments: activity.inspector_id
+              ? [{
+                  id: activity.inspector_id,
+                  inspectorId: activity.inspector_id,
+                  fullName: activity.inspector_name,
+                  status: 'DITERIMA'
+                }]
+              : []
+          }))
+        );
+        setInspectors([]);
+        setCategories([]);
+        return;
+      }
+
       const [schedRes, inspRes, catRes] = await Promise.all([
         api.get('/schedules'),
         api.get('/inspectors', { params: { includeManagers: 1 } }),
@@ -94,7 +138,7 @@ export function SchedulePage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, isInspector, user?.id]);
+  }, [activeTab, calendarMonth, isInspector, isMarketing, user?.id]);
 
   useEffect(() => {
     loadData();
@@ -236,7 +280,6 @@ export function SchedulePage() {
     }
   };
 
-  const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
   const fieldInspectors = inspectors.filter((i) => !['PIMPINAN', 'MANAGER'].includes(i.role));
   const skpPersonnel = canManageSkp
     ? inspectors
@@ -246,14 +289,26 @@ export function SchedulePage() {
 
   const tabs = [
     { key: 'agenda', label: 'Agenda & Penugasan', icon: CalendarCheck },
-    { key: 'skp', label: 'Lisensi & SKP Ahli K3', icon: Certificate }
+    ...(canManageSkp ? [{ key: 'skp', label: 'Lisensi & SKP Ahli K3', icon: Certificate }] : [])
   ];
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Jadwal & Penugasan K3' : 'Jadwal & Penugasan K3'}
-        subtitle="Kelola agenda lapangan multi-inspector serta lisensi & SKP Ahli K3 pengesah LHPP."
+        title={
+          isMarketing
+            ? 'Kalender Jadwal Inspeksi'
+            : isScheduleMonitor
+              ? 'Monitoring Jadwal & Penugasan K3'
+              : 'Jadwal & Penugasan K3'
+        }
+        subtitle={
+          isMarketing
+            ? 'Pilih jadwal pada kalender untuk melihat unit, aktivitas, Inspector, dan riwayat Booking.'
+            : isScheduleMonitor
+            ? 'Pantau agenda lapangan dan tim Inspector. Penjadwalan per unit Booking dikelola Marketing.'
+            : 'Pantau agenda lapangan multi-inspector serta kelola lisensi & SKP Ahli K3 pengesah LHPP.'
+        }
       />
 
       {/* Tab Navigasi Halaman */}
@@ -302,6 +357,13 @@ export function SchedulePage() {
             schedules={schedules}
             canManageSchedule={canManageSchedule}
             onOpenAssignInspectors={openAssignInspectors}
+            initialViewMode={isMarketing ? 'calendar' : 'list'}
+            onCalendarMonthChange={setCalendarMonth}
+            onSelectSchedule={(schedule) => {
+              const params = new URLSearchParams({ orderId: schedule.order_id });
+              if (schedule.activityId) params.set('activityId', schedule.activityId);
+              navigate(`/app/orders?${params.toString()}`);
+            }}
           />
         </div>
       )}
