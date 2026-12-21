@@ -678,7 +678,7 @@ export function LhppPage({ defaultView = 'list' }) {
   const stats = useMemo(() => {
     const total = items.length;
     const waitingReview = items.filter((i) =>
-      ['SIAP_PREVIEW', 'MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'].includes(i.status)
+      ['MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'].includes(i.status)
     ).length;
     const returned = items.filter((i) =>
       ['DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'].includes(i.status)

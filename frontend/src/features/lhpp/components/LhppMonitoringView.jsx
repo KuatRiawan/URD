@@ -107,7 +107,7 @@ function getPipelineStage(row) {
       textTone: 'text-blue-700 dark:text-blue-300'
     };
   }
-  if (['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(status)) {
+  if (status === 'MENUNGGU_REVIEW_ADMIN') {
     return {
       step: 2,
       label: 'Menunggu Review Admin',

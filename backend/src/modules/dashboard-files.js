@@ -520,7 +520,7 @@ router.get('/summary', async (req, res, next) => {
       query(`
         SELECT count(*)::int AS total,
                count(*) FILTER (WHERE status IN ('SIAP_PREVIEW', 'MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'))::int AS ready_finalize,
-               count(*) FILTER (WHERE status IN ('SIAP_PREVIEW', 'MENUNGGU_REVIEW_ADMIN'))::int AS waiting_admin_review,
+               count(*) FILTER (WHERE status = 'MENUNGGU_REVIEW_ADMIN')::int AS waiting_admin_review,
                count(*) FILTER (WHERE status = 'MENUNGGU_PENGESAHAN_AK3')::int AS waiting_ak3,
                count(*) FILTER (WHERE status = 'MENUNGGU_DISTRIBUSI_ADMIN')::int AS waiting_distribution,
                count(*) FILTER (WHERE status IN ('FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'))::int AS published,

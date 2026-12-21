@@ -412,9 +412,7 @@ router.get('/', async (req, res, next) => {
       params.push(req.user.id);
       conds.push(`(i.inspector_id = $${params.length} OR l.specialist_ak3_id = $${params.length})`);
     }
-    if (status === 'MENUNGGU_REVIEW_ADMIN') {
-      conds.push(`l.status IN ('MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW')`);
-    } else if (status) {
+    if (status) {
       params.push(status);
       conds.push(`l.status = $${params.length}`);
     }
@@ -546,7 +544,7 @@ router.get(
          JOIN inspector_competencies ic ON ic.inspector_id = u.id
          JOIN object_categories oc ON oc.id = ic.category_id
          WHERE u.is_active = true
-           AND u.role IN ('AHLI_K3', 'INSPECTOR')
+           AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
            AND ic.category_id = $1
            AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
            AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
@@ -619,9 +617,7 @@ router.get(
         params.push(String(inspectionTypeCode).trim());
         conds.push(`COALESCE(act.inspection_type_code, l.inspection_type_code, t.inspection_type_code) = $${params.length}`);
       }
-      if (String(status).trim() === 'MENUNGGU_REVIEW_ADMIN') {
-        conds.push(`l.status IN ('MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW')`);
-      } else if (status) {
+      if (status) {
         params.push(String(status).trim());
         conds.push(`l.status = $${params.length}`);
       }
@@ -764,7 +760,7 @@ router.get(
       const summary = {
         total: enriched.length,
         waitingInspector: enriched.filter((r) => r.status === 'DRAF').length,
-        waitingAdminReview: enriched.filter((r) => ['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(r.status)).length,
+        waitingAdminReview: enriched.filter((r) => r.status === 'MENUNGGU_REVIEW_ADMIN').length,
         inspectorRevision: enriched.filter((r) => ['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI'].includes(r.status)).length,
         waitingAk3Approval: enriched.filter((r) => r.status === 'MENUNGGU_PENGESAHAN_AK3').length,
         waitingAdminDistribution: enriched.filter((r) =>
@@ -1393,7 +1389,7 @@ async function hasValidAk3Competency(db, userId, categoryId) {
      WHERE ic.inspector_id = $1
        AND ic.category_id = $2
        AND u.is_active = true
-       AND u.role IN ('AHLI_K3', 'INSPECTOR')
+       AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
        AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
        AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
      ORDER BY ic.valid_until DESC
@@ -1527,7 +1523,7 @@ router.post(
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
 
-        if (!['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(cur.status)) {
+        if (cur.status !== 'MENUNGGU_REVIEW_ADMIN') {
           throw new AppError(
             409,
             'LHPP_NOT_SUBMITTED_TO_ADMIN',
@@ -1687,7 +1683,7 @@ router.post(
 // Tahap 3A: Pengesahan resmi oleh Ahli K3 Spesialis (termasuk Manager/Pimpinan yang memiliki SKP aktif sesuai bidang unit)
 router.post(
   '/:id/ak3-approve',
-  authorizeAk3Approval('AHLI_K3', 'INSPECTOR'),
+  authorizeAk3Approval('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'),
   validate(ak3ApproveSchema),
   async (req, res, next) => {
     try {
@@ -1857,7 +1853,7 @@ router.post(
 // Tahap 3B: Ahli K3 Spesialis (termasuk Manager/Pimpinan ber-SKP) mengembalikan dokumen untuk perbaikan disertai catatan
 router.post(
   '/:id/ak3-return',
-  authorizeAk3Approval('AHLI_K3', 'INSPECTOR'),
+  authorizeAk3Approval('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'),
   validate(ak3ReturnSchema),
   async (req, res, next) => {
     try {

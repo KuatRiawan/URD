@@ -376,6 +376,8 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
         poDate: '2026-12-01',
         serviceType: 'PEMERIKSAAN_BERKALA',
         source: 'DOKUMEN_PO',
+        bookingDocumentType: 'PO',
+        inspectionTypeCode: 'BERKALA',
         objectIds: [unit1Id, unit2Id]
       });
     expect(ordRes.status).toBe(201);
@@ -388,7 +390,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       const endAt = new Date(baseMs + idx * 86400000 + 7200000).toISOString();
       const actRes = await request(app)
         .post(`/api/v1/orders/${orderId}/activities`)
-        .set('Authorization', `Bearer ${adminToken}`)
+        .set('Authorization', `Bearer ${marketingToken}`)
         .send({ objectId: objId, inspectionTypeCode: idx === 2 ? 'KHUSUS' : 'BERKALA', plannedStartAt: startAt, plannedEndAt: endAt });
       expect(actRes.status).toBe(201);
       const actId = actRes.body.activity.id;
@@ -405,7 +407,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
 
       const asgRes = await request(app)
         .post(`/api/v1/orders/${orderId}/activities/${actId}/assign`)
-        .set('Authorization', `Bearer ${adminToken}`)
+        .set('Authorization', `Bearer ${marketingToken}`)
         .send({ inspectorId: inspector1.id });
       expect(asgRes.status).toBe(200);
     }
@@ -1073,6 +1075,8 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
         poDate: '2026-12-05',
         serviceType: 'PEMERIKSAAN_BERKALA',
         source: 'DOKUMEN_PO',
+        bookingDocumentType: 'PO',
+        inspectionTypeCode: 'BERKALA',
         objectIds: [unit2Id]
       });
     expect(mgrOrdRes.status).toBe(201);
@@ -1082,7 +1086,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     const actEnd = new Date(Date.now() + 86400000 * 185 + 7200000).toISOString();
     const actRes = await request(app)
       .post(`/api/v1/orders/${mgrOrderId}/activities`)
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Authorization', `Bearer ${marketingToken}`)
       .send({
         objectId: unit2Id,
         inspectionTypeCode: 'BERKALA',
@@ -1094,7 +1098,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
 
     await request(app)
       .post(`/api/v1/orders/${mgrOrderId}/activities/${mgrActId}/assign`)
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Authorization', `Bearer ${marketingToken}`)
       .send({ inspectorId: inspector1.id })
       .expect(200);
 

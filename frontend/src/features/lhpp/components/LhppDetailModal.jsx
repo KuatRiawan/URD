@@ -122,7 +122,7 @@ export function LhppDetailModal({
       !open ||
       !canManage ||
       !detailLhpp?.id ||
-      !['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(detailLhpp.status)
+      detailLhpp.status !== 'MENUNGGU_REVIEW_ADMIN'
     ) {
       return;
     }
@@ -628,7 +628,7 @@ export function LhppDetailModal({
           )}
 
           {/* Tahap 2: Panel Review Admin Kantor & Penunjukan Ahli K3 Spesialis */}
-          {canManage && !isInspector && ['MENUNGGU_REVIEW_ADMIN', 'SIAP_PREVIEW'].includes(detailLhpp.status) && (
+          {canManage && !isInspector && detailLhpp.status === 'MENUNGGU_REVIEW_ADMIN' && (
             <section className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -661,6 +661,7 @@ export function LhppDetailModal({
                     {eligibleAk3.map((ak3) => (
                       <option key={ak3.id} value={ak3.id}>
                         {ak3.full_name}
+                        {['PIMPINAN', 'MANAGER'].includes(ak3.role) ? ' [Manager]' : ''}
                         {ak3.certificate_no || 'SKP Aktif'} · s/d{' '}
                         {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
                       </option>
@@ -736,7 +737,7 @@ export function LhppDetailModal({
           )}
 
           {/* Tahap 3: Pengesahan oleh Ahli K3 Spesialis yang ditunjuk */}
-          {isInspector &&
+          {(isInspector || isPimpinan) &&
             !isMarketing &&
             detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' &&
             detailLhpp.specialist_ak3_id === currentUserId && (
@@ -1155,7 +1156,7 @@ export function LhppDetailModal({
             <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-500" />
               <span>
-                <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dan mengunduh dokumen. Pengesahan teknis dilakukan oleh Ahli K3 Spesialis yang ditunjuk.
+                <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dan mengunduh dokumen. Pimpinan dapat mengesahkan LHPP ketika ditunjuk sebagai Ahli K3 Spesialis dengan SKP aktif sesuai bidang.
               </span>
             </div>
           )}
