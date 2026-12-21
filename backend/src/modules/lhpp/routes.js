@@ -60,7 +60,8 @@ const returnLhppSchema = Joi.object({
 });
 
 const submitToAdminSchema = Joi.object({
-  note: Joi.string().max(1500).allow('', null)
+  note: Joi.string().max(1500).allow('', null),
+  inspectionDate: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/)
 }).default({});
 
 const adminReviewSchema = Joi.object({
@@ -126,6 +127,7 @@ export async function fetchFullLhppContext(db, id) {
             i.inspected_at, i.submitted_at, i.template_version_id, i.general_data AS inspection_general_data,
             o.order_no, o.po_number, o.po_date, o.service_type,
             b.id AS bap_id, b.bap_no, b.status AS bap_status, b.finalized_at AS bap_finalized_at,
+            b.inspection_date::text AS bap_inspection_date,
             c.name AS client_name, c.address AS client_address,
             cl.name AS location_name, cl.address AS location_address,
             cc.name AS contact_name,
@@ -1313,7 +1315,7 @@ router.post(
   async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { note } = req.body || {};
+      const { note, inspectionDate } = req.body || {};
 
       const updated = await withTransaction(async (db) => {
         await db.query('SELECT id FROM lhpp_documents WHERE id = $1 FOR UPDATE', [id]);
@@ -1326,11 +1328,30 @@ router.post(
         if (!['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(cur.status)) {
           throw new AppError(409, 'INVALID_LHPP_STATE', 'LHPP tidak berada pada tahap draf atau revisi Inspector.');
         }
-        if (!cur.inspected_at) {
+        if (!cur.inspected_at && !inspectionDate) {
           throw new AppError(400, 'INSPECTION_DATE_REQUIRED', 'Tanggal pemeriksaan aktual wajib diisi sebelum mengirim LHPP.');
         }
         if (!cur.source_file_name) {
           throw new AppError(400, 'LHPP_FILE_REQUIRED', 'Unggah dokumen LHPP (.docx / .pdf) terlebih dahulu sebelum mengirim ke review Admin.');
+        }
+
+        let inspectedAt = cur.inspected_at;
+        if (!inspectedAt) {
+          if (inspectionDate > toJakartaDateKey(new Date())
+            || toJakartaDateKey(new Date(inspectionDate)) !== inspectionDate) {
+            throw new AppError(400, 'INVALID_INSPECTION_DATE', 'Tanggal pemeriksaan aktual tidak valid atau masih akan datang.');
+          }
+          const { rows: [inspection] } = await db.query(
+            `UPDATE inspections
+             SET inspected_at = COALESCE(inspected_at, $2::date::timestamp AT TIME ZONE 'Asia/Jakarta'),
+                 general_data = CASE WHEN inspected_at IS NULL
+                   THEN COALESCE(general_data, '{}'::jsonb) || jsonb_build_object('inspection_date', $2::text)
+                   ELSE general_data END,
+                 updated_at = now()
+             WHERE id = $1 RETURNING inspected_at`,
+            [cur.inspection_id, inspectionDate]
+          );
+          inspectedAt = inspection.inspected_at;
         }
 
         const isResubmission = ['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI'].includes(cur.status);
@@ -1362,7 +1383,7 @@ router.post(
             JSON.stringify({
               status: 'MENUNGGU_REVIEW_ADMIN',
               source_file_id: cur.source_file_id,
-              inspected_at: cur.inspected_at
+              inspected_at: inspectedAt
             }),
             req.user.id
           ]

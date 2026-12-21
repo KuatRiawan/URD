@@ -59,7 +59,8 @@ it('opens a submitted LHPP directly outside the current filter and forwards it t
 it('uploads and sends the selected file in order, keeping the uploaded file available if sending fails', async () => {
   auth.user = { id: 'inspector', role: 'INSPECTOR' };
   let detail = {
-    ...incoming, status: 'DRAF', inspector_id: 'inspector', source_file_id: null, source_file_name: null
+    ...incoming, status: 'DRAF', inspector_id: 'inspector', source_file_id: null, source_file_name: null,
+    bap_inspection_date: '2026-12-18'
   };
   api.get.mockImplementation(async (url) => ({
     data: url === '/lhpp/report' ? { lhpp: detail } : { items: [] }
@@ -77,10 +78,12 @@ it('uploads and sends the selected file in order, keeping the uploaded file avai
   fireEvent.change(dialog.getByLabelText('Pilih file dokumen LHPP Word atau PDF'), {
     target: { files: [new File(['sample'], 'Forklift.docx')] }
   });
+  expect(dialog.getByLabelText('Tanggal Pemeriksaan Aktual')).toHaveValue('2026-12-18');
   fireEvent.click(dialog.getByRole('button', { name: 'Unggah dan Kirim ke Admin' }));
 
   expect(await dialog.findByRole('alert')).toHaveTextContent('Isi tanggal pemeriksaan sebelum mengirim LHPP.');
   expect(api.post.mock.calls.map(([url]) => url))
     .toEqual(['/lhpp/report/document', '/lhpp/report/submit-to-admin']);
+  expect(api.post).toHaveBeenLastCalledWith('/lhpp/report/submit-to-admin', { inspectionDate: '2026-12-18' });
   await waitFor(() => expect(dialog.getByRole('button', { name: 'Kirim ke Admin' })).toBeEnabled());
 });

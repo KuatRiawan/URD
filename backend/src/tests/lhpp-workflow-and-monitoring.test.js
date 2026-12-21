@@ -1142,11 +1142,22 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       .attach('file', previewRes.body, 'LHPP-MgrTest.pdf')
       .expect(201);
 
+    await query("UPDATE inspections SET inspected_at = NULL, general_data = general_data - 'inspection_date' WHERE id = $1", [mgrDraft.inspId]);
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/submit-to-admin`)
+      .set('Authorization', `Bearer ${inspector1Token}`)
+      .send({})
+      .expect(400);
     await request(app)
       .post(`/api/v1/lhpp/${mgrDraft.lhppId}/submit-finalization`)
       .set('Authorization', `Bearer ${inspector1Token}`)
-      .send({ note: 'Siap direview Admin dan disahkan Manager ber-SKP' })
+      .send({ note: 'Siap direview Admin dan disahkan Manager ber-SKP', inspectionDate: '2025-12-18' })
       .expect(200);
+    const { rows: [datedInspection] } = await query(
+      'SELECT inspected_at, general_data FROM inspections WHERE id = $1', [mgrDraft.inspId]
+    );
+    expect(datedInspection.general_data.inspection_date).toBe('2025-12-18');
+    expect(new Date(datedInspection.inspected_at).toISOString()).toBe('2025-12-17T17:00:00.000Z');
 
     // Manager STILL cannot perform Admin Kantor review
     await request(app)

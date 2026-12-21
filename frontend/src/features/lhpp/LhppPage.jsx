@@ -243,13 +243,13 @@ export function LhppPage({ defaultView = 'list' }) {
     if (activeView === 'list') await loadData();
   };
 
-  const handleSubmitToAdmin = async (note = '') => {
+  const handleSubmitToAdmin = async (inspectionDate) => {
     if (!detailLhpp) return false;
     setSubmitting(true);
     setError('');
     try {
       await api.post(`/lhpp/${detailLhpp.id}/submit-to-admin`, {
-        note: note || undefined
+        inspectionDate: inspectionDate || undefined
       });
       setFeedback('LHPP diterima di antrean review Admin Kantor.');
       await refreshAfterMutation(detailLhpp.id);

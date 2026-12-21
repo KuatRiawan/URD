@@ -67,6 +67,8 @@ export function LhppDetailModal({
   const [returnMode, setReturnMode] = useState(false);
   const [returnNote, setReturnNote] = useState('');
   const [returnError, setReturnError] = useState('');
+  const [inspectionDate, setInspectionDate] = useState('');
+  const needsInspectionDate = Boolean(detailLhpp && !detailLhpp.inspected_at);
   const [sourceDocFile, setSourceDocFile] = useState(null);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [eligibleAk3, setEligibleAk3] = useState([]);
@@ -97,9 +99,10 @@ export function LhppDetailModal({
   const sourceFileInputRef = useRef(null);
 
   useEffect(() => {
+    setInspectionDate(detailLhpp?.inspection_date || detailLhpp?.bap_inspection_date || '');
     setSourceDocFile(null);
     if (sourceFileInputRef.current) sourceFileInputRef.current.value = '';
-  }, [detailLhpp?.id, open]);
+  }, [detailLhpp?.id, detailLhpp?.inspection_date, detailLhpp?.bap_inspection_date, open]);
 
   useEffect(() => {
     if (!detailLhpp) return;
@@ -201,7 +204,7 @@ export function LhppDetailModal({
       if (sourceFileInputRef.current) {
         sourceFileInputRef.current.value = '';
       }
-      const sent = await handleSubmitToAdmin();
+      const sent = await handleSubmitToAdmin(needsInspectionDate ? inspectionDate : undefined);
       if (!sent) await handleRefreshDetail?.({ preserveError: true });
     } catch (err) {
       toast(err.response?.data?.error?.message || 'Gagal mengunggah dokumen LHPP.', 'error');
@@ -317,6 +320,23 @@ export function LhppDetailModal({
                 )}
               </div>
 
+              {needsInspectionDate && (
+                <div className="space-y-1">
+                  <label htmlFor="lhpp-inspection-date" className="block font-semibold">Tanggal Pemeriksaan Aktual</label>
+                  <input
+                    id="lhpp-inspection-date"
+                    type="date"
+                    required
+                    value={inspectionDate}
+                    onChange={(event) => setInspectionDate(event.target.value)}
+                    className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
+                  />
+                  {detailLhpp.bap_inspection_date && !detailLhpp.inspection_date && (
+                    <p className="text-xs text-slate-500">Tanggal dari BAP. Periksa kesesuaiannya sebelum mengirim.</p>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1">
                 <input
                   ref={sourceFileInputRef}
@@ -334,9 +354,9 @@ export function LhppDetailModal({
                     size="sm"
                     touchFriendly
                     icon={UploadSimple}
-                    disabled={(!sourceDocFile && !detailLhpp.source_file_id) || uploadingDoc || submitting}
+                    disabled={(!sourceDocFile && !detailLhpp.source_file_id) || (needsInspectionDate && !inspectionDate) || uploadingDoc || submitting}
                     loading={uploadingDoc || submitting}
-                    onClick={sourceDocFile ? uploadSourceDocument : () => handleSubmitToAdmin()}
+                    onClick={sourceDocFile ? uploadSourceDocument : () => handleSubmitToAdmin(needsInspectionDate ? inspectionDate : undefined)}
                   >
                     {sourceDocFile ? 'Unggah dan Kirim ke Admin' : 'Kirim ke Admin'}
                   </Button>
