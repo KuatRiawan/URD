@@ -1,0 +1,86 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { LhppPage } from './LhppPage.jsx';
+import { api } from '../../lib/api/axios.js';
+
+vi.mock('../../lib/api/axios.js', () => ({
+  api: { get: vi.fn(), post: vi.fn() }
+}));
+
+const auth = vi.hoisted(() => ({ user: null }));
+vi.mock('../../app/providers/AuthProvider.jsx', () => ({ useAuth: () => auth }));
+
+vi.mock('../../components/ui/FeedbackProvider.jsx', () => {
+  const toast = vi.fn();
+  const confirm = vi.fn();
+  return { useToast: () => toast, useConfirm: () => confirm, useFeedback: () => ({ toast, confirm }) };
+});
+
+const incoming = {
+  id: 'report',
+  status: 'MENUNGGU_REVIEW_ADMIN',
+  object_name: 'Forklift A',
+  source_file_id: 'file-1',
+  source_file_name: 'Forklift.docx'
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  auth.user = { id: 'admin', role: 'ADMIN_KANTOR' };
+});
+
+it('opens a submitted LHPP directly outside the current filter and forwards it to the qualified AK3', async () => {
+  let detail = incoming;
+  api.get.mockImplementation(async (url) => {
+    if (url === '/lhpp') return { data: { items: [] } };
+    if (url === '/lhpp/report') return { data: { lhpp: detail } };
+    if (url === '/lhpp/eligible-ak3') return { data: { items: [{ id: 'ak3', full_name: 'Pengesah Uji' }] } };
+    throw new Error(url);
+  });
+  api.post.mockImplementation(async () => {
+    detail = { ...detail, status: 'MENUNGGU_PENGESAHAN_AK3', specialist_ak3_id: 'ak3' };
+    return { data: { lhpp: detail } };
+  });
+
+  render(<MemoryRouter initialEntries={['/app/lhpp?status=DRAF&lhppId=report']}><LhppPage /></MemoryRouter>);
+  const dialog = await screen.findByRole('dialog');
+  const forward = within(dialog).getByRole('button', { name: 'Teruskan ke AK3' });
+  expect(within(dialog).getByRole('button', { name: 'Buka Berkas untuk Review' })).toBeVisible();
+  await waitFor(() => expect(forward).toBeEnabled());
+  fireEvent.click(forward);
+
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/lhpp/report/admin-review', {
+    decision: 'APPROVE', specialistAk3Id: 'ak3', note: undefined
+  }));
+  await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Teruskan ke AK3' })).toBeNull());
+});
+
+it('uploads and sends the selected file in order, keeping the uploaded file available if sending fails', async () => {
+  auth.user = { id: 'inspector', role: 'INSPECTOR' };
+  let detail = {
+    ...incoming, status: 'DRAF', inspector_id: 'inspector', source_file_id: null, source_file_name: null
+  };
+  api.get.mockImplementation(async (url) => ({
+    data: url === '/lhpp/report' ? { lhpp: detail } : { items: [] }
+  }));
+  api.post.mockImplementation(async (url) => {
+    if (url.endsWith('/document')) {
+      detail = { ...detail, source_file_id: 'file-1', source_file_name: 'Forklift.docx' };
+      return {};
+    }
+    throw { response: { data: { error: { message: 'Isi tanggal pemeriksaan sebelum mengirim LHPP.' } } } };
+  });
+
+  render(<MemoryRouter initialEntries={['/app/lhpp?lhppId=report']}><LhppPage /></MemoryRouter>);
+  const dialog = within(await screen.findByRole('dialog'));
+  fireEvent.change(dialog.getByLabelText('Pilih file dokumen LHPP Word atau PDF'), {
+    target: { files: [new File(['sample'], 'Forklift.docx')] }
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Unggah dan Kirim ke Admin' }));
+
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Isi tanggal pemeriksaan sebelum mengirim LHPP.');
+  expect(api.post.mock.calls.map(([url]) => url))
+    .toEqual(['/lhpp/report/document', '/lhpp/report/submit-to-admin']);
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Kirim ke Admin' })).toBeEnabled());
+});

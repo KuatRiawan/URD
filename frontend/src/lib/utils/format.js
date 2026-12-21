@@ -42,7 +42,7 @@ export const UNIT_STATUS_LABELS = {
   FORM_TERKIRIM: 'Form Terkirim',
   LHPP_DRAF: 'Draf LHPP',
   LHPP_DIPROSES: 'LHPP Diproses',
-  LHPP_SIAP_PREVIEW: 'LHPP Menunggu Review Admin',
+  LHPP_SIAP_PREVIEW: 'LHPP Belum Dikirim',
   LHPP_MENUNGGU_REVIEW_ADMIN: 'LHPP Menunggu Review Admin',
   LHPP_MENUNGGU_PENGESAHAN_AK3: 'LHPP Menunggu Pengesahan Ahli K3',
   LHPP_MENUNGGU_DISTRIBUSI: 'LHPP Menunggu Distribusi Admin',
@@ -92,7 +92,7 @@ export const SERVICE_TYPE_LABELS = {
 
 export const LHPP_STATUS_LABELS = {
   DRAF: 'Draf',
-  SIAP_PREVIEW: 'Menunggu Review Admin',
+  SIAP_PREVIEW: 'Siap Dikirim ke Admin',
   MENUNGGU_REVIEW_ADMIN: 'Menunggu Review Admin',
   REVISI_INSPECTOR: 'Revisi Inspector',
   PERLU_REVISI: 'Perlu Revisi',

@@ -645,9 +645,9 @@ export function OrderDetailModal({
                 <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">Jadwal Inspeksi</h4>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">Jadwal &amp; Penugasan</h4>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Atur tanggal dan Inspector per unit tanpa berpindah halaman.
+                        Pilih unit, atur jadwal, lalu tugaskan Inspector.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">

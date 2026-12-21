@@ -596,6 +596,34 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     const firstSubmittedAt = sub1.body.lhpp.first_submitted_at;
     expect(firstSubmittedAt).toBeTruthy();
 
+    // Older releases stored explicit submissions as SIAP_PREVIEW.
+    await query('UPDATE lhpp_documents SET status = $1 WHERE id = $2', ['SIAP_PREVIEW', lhpp1Id]);
+    await query(
+      `INSERT INTO lhpp_revisions (lhpp_id, version, action, snapshot, actor_id)
+       SELECT id, version, 'SUBMIT_FINALIZATION', '{}'::jsonb, $2 FROM lhpp_documents WHERE id = $1`,
+      [lhpp1Id, inspector1.id]
+    );
+    await query('UPDATE lhpp_documents SET submitted_to_admin_at = NULL WHERE id = $1', [lhpp1Id]);
+    const legacyQueue = await request(app)
+      .get('/api/v1/lhpp')
+      .query({ status: 'MENUNGGU_REVIEW_ADMIN', orderId })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(legacyQueue.body.items.map(({ id, status }) => ({ id, status })))
+      .toEqual([{ id: lhpp1Id, status: 'MENUNGGU_REVIEW_ADMIN' }]);
+    const workQueue = await request(app)
+      .get('/api/v1/dashboard/work-queue')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(workQueue.body.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'LHPP_REVIEW', link: `/app/lhpp?lhppId=${lhpp1Id}` })
+    ]));
+    await request(app)
+      .get(`/api/v1/lhpp/${lhpp1Id}/uploaded-document`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    await query('UPDATE lhpp_documents SET submitted_to_admin_at = $2 WHERE id = $1', [lhpp1Id, firstSubmittedAt]);
+
     // Unit 1 stopped; Unit 2 remains DRAF and unstopped
     const monCheck = await request(app)
       .get(`/api/v1/lhpp/monitoring?q=PO-WF`)
@@ -1115,7 +1143,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       .expect(201);
 
     await request(app)
-      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/submit-to-admin`)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/submit-finalization`)
       .set('Authorization', `Bearer ${inspector1Token}`)
       .send({ note: 'Siap direview Admin dan disahkan Manager ber-SKP' })
       .expect(200);

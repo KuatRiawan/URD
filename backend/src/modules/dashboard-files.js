@@ -1,6 +1,6 @@
 import { incompleteDocumentsSql } from '../services/workflow.js';
 import { readReportSource } from '../services/report-source.js';
-import { publishedLhppSql } from '../services/lhpp-status.js';
+import { publishedLhppSql, reviewStatusSql } from '../services/lhpp-status.js';
 import fs from 'node:fs';
 import { Router } from 'express';
 import { query } from '../database/pool.js';
@@ -519,13 +519,13 @@ router.get('/summary', async (req, res, next) => {
       `),
       query(`
         SELECT count(*)::int AS total,
-               count(*) FILTER (WHERE status IN ('SIAP_PREVIEW', 'MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'))::int AS ready_finalize,
-               count(*) FILTER (WHERE status = 'MENUNGGU_REVIEW_ADMIN')::int AS waiting_admin_review,
+               count(*) FILTER (WHERE (${reviewStatusSql}) IN ('MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'))::int AS ready_finalize,
+               count(*) FILTER (WHERE (${reviewStatusSql}) = 'MENUNGGU_REVIEW_ADMIN')::int AS waiting_admin_review,
                count(*) FILTER (WHERE status = 'MENUNGGU_PENGESAHAN_AK3')::int AS waiting_ak3,
                count(*) FILTER (WHERE status = 'MENUNGGU_DISTRIBUSI_ADMIN')::int AS waiting_distribution,
                count(*) FILTER (WHERE status IN ('FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'))::int AS published,
                count(*) FILTER (WHERE status IN ('DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'))::int AS returned
-        FROM lhpp_documents
+        FROM lhpp_documents l
       `),
       query(`
         SELECT count(*) FILTER (WHERE (valid_until - CURRENT_DATE) <= 30)::int AS within_30_days,
@@ -949,7 +949,7 @@ router.get('/work-queue', async (req, res, next) => {
       });
     }
 
-    // 4. LHPP siap dipratinjau dan difinalisasi Marketing
+    // 4. LHPP yang sudah dikirim Inspector ke antrean Admin
     const lhppReviewSql = isInspector
       ? `SELECT l.id, l.lhpp_no, l.status, l.created_at, t.name AS object_name, c.name AS client_name,
                 (count(*) OVER())::int AS row_total
@@ -958,7 +958,7 @@ router.get('/work-queue', async (req, res, next) => {
          JOIN orders o ON o.id = i.order_id
          JOIN clients c ON c.id = o.client_id
          JOIN test_objects t ON t.id = i.object_id
-         WHERE i.inspector_id = $1 AND l.status = 'SIAP_PREVIEW'
+         WHERE i.inspector_id = $1 AND (${reviewStatusSql}) = 'MENUNGGU_REVIEW_ADMIN'
          ORDER BY l.created_at ASC`
       : isOperationalAdmin
         ? `SELECT l.id, l.lhpp_no, l.status, l.created_at, t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
@@ -969,7 +969,7 @@ router.get('/work-queue', async (req, res, next) => {
          JOIN clients c ON c.id = o.client_id
          JOIN test_objects t ON t.id = i.object_id
          JOIN users u ON u.id = i.inspector_id
-         WHERE l.status = 'SIAP_PREVIEW'
+         WHERE (${reviewStatusSql}) = 'MENUNGGU_REVIEW_ADMIN'
          ORDER BY l.created_at ASC
          LIMIT 10`
         : null;
@@ -983,11 +983,11 @@ router.get('/work-queue', async (req, res, next) => {
         id: `lhpp-rev-${r.id}`,
         type: 'LHPP_REVIEW',
         urgency: 'TINGGI',
-        title: `LHPP Siap Finalisasi: ${r.object_name}`,
+        title: `LHPP Menunggu Review: ${r.object_name}`,
         description: `Klien: ${r.client_name}${!isInspector ? ` - Ahli K3: ${r.inspector_name}` : ''}`,
         createdAt: r.created_at,
-        actionLabel: role === 'ADMIN_KANTOR' || role === 'ADMIN_SISTEM' ? 'Pratinjau & Proses' : 'Pantau Status',
-        link: '/app/lhpp'
+        actionLabel: role === 'ADMIN_KANTOR' || role === 'ADMIN_SISTEM' ? 'Review LHPP' : 'Pantau Status',
+        link: `/app/lhpp?lhppId=${r.id}`
       });
     }
 
@@ -1018,7 +1018,7 @@ router.get('/work-queue', async (req, res, next) => {
           description: `Klien: ${r.client_name} · Inspector: ${r.inspector_name}`,
           createdAt: r.created_at,
           actionLabel: 'Tinjau & Sahkan LHPP',
-          link: '/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3'
+          link: `/app/lhpp?lhppId=${r.id}`
         });
       }
     }
@@ -1032,7 +1032,7 @@ router.get('/work-queue', async (req, res, next) => {
          JOIN orders o ON o.id = i.order_id
          JOIN clients c ON c.id = o.client_id
          JOIN test_objects t ON t.id = i.object_id
-         WHERE i.inspector_id = $1 AND l.status = 'DIKEMBALIKAN'
+         WHERE i.inspector_id = $1 AND l.status IN ('REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI')
          ORDER BY l.updated_at DESC`
       : isOperationalAdmin
         ? `SELECT l.id, l.lhpp_no, l.created_at, l.review_notes, t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
@@ -1043,7 +1043,7 @@ router.get('/work-queue', async (req, res, next) => {
          JOIN clients c ON c.id = o.client_id
          JOIN test_objects t ON t.id = i.object_id
          JOIN users u ON u.id = i.inspector_id
-         WHERE l.status = 'DIKEMBALIKAN'
+         WHERE l.status IN ('REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI')
          ORDER BY l.updated_at DESC
          LIMIT 10`
         : null;
@@ -1061,7 +1061,7 @@ router.get('/work-queue', async (req, res, next) => {
         description: `Catatan: ${r.review_notes || 'Silakan cek catatan perbaikan.'} (Klien: ${r.client_name})`,
         createdAt: r.created_at,
         actionLabel: isPimpinan ? 'Pantau Revisi' : 'Buka & Perbaiki',
-        link: '/app/lhpp'
+        link: `/app/lhpp?lhppId=${r.id}`
       });
     }
 

@@ -15,7 +15,6 @@ import { STATUS_TONE } from '../lhppConstants.js';
 function getLhppAttention(item) {
   switch (item.status) {
     case 'MENUNGGU_REVIEW_ADMIN':
-    case 'SIAP_PREVIEW':
       return { tone: 'danger', label: 'Perlu review Admin' };
     case 'REVISI_INSPECTOR':
     case 'DIKEMBALIKAN':
@@ -26,6 +25,7 @@ function getLhppAttention(item) {
     case 'MENUNGGU_DISTRIBUSI_ADMIN':
       return { tone: 'warning', label: 'Siap didistribusikan' };
     case 'DRAF':
+    case 'SIAP_PREVIEW':
       return { tone: 'warning', label: 'Perlu dilengkapi & diunggah' };
     default:
       return null;
@@ -150,7 +150,7 @@ export function LhppTable({
                 onClick={() => openDetail(item.id)}
                 className="flex-1"
               >
-                Detail
+                {isAdmin && item.status === 'MENUNGGU_REVIEW_ADMIN' ? 'Review LHPP' : 'Detail'}
               </Button>
               <ActionMenu
                 label="Opsi Dokumen"
@@ -286,7 +286,7 @@ export function LhppTable({
                       onClick={() => openDetail(item.id)}
                       title="Buka detail, unggah dokumen, &amp; status QC LHPP"
                     >
-                      Detail
+                      {isAdmin && item.status === 'MENUNGGU_REVIEW_ADMIN' ? 'Review LHPP' : 'Detail'}
                     </Button>
                     <ActionMenu
                       label="Opsi Dokumen LHPP"

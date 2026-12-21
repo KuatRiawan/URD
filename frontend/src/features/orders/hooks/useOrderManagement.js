@@ -319,7 +319,7 @@ export function useOrderManagement() {
     setSubmitting(true);
     setError('');
     try {
-      await api.post('/orders', {
+      const { data } = await api.post('/orders', {
         bookingDocumentType: createForm.bookingDocumentType,
         poNumber: createForm.poNumber?.trim() || null,
         poDate: createForm.poDate || null,
@@ -397,7 +397,8 @@ export function useOrderManagement() {
         installLocation: '',
         quantity: 1
       });
-      setFeedback('Booking dan daftar unit riksa uji berhasil didaftarkan.');
+      if (data?.order?.id) await openOrderDetail(data.order.id);
+      setFeedback('Booking tersimpan. Lanjut atur jadwal dan tugaskan Inspector.');
       loadOrders();
     } catch (err) {
       setError(

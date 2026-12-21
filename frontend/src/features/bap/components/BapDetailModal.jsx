@@ -239,17 +239,19 @@ export function BapDetailModal({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {selectedBap.status === 'FINAL' && navigate && (
+              {selectedBap.status === 'FINAL' && navigate && (selectedBap.lhpp_id || selectedBap.inspection_id) && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => {
                     onClose?.();
-                    navigate('/app/lhpp');
+                    navigate(selectedBap.lhpp_id
+                      ? `/app/lhpp?lhppId=${encodeURIComponent(selectedBap.lhpp_id)}`
+                      : `/app/inspections?inspectionId=${encodeURIComponent(selectedBap.inspection_id)}`);
                   }}
                 >
-                  Lanjut ke LHPP →
+                  {selectedBap.lhpp_id ? 'Buka LHPP Unit Ini' : 'Buka Pemeriksaan'}
                 </Button>
               )}
             </div>

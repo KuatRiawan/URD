@@ -142,11 +142,19 @@ export function LhppPage({ defaultView = 'list' }) {
     loadData();
   }, [loadData]);
 
-  const searchParam = searchParams.get('lhppId') || searchParams.get('search') || searchParams.get('id');
+  const targetLhppId = searchParams.get('lhppId') || searchParams.get('id');
+  const searchParam = searchParams.get('search');
   const openedLhppRef = useRef(null);
 
   useEffect(() => {
-    if (!searchParam || !items.length) return;
+    if (!targetLhppId || openedLhppRef.current === targetLhppId) return;
+    openedLhppRef.current = targetLhppId;
+    setFocusUpload(searchParams.get('action') === 'upload');
+    openDetail(targetLhppId);
+  }, [targetLhppId, searchParams]);
+
+  useEffect(() => {
+    if (targetLhppId || !searchParam || !items.length) return;
     if (openedLhppRef.current === searchParam && detailOpen) return;
 
     const matched = items.find(
@@ -160,10 +168,10 @@ export function LhppPage({ defaultView = 'list' }) {
       openedLhppRef.current = searchParam;
       openDetail(matched.id);
     }
-  }, [searchParam, items, detailOpen]);
+  }, [targetLhppId, searchParam, items, detailOpen]);
 
-  const openDetail = async (id) => {
-    setError('');
+  const openDetail = async (id, { preserveError = false } = {}) => {
+    if (!preserveError) setError('');
     try {
       const res = await api.get(`/lhpp/${id}`);
       const lhpp = res.data?.lhpp;
@@ -179,7 +187,7 @@ export function LhppPage({ defaultView = 'list' }) {
       });
       setDetailOpen(true);
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat rincian LHPP.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat rincian LHPP.');
     }
   };
 
@@ -243,7 +251,7 @@ export function LhppPage({ defaultView = 'list' }) {
       await api.post(`/lhpp/${detailLhpp.id}/submit-to-admin`, {
         note: note || undefined
       });
-      setFeedback('LHPP berhasil dikirim ke Admin Kantor untuk review. Perhitungan durasi Inspector dihentikan.');
+      setFeedback('LHPP diterima di antrean review Admin Kantor.');
       await refreshAfterMutation(detailLhpp.id);
       return true;
     } catch (err) {
@@ -736,6 +744,15 @@ export function LhppPage({ defaultView = 'list' }) {
                 </button>
               </div>
             )}
+            {activeView === 'list' && canManage && (
+              <button
+                type="button"
+                onClick={() => handleStatusChange('MENUNGGU_REVIEW_ADMIN')}
+                className="min-h-9 rounded-lg bg-[#C81E1E] px-3 text-xs font-semibold text-white"
+              >
+                LHPP Perlu Review
+              </button>
+            )}
             {activeView === 'list' && !isMarketing && (
               <select
                 aria-label="Filter Status LHPP"
@@ -845,8 +862,19 @@ export function LhppPage({ defaultView = 'list' }) {
         onClose={() => {
           setDetailOpen(false);
           setFocusUpload(false);
+          if (targetLhppId) {
+            openedLhppRef.current = null;
+            setSearchParams((prev) => {
+              const next = new URLSearchParams(prev);
+              next.delete('lhppId');
+              next.delete('id');
+              next.delete('action');
+              return next;
+            }, { replace: true });
+          }
         }}
         detailLhpp={detailLhpp}
+        workflowError={error}
         focusUpload={focusUpload}
         currentUserId={user?.id}
         canManage={canManage}
@@ -882,8 +910,8 @@ export function LhppPage({ defaultView = 'list' }) {
         handleUploadPhoto={handleUploadPhoto}
         handleDeletePhoto={handleDeletePhoto}
         handleRecordDelivery={handleRecordDelivery}
-        handleRefreshDetail={async () => {
-          await refreshAfterMutation(detailLhpp?.id);
+        handleRefreshDetail={async (options) => {
+          if (detailLhpp?.id) await openDetail(detailLhpp.id, options);
         }}
       />
 

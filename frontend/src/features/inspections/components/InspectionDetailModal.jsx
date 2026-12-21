@@ -350,21 +350,27 @@ export function InspectionDetailModal({
             <div className="space-y-0.5">
               <p className="font-bold text-sm">Dokumentasi Lapangan Selesai</p>
               <p>
-                Unduh file Word LHPP (.docx) dari tombol di bawah, lengkapi BAB II–VII di Microsoft Word, lalu unggah kembali melalui Menu LHPP.
+                Lengkapi draf Word dan kirim LHPP ke Admin. BAP unit dapat dilengkapi secara terpisah.
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              onClick={() => {
-                onClose();
-                navigate('/app/lhpp');
-              }}
-            >
-              Buka Menu LHPP
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {inspection.bap_id && (
+                <Button type="button" variant="outline" size="sm" onClick={() => {
+                  onClose();
+                  navigate(`/app/bap?bapId=${encodeURIComponent(inspection.bap_id)}`);
+                }}>
+                  {inspection.bap_status === 'FINAL' ? 'Lihat BAP Final' : 'Lengkapi BAP'}
+                </Button>
+              )}
+              {inspection.lhpp_id && (
+                <Button type="button" variant="primary" size="sm" onClick={() => {
+                  onClose();
+                  navigate(`/app/lhpp?lhppId=${encodeURIComponent(inspection.lhpp_id)}&action=upload`);
+                }}>
+                  Buka LHPP Unit Ini
+                </Button>
+              )}
+            </div>
           </div>
         )}
 

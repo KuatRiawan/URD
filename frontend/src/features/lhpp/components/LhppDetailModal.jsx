@@ -2,13 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   ArrowCounterClockwise,
-  ArrowRight,
   CheckCircle,
   Eye,
   FileDoc,
   FilePdf,
   LockKey,
-  PaperPlaneTilt,
   ShieldCheck,
   UploadSimple,
   WarningCircle,
@@ -30,6 +28,7 @@ export function LhppDetailModal({
   open,
   onClose,
   detailLhpp,
+  workflowError,
   focusUpload = false,
   currentUserId,
   canManage,
@@ -72,6 +71,8 @@ export function LhppDetailModal({
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [eligibleAk3, setEligibleAk3] = useState([]);
   const [loadingAk3, setLoadingAk3] = useState(false);
+  const [ak3LoadFailed, setAk3LoadFailed] = useState(false);
+  const [ak3Retry, setAk3Retry] = useState(0);
   const [selectedAk3Id, setSelectedAk3Id] = useState('');
   const [adminNote, setAdminNote] = useState('');
   const [adminError, setAdminError] = useState('');
@@ -92,7 +93,13 @@ export function LhppDetailModal({
     reason: ''
   });
   const uploadSectionRef = useRef(null);
+  const distributionRef = useRef(null);
   const sourceFileInputRef = useRef(null);
+
+  useEffect(() => {
+    setSourceDocFile(null);
+    if (sourceFileInputRef.current) sourceFileInputRef.current.value = '';
+  }, [detailLhpp?.id, open]);
 
   useEffect(() => {
     if (!detailLhpp) return;
@@ -128,18 +135,20 @@ export function LhppDetailModal({
     }
     let active = true;
     setLoadingAk3(true);
+    setAk3LoadFailed(false);
+    setEligibleAk3([]);
     api
       .get('/lhpp/eligible-ak3', { params: { lhppId: detailLhpp.id } })
       .then((res) => {
         if (!active) return;
         const list = res.data?.items || [];
         setEligibleAk3(list);
-        if (!selectedAk3Id && list.length === 1) {
-          setSelectedAk3Id(list[0].id);
-        }
+        setSelectedAk3Id((previous) =>
+          list.some(({ id }) => id === previous) ? previous : list.length === 1 ? list[0].id : ''
+        );
       })
       .catch(() => {
-        if (active) setEligibleAk3([]);
+        if (active) setAk3LoadFailed(true);
       })
       .finally(() => {
         if (active) setLoadingAk3(false);
@@ -147,7 +156,7 @@ export function LhppDetailModal({
     return () => {
       active = false;
     };
-  }, [open, canManage, detailLhpp?.id, detailLhpp?.status, selectedAk3Id]);
+  }, [open, canManage, detailLhpp?.id, detailLhpp?.status, ak3Retry]);
 
   useEffect(() => {
     if (open && focusUpload && uploadSectionRef.current) {
@@ -188,12 +197,12 @@ export function LhppDetailModal({
       await api.post(`/lhpp/${detailLhpp.id}/document`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      toast('Dokumen LHPP berhasil diunggah. Anda masih dapat memperbarui file kapan saja sebelum dikirim ke Admin Kantor.', 'success');
       setSourceDocFile(null);
       if (sourceFileInputRef.current) {
         sourceFileInputRef.current.value = '';
       }
-      await handleRefreshDetail?.();
+      const sent = await handleSubmitToAdmin();
+      if (!sent) await handleRefreshDetail?.({ preserveError: true });
     } catch (err) {
       toast(err.response?.data?.error?.message || 'Gagal mengunggah dokumen LHPP.', 'error');
     } finally {
@@ -218,7 +227,7 @@ export function LhppDetailModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={detailLhpp ? `Dokumen LHPP ${detailLhpp.lhpp_no || '(Draf Menunggu QC)'}` : 'Detail LHPP'}
+      title={detailLhpp ? `LHPP · ${detailLhpp.object_name || detailLhpp.lhpp_no || 'Detail'}` : 'Detail LHPP'}
       size="xl"
       footer={
         <div className="flex w-full items-center justify-between gap-3">
@@ -235,99 +244,385 @@ export function LhppDetailModal({
     >
       {detailLhpp && (
         <div className="space-y-6 text-sm text-slate-800 dark:text-slate-200">
-          {/* Progress 5 Tahap & Panduan Langkah Berikutnya */}
-          {(() => {
-            const st = detailLhpp.status;
-            const stageIdx =
-              st === 'SELESAI_DISTRIBUSI'
-                ? 4
-                : ['MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'FINAL', 'TERBIT'].includes(st)
-                  ? 3
-                  : st === 'MENUNGGU_PENGESAHAN_AK3'
-                    ? 2
-                    : st === 'MENUNGGU_REVIEW_ADMIN'
-                      ? 1
-                      : 0;
-            const steps = [
-              '1. Kirim LHPP',
-              '2. Review Admin',
-              '3. Sahkan AK3',
-              '4. Distribusi',
-              '5. Suket Disnaker'
-            ];
-            const nextHint =
-              stageIdx === 0
-                ? 'Langkah berikutnya (Inspector): Unduh draf Word, lengkapi Bab II–VII, unggah kembali berkasnya, lalu klik "Kirim ke Admin".'
-                : stageIdx === 1
-                  ? 'Langkah berikutnya (Admin Kantor): Periksa berkas unggahan Inspector, lalu setujui & teruskan ke Ahli K3 Spesialis (atau kembalikan revisi).'
-                  : stageIdx === 2
-                    ? 'Langkah berikutnya (Ahli K3 Spesialis): Tinjau berkas hasil review Admin lalu klik "Sahkan LHPP" untuk menerbitkan nomor resmi.'
-                    : stageIdx === 3
-                      ? 'LHPP sudah disahkan AK3. Langkah berikutnya (Admin Kantor): Catat pengiriman ke Klien & Dinas di bawah, lalu lanjut daftarkan pengajuan Suket Disnaker.'
-                      : 'Distribusi LHPP selesai. Pastikan pengajuan Suket Disnaker sudah terdaftar & diperbarui hingga terbit.';
+          {workflowError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{workflowError}</p>}
+          {detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' && detailLhpp.specialist_ak3_id !== currentUserId && (
+            <p className="rounded-lg bg-blue-50 p-3 text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
+              Menunggu pengesahan dari {detailLhpp.specialist_ak3_name || 'AK3 yang ditunjuk'}.
+            </p>
+          )}
+          {published && canDeliver && (
+            <div className="flex flex-wrap gap-2">
+              {detailLhpp.distributionPhase?.isComplete !== true && (
+                <Button variant="primary" onClick={() => distributionRef.current?.scrollIntoView({ block: 'start' })}>
+                  Catat Pengiriman
+                </Button>
+              )}
+              {detailLhpp.bap_id && (
+                <Button variant="outline" onClick={() => {
+                  onClose();
+                  navigate(`/app/bap?bapId=${encodeURIComponent(detailLhpp.bap_id)}`);
+                }}>
+                  {detailLhpp.bap_status === 'FINAL' ? 'Lihat BAP Final' : 'Buka BAP Unit'}
+                </Button>
+              )}
+              {detailLhpp.object_id && (
+                <Button variant="outline" onClick={() => {
+                  onClose();
+                  navigate(`/app/suket?action=create&objectId=${encodeURIComponent(detailLhpp.object_id)}&lhppId=${encodeURIComponent(detailLhpp.id)}`);
+                }}>
+                  Catat Pengajuan ke Disnaker
+                </Button>
+              )}
+            </div>
+          )}
 
-            return (
-              <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#151821] p-3.5 space-y-2.5 shadow-2xs">
-                <div className="overflow-x-auto -mx-1 px-1 pb-0.5">
-                  <div className="grid grid-cols-5 gap-1.5 min-w-[460px]">
-                    {steps.map((label, idx) => {
-                      const isDone = idx < stageIdx;
-                      const isCurrent = idx === stageIdx;
-                      return (
-                        <div
-                          key={label}
-                          className={`rounded-lg px-2 py-1.5 text-center text-[10px] sm:text-[11px] font-semibold truncate border ${
-                            isDone
-                              ? 'bg-emerald-50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                              : isCurrent
-                                ? 'bg-[#C81E1E] text-white border-[#C81E1E]'
-                                : 'bg-slate-50 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 border-slate-200/80 dark:border-slate-700/70'
-                          }`}
-                          title={label}
-                        >
-                          {label}
-                        </div>
-                      );
-                    })}
+          {/* Panel Khusus Inspector: Unggah Dokumen LHPP Word (.docx) Hasil Penyuntingan */}
+          {['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(detailLhpp.status) && isInspector && currentUserId === detailLhpp.inspector_id && !isMarketing && (
+            <section
+              ref={uploadSectionRef}
+              className={`rounded-2xl border p-4 space-y-3 transition-colors ${
+                focusUpload
+                  ? 'border-[#C81E1E]/50 bg-red-50/40 dark:bg-red-950/15 ring-2 ring-[#C81E1E]/15'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60'
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
+                      <UploadSimple size={16} weight="bold" className="text-[#C81E1E] dark:text-red-400" />
+                      Siapkan LHPP untuk Admin
+                    </span>
+                    {detailLhpp.source_file_id ? (
+                      <Badge tone="success">Dokumen Terunggah</Badge>
+                    ) : (
+                      <Badge tone="warning">Belum Diunggah</Badge>
+                    )}
                   </div>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                    Lengkapi draf Word, lalu unggah berkas untuk dikirim ke Admin.
+                  </p>
                 </div>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{nextHint}</p>
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                    {canManage && published && detailLhpp.object_id && (
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="xs"
-                        icon={ArrowRight}
-                        onClick={() => {
-                          onClose?.();
-                          navigate(
-                            `/app/suket?action=create&objectId=${encodeURIComponent(detailLhpp.object_id)}&lhppId=${encodeURIComponent(detailLhpp.id)}`
-                          );
-                        }}
-                      >
-                        Ajukan Suket Disnaker
-                      </Button>
-                    )}
-                    {canManage && detailLhpp.bap_id && detailLhpp.bap_status !== 'FINAL' && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => {
-                          onClose?.();
-                          navigate(`/app/bap?bapId=${encodeURIComponent(detailLhpp.bap_id)}`);
-                        }}
-                      >
-                        Buka BAP ({detailLhpp.bap_status || 'DRAF'})
-                      </Button>
-                    )}
-                  </div>
+                {detailLhpp.source_file_id && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    touchFriendly
+                    icon={Eye}
+                    onClick={() => handlePreviewUploadedDoc?.(detailLhpp)}
+                  >
+                    Pratinjau File Terunggah
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1">
+                <input
+                  ref={sourceFileInputRef}
+                  id="lhpp-source-doc-input"
+                  type="file"
+                  accept=".docx,.pdf"
+                  aria-label="Pilih file dokumen LHPP Word atau PDF"
+                  onChange={(e) => setSourceDocFile(e.target.files?.[0] || null)}
+                  className="block w-full sm:flex-1 text-xs text-slate-700 dark:text-slate-300 file:mr-3 file:min-h-[40px] sm:file:min-h-[36px] file:rounded-lg file:border file:border-slate-200 dark:file:border-slate-700 file:bg-slate-50 dark:file:bg-slate-800 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-100 hover:file:bg-slate-100 dark:hover:file:bg-slate-700 cursor-pointer"
+                />
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    touchFriendly
+                    icon={UploadSimple}
+                    disabled={(!sourceDocFile && !detailLhpp.source_file_id) || uploadingDoc || submitting}
+                    loading={uploadingDoc || submitting}
+                    onClick={sourceDocFile ? uploadSourceDocument : () => handleSubmitToAdmin()}
+                  >
+                    {sourceDocFile ? 'Unggah dan Kirim ke Admin' : 'Kirim ke Admin'}
+                  </Button>
                 </div>
               </div>
-            );
-          })()}
+              {sourceDocFile && (
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  File terpilih: <span className="font-mono font-semibold text-slate-900 dark:text-white">{sourceDocFile.name}</span> — siap dikirim ke Admin.
+                </p>
+              )}
+            </section>
+          )}
+
+          {/* Panel Hanya-Baca untuk Admin & Ahli K3 Pengesah / Manager: Melihat & Mengunduh Dokumen LHPP Unggahan Inspector */}
+          {(canManage || isPimpinan || detailLhpp.specialist_ak3_id === currentUserId) &&
+            !(canManage && detailLhpp.status === 'MENUNGGU_REVIEW_ADMIN') &&
+            !(
+              isInspector &&
+              currentUserId === detailLhpp.inspector_id &&
+              ['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(
+                detailLhpp.status
+              )
+            ) && (
+            <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
+                    <FileDoc size={16} weight="bold" className="text-[#C81E1E] dark:text-red-400" />
+                    Dokumen LHPP Unggahan Inspector
+                  </span>
+                  {detailLhpp.source_file_id ? (
+                    <Badge tone="success">Tersedia</Badge>
+                  ) : published ? (
+                    <Badge tone="success">Arsip PDF Final</Badge>
+                  ) : (
+                    <Badge tone="warning">Belum Diunggah</Badge>
+                  )}
+                </div>
+                {detailLhpp.source_file_id ? (
+                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                    Berkas: <span className="font-mono font-semibold text-slate-900 dark:text-white">{detailLhpp.source_file_name || 'LHPP-Inspector.docx'}</span>
+                  </p>
+                ) : published ? (
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Dokumen telah difinalisasi resmi ({detailLhpp.lhpp_no}). Tersedia untuk pratinjau dan unduh.
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Inspector belum mengunggah dokumen LHPP hasil penyuntingan. Admin hanya dapat melihat dan mengunduh setelah Inspector mengunggahnya.
+                  </p>
+                )}
+              </div>
+              {detailLhpp.source_file_id ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  touchFriendly
+                  icon={Eye}
+                  onClick={() => handlePreviewUploadedDoc?.(detailLhpp)}
+                >
+                  Pratinjau &amp; Unduh LHPP
+                </Button>
+              ) : published ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  touchFriendly
+                  icon={Eye}
+                  onClick={() => handlePreviewPdf(detailLhpp.id, detailLhpp.lhpp_no || 'LHPP-Final')}
+                >
+                  Pratinjau &amp; Unduh PDF Final
+                </Button>
+              ) : null}
+            </section>
+          )}
+
+          {/* Pemberitahuan jika dokumen masih Draf dan Admin membuka detail */}
+          {canManage && ['DRAF', 'SIAP_PREVIEW'].includes(detailLhpp.status) && (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200">
+              Menunggu Inspector mengirim LHPP. Aksi review akan tersedia setelah laporan diterima.
+            </div>
+          )}
+
+          {/* Tahap 2: Panel Review Admin Kantor & Penunjukan Ahli K3 Spesialis */}
+          {canManage && !isInspector && detailLhpp.status === 'MENUNGGU_REVIEW_ADMIN' && (
+            <section className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <ShieldCheck size={16} className="text-blue-600" weight="bold" />
+                  <span>Review LHPP dan Teruskan ke AK3</span>
+                </h4>
+                <Badge tone="info">Menunggu Review Admin</Badge>
+              </div>
+              {detailLhpp.source_file_name && (
+                <Button variant="outline" size="sm" icon={Eye} onClick={() => handlePreviewUploadedDoc?.(detailLhpp)}>
+                  Buka Berkas untuk Review
+                </Button>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label htmlFor="lhpp-approver" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Pengesah LHPP
+                  </label>
+                  <select
+                    id="lhpp-approver"
+                    value={selectedAk3Id}
+                    onChange={(e) => {
+                      setSelectedAk3Id(e.target.value);
+                      setAdminError('');
+                    }}
+                    disabled={loadingAk3 || submitting}
+                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
+                  >
+                    <option value="">
+                      {ak3LoadFailed ? 'Daftar pengesah gagal dimuat' : loadingAk3
+                        ? 'Memuat daftar Ahli K3 kompeten...'
+                        : eligibleAk3.length === 0
+                          ? 'Tidak ada Ahli K3 berlisensi aktif untuk kategori ini'
+                          : 'Pilih Ahli K3 Spesialis...'}
+                    </option>
+                    {eligibleAk3.map((ak3) => (
+                      <option key={ak3.id} value={ak3.id}>
+                        {ak3.full_name}
+                        {['PIMPINAN', 'MANAGER'].includes(ak3.role) ? ' [Manager]' : ''}{' ('}
+                        {ak3.certificate_no || 'SKP Aktif'} · s/d{' '}
+                        {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Catatan Review / Alasan Pengembalian
+                  </label>
+                  <input
+                    type="text"
+                    value={adminNote}
+                    onChange={(e) => {
+                      setAdminNote(e.target.value);
+                      setAdminError('');
+                    }}
+                    placeholder="Opsional untuk lolos review; wajib minimal 5 karakter jika dikembalikan"
+                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+              {ak3LoadFailed && (
+                <Button type="button" variant="outline" size="sm" onClick={() => setAk3Retry((attempt) => attempt + 1)}>
+                  Muat Ulang Daftar Pengesah
+                </Button>
+              )}
+              {!loadingAk3 && !ak3LoadFailed && !eligibleAk3.length && (
+                <p className="text-xs">Minta Admin Sistem memperbarui SKP pengesah untuk bidang unit ini.</p>
+              )}
+              {!detailLhpp.source_file_name && (
+                <p role="alert" className="text-xs text-rose-700">Berkas belum tersedia. Kembalikan ke Inspector dengan catatan agar berkas diunggah.</p>
+              )}
+              {adminError && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{adminError}</p>}
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  icon={ArrowCounterClockwise}
+                  disabled={submitting}
+                  onClick={async () => {
+                    if (adminNote.trim().length < 5) {
+                      setAdminError('Alasan pengembalian minimal 5 karakter agar Inspector mengetahui revisi yang dibutuhkan.');
+                      return;
+                    }
+                    setAdminError('');
+                    const ok = await confirm({
+                      title: 'Kembalikan LHPP ke Inspector?',
+                      message: 'Status LHPP akan kembali menjadi Revisi Inspector beserta catatan perbaikan Anda.',
+                      confirmLabel: 'Ya, Kembalikan',
+                      tone: 'warning'
+                    });
+                    if (!ok) return;
+                    await handleAdminReview?.({ decision: 'RETURN', note: adminNote.trim() });
+                  }}
+                >
+                  Kembalikan ke Inspector
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={CheckCircle}
+                  disabled={submitting || loadingAk3 || !selectedAk3Id || !detailLhpp.source_file_name}
+                  loading={submitting}
+                  onClick={async () => {
+                    if (!selectedAk3Id) {
+                      setAdminError('Pilih Ahli K3 Spesialis yang kompeten sebelum meloloskan review.');
+                      return;
+                    }
+                    setAdminError('');
+                    await handleAdminReview?.({
+                      decision: 'APPROVE',
+                      specialistAk3Id: selectedAk3Id,
+                      note: adminNote.trim() || undefined
+                    });
+                  }}
+                >
+                  Teruskan ke AK3
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {/* Tahap 3: Pengesahan oleh Ahli K3 Spesialis yang ditunjuk */}
+          {(isInspector || isPimpinan) &&
+            !isMarketing &&
+            detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' &&
+            detailLhpp.specialist_ak3_id === currentUserId && (
+              <section className="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <ShieldCheck size={16} className="text-amber-600" weight="bold" />
+                    <span>Pengesahan LHPP</span>
+                  </h4>
+                  <Badge tone="warning">Kewenangan Anda</Badge>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Periksa kesesuaian isi dokumen LHPP sebelum memberikan pengesahan resmi atau mengembalikan dokumen untuk perbaikan.
+                </p>
+                <input
+                  type="text"
+                  value={ak3Note}
+                  onChange={(e) => {
+                    setAk3Note(e.target.value);
+                    setAk3Error('');
+                  }}
+                  placeholder="Catatan pengesahan atau alasan perbaikan (wajib minimal 5 karakter jika dikembalikan)..."
+                  className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
+                />
+                {ak3Error && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{ak3Error}</p>}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    icon={ArrowCounterClockwise}
+                    disabled={submitting}
+                    onClick={async () => {
+                      if (ak3Note.trim().length < 5) {
+                        setAk3Error('Alasan pengembalian minimal 5 karakter.');
+                        return;
+                      }
+                      setAk3Error('');
+                      const ok = await confirm({
+                        title: 'Kembalikan LHPP untuk Perbaikan?',
+                        message: 'Dokumen akan dikembalikan untuk direvisi sebelum dapat disahkan.',
+                        confirmLabel: 'Ya, Kembalikan',
+                        tone: 'warning'
+                      });
+                      if (!ok) return;
+                      await handleAk3Return?.(ak3Note.trim());
+                    }}
+                  >
+                    Kembalikan untuk Perbaikan
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={CheckCircle}
+                    disabled={submitting}
+                    loading={submitting}
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: 'Sahkan & Kunci LHPP Permanen?',
+                        message: 'Nomor resmi LHPP akan diterbitkan dan dokumen akan dikunci.',
+                        confirmLabel: 'Ya, Sahkan LHPP',
+                        tone: 'warning'
+                      });
+                      if (!ok) return;
+                      await handleAk3Approve?.(ak3Note.trim());
+                    }}
+                  >
+                    Sahkan LHPP
+                  </Button>
+                </div>
+              </section>
+            )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-md border border-slate-200 dark:border-slate-700">
             <div>
@@ -466,362 +761,16 @@ export function LhppDetailModal({
             </div>
           </div>
 
-          {/* Panel Khusus Inspector: Unggah Dokumen LHPP Word (.docx) Hasil Penyuntingan */}
-          {['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(detailLhpp.status) && isInspector && currentUserId === detailLhpp.inspector_id && !isMarketing && (
-            <section
-              ref={uploadSectionRef}
-              className={`rounded-2xl border p-4 space-y-3 transition-colors ${
-                focusUpload
-                  ? 'border-[#C81E1E]/50 bg-red-50/40 dark:bg-red-950/15 ring-2 ring-[#C81E1E]/15'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60'
-              }`}
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
-                      <UploadSimple size={16} weight="bold" className="text-[#C81E1E] dark:text-red-400" />
-                      Unggah Dokumen LHPP (.docx / .pdf)
-                    </span>
-                    {detailLhpp.source_file_id ? (
-                      <Badge tone="success">Dokumen Terunggah</Badge>
-                    ) : (
-                      <Badge tone="warning">Belum Diunggah</Badge>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                    Unduh draf Word 8 bab, lengkapi BAB II–VII di kantor, lalu unggah file hasilnya di sini. Berkas dapat diganti sebelum dikirim untuk review atau saat revisi.
-                  </p>
-                </div>
-                {detailLhpp.source_file_id && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    touchFriendly
-                    icon={Eye}
-                    onClick={() => handlePreviewUploadedDoc?.(detailLhpp)}
-                  >
-                    Pratinjau File Terunggah
-                  </Button>
-                )}
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1">
-                <input
-                  ref={sourceFileInputRef}
-                  id="lhpp-source-doc-input"
-                  type="file"
-                  accept=".docx,.pdf"
-                  aria-label="Pilih file dokumen LHPP Word atau PDF"
-                  onChange={(e) => setSourceDocFile(e.target.files?.[0] || null)}
-                  className="block w-full sm:flex-1 text-xs text-slate-700 dark:text-slate-300 file:mr-3 file:min-h-[40px] sm:file:min-h-[36px] file:rounded-lg file:border file:border-slate-200 dark:file:border-slate-700 file:bg-slate-50 dark:file:bg-slate-800 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-100 hover:file:bg-slate-100 dark:hover:file:bg-slate-700 cursor-pointer"
-                />
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    touchFriendly
-                    icon={UploadSimple}
-                    disabled={!sourceDocFile || uploadingDoc}
-                    loading={uploadingDoc}
-                    onClick={uploadSourceDocument}
-                  >
-                    {uploadingDoc ? 'Mengunggah…' : detailLhpp.source_file_id ? 'Unggah Ulang LHPP' : 'Unggah LHPP'}
-                  </Button>
-                  {detailLhpp.source_file_id && (
-                    <>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        touchFriendly
-                        icon={PaperPlaneTilt}
-                        disabled={submitting || uploadingDoc}
-                        loading={submitting}
-                        onClick={() => handleSubmitToAdmin()}
-                      >
-                        Kirim ke Review Admin
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-              {sourceDocFile && (
-                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                  File terpilih: <span className="font-mono font-semibold text-slate-900 dark:text-white">{sourceDocFile.name}</span> — klik tombol <strong>{detailLhpp.source_file_id ? 'Unggah Ulang LHPP' : 'Unggah LHPP'}</strong> untuk menyimpan.
-                </p>
-              )}
-            </section>
-          )}
-
-          {/* Panel Hanya-Baca untuk Admin & Ahli K3 Pengesah / Manager: Melihat & Mengunduh Dokumen LHPP Unggahan Inspector */}
-          {(canManage || isPimpinan || detailLhpp.specialist_ak3_id === currentUserId) &&
-            !(
-              isInspector &&
-              currentUserId === detailLhpp.inspector_id &&
-              ['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(
-                detailLhpp.status
-              )
-            ) && (
-            <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
-                    <FileDoc size={16} weight="bold" className="text-[#C81E1E] dark:text-red-400" />
-                    Dokumen LHPP Unggahan Inspector
-                  </span>
-                  {detailLhpp.source_file_id ? (
-                    <Badge tone="success">Tersedia</Badge>
-                  ) : published ? (
-                    <Badge tone="success">Arsip PDF Final</Badge>
-                  ) : (
-                    <Badge tone="warning">Belum Diunggah</Badge>
-                  )}
-                </div>
-                {detailLhpp.source_file_id ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
-                    Berkas: <span className="font-mono font-semibold text-slate-900 dark:text-white">{detailLhpp.source_file_name || 'LHPP-Inspector.docx'}</span>
-                  </p>
-                ) : published ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Dokumen telah difinalisasi resmi ({detailLhpp.lhpp_no}). Tersedia untuk pratinjau dan unduh.
-                  </p>
-                ) : (
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Inspector belum mengunggah dokumen LHPP hasil penyuntingan. Admin hanya dapat melihat dan mengunduh setelah Inspector mengunggahnya.
-                  </p>
-                )}
-              </div>
-              {detailLhpp.source_file_id ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  touchFriendly
-                  icon={Eye}
-                  onClick={() => handlePreviewUploadedDoc?.(detailLhpp)}
-                >
-                  Pratinjau &amp; Unduh LHPP
-                </Button>
-              ) : published ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  touchFriendly
-                  icon={Eye}
-                  onClick={() => handlePreviewPdf(detailLhpp.id, detailLhpp.lhpp_no || 'LHPP-Final')}
-                >
-                  Pratinjau &amp; Unduh PDF Final
-                </Button>
-              ) : null}
-            </section>
-          )}
-
-          {/* Pemberitahuan jika dokumen masih Draf dan Admin membuka detail */}
-          {canManage && !isInspector && detailLhpp.status === 'DRAF' && (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200">
-              Dokumen masih dikerjakan oleh Inspector (status Draf). Admin Kantor baru dapat melakukan review dan menunjuk Ahli K3 Spesialis setelah Inspector mengirim LHPP ke Admin.
-            </div>
-          )}
-
-          {/* Tahap 2: Panel Review Admin Kantor & Penunjukan Ahli K3 Spesialis */}
-          {canManage && !isInspector && detailLhpp.status === 'MENUNGGU_REVIEW_ADMIN' && (
-            <section className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <ShieldCheck size={16} className="text-blue-600" weight="bold" />
-                  <span>Tahap 2: Review Admin Kantor &amp; Penunjukan Ahli K3 Spesialis</span>
-                </h4>
-                <Badge tone="info">Menunggu Review Admin</Badge>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Ahli K3 Spesialis Pengesah (Kompetensi Sesuai Unit) *
-                  </label>
-                  <select
-                    value={selectedAk3Id}
-                    onChange={(e) => {
-                      setSelectedAk3Id(e.target.value);
-                      setAdminError('');
-                    }}
-                    disabled={loadingAk3 || submitting}
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">
-                      {loadingAk3
-                        ? 'Memuat daftar Ahli K3 kompeten...'
-                        : eligibleAk3.length === 0
-                          ? 'Tidak ada Ahli K3 berlisensi aktif untuk kategori ini'
-                          : 'Pilih Ahli K3 Spesialis...'}
-                    </option>
-                    {eligibleAk3.map((ak3) => (
-                      <option key={ak3.id} value={ak3.id}>
-                        {ak3.full_name}
-                        {['PIMPINAN', 'MANAGER'].includes(ak3.role) ? ' [Manager]' : ''}
-                        {ak3.certificate_no || 'SKP Aktif'} · s/d{' '}
-                        {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Catatan Review / Alasan Pengembalian
-                  </label>
-                  <input
-                    type="text"
-                    value={adminNote}
-                    onChange={(e) => {
-                      setAdminNote(e.target.value);
-                      setAdminError('');
-                    }}
-                    placeholder="Opsional untuk lolos review; wajib minimal 5 karakter jika dikembalikan"
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
-                  />
-                </div>
-              </div>
-              {adminError && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{adminError}</p>}
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="danger"
-                  size="sm"
-                  icon={ArrowCounterClockwise}
-                  disabled={submitting}
-                  onClick={async () => {
-                    if (adminNote.trim().length < 5) {
-                      setAdminError('Alasan pengembalian minimal 5 karakter agar Inspector mengetahui revisi yang dibutuhkan.');
-                      return;
-                    }
-                    setAdminError('');
-                    const ok = await confirm({
-                      title: 'Kembalikan LHPP ke Inspector?',
-                      message: 'Status LHPP akan kembali menjadi Revisi Inspector beserta catatan perbaikan Anda.',
-                      confirmLabel: 'Ya, Kembalikan',
-                      tone: 'warning'
-                    });
-                    if (!ok) return;
-                    await handleAdminReview?.({ decision: 'RETURN', note: adminNote.trim() });
-                  }}
-                >
-                  Kembalikan ke Inspector
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={CheckCircle}
-                  disabled={submitting || !selectedAk3Id}
-                  loading={submitting}
-                  onClick={async () => {
-                    if (!selectedAk3Id) {
-                      setAdminError('Pilih Ahli K3 Spesialis yang kompeten sebelum meloloskan review.');
-                      return;
-                    }
-                    setAdminError('');
-                    await handleAdminReview?.({
-                      decision: 'APPROVE',
-                      specialistAk3Id: selectedAk3Id,
-                      note: adminNote.trim() || undefined
-                    });
-                  }}
-                >
-                  Lolos Review &amp; Teruskan ke Ahli K3
-                </Button>
-              </div>
-            </section>
-          )}
-
-          {/* Tahap 3: Pengesahan oleh Ahli K3 Spesialis yang ditunjuk */}
-          {(isInspector || isPimpinan) &&
-            !isMarketing &&
-            detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' &&
-            detailLhpp.specialist_ak3_id === currentUserId && (
-              <section className="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <ShieldCheck size={16} className="text-amber-600" weight="bold" />
-                    <span>Tahap 3: Pengesahan Ahli K3 Spesialis</span>
-                  </h4>
-                  <Badge tone="warning">Kewenangan Anda</Badge>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Periksa kesesuaian isi dokumen LHPP sebelum memberikan pengesahan resmi atau mengembalikan dokumen untuk perbaikan.
-                </p>
-                <input
-                  type="text"
-                  value={ak3Note}
-                  onChange={(e) => {
-                    setAk3Note(e.target.value);
-                    setAk3Error('');
-                  }}
-                  placeholder="Catatan pengesahan atau alasan perbaikan (wajib minimal 5 karakter jika dikembalikan)..."
-                  className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
-                />
-                {ak3Error && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{ak3Error}</p>}
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="danger"
-                    size="sm"
-                    icon={ArrowCounterClockwise}
-                    disabled={submitting}
-                    onClick={async () => {
-                      if (ak3Note.trim().length < 5) {
-                        setAk3Error('Alasan pengembalian minimal 5 karakter.');
-                        return;
-                      }
-                      setAk3Error('');
-                      const ok = await confirm({
-                        title: 'Kembalikan LHPP untuk Perbaikan?',
-                        message: 'Dokumen akan dikembalikan untuk direvisi sebelum dapat disahkan.',
-                        confirmLabel: 'Ya, Kembalikan',
-                        tone: 'warning'
-                      });
-                      if (!ok) return;
-                      await handleAk3Return?.(ak3Note.trim());
-                    }}
-                  >
-                    Kembalikan untuk Perbaikan
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    icon={CheckCircle}
-                    disabled={submitting}
-                    loading={submitting}
-                    onClick={async () => {
-                      const ok = await confirm({
-                        title: 'Sahkan & Kunci LHPP Permanen?',
-                        message: 'Setelah disahkan, nomor resmi LHPP & hash SHA-256 akan diterbitkan dan dokumen terkunci permanen.',
-                        confirmLabel: 'Ya, Sahkan LHPP',
-                        tone: 'warning'
-                      });
-                      if (!ok) return;
-                      await handleAk3Approve?.(ak3Note.trim());
-                    }}
-                  >
-                    Sahkan LHPP
-                  </Button>
-                </div>
-              </section>
-            )}
-
           {/* Tahap 4 & 5: Distribusi Terpisah (Klien & Dinas) */}
           {canDeliver &&
             !isMarketing &&
             ['MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI', 'FINAL', 'TERBIT'].includes(
               detailLhpp.status
             ) && (
-              <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 p-4 space-y-4">
+              <section ref={distributionRef} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Tahap 4 &amp; 5: Distribusi LHPP Terpisah (Klien &amp; Dinas)
+                    Pengiriman LHPP
                   </h4>
                   <Badge tone={detailLhpp.distributionPhase?.isComplete ? 'success' : 'info'}>
                     {detailLhpp.distributionPhase?.label || 'Menunggu Distribusi'}

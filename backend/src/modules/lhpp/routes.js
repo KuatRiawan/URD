@@ -3,7 +3,7 @@ import { readReportSource } from '../../services/report-source.js';
 import { recordDispatch, prepareQueue } from '../../services/distribution-sync.js';
 import { recordActivityHistory } from '../../services/inspection-activities.js';
 import JSZip from 'jszip';
-import { isPublishedLhpp } from '../../services/lhpp-status.js';
+import { isPublishedLhpp, reviewStatusSql } from '../../services/lhpp-status.js';
 import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Router } from 'express';
@@ -121,7 +121,7 @@ export async function fetchFullLhppContext(db, id) {
   }
   const runner = typeof db === 'function' ? db : (db?.query ? db.query.bind(db) : query);
   const { rows } = await runner(
-    `SELECT l.*, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at,
+    `SELECT l.*, ${reviewStatusSql} AS status, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at,
             i.status AS inspection_status, i.order_id, i.object_id, i.inspector_id, i.conclusion, i.conclusion_notes,
             i.inspected_at, i.submitted_at, i.template_version_id, i.general_data AS inspection_general_data,
             o.order_no, o.po_number, o.po_date, o.service_type,
@@ -414,7 +414,7 @@ router.get('/', async (req, res, next) => {
     }
     if (status) {
       params.push(status);
-      conds.push(`l.status = $${params.length}`);
+      conds.push(`(${reviewStatusSql}) = $${params.length}`);
     }
     if (orderId) {
       params.push(orderId);
@@ -447,7 +447,7 @@ router.get('/', async (req, res, next) => {
 
     params.push(limit, offset);
     const { rows } = await query(
-      `SELECT l.*, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at, i.object_id AS object_id, o.order_no, o.po_number, c.name AS client_name,
+      `SELECT l.*, ${reviewStatusSql} AS status, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at, i.object_id AS object_id, o.order_no, o.po_number, c.name AS client_name,
               t.name AS object_name, t.serial_number,
               oc.id AS category_id, oc.code AS category_code, oc.name AS category_name,
               COALESCE(itype.name, act.inspection_type_code, t.inspection_type_code) AS inspection_type_name,
@@ -619,7 +619,7 @@ router.get(
       }
       if (status) {
         params.push(String(status).trim());
-        conds.push(`l.status = $${params.length}`);
+        conds.push(`(${reviewStatusSql}) = $${params.length}`);
       }
       if (reviewStatus) {
         params.push(String(reviewStatus).trim());
@@ -638,7 +638,7 @@ router.get(
 
       const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
       const { rows } = await query(
-        `SELECT l.*, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at,
+        `SELECT l.*, ${reviewStatusSql} AS status, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at,
                 o.id AS order_id, o.order_no, o.po_number,
                 c.id AS client_id, c.name AS client_name,
                 t.id AS object_id, t.name AS object_name, t.serial_number,
@@ -1120,100 +1120,6 @@ router.post(
   }
 );
 
-router.post(
-  '/:id/submit-finalization',
-  authorize('AHLI_K3', 'INSPECTOR'),
-  validate(submitToAdminSchema),
-  async (req, res, next) => {
-    try {
-      const { id } = req.params;
-      const { note } = req.body || {};
-      const submitted = await withTransaction(async (db) => {
-        await db.query('SELECT id FROM lhpp_documents WHERE id = $1 FOR UPDATE', [id]);
-        const cur = await fetchFullLhppContext(db, id);
-        if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
-        if (cur.inspector_id !== req.user.id) {
-          throw new AppError(403, 'FORBIDDEN', 'Hanya Inspector penyusun yang dapat mengirim LHPP ke Admin Kantor.');
-        }
-        if (!['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(cur.status)) {
-          throw new AppError(409, 'INVALID_LHPP_STATE', 'LHPP tidak berada pada tahap draf atau revisi Inspector.');
-        }
-        if (!cur.inspected_at) {
-          throw new AppError(400, 'INSPECTION_DATE_REQUIRED', 'Tanggal pemeriksaan aktual wajib diisi sebelum mengirim LHPP.');
-        }
-        if (!cur.source_file_id) {
-          throw new AppError(400, 'LHPP_FILE_REQUIRED', 'Unggah dokumen LHPP (.docx / .pdf) terlebih dahulu sebelum mengirim ke review Admin.');
-        }
-
-        const isResubmission = ['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI'].includes(cur.status);
-        const nextVersion = Number(cur.version || 1) + (isResubmission ? 1 : 0);
-        const { rows } = await db.query(
-          `UPDATE lhpp_documents
-           SET status = 'MENUNGGU_REVIEW_ADMIN',
-               version = $1,
-               first_submitted_at = COALESCE(first_submitted_at, now()),
-               submitted_to_admin_at = now(),
-               submitted_by = $2,
-               admin_received_at = now(),
-               admin_review_status = 'BELUM_DIREVIEW',
-               updated_at = now()
-           WHERE id = $3
-           RETURNING *`,
-          [nextVersion, req.user.id, id]
-        );
-        await db.query(
-          `INSERT INTO lhpp_revisions (lhpp_id, version, action, note, snapshot, actor_id)
-           VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
-          [
-            id,
-            nextVersion,
-            isResubmission ? 'RESUBMITTED_TO_ADMIN' : 'SUBMITTED_TO_ADMIN',
-            note || (isResubmission ? 'Inspector mengirim ulang LHPP hasil revisi ke Admin Kantor' : 'Inspector mengirim LHPP ke Admin Kantor untuk direview'),
-            JSON.stringify({ status: 'MENUNGGU_REVIEW_ADMIN', source_file_id: cur.source_file_id }),
-            req.user.id
-          ]
-        );
-        await syncOrderUnitStatus(db, {
-          orderId: cur.order_id,
-          objectId: cur.object_id,
-          unitStatus: 'LHPP_MENUNGGU_REVIEW_ADMIN',
-          actorId: req.user.id
-        });
-        await db.query(
-          "UPDATE orders SET status = 'MENUNGGU_DOKUMEN', updated_at = now() WHERE id = $1 AND status <> 'SELESAI'",
-          [cur.order_id]
-        );
-        await notifyRoles(
-          {
-            roles: ['ADMIN_KANTOR', 'ADMIN_SISTEM'],
-            type: 'LHPP_SUBMITTED_TO_ADMIN',
-            title: `LHPP Dikirim Inspector: ${cur.object_name}`,
-            body: `Booking ${cur.po_number || cur.order_no} (${cur.client_name}) menunggu review Admin Kantor.`,
-            link: '/app/lhpp'
-          },
-          db
-        );
-        await recordAudit(
-          {
-            userId: req.user.id,
-            action: 'LHPP_SUBMIT_TO_ADMIN',
-            entity: 'lhpp_documents',
-            entityId: id,
-            summary: { version: nextVersion, orderNo: cur.order_no, isResubmission },
-            ip: req.ip
-          },
-          db
-        );
-        return rows[0];
-      });
-      const full = await fetchFullLhppContext({ query }, submitted.id);
-      return res.json({ lhpp: full });
-    } catch (err) {
-      return next(err);
-    }
-  }
-);
-
 // Klien lama tidak boleh melewati review Admin dan pengesahan spesialis.
 router.post('/:id/finalize', authorize('ADMIN_KANTOR', 'ADMIN_SISTEM'), (_req, _res, next) => {
   next(new AppError(409, 'LHPP_NOT_READY', 'Gunakan review Admin dan pengesahan Ahli K3 Spesialis.'));
@@ -1350,7 +1256,7 @@ router.post(
             type: 'LHPP_RETURNED',
             title: `LHPP Dikembalikan: ${cur.object_name}`,
             body: `Catatan Admin Kantor: ${note}`,
-            link: '/app/lhpp'
+            link: `/app/lhpp?lhppId=${id}`
           },
           db
         );
@@ -1401,7 +1307,7 @@ async function hasValidAk3Competency(db, userId, categoryId) {
 
 // Tahap 1: Inspector mengirim LHPP yang telah diunggah ke Admin Kantor untuk review
 router.post(
-  '/:id/submit-to-admin',
+  ['/:id/submit-to-admin', '/:id/submit-finalization'],
   authorize('AHLI_K3', 'INSPECTOR'),
   validate(submitToAdminSchema),
   async (req, res, next) => {
@@ -1423,7 +1329,7 @@ router.post(
         if (!cur.inspected_at) {
           throw new AppError(400, 'INSPECTION_DATE_REQUIRED', 'Tanggal pemeriksaan aktual wajib diisi sebelum mengirim LHPP.');
         }
-        if (!cur.source_file_id) {
+        if (!cur.source_file_name) {
           throw new AppError(400, 'LHPP_FILE_REQUIRED', 'Unggah dokumen LHPP (.docx / .pdf) terlebih dahulu sebelum mengirim ke review Admin.');
         }
 
@@ -1480,7 +1386,7 @@ router.post(
             type: 'LHPP_SUBMITTED_TO_ADMIN',
             title: `LHPP Dikirim Inspector: ${cur.object_name}`,
             body: `Booking ${cur.po_number || cur.order_no} (${cur.client_name}) menunggu review Admin Kantor.`,
-            link: '/app/lhpp'
+            link: `/app/lhpp?lhppId=${id}`
           },
           db
         );
@@ -1568,7 +1474,7 @@ router.post(
               type: 'LHPP_RETURNED',
               title: `Revisi LHPP dari Admin: ${cur.object_name}`,
               body: `Catatan review Admin Kantor: ${cleanNote}`,
-              link: '/app/lhpp'
+              link: `/app/lhpp?lhppId=${id}`
             },
             db
           );
@@ -1586,6 +1492,10 @@ router.post(
           );
 
           return rows[0];
+        }
+
+        if (!cur.source_file_name) {
+          throw new AppError(409, 'LHPP_FILE_REQUIRED', 'Berkas LHPP tidak tersedia. Kembalikan laporan ke Inspector untuk mengunggah berkas.');
         }
 
         // Decision === 'APPROVE': wajib memilih Ahli K3 Spesialis yang kompetensinya aktif & sesuai kategori unit
@@ -1641,7 +1551,7 @@ router.post(
             type: 'LHPP_AK3_TASK_ASSIGNED',
             title: `Tugas Pengesahan LHPP: ${cur.object_name}`,
             body: `Admin Kantor meneruskan LHPP Booking ${cur.po_number || cur.order_no} (${cur.client_name}) untuk pengesahan Ahli K3 Spesialis.`,
-            link: '/app/lhpp'
+            link: `/app/lhpp?lhppId=${id}`
           },
           db
         );
@@ -1652,7 +1562,7 @@ router.post(
             type: 'LHPP_FORWARDED_TO_AK3',
             title: `LHPP Diteruskan ke AK3 Spesialis: ${cur.object_name}`,
             body: `Dokumen menunggu pengesahan Ahli K3 Spesialis berwenang.`,
-            link: '/app/lhpp'
+            link: `/app/lhpp?lhppId=${id}`
           },
           db
         );
@@ -1809,7 +1719,7 @@ router.post(
             type: 'LHPP_AK3_APPROVED',
             title: `LHPP Disahkan AK3 Spesialis: ${lhppNo}`,
             body: `${cur.object_name} (${cur.client_name}) telah disahkan dan siap didistribusikan ke klien dan dinas.`,
-            link: '/app/lhpp'
+            link: `/app/lhpp?lhppId=${id}`
           },
           db
         );
@@ -1821,7 +1731,7 @@ router.post(
               type: 'LHPP_AK3_APPROVED',
               title: `LHPP Disahkan AK3: ${lhppNo}`,
               body: `LHPP ${cur.object_name} telah disahkan dan diteruskan ke Admin Kantor untuk distribusi.`,
-              link: '/app/lhpp'
+              link: `/app/lhpp?lhppId=${id}`
             },
             db
           );
@@ -1913,7 +1823,7 @@ router.post(
             type: 'LHPP_AK3_RETURNED',
             title: `LHPP Dikembalikan Ahli K3: ${cur.object_name}`,
             body: `Catatan Ahli K3 Spesialis: ${cleanNote}`,
-            link: '/app/lhpp'
+            link: `/app/lhpp?lhppId=${id}`
           },
           db
         );
@@ -1924,7 +1834,7 @@ router.post(
             type: 'LHPP_AK3_RETURNED',
             title: `LHPP Dikembalikan Ahli K3: ${cur.object_name}`,
             body: `Ahli K3 Spesialis mengembalikan LHPP untuk perbaikan: ${cleanNote}`,
-            link: '/app/lhpp'
+            link: `/app/lhpp?lhppId=${id}`
           },
           db
         );

@@ -226,7 +226,7 @@ describe('Search and Work Queue API Modules', () => {
           ]
         };
       }
-      if (sql.includes("l.status = 'DIKEMBALIKAN'")) {
+      if (sql.includes("l.status IN ('REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI')")) {
         return { rows: [] };
       }
       if (sql.includes("s.status = 'TERBIT'")) {
@@ -340,7 +340,7 @@ describe('Search and Work Queue API Modules', () => {
       if (sql.includes("i.status = 'DRAF'")) {
         return { rows: [{ ...draftRow, row_total: 1 }] };
       }
-      if (sql.includes("l.status = 'DIKEMBALIKAN'")) {
+      if (sql.includes("l.status IN ('REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI')")) {
         return { rows: [{ ...revisionRow, row_total: 1 }] };
       }
       return { rows: [] };
@@ -575,7 +575,7 @@ describe('Search and Work Queue API Modules', () => {
     expect(res.status).toBe(200);
     const lhpp = res.body.items.find((item) => item.type === 'LHPP_REVIEW');
     expect(lhpp.actionLabel).toBe('Pantau Status');
-    expect(lhpp.title).toContain('LHPP Siap Finalisasi');
+    expect(lhpp.title).toContain('LHPP Menunggu Review');
     expect(lhpp.title).not.toContain('Persetujuan Pimpinan');
 
     querySpy.mockRestore();

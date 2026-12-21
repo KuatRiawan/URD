@@ -96,7 +96,8 @@ export function BapPage() {
     fetchBapList();
   }, [fetchBapList]);
 
-  const searchParam = searchParams.get('search') || searchParams.get('bapId') || searchParams.get('id');
+  const targetBapId = searchParams.get('bapId') || searchParams.get('id');
+  const searchParam = searchParams.get('search');
   const openedBapRef = useRef(null);
 
   const openBapDetail = useCallback(async (id) => {
@@ -140,7 +141,13 @@ export function BapPage() {
   }, []);
 
   useEffect(() => {
-    if (!searchParam || !bapList.length) return;
+    if (!targetBapId || openedBapRef.current === targetBapId) return;
+    openedBapRef.current = targetBapId;
+    openBapDetail(targetBapId);
+  }, [targetBapId, openBapDetail]);
+
+  useEffect(() => {
+    if (targetBapId || !searchParam || !bapList.length) return;
     if (openedBapRef.current === searchParam && selectedBap) return;
 
     const matched = bapList.find(
@@ -154,7 +161,7 @@ export function BapPage() {
       openedBapRef.current = searchParam;
       openBapDetail(matched.id);
     }
-  }, [searchParam, bapList, selectedBap, openBapDetail]);
+  }, [targetBapId, searchParam, bapList, selectedBap, openBapDetail]);
 
   const toggleScopeItem = (scopeName) => {
     setBapEditForm((prev) => {

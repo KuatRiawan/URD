@@ -91,7 +91,7 @@ describe('InspectionActivitiesSection', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Tugaskan Inspector' }));
-    fireEvent.change(screen.getByDisplayValue('Pilih Ahli K3…'), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Inspector' }), {
       target: { value: 'inspector-1' }
     });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Penugasan' }));

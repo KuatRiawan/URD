@@ -1274,7 +1274,7 @@ router.get('/:id', async (req, res, next) => {
        JOIN users u ON u.id = i.inspector_id
        JOIN inspection_template_versions tv ON tv.id = i.template_version_id
        JOIN inspection_templates it ON it.id = tv.template_id
-       LEFT JOIN bap_documents b ON b.inspection_id = i.id
+       LEFT JOIN bap_documents b ON b.order_id = i.order_id AND b.object_id = i.object_id
        LEFT JOIN lhpp_documents l ON l.inspection_id = i.id
        WHERE i.id = $1`,
       [id]

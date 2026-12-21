@@ -80,7 +80,7 @@ export function InspectionActivitiesSection({
 
   const visibleActivities = useMemo(() => {
     if (!isInspector) return activities;
-    return activities.filter((a) => !a.inspector_id || a.inspector_id === user?.id);
+    return activities.filter((activity) => activity.inspector_id === user?.id);
   }, [activities, isInspector, user?.id]);
 
   const run = async (key, fn, message) => {
@@ -105,20 +105,25 @@ export function InspectionActivitiesSection({
       setError('Pilih unit alat terlebih dahulu.');
       return;
     }
+    let newActivityId;
     const ok = await run(
       'create',
-      () =>
-        api.post(`/orders/${order.id}/activities`, {
+      async () => {
+        const { data } = await api.post(`/orders/${order.id}/activities`, {
           objectId: form.objectId,
           inspectionTypeCode: form.inspectionTypeCode,
           plannedDate: form.plannedDate || null,
           plannedStartTime: form.plannedStartTime || null,
           notes: form.notes || null
-        }),
-      'Aktivitas pemeriksaan berhasil ditambahkan.'
+        });
+        newActivityId = data?.activity?.id;
+      },
+      'Jadwal tersimpan. Pilih Inspector untuk aktivitas ini.'
     );
     if (ok) {
       setAdding(false);
+      setAssigning(newActivityId || null);
+      setAssignInspectorId('');
       setForm({ objectId: '', inspectionTypeCode: 'BERKALA', plannedDate: '', plannedStartTime: '', notes: '' });
     }
   };
@@ -170,8 +175,8 @@ export function InspectionActivitiesSection({
       `start-${activityId}`,
       async () => {
         const res = await api.post('/inspections/start', { activityId });
-        const bapId = res.data?.bap?.id || res.data?.inspection?.bap_id;
-        navigate(bapId ? `/app/bap?bapId=${bapId}` : '/app/bap');
+        const inspectionId = res.data?.inspection?.id;
+        navigate(inspectionId ? `/app/inspections?inspectionId=${encodeURIComponent(inspectionId)}` : '/app/inspections');
       },
       'Pemeriksaan lapangan dimulai.'
     );
@@ -301,7 +306,7 @@ export function InspectionActivitiesSection({
           </div>
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Jadwal terhubung ke unit dan aktivitas ini, lalu langsung diteruskan ke Inspector tanpa persetujuan tambahan.
+              Setelah jadwal tersimpan, pilih Inspector untuk menerima tugas.
             </p>
             <button
               type="submit"
@@ -324,6 +329,7 @@ export function InspectionActivitiesSection({
             const activityId = activity.id;
             const hasSchedule = Boolean(activity.planned_date || activity.planned_start_at);
             const closed = ['SELESAI', 'DIBATALKAN'].includes(activity.status);
+            const hasDraft = activity.inspection_status === 'DRAF';
             return (
               <div
                 key={activityId}
@@ -417,7 +423,7 @@ export function InspectionActivitiesSection({
                     </button>
                   )}
 
-                  {isInspector && !closed && hasSchedule && (!activity.inspection_status || activity.inspection_status === 'DRAF') && (
+                  {isInspector && !closed && hasSchedule && (!activity.inspection_status || hasDraft) && (
                     <button
                       type="button"
                       disabled={busy === `start-${activityId}`}
@@ -425,7 +431,7 @@ export function InspectionActivitiesSection({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-xl text-xs font-bold bg-slate-800 dark:bg-slate-700 text-white hover:bg-slate-900 cursor-pointer disabled:opacity-50"
                     >
                       <ClipboardText size={13} />
-                      <span>Mulai Pemeriksaan</span>
+                      <span>{hasDraft ? 'Lanjutkan Pemeriksaan' : 'Mulai Pemeriksaan'}</span>
                     </button>
                   )}
 
@@ -521,13 +527,14 @@ export function InspectionActivitiesSection({
                 {assigning === activityId && canAssign && (
                   <div className="p-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20 flex flex-wrap items-end gap-2">
                     <div className="flex-1 min-w-[220px]">
-                      <label className="block text-[11px] font-semibold mb-1">Ahli K3 / Inspector</label>
+                      <label htmlFor={`assign-inspector-${activityId}`} className="block text-[11px] font-semibold mb-1">Inspector</label>
                       <select
+                        id={`assign-inspector-${activityId}`}
                         value={assignInspectorId}
                         onChange={(e) => setAssignInspectorId(e.target.value)}
                         className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs cursor-pointer"
                       >
-                        <option value="">Pilih Ahli K3…</option>
+                        <option value="">Pilih Inspector…</option>
                         {inspectors.map((i) => (
                           <option key={i.id} value={i.id}>
                             {i.fullName}
@@ -537,7 +544,7 @@ export function InspectionActivitiesSection({
                     </div>
                     <button
                       type="button"
-                      disabled={busy === `assign-${activityId}`}
+                      disabled={!assignInspectorId || Boolean(busy)}
                       onClick={() => assignInspector(activityId)}
                       className="h-9 px-3 rounded-xl bg-blue-700 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
                     >
