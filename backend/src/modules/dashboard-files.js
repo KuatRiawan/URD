@@ -272,6 +272,12 @@ router.get('/summary', async (req, res, next) => {
                   oc.code AS category_code, oc.name AS category_name,
                   COALESCE(act.planned_start_at,s.start_at) AS start_at, COALESCE(act.planned_end_at,s.end_at) AS end_at, s.notes AS schedule_notes,
                   i.id AS inspection_id, i.status AS inspection_status,
+                  EXISTS (
+                    SELECT 1 FROM inspections completed
+                    WHERE completed.order_id = oo.order_id AND completed.object_id = oo.object_id
+                      AND completed.activity_id IS NOT DISTINCT FROM act.id
+                      AND completed.inspector_id <> $1 AND completed.status <> 'DRAF'
+                  ) AS inspection_submitted_by_another,
                   b.id AS bap_id, b.bap_no, b.status AS bap_status,
                   l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status, l.review_notes,
                   asg.id AS assignment_id, asg.status AS assignment_status, asg.reject_reason

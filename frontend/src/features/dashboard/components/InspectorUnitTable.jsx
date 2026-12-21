@@ -32,7 +32,7 @@ export function InspectorUnitTable({
             'BAP_FINAL',
             'SIAP_DISTRIBUSI',
             'SELESAI'
-          ].includes(u.unit_status) || u.inspection_status === 'TERKIRIM';
+          ].includes(u.unit_status) || u.inspection_status === 'TERKIRIM' || u.inspection_submitted_by_another;
           const isInProgress = ['SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP'].includes(u.unit_status) || u.inspection_id;
 
           return (
@@ -95,7 +95,7 @@ export function InspectorUnitTable({
                     icon={isCompleted ? Eye : Play}
                     onClick={() => (onOpenInspection ? onOpenInspection(u) : null)}
                   >
-                    {isCompleted ? 'Hasil' : isInProgress ? 'Lanjut' : 'Mulai'}
+                    {u.inspection_submitted_by_another ? 'Periksa Status' : isCompleted ? 'Hasil' : isInProgress ? 'Lanjut' : 'Mulai'}
                   </Button>
                 </div>
               </TableCell>

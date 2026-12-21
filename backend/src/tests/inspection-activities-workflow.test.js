@@ -517,6 +517,30 @@ describe('Aktivitas Pemeriksaan Mandiri, Penjadwalan Marketing & BAP Awal', () =
     expect(stateRows[0].word_handoff_at).toBeNull();
   });
 
+  it('tidak membuka ulang pemeriksaan yang sudah dikirim oleh Inspector sebelumnya', async () => {
+    const khusus = (await activityByType(orderId, 'KHUSUS'))[0];
+    const { rows: [inspection] } = await query(
+      'SELECT id, inspector_id, status FROM inspections WHERE activity_id = $1', [khusus.id]
+    );
+    const { rows: [other] } = await query(
+      "SELECT id FROM users WHERE role IN ('INSPECTOR', 'AHLI_K3') AND id <> $1 LIMIT 1", [inspectorId]
+    );
+    try {
+      await query("UPDATE inspections SET status = 'TERKIRIM', inspector_id = $2 WHERE id = $1", [inspection.id, other.id]);
+      const response = await request(app).post('/api/v1/inspections/start')
+        .set(auth(inspectorToken)).send({ activityId: khusus.id }).expect(409);
+      expect(response.body.error.code).toBe('INSPECTION_ALREADY_SUBMITTED');
+      const dashboard = await request(app).get('/api/v1/dashboard/summary').set(auth(inspectorToken)).expect(200);
+      expect(dashboard.body.assignedUnits.find((unit) => unit.activity_id === khusus.id))
+        .toMatchObject({ inspection_submitted_by_another: true, inspection_id: null });
+      const { rows: [current] } = await query('SELECT inspector_id, status FROM inspections WHERE id = $1', [inspection.id]);
+      expect(current).toMatchObject({ status: 'TERKIRIM', inspector_id: other.id });
+    } finally {
+      await query('UPDATE inspections SET status = $2, inspector_id = $3 WHERE id = $1',
+        [inspection.id, inspection.status, inspection.inspector_id]);
+    }
+  });
+
   it('menolak penutupan PO dengan aktivitas terbuka walau semua unit siap distribusi', async () => {
     const { rows } = await query('SELECT object_id,unit_status FROM order_objects WHERE order_id=$1', [orderId]);
     try {

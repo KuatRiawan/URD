@@ -140,6 +140,10 @@ export function InspectorDashboardView({
   }, []);
 
   const handleOpenInspection = async (u) => {
+    if (u.inspection_submitted_by_another) {
+      setActionError('Pemeriksaan ini sudah dikirim oleh Inspector lain. Hubungi Admin Kantor untuk laporan yang sudah dikirim atau Marketing untuk aktivitas baru.');
+      return;
+    }
     const targetId = u.inspection_id;
     if (targetId) {
       try {

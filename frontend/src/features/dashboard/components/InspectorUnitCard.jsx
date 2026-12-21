@@ -29,7 +29,7 @@ export function InspectorUnitCard({
     'SIAP_DISTRIBUSI',
     'SEBAGIAN_DOKUMEN_DIKIRIM',
     'SELESAI'
-  ].includes(u.unit_status);
+  ].includes(u.unit_status) || u.inspection_status === 'TERKIRIM' || u.inspection_submitted_by_another;
   const isInProgress = ['SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP'].includes(u.unit_status);
   const isReturned = u.lhpp_status === 'DIKEMBALIKAN';
 
@@ -255,7 +255,7 @@ export function InspectorUnitCard({
               onClick={() => (onOpenInspection ? onOpenInspection(u) : null)}
               className="flex-1 sm:flex-initial"
             >
-              Lihat Hasil
+              {u.inspection_submitted_by_another ? 'Periksa Status' : 'Lihat Hasil'}
             </Button>
           ) : isInProgress ? (
             <Button

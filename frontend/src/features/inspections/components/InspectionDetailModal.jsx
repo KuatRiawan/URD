@@ -47,6 +47,8 @@ export function InspectionDetailModal({
 
   const {
     activeDetail,
+    loading,
+    openDetail,
     uploadQueue,
     pendingPhotos,
     docCategories,
@@ -83,7 +85,20 @@ export function InspectionDetailModal({
     }
   }, [feedback, toast, setFeedback]);
 
-  if (!inspectionId || !activeDetail?.inspection) return null;
+  if (!inspectionId) return null;
+
+  if (loading || !activeDetail?.inspection || activeDetail.inspection.id !== inspectionId) {
+    return (
+      <Modal open onClose={onClose} title="Lembar Pemeriksaan" size="sm">
+        {error && !loading ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>
+            <Button type="button" variant="outline" onClick={() => openDetail(inspectionId)}>Coba Lagi</Button>
+          </div>
+        ) : <p role="status" className="text-sm">Memuat lembar pemeriksaan…</p>}
+      </Modal>
+    );
+  }
 
   const inspection = activeDetail.inspection;
   const isDraftStatus = inspection.status === 'DRAF';

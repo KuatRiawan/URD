@@ -1041,9 +1041,16 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
             [orderId, objectId]
           );
       if (existing[0]) {
+        if (existing[0].status !== 'DRAF') {
+          if (existing[0].inspector_id !== req.user.id) {
+            throw new AppError(409, 'INSPECTION_ALREADY_SUBMITTED',
+              'Pemeriksaan unit ini sudah dikirim oleh Inspector lain. Hubungi Admin Kantor untuk melanjutkan laporan, atau minta Marketing membuat aktivitas baru jika ini pemeriksaan berbeda.');
+          }
+          return existing[0];
+        }
         await seedIdentityPrefillIfEmpty(db, existing[0].id, existing[0].template_version_id, orderId, objectId, activity);
         // Pastikan inspector_id diperbarui ke pengguna yang sedang memulai pemeriksaan
-        if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role) && existing[0].status === 'DRAF') {
+        if (existing[0].inspector_id !== req.user.id) {
           await db.query(
             'UPDATE inspections SET inspector_id = $1, updated_at = now() WHERE id = $2',
             [req.user.id, existing[0].id]

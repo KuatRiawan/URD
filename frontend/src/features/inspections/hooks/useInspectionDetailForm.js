@@ -262,7 +262,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       initSignaturesRef.current?.(data);
       isInitializedRef.current = true;
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat detail form inspeksi.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat detail form inspeksi.');
     } finally {
       setLoading(false);
     }
