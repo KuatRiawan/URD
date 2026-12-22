@@ -30,6 +30,27 @@ beforeEach(() => {
   auth.user = { id: 'admin', role: 'ADMIN_KANTOR' };
 });
 
+it('prioritizes the unfinished BAP and keeps both distribution and Dinas actions available', async () => {
+  api.get.mockImplementation(async (url) => ({
+    data: url === '/lhpp/report' ? { lhpp: {
+      ...incoming, status: 'MENUNGGU_DISTRIBUSI_ADMIN',
+      bap_id: 'bap', bap_status: 'DRAF', object_id: 'forklift'
+    } } : { items: [] }
+  }));
+
+  render(<MemoryRouter initialEntries={['/app/lhpp?lhppId=report']}><LhppPage /></MemoryRouter>);
+  const panel = within(await screen.findByRole('region', { name: 'Tindak lanjut LHPP' }));
+  const actions = panel.getAllByRole('button');
+  expect(actions.map((button) => button.textContent.trim())).toEqual([
+    'Buka BAP Unit', 'Catat Pengiriman', 'Catat Pengajuan ke Disnaker'
+  ]);
+  expect(panel.getByText('BAP unit masih perlu difinalisasi.')).toBeVisible();
+  const distribution = await screen.findByRole('region', { name: 'Pengiriman LHPP' });
+  distribution.scrollIntoView = vi.fn();
+  fireEvent.click(actions[1]);
+  expect(distribution).toHaveFocus();
+});
+
 it('opens a submitted LHPP directly outside the current filter and forwards it to the qualified AK3', async () => {
   let detail = incoming;
   api.get.mockImplementation(async (url) => {

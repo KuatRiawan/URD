@@ -64,6 +64,8 @@ export function LhppDetailModal({
   const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
   const published = ['FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'].includes(detailLhpp?.status);
+  const bapPending = Boolean(detailLhpp?.bap_id && detailLhpp.bap_status !== 'FINAL');
+  const distributionComplete = detailLhpp?.distributionPhase?.isComplete === true || detailLhpp?.status === 'SELESAI_DISTRIBUSI';
   const [returnMode, setReturnMode] = useState(false);
   const [returnNote, setReturnNote] = useState('');
   const [returnError, setReturnError] = useState('');
@@ -254,29 +256,37 @@ export function LhppDetailModal({
             </p>
           )}
           {published && canDeliver && (
-            <div className="flex flex-wrap gap-2">
-              {detailLhpp.distributionPhase?.isComplete !== true && (
-                <Button variant="primary" onClick={() => distributionRef.current?.scrollIntoView({ block: 'start' })}>
-                  Catat Pengiriman
-                </Button>
-              )}
-              {detailLhpp.bap_id && (
-                <Button variant="outline" onClick={() => {
-                  onClose();
-                  navigate(`/app/bap?bapId=${encodeURIComponent(detailLhpp.bap_id)}`);
-                }}>
-                  {detailLhpp.bap_status === 'FINAL' ? 'Lihat BAP Final' : 'Buka BAP Unit'}
-                </Button>
-              )}
-              {detailLhpp.object_id && (
-                <Button variant="outline" onClick={() => {
-                  onClose();
-                  navigate(`/app/suket?action=create&objectId=${encodeURIComponent(detailLhpp.object_id)}&lhppId=${encodeURIComponent(detailLhpp.id)}`);
-                }}>
-                  Catat Pengajuan ke Disnaker
-                </Button>
-              )}
-            </div>
+            <section aria-label="Tindak lanjut LHPP" className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/50">
+              <p className="mb-3 text-sm">
+                {bapPending ? 'BAP unit masih perlu difinalisasi.' : distributionComplete ? 'Distribusi LHPP selesai.' : 'LHPP siap didistribusikan.'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {detailLhpp.bap_id && (
+                  <Button variant={bapPending ? 'primary' : 'outline'} touchFriendly onClick={() => {
+                    onClose();
+                    navigate(`/app/bap?bapId=${encodeURIComponent(detailLhpp.bap_id)}`);
+                  }}>
+                    {detailLhpp.bap_status === 'FINAL' ? 'Lihat BAP Final' : 'Buka BAP Unit'}
+                  </Button>
+                )}
+                {!distributionComplete && (
+                  <Button variant={bapPending ? 'outline' : 'primary'} touchFriendly onClick={() => {
+                    distributionRef.current?.scrollIntoView({ block: 'start' });
+                    distributionRef.current?.focus({ preventScroll: true });
+                  }}>
+                    Catat Pengiriman
+                  </Button>
+                )}
+                {detailLhpp.object_id && (
+                  <Button variant="outline" touchFriendly onClick={() => {
+                    onClose();
+                    navigate(`/app/suket?action=create&objectId=${encodeURIComponent(detailLhpp.object_id)}&lhppId=${encodeURIComponent(detailLhpp.id)}`);
+                  }}>
+                    Catat Pengajuan ke Disnaker
+                  </Button>
+                )}
+              </div>
+            </section>
           )}
 
           {/* Panel Khusus Inspector: Unggah Dokumen LHPP Word (.docx) Hasil Penyuntingan */}
@@ -787,7 +797,7 @@ export function LhppDetailModal({
             ['MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI', 'FINAL', 'TERBIT'].includes(
               detailLhpp.status
             ) && (
-              <section ref={distributionRef} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 p-4 space-y-4">
+              <section ref={distributionRef} tabIndex={-1} aria-label="Pengiriman LHPP" className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                     Pengiriman LHPP
@@ -806,13 +816,13 @@ export function LhppDetailModal({
                         {detailLhpp.clientDistributionDuration?.days !== null &&
                         detailLhpp.clientDistributionDuration?.days !== undefined
                           ? `${detailLhpp.clientDistributionDuration.label} · ${detailLhpp.clientDistributionDuration.days} hari`
-                          : 'Belum Dikirim'}
+                          : LHPP_DISTRIBUTION_STATUS_LABELS[detailLhpp.client_distribution_status] || 'Belum Dikirim'}
                       </Badge>
                     </div>
                     <div className="space-y-2">
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Status</label>
-                        <select
+                        <label htmlFor="lhpp-client-status" className="block text-[11px] font-semibold text-slate-600 mb-0.5">Status</label>
+                        <select id="lhpp-client-status"
                           value={clientDistForm.status}
                           onChange={(e) => setClientDistForm((p) => ({ ...p, status: e.target.value }))}
                           className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
@@ -825,10 +835,10 @@ export function LhppDetailModal({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                        <label htmlFor="lhpp-client-sentAt" className="block text-[11px] font-semibold text-slate-600 mb-0.5">
                           Tanggal Pengiriman Aktual
                         </label>
-                        <input
+                        <input id="lhpp-client-sentAt"
                           type="date"
                           value={clientDistForm.sentAt}
                           onChange={(e) => setClientDistForm((p) => ({ ...p, sentAt: e.target.value }))}
@@ -836,10 +846,10 @@ export function LhppDetailModal({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                        <label htmlFor="lhpp-client-referenceNo" className="block text-[11px] font-semibold text-slate-600 mb-0.5">
                           Nomor Surat / Resi
                         </label>
-                        <input
+                        <input id="lhpp-client-referenceNo"
                           type="text"
                           value={clientDistForm.referenceNo}
                           onChange={(e) => setClientDistForm((p) => ({ ...p, referenceNo: e.target.value }))}
@@ -848,8 +858,8 @@ export function LhppDetailModal({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Catatan</label>
-                        <input
+                        <label htmlFor="lhpp-client-notes" className="block text-[11px] font-semibold text-slate-600 mb-0.5">Catatan</label>
+                        <input id="lhpp-client-notes"
                           type="text"
                           value={clientDistForm.notes}
                           onChange={(e) => setClientDistForm((p) => ({ ...p, notes: e.target.value }))}
@@ -860,10 +870,10 @@ export function LhppDetailModal({
                       {detailLhpp.client_sent_at &&
                         clientDistForm.sentAt !== String(detailLhpp.client_sent_at).slice(0, 10) && (
                           <div>
-                            <label className="block text-[11px] font-semibold text-rose-700 mb-0.5">
+                            <label htmlFor="lhpp-client-reason" className="block text-[11px] font-semibold text-rose-700 mb-0.5">
                               Alasan Perubahan Tanggal Pengiriman *
                             </label>
-                            <input
+                            <input id="lhpp-client-reason"
                               type="text"
                               value={clientDistForm.reason}
                               onChange={(e) => setClientDistForm((p) => ({ ...p, reason: e.target.value }))}
@@ -901,13 +911,13 @@ export function LhppDetailModal({
                         {detailLhpp.dinasDistributionDuration?.days !== null &&
                         detailLhpp.dinasDistributionDuration?.days !== undefined
                           ? `${detailLhpp.dinasDistributionDuration.label} · ${detailLhpp.dinasDistributionDuration.days} hari`
-                          : 'Belum Dikirim'}
+                          : LHPP_DISTRIBUTION_STATUS_LABELS[detailLhpp.dinas_distribution_status] || 'Belum Dikirim'}
                       </Badge>
                     </div>
                     <div className="space-y-2">
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Status</label>
-                        <select
+                        <label htmlFor="lhpp-dinas-status" className="block text-[11px] font-semibold text-slate-600 mb-0.5">Status</label>
+                        <select id="lhpp-dinas-status"
                           value={dinasDistForm.status}
                           onChange={(e) => setDinasDistForm((p) => ({ ...p, status: e.target.value }))}
                           className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
@@ -920,10 +930,10 @@ export function LhppDetailModal({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                        <label htmlFor="lhpp-dinas-sentAt" className="block text-[11px] font-semibold text-slate-600 mb-0.5">
                           Tanggal Pengiriman Aktual
                         </label>
-                        <input
+                        <input id="lhpp-dinas-sentAt"
                           type="date"
                           value={dinasDistForm.sentAt}
                           onChange={(e) => setDinasDistForm((p) => ({ ...p, sentAt: e.target.value }))}
@@ -931,10 +941,10 @@ export function LhppDetailModal({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                        <label htmlFor="lhpp-dinas-referenceNo" className="block text-[11px] font-semibold text-slate-600 mb-0.5">
                           Nomor Surat / Tanda Terima
                         </label>
-                        <input
+                        <input id="lhpp-dinas-referenceNo"
                           type="text"
                           value={dinasDistForm.referenceNo}
                           onChange={(e) => setDinasDistForm((p) => ({ ...p, referenceNo: e.target.value }))}
@@ -943,8 +953,8 @@ export function LhppDetailModal({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Catatan</label>
-                        <input
+                        <label htmlFor="lhpp-dinas-notes" className="block text-[11px] font-semibold text-slate-600 mb-0.5">Catatan</label>
+                        <input id="lhpp-dinas-notes"
                           type="text"
                           value={dinasDistForm.notes}
                           onChange={(e) => setDinasDistForm((p) => ({ ...p, notes: e.target.value }))}
@@ -955,10 +965,10 @@ export function LhppDetailModal({
                       {detailLhpp.dinas_sent_at &&
                         dinasDistForm.sentAt !== String(detailLhpp.dinas_sent_at).slice(0, 10) && (
                           <div>
-                            <label className="block text-[11px] font-semibold text-rose-700 mb-0.5">
+                            <label htmlFor="lhpp-dinas-reason" className="block text-[11px] font-semibold text-rose-700 mb-0.5">
                               Alasan Perubahan Tanggal Pengiriman *
                             </label>
-                            <input
+                            <input id="lhpp-dinas-reason"
                               type="text"
                               value={dinasDistForm.reason}
                               onChange={(e) => setDinasDistForm((p) => ({ ...p, reason: e.target.value }))}
