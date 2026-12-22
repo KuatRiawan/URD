@@ -145,7 +145,7 @@ router.get('/', monitor, async (req, res, next) => {
     if (q && q.trim()) {
       params.push(`%${q.trim()}%`);
       whereClauses.push(
-        `(d.document_no ILIKE $${params.length} OR d.recipient_name ILIKE $${params.length} OR o.po_number ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR t.serial_number ILIKE $${params.length})`
+        `(d.document_no ILIKE $${params.length} OR d.tracking_reference ILIKE $${params.length} OR d.recipient_name ILIKE $${params.length} OR o.order_no ILIKE $${params.length} OR o.po_number ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR t.serial_number ILIKE $${params.length})`
       );
     }
 

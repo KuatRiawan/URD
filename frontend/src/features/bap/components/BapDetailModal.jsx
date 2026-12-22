@@ -228,10 +228,10 @@ export function BapDetailModal({
               </p>
               <p className="text-slate-600 dark:text-slate-300 mt-0.5">
                 {selectedBap.status === 'FINAL'
-                  ? 'Dokumen BAP sudah terkunci dan siap diunduh/dibagikan. Lanjutkan proses penyusunan & pengesahan LHPP.'
+                  ? 'Dokumen BAP sudah terkunci dan siap diunduh atau didistribusikan.'
                   : isPicSigned && isInspectorSigned
                     ? canFinalize
-                      ? 'Klik "Finalisasi BAP Sekarang" untuk mengesahkan dan mengunci Berita Acara ini.'
+                      ? 'Gunakan tombol Finalisasi & Kunci Berita Acara Riksa Uji untuk mengunci BAP.'
                       : 'TTD Inspector & PIC sudah masuk.'
                     : !isInspectorSigned
                       ? 'Inspector perlu menyimpan tanda tangan digital di menu Pengaturan Akun terlebih dahulu.'

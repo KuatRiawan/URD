@@ -248,7 +248,7 @@ export function BapPage() {
       await fetchBapList();
       setFeedback({
         type: 'success',
-        message: sigRes?.autoFinalized
+        message: sigRes?.bap?.status === 'FINAL'
           ? 'Tanda tangan PIC berhasil disimpan dan BAP otomatis difinalisasi (FINAL).'
           : `Tanda tangan digital ${sigForm.signerRole === 'AHLI_K3' ? 'Inspector (Ahli K3)' : 'Pemilik Alat / Klien'} berhasil disimpan ke BAP.`
       });

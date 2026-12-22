@@ -11,7 +11,7 @@ import {
   TableCell
 } from '../../../components/ui/TableWrapper.jsx';
 import {
-  formatDateTime,
+  formatDate,
   DISTRIBUTION_DOC_TYPE_LABELS,
   DISTRIBUTION_STATUS_LABELS,
   DISTRIBUTION_TARGET_LABELS
@@ -216,7 +216,7 @@ export function DistributionTable({
               const target = item.target_destination || item.recipient_target || 'KLIEN';
               const docNo = item.document_no || item.bap_no || item.lhpp_no;
               const trackingRef = item.tracking_reference || item.tracking_number;
-              const dispatchDate = item.dispatch_date || item.dispatched_at;
+              const dispatchDate = item.dispatched_at || item.dispatch_date;
               const suketRegistrationPath = getSuketRegistrationPath(item, target);
               const isHighlighted = highlightObjectId && item.object_id === highlightObjectId;
               const attention = getDistributionAttention(item, suketRegistrationPath);
@@ -303,7 +303,7 @@ export function DistributionTable({
                       )}
                       {dispatchDate && (
                         <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                          {formatDateTime(dispatchDate)}
+                          {formatDate(dispatchDate)}
                         </p>
                       )}
                     </div>
