@@ -6,7 +6,7 @@ import {
 import { StatusBadge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { TableWrapper, TableHead, TableBody, TableRow, TableCell } from '../../../components/ui/TableWrapper.jsx';
-import { formatDateTime, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { formatDate, formatDateTime, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 
 export function InspectorUnitTable({
   units,
@@ -56,7 +56,7 @@ export function InspectorUnitTable({
               </TableCell>
               <TableCell>
                 <div className="font-semibold text-slate-900 dark:text-slate-100">
-                  {u.start_at ? formatDateTime(u.start_at) : 'Belum dijadwalkan'}
+                  {u.start_at ? formatDateTime(u.start_at) : u.planned_date ? formatDate(u.planned_date) : 'Belum dijadwalkan'}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {SERVICE_TYPE_LABELS[u.service_type] || u.service_type || 'Riksa Uji'}

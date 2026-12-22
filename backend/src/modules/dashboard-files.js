@@ -270,7 +270,10 @@ router.get('/summary', async (req, res, next) => {
                   cc.name AS contact_name, cc.phone AS contact_phone, cc.email AS contact_email,
                   t.name AS object_name, t.serial_number, t.capacity, t.install_location,
                   oc.code AS category_code, oc.name AS category_name,
-                  COALESCE(act.planned_start_at,s.start_at) AS start_at, COALESCE(act.planned_end_at,s.end_at) AS end_at, s.notes AS schedule_notes,
+                  act.planned_date::text AS planned_date,
+                  COALESCE(act.planned_start_at, CASE WHEN act.planned_date IS NULL THEN s.start_at END) AS start_at,
+                  COALESCE(act.planned_end_at, CASE WHEN act.planned_date IS NULL THEN s.end_at END) AS end_at,
+                  s.notes AS schedule_notes,
                   i.id AS inspection_id, i.status AS inspection_status,
                   EXISTS (
                     SELECT 1 FROM inspections completed

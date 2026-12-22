@@ -16,7 +16,7 @@ import { Modal } from '../../../components/ui/Modal.jsx';
 import { StatusBadge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
-import { formatDateTime, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { formatDate, formatDateTime, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 import { api } from '../../../lib/api/axios.js';
 
 export function AssignmentDetailModal({
@@ -319,7 +319,7 @@ export function AssignmentDetailModal({
             <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
               <span className="text-[10px] text-slate-400 uppercase font-bold">Waktu Mulai</span>
               <p className="font-bold text-slate-900 dark:text-white mt-0.5">
-                {u.start_at ? formatDateTime(u.start_at) : 'Sesuai koordinasi lapangan'}
+                {u.start_at ? formatDateTime(u.start_at) : u.planned_date ? `${formatDate(u.planned_date)} · Jam belum ditentukan` : 'Sesuai koordinasi lapangan'}
               </p>
             </div>
             <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">

@@ -557,4 +557,17 @@ describe('Aktivitas Pemeriksaan Mandiri, Penjadwalan Marketing & BAP Awal', () =
         [orderId,row.object_id,row.unit_status]);
     }
   });
+  it('menampilkan tanggal aktivitas tanpa jam pada ringkasan Inspector', async () => {
+    const berkala = (await activityByType(orderId, 'BERKALA'))[0];
+    await request(app)
+      .post(`/api/v1/orders/${orderId}/activities/${berkala.id}/assign`)
+      .set(auth(marketingToken))
+      .send({ inspectorId })
+      .expect(200);
+
+    const dashboard = await request(app).get('/api/v1/dashboard/summary').set(auth(inspectorToken)).expect(200);
+    expect(dashboard.body.assignedUnits.find((unit) => unit.activity_id === berkala.id))
+      .toMatchObject({ planned_date: '2026-03-12', start_at: null, end_at: null });
+  });
+
 });

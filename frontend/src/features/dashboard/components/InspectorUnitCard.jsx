@@ -227,7 +227,7 @@ export function InspectorUnitCard({
       <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
           <Clock size={14} className="text-slate-400" />
-          <span>{u.start_at ? formatDate(u.start_at) : 'Sesuai agenda operasional'}</span>
+          <span>{u.planned_date || u.start_at ? formatDate(u.planned_date || u.start_at) : 'Sesuai agenda operasional'}</span>
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">

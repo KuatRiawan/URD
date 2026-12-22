@@ -8,6 +8,8 @@ import { ManagementDashboardView } from './components/ManagementDashboardView.js
 import { MarketingDashboardView } from './components/MarketingDashboardView.jsx';
 import { SuperAdminDashboardView } from './components/SuperAdminDashboardView.jsx';
 
+const jakartaDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' });
+
 export function DashboardPage() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
@@ -129,11 +131,9 @@ export function DashboardPage() {
 
   const assignedUnits = useMemo(() => data?.assignedUnits || [], [data]);
 
+  const todayStr = jakartaDay.format(new Date());
   // Klasifikasi unit lapangan ke dalam area operasional utama
   const categorizedUnits = useMemo(() => {
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
     const todayList = [];
     const pendingList = [];
     const upcomingList = [];
@@ -155,11 +155,7 @@ export function DashboardPage() {
         return;
       }
 
-      let scheduleDateStr = null;
-      if (u.start_at) {
-        const sDate = new Date(u.start_at);
-        scheduleDateStr = `${sDate.getFullYear()}-${String(sDate.getMonth() + 1).padStart(2, '0')}-${String(sDate.getDate()).padStart(2, '0')}`;
-      }
+      const scheduleDateStr = u.planned_date || (u.start_at && jakartaDay.format(new Date(u.start_at)));
 
       const isInspectingNow = u.unit_status === 'SEDANG_DIPERIKSA';
       const isScheduledToday = scheduleDateStr === todayStr;
@@ -184,7 +180,7 @@ export function DashboardPage() {
       upcoming: upcomingList,
       completed: completedList
     };
-  }, [assignedUnits]);
+  }, [assignedUnits, todayStr]);
 
   // Filter pencarian pada unit yang ditugaskan
   const matchesSearch = useCallback(
