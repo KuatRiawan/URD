@@ -158,7 +158,7 @@ export function DistributionTable({
                     onClick={() => onOpenUpdateModal(item)}
                     className="flex-1"
                   >
-                    Perbarui Status
+                    {item.status === 'DIKIRIM' ? 'Konfirmasi Penerimaan' : 'Catat Pengiriman'}
                   </Button>
                 )}
                 {item.order_id && hasBastAction && onPreviewBast && (
@@ -322,7 +322,7 @@ export function DistributionTable({
                           icon={PaperPlaneTilt}
                           onClick={() => onOpenUpdateModal(item)}
                         >
-                          Perbarui Status
+                          {item.status === 'DIKIRIM' ? 'Konfirmasi Penerimaan' : 'Catat Pengiriman'}
                         </Button>
                       ) : (
                         <span className="text-[11px] text-[#86868B] dark:text-[#8E8E93] font-medium px-1.5">

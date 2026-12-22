@@ -565,6 +565,7 @@ export function BapPage() {
         onClose={() => setSelectedBap(null)}
         detailLoading={detailLoading}
         feedback={feedback}
+        canDistribute={['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role)}
         canManage={canManage}
         canFinalize={canFinalize}
         bapEditForm={bapEditForm}

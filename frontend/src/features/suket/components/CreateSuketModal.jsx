@@ -20,6 +20,7 @@ export function CreateSuketModal({
     (lhpp) => String(lhpp.object_id || lhpp.objectId || '') === String(createForm.objectId)
   );
 
+  const linkedReport = linkedLhpp.find((lhpp) => lhpp.id === createForm.lhppId);
   const modalFooter = (
     <div className="flex w-full items-center justify-end gap-2.5">
       <Button
@@ -47,7 +48,7 @@ export function CreateSuketModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={createForm.status === 'TERBIT' ? 'Catat Suket Terbit' : 'Catat Pengajuan Suket K3'}
+      title={createForm.status === 'TERBIT' ? 'Catat Suket Terbit' : 'Catat Pengajuan ke Disnaker'}
       size="lg"
       footer={modalFooter}
     >
@@ -58,7 +59,7 @@ export function CreateSuketModal({
           </div>
         )}
         <p className="text-xs text-slate-600 dark:text-slate-300">
-          Pilih unit dan LHPP yang lolos pengesahan. Isi nomor pengajuan saat berkas dikirim; data nomor Suket dan masa berlaku diisi setelah terbit.
+          {linkedReport ? `Pengajuan ini tertaut ke LHPP ${linkedReport.lhpp_no}.` : 'Pilih unit yang diajukan dan tautkan LHPP yang sudah disahkan jika tersedia.'}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -205,7 +206,7 @@ export function CreateSuketModal({
         </div>
         <div>
           <label htmlFor="create-suket-issuer" className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
-            Instansi Penerbit
+            Instansi Dinas
           </label>
           <input
             id="create-suket-issuer"
@@ -217,7 +218,7 @@ export function CreateSuketModal({
         </div>
         <div>
           <label htmlFor="create-suket-requirements" className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
-            Catatan Persyaratan / Kendala
+            Catatan Persyaratan / Kendala (opsional)
           </label>
           <textarea
             id="create-suket-requirements"

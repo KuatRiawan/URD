@@ -169,7 +169,7 @@ export function SuketPage({ defaultView = 'list' }) {
       objectId: preObjectId || prev.objectId,
       lhppId: preLhppId || prev.lhppId,
       status: 'DIAJUKAN',
-      submittedDate: new Date().toISOString().slice(0, 10)
+      submittedDate: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date())
     }));
     setCreateOpen(true);
     setSearchParams(

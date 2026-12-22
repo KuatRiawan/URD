@@ -31,6 +31,7 @@ export function BapDetailModal({
   onClose,
   detailLoading,
   canManage,
+  canDistribute,
   canFinalize,
   bapEditForm,
   setBapEditForm,
@@ -53,6 +54,7 @@ export function BapDetailModal({
   navigate
 }) {
   const canvasRef = useRef(null);
+  const picNameRef = useRef(null);
   const [hasDrawn, setHasDrawn] = useState(false);
   const [sigError, setSigError] = useState('');
   const [isEditingInfo, setIsEditingInfo] = useState(false);
@@ -235,10 +237,23 @@ export function BapDetailModal({
                       : 'TTD Inspector & PIC sudah masuk.'
                     : !isInspectorSigned
                       ? 'Inspector perlu menyimpan tanda tangan digital di menu Pengaturan Akun terlebih dahulu.'
-                      : 'Gulir ke bagian Tanda Tangan di bawah untuk meminta TTD PIC di layar — BAP otomatis selesai (FINAL) setelah PIC tanda tangan.'}
+                      : 'Setelah data pemeriksaan lengkap, tanda tangan PIC akan memfinalisasi BAP.'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {selectedBap.status === 'FINAL' && canDistribute && navigate && selectedBap.object_id && (
+                <Button type="button" touchFriendly onClick={() => {
+                  onClose?.();
+                  navigate(`/app/distributions?objectId=${encodeURIComponent(selectedBap.object_id)}`);
+                }}>
+                  Buka Distribusi
+                </Button>
+              )}
+              {isEditable && isInspectorSigned && !isPicSigned && (
+                <Button type="button" touchFriendly onClick={() => picNameRef.current?.focus()}>
+                  Isi Tanda Tangan PIC
+                </Button>
+              )}
               {selectedBap.status === 'FINAL' && navigate && (selectedBap.lhpp_id || selectedBap.inspection_id) && (
                 <Button
                   type="button"
@@ -758,6 +773,7 @@ export function BapDetailModal({
                     required
                     value={sigForm.signerName}
                     onChange={(e) => setSigForm({ ...sigForm, signerName: e.target.value })}
+                    ref={picNameRef}
                     placeholder="Nama lengkap PIC klien..."
                     className="w-full px-2.5 py-1.5 text-xs font-semibold border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   />

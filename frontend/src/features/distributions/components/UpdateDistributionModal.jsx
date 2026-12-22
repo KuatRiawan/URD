@@ -41,7 +41,7 @@ export function UpdateDistributionModal({
         disabled={submitting}
         loading={submitting}
       >
-        Simpan Status
+        {updateStatus === 'DITERIMA' ? 'Simpan Penerimaan' : 'Simpan Pengiriman'}
       </Button>
     </div>
   );
@@ -50,7 +50,7 @@ export function UpdateDistributionModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Pembaruan Status Pengiriman Dokumen"
+      title={selectedItem?.status === 'DIKIRIM' ? 'Konfirmasi Penerimaan' : 'Catat Pengiriman'}
       size="md"
       footer={modalFooter}
     >
@@ -76,7 +76,7 @@ export function UpdateDistributionModal({
               ({selectedItem.recipient_name || selectedItem.client_name})
             </p>
             <p className="text-slate-500 dark:text-slate-400 font-mono">
-              Nomor dokumen: {selectedItem.po_number || selectedItem.order_no || '-'} | Unit: {selectedItem.object_name} (SN: {selectedItem.serial_number})
+              Booking: {selectedItem.po_number || selectedItem.order_no || '-'} | Unit: {selectedItem.object_name} (SN: {selectedItem.serial_number})
             </p>
           </div>
 
