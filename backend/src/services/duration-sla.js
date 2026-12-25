@@ -38,15 +38,14 @@ export function diffJakartaDays(startVal, endVal) {
  * Calculates Inspector LHPP processing duration from ACTUAL inspection date (`inspectedAt`)
  * until submission to Admin Kantor (`submittedToAdminAt`).
  * Thresholds (Asia/Jakarta):
- * - 1-14 days  => NORMAL (green)
- * - 15-25 days => PERLU_PERHATIAN (yellow)
- * - >= 26 days => TERLAMBAT (red)
+ * - 1-10 days  => NORMAL (green)
+ * - 11-20 days => PERLU_PERHATIAN (yellow)
+ * - > 20 days  => TERLAMBAT (red)
  */
 export function computeInspectorDuration({
   inspectedAt,
   submittedToAdminAt,
   firstSubmittedAt = null,
-  status = 'DRAF',
   revisions = [],
   now = new Date()
 } = {}) {
@@ -66,11 +65,9 @@ export function computeInspectorDuration({
   }
 
   const effectiveFirstSubmit = firstSubmittedAt || submittedToAdminAt || null;
-  const isInRevision = ['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI'].includes(status);
-
-  // Stop counting once submitted and not currently awaiting Inspector revision
-  const isStopped = Boolean(submittedToAdminAt) && !isInRevision;
-  const endPoint = isStopped ? submittedToAdminAt : now;
+  // Initial delivery and revision intervals are independent clocks.
+  const isStopped = Boolean(effectiveFirstSubmit);
+  const endPoint = effectiveFirstSubmit || now;
 
   const rawDiff = diffJakartaDays(inspectedAt, endPoint);
   const days = rawDiff === null ? null : rawDiff <= 0 ? 1 : rawDiff;
@@ -114,15 +111,15 @@ export function computeInspectorDuration({
     revisionPeriods.push(openRevision);
   }
 
-  // Day 1-14: green; Day 15-25: yellow; Day >= 26 (> 25): red
+  // Day 1-10: green; Day 11-20: yellow; Day > 20: red
   let slaStatus = 'NORMAL';
   let label = 'Normal';
   let color = 'green';
-  if (days !== null && days > 25) {
+  if (days !== null && days > 20) {
     slaStatus = 'TERLAMBAT';
     label = 'Terlambat';
     color = 'red';
-  } else if (days !== null && days >= 15) {
+  } else if (days !== null && days >= 11) {
     slaStatus = 'PERLU_PERHATIAN';
     label = 'Perlu Perhatian';
     color = 'yellow';
@@ -135,7 +132,7 @@ export function computeInspectorDuration({
     days,
     stopped: isStopped,
     startedAt: toJakartaDateKey(inspectedAt),
-    stoppedAt: isStopped ? toJakartaDateKey(submittedToAdminAt) : null,
+    stoppedAt: isStopped ? toJakartaDateKey(effectiveFirstSubmit) : null,
     firstSubmittedAt: effectiveFirstSubmit ? toJakartaDateKey(effectiveFirstSubmit) : null,
     initialDays,
     revisionPeriods
@@ -149,10 +146,12 @@ export function computeInspectorDuration({
  * - 21-30 days => PERLU_PERHATIAN (yellow)
  * - >= 31 days => TERLAMBAT (red)
  */
-export function computeDistributionDuration({
+function computeDistributionDurationWithThresholds({
   sentAt,
   status = 'BELUM_DIKIRIM',
-  now = new Date()
+  now = new Date(),
+  warningDays,
+  lateDays
 } = {}) {
   if (!sentAt || status === 'BELUM_DIKIRIM') {
     return {
@@ -170,11 +169,11 @@ export function computeDistributionDuration({
   let slaStatus = 'NORMAL';
   let label = 'Normal';
   let color = 'green';
-  if (days !== null && days > 30) {
+  if (days !== null && days > lateDays) {
     slaStatus = 'TERLAMBAT';
     label = 'Terlambat';
     color = 'red';
-  } else if (days !== null && days >= 21) {
+  } else if (days !== null && days > warningDays) {
     slaStatus = 'PERLU_PERHATIAN';
     label = 'Perlu Perhatian';
     color = 'yellow';
@@ -187,6 +186,26 @@ export function computeDistributionDuration({
     days,
     sentAt: toJakartaDateKey(sentAt)
   };
+}
+
+export function computeDistributionDuration(options = {}) {
+  return computeDistributionDurationWithThresholds({
+    ...options,
+    warningDays: 20,
+    lateDays: 30
+  });
+}
+
+/**
+ * Calculates Dinas distribution duration from the Admin-entered actual dispatch date.
+ * Thresholds (Asia/Jakarta): 1-30 days green, 31-60 days yellow, and >60 days red.
+ */
+export function computeDinasDistributionDuration(options = {}) {
+  return computeDistributionDurationWithThresholds({
+    ...options,
+    warningDays: 30,
+    lateDays: 60
+  });
 }
 
 /**
@@ -298,12 +317,13 @@ export function computeDistributionPhase(row = {}) {
  */
 export function buildLhppTimeline(row = {}, revisions = [], distHistory = []) {
   const stages = [];
-  if (row.inspected_at) {
+  const inspectionDay = row.inspection_general_data?.inspection_date || row.inspected_at;
+  if (inspectionDay) {
     stages.push({
       key: 'INSPECTION_STARTED',
       step: 1,
       label: 'Pemeriksaan dimulai',
-      at: row.inspected_at,
+      at: inspectionDay,
       actor: row.inspector_name || null,
       done: true
     });
@@ -349,7 +369,7 @@ export function buildLhppTimeline(row = {}, revisions = [], distHistory = []) {
       step: 5,
       label: 'LHPP diteruskan ke Ahli K3 Spesialis',
       at: row.forwarded_to_ak3_at || row.admin_reviewed_at,
-      actor: row.specialist_ak3_name || null,
+      actor: row.admin_reviewer_name || null,
       done: Boolean(row.forwarded_to_ak3_at)
     });
   }

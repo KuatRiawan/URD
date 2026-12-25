@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import QRCode from 'qrcode';
 import {
   buildLhppReportContent,
   generateBastPdfBuffer,
@@ -75,6 +76,20 @@ const reportData = {
 };
 
 describe('LHPP PDF template output', () => {
+  it('tidak membuat QR pada LHPP PDF dan Word tanpa tanda tangan Inspector', async () => {
+    const spy = vi.spyOn(QRCode, 'toBuffer');
+    try {
+      const data = { ...reportData, verification_code: 'SIM-QR', inspector_signature_path: null };
+      const pdf = await generateLhppPdfBuffer(data);
+      const docx = await generateLhppDocxBuffer(data);
+      expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
+      expect(docx.subarray(0, 2).toString()).toBe('PK');
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('maps only recorded inspection and technical values into the supplied report sections', () => {
     const report = buildLhppReportContent(reportData);
 

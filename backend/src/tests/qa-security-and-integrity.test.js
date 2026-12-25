@@ -48,58 +48,35 @@ describe('QA Security, IDOR, Upload Integrity & Error Contract Regression', () =
         signerTitle: 'Ahli K3 Spesialis'
       });
 
-    const lhppRows = await query(
-      `SELECT l.id, l.inspection_id, l.status
-       FROM lhpp_documents l
-       JOIN inspections i ON i.id = l.inspection_id
-       WHERE i.inspector_id = $1
-       ORDER BY l.created_at DESC
-       LIMIT 1`,
-      [inspectorId]
+    // Own fixture: the order of other test files must not determine LHPP ownership.
+    const {rows} = await query(
+      `WITH client AS (
+         INSERT INTO clients(name) VALUES ('Simulasi akses dokumen') RETURNING id
+       ), booking AS (
+         INSERT INTO orders(client_id, order_no, source, service_type)
+         SELECT id, 'QA-' || gen_random_uuid(), 'DOKUMEN_PO', 'PEMERIKSAAN_BERKALA' FROM client
+         RETURNING id,client_id
+       ), unit AS (
+         INSERT INTO test_objects(client_id,category_id,name,serial_number)
+         SELECT client_id,1,'Crane QA',gen_random_uuid()::text FROM booking RETURNING id
+       ), line AS (
+         INSERT INTO order_objects(order_id,object_id)
+         SELECT booking.id,unit.id FROM booking CROSS JOIN unit RETURNING order_id,object_id
+       ), inspection AS (
+         INSERT INTO inspections(order_id,object_id,inspector_id)
+         SELECT order_id,object_id,$1 FROM line RETURNING id
+       )
+       INSERT INTO lhpp_documents(inspection_id,status)
+       SELECT id,'DRAF' FROM inspection RETURNING id`, [inspectorId]
     );
-    sampleLhpp = lhppRows.rows[0] || null;
-    if (!sampleLhpp) {
-      // Pastikan test tetap mandiri meski suite sebelumnya me-reset database
-      const inspRow = await query(
-        `SELECT id FROM inspections WHERE inspector_id = $1 ORDER BY created_at DESC LIMIT 1`,
-        [inspectorId]
-      );
-      let targetInspId = inspRow.rows[0]?.id || null;
-      if (!targetInspId) {
-        const assignRow = await query(
-          `SELECT a.order_id, oo.object_id
-           FROM assignments a
-           JOIN order_objects oo ON oo.order_id = a.order_id
-           WHERE a.inspector_id = $1
-           LIMIT 1`,
-          [inspectorId]
-        );
-        if (assignRow.rows[0]) {
-          const st = await request(app)
-            .post('/api/v1/inspections/start')
-            .set('Authorization', `Bearer ${inspectorToken}`)
-            .send({ orderId: assignRow.rows[0].order_id, objectId: assignRow.rows[0].object_id });
-          targetInspId = st.body?.inspection?.id || null;
-        }
-      }
-      if (targetInspId) {
-        const insLhpp = await query(
-          `INSERT INTO lhpp_documents (inspection_id, status)
-           VALUES ($1, 'DRAF')
-           ON CONFLICT (inspection_id) DO UPDATE SET updated_at = now()
-           RETURNING id, inspection_id, status`,
-          [targetInspId]
-        );
-        sampleLhpp = insLhpp.rows[0] || null;
-      }
-    }
+    sampleLhpp = rows[0];
   });
 
   it('DEF-001: Blocks Marketing from downloading private Inspector signature & sensitive technical attachments', async () => {
     const sigRows = await query(
       `SELECT id FROM file_attachments
        WHERE owner_type = 'USER_SIGNATURE' AND owner_id = $1 AND deleted_at IS NULL
-       LIMIT 1`,
+       AND id = (SELECT signature_file_id FROM users WHERE id = $1)`,
       [inspectorId]
     );
     expect(sigRows.rows.length).toBeGreaterThan(0);

@@ -1,4 +1,4 @@
-import { query } from '../database/pool.js';
+import { afterCommit, query } from '../database/pool.js';
 import { env } from '../config/env.js';
 import { sendWebPushToUser } from './web-push.js';
 import { sendWhatsApp } from './notifier.js';
@@ -81,7 +81,7 @@ export async function createNotification(
   // Kirim Web Push & WhatsApp operasional secara asinkron tanpa menghambat transaksi bisnis
   if (process.env.NODE_ENV !== 'test') {
     const createdId = rows[0]?.id;
-    setImmediate(() => {
+    afterCommit(dbClient, () => {
       sendWebPushToUser(userId, {
         title,
         body: body || title,

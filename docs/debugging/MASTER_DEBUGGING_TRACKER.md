@@ -2,15 +2,15 @@
 
 - **Strategi:** Debugging bertahap **satu role per tahap** (selesai + regression test + laporan sebelum berpindah role).
 - **Terakhir diperbarui:** 25 Desember 2026
-- **Branch aktif:** `debug/marketing-remediation`
+- **Branch aktif:** `debug/admin-kantor-remediation`
 
 ## Status Progres Seluruh Role
 
 | Urutan | Role | Status | Temuan | Diperbaiki | Verified | Laporan |
 |---:|---|---|---:|---:|---|---|
 | 1 | **Marketing** | **COMPLETED** | 18 | 18 | PASS (31/31 BE, 27/27 FE, Lint/Build, Live E2E, Responsive) | [MARKETING_DEBUG_REPORT.md](MARKETING_DEBUG_REPORT.md) |
-| 2 | **Inspector** | `NOT STARTED` | - | - | Menunggu konfirmasi pengguna | `INSPECTOR_DEBUG_REPORT.md` (belum dibuat) |
-| 3 | **Admin Kantor** | `NOT STARTED` | - | - | - | `ADMIN_DEBUG_REPORT.md` (belum dibuat) |
+| 2 | **Inspector & Ahli K3** | **COMPLETED lokal** | 28 | 28 | Laporan tahap 2 mencatat 326 BE, 102 FE, 15/15 E2E lokal | [INSPECTOR_DEBUG_REPORT.md](INSPECTOR_DEBUG_REPORT.md) |
+| 3 | **Admin Kantor** | **IN REVIEW** | 12 | 12 perubahan lokal | 335 BE, 104 FE, lint, build, alur API dan Chrome. Risiko penugasan lama masih terbuka | [ADMIN_DEBUG_REPORT.md](ADMIN_DEBUG_REPORT.md) |
 | 4 | **Manager** | `NOT STARTED` | - | - | - | `MANAGER_DEBUG_REPORT.md` (belum dibuat) |
 | 5 | **Super Admin / Admin Sistem** | `NOT STARTED` | - | - | - | `SUPER_ADMIN_DEBUG_REPORT.md` (belum dibuat) |
 
@@ -25,7 +25,11 @@
   - `npm run lint && npm run build`: **PASS (0 error)**
   - Live E2E & visual responsive (`1440×900`, `768×1024`, `390×844`): **PASS** (menggunakan headless Google Chrome via `puppeteer-core`; subagent `browser` DevTools `BLOCKED` karena `DevToolsActivePort` tidak aktif).
 
-## Catatan Dampak Lintas Role untuk Tahap Berikutnya
+## Evaluasi Tahap 3
+
+Regresi akhir mencakup tahap sebelumnya. Jumlah tes tiap tahap tidak dijumlahkan. QR dihapus dari generator LHPP sesuai keputusan pemilik. Pemeriksaan sebelum rilis menemukan nol LHPP produksi. Arti identitas serta waktu penerima masih perlu evaluasi. Tahap 4 dan 5 belum dimulai.
+
+## Catatan historis dari Tahap 1
 
 1. **Inspector (Tahap 2):**
    - Sudah mendapatkan perbaikan tidak langsung pada notifikasi aktivitas (`order_no`/`po_number`, tautan `/app/schedule`) dan `planned_date::text`.

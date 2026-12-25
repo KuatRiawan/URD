@@ -483,6 +483,11 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
     expect(failDist.status).toBe(400);
     expect(failDist.body.error.code).toBe('DELIVERY_EVIDENCE_REQUIRED');
 
+    await request(app)
+      .patch(`/api/v1/distributions/${dist1Id}/status`)
+      .set('Authorization', `Bearer ${adminKantorToken}`)
+      .send({status:'DIKIRIM', dispatchMedia:'KURIR_FISIK', dispatchDate:'2026-12-01',
+        trackingReference:'JNE-URD-20261105'}).expect(200);
     // Berhasil ketika dilengkapi nomor resi & catatan penerima
     const okDist = await request(app)
       .patch(`/api/v1/distributions/${dist1Id}/status`)

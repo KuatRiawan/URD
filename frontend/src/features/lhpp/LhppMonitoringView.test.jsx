@@ -113,6 +113,23 @@ describe('LhppMonitoringView Component', () => {
     });
   });
 
+  it('menolak rentang terbalik dan menampilkan ambang durasi yang berbeda', async () => {
+    render(<BrowserRouter><LhppMonitoringView onOpenDetail={vi.fn()} /></BrowserRouter>);
+    expect(screen.getByText(/mulai hari ke-11,/)).toBeTruthy();
+    expect(screen.getByText(/mulai hari ke-31,/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Filter'));
+    fireEvent.change(screen.getByLabelText('Pemeriksaan dari'), {target:{value:'2026-12-05'}});
+    fireEvent.change(screen.getByLabelText('Pemeriksaan sampai'), {target:{value:'2026-12-01'}});
+    expect(await screen.findByText('Tanggal akhir mendahului tanggal awal.')).toBeTruthy();
+  });
+
+  it('menampilkan kegagalan pilihan filter tanpa menghapus laporan', async () => {
+    api.get.mockRejectedValueOnce(new Error('offline'));
+    render(<BrowserRouter><LhppMonitoringView onOpenDetail={vi.fn()} /></BrowserRouter>);
+    expect(await screen.findByText(/Sebagian pilihan filter/)).toBeTruthy();
+    expect((await screen.findAllByText('Perlu Perhatian · 25 hari')).length).toBeGreaterThan(0);
+  });
+
   it('membedakan penerimaan klien dari pengiriman ke Dinas', async () => {
     api.get.mockImplementation(async url => ({ data: { items: url === '/lhpp/monitoring'
       ? [{ ...MOCK_MONITORING_ITEMS[1], status: 'DISTRIBUSI_PROSES',

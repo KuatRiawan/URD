@@ -1003,7 +1003,7 @@ router.get('/work-queue', async (req, res, next) => {
 
     // 4. LHPP yang sudah dikirim Inspector ke antrean Admin
     const lhppReviewSql = isInspector
-      ? `SELECT l.id, l.lhpp_no, l.status, l.created_at, t.name AS object_name, c.name AS client_name,
+      ? `SELECT l.id, l.lhpp_no, l.status, COALESCE(l.submitted_to_admin_at,l.first_submitted_at,l.created_at) AS created_at, t.name AS object_name, c.name AS client_name,
                 (count(*) OVER())::int AS row_total
          FROM lhpp_documents l
          JOIN inspections i ON i.id = l.inspection_id
@@ -1011,9 +1011,9 @@ router.get('/work-queue', async (req, res, next) => {
          JOIN clients c ON c.id = o.client_id
          JOIN test_objects t ON t.id = i.object_id
          WHERE i.inspector_id = $1 AND (${reviewStatusSql}) = 'MENUNGGU_REVIEW_ADMIN'
-         ORDER BY l.created_at ASC`
+         ORDER BY created_at ASC, l.id`
       : isOperationalAdmin
-        ? `SELECT l.id, l.lhpp_no, l.status, l.created_at, t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
+        ? `SELECT l.id, l.lhpp_no, l.status, COALESCE(l.submitted_to_admin_at,l.first_submitted_at,l.created_at) AS created_at, t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
                 (count(*) OVER())::int AS row_total
          FROM lhpp_documents l
          JOIN inspections i ON i.id = l.inspection_id
@@ -1022,7 +1022,7 @@ router.get('/work-queue', async (req, res, next) => {
          JOIN test_objects t ON t.id = i.object_id
          JOIN users u ON u.id = i.inspector_id
          WHERE (${reviewStatusSql}) = 'MENUNGGU_REVIEW_ADMIN'
-         ORDER BY l.created_at ASC
+         ORDER BY created_at ASC, l.id
          LIMIT 10`
         : null;
 
@@ -1036,15 +1036,15 @@ router.get('/work-queue', async (req, res, next) => {
         type: 'LHPP_REVIEW',
         urgency: 'TINGGI',
         title: `LHPP Menunggu Review: ${r.object_name}`,
-        description: `Klien: ${r.client_name}${!isInspector ? ` - Ahli K3: ${r.inspector_name}` : ''}`,
+        description: `Klien: ${r.client_name}${!isInspector ? ` - Inspector: ${r.inspector_name}` : ''}`,
         createdAt: r.created_at,
         actionLabel: role === 'ADMIN_KANTOR' || role === 'ADMIN_SISTEM' ? 'Review LHPP' : 'Pantau Status',
         link: `/app/lhpp?lhppId=${r.id}`
       });
     }
 
-    // 4B. LHPP menunggu pengesahan Ahli K3 Spesialis (termasuk Manager ber-SKP yang ditunjuk)
-    if (isInspector || isPimpinan) {
+    // 4B. LHPP menunggu pengesahan Ahli K3 Spesialis
+    if (isInspector) {
       const { rows: waitingAk3Lhpp } = await query(
         `SELECT l.id, l.lhpp_no, l.status, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
                 t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,

@@ -18,7 +18,7 @@ import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
-import { formatDate, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
+import { formatDate, formatDateTime, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { SLA_TONE, STATUS_TONE } from '../lhppConstants.js';
 import { LHPP_DISTRIBUTION_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { LhppPhotosSection } from './LhppPhotosSection.jsx';
@@ -517,7 +517,7 @@ export function LhppDetailModal({
                     {eligibleAk3.map((ak3) => (
                       <option key={ak3.id} value={ak3.id}>
                         {ak3.full_name}
-                        {['PIMPINAN', 'MANAGER'].includes(ak3.role) ? ' [Manager]' : ''}{' ('}
+                        {' ('}
                         {ak3.certificate_no || 'SKP Aktif'} · s/d{' '}
                         {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
                       </option>
@@ -607,7 +607,7 @@ export function LhppDetailModal({
           )}
 
           {/* Tahap 3: Pengesahan oleh Ahli K3 Spesialis yang ditunjuk */}
-          {(isInspector || isPimpinan) &&
+          {isInspector &&
             !isMarketing &&
             detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' &&
             detailLhpp.specialist_ak3_id === currentUserId && (
@@ -834,6 +834,7 @@ export function LhppDetailModal({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   {/* Distribusi Klien */}
+                  {detailLhpp.requires_client_distribution !== false && (
                   <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 space-y-2.5 bg-slate-50/60 dark:bg-slate-800/40">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-900 dark:text-white">Pengiriman ke Klien</span>
@@ -853,7 +854,11 @@ export function LhppDetailModal({
                           className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
                         >
                           {Object.entries(LHPP_DISTRIBUTION_STATUS_LABELS).map(([k, v]) => (
-                            <option key={k} value={k}>
+                            <option key={k} value={k} disabled={
+                              detailLhpp.client_distribution_status === 'DITERIMA'
+                                ? k !== 'DITERIMA'
+                                : k === 'DITERIMA' && detailLhpp.client_distribution_status !== 'DIKIRIM'
+                            }>
                               {v}
                             </option>
                           ))}
@@ -907,11 +912,14 @@ export function LhppDetailModal({
                             />
                           </div>
                         )}
+                      {clientDistForm.status === 'DITERIMA' && (
+                        <p>Pastikan resi atau catatan penerima sudah terisi.</p>
+                      )}
                       <Button
                         type="button"
                         variant="primary"
                         size="sm"
-                        disabled={submitting}
+                        disabled={submitting || (['DIKIRIM', 'DITERIMA'].includes(clientDistForm.status) && !clientDistForm.sentAt)}
                         onClick={() =>
                           handleUpdateDistribution?.({
                             destination: 'KLIEN',
@@ -927,8 +935,10 @@ export function LhppDetailModal({
                       </Button>
                     </div>
                   </div>
+                  )}
 
                   {/* Distribusi Dinas */}
+                  {detailLhpp.requires_dinas_distribution !== false && (
                   <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 space-y-2.5 bg-slate-50/60 dark:bg-slate-800/40">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-900 dark:text-white">Pengiriman ke Dinas</span>
@@ -948,7 +958,11 @@ export function LhppDetailModal({
                           className="w-full h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs"
                         >
                           {Object.entries(LHPP_DISTRIBUTION_STATUS_LABELS).map(([k, v]) => (
-                            <option key={k} value={k}>
+                            <option key={k} value={k} disabled={
+                              detailLhpp.dinas_distribution_status === 'DITERIMA'
+                                ? k !== 'DITERIMA'
+                                : k === 'DITERIMA' && detailLhpp.dinas_distribution_status !== 'DIKIRIM'
+                            }>
                               {v}
                             </option>
                           ))}
@@ -1002,11 +1016,14 @@ export function LhppDetailModal({
                             />
                           </div>
                         )}
+                      {dinasDistForm.status === 'DITERIMA' && (
+                        <p>Pastikan resi atau catatan penerima sudah terisi.</p>
+                      )}
                       <Button
                         type="button"
                         variant="primary"
                         size="sm"
-                        disabled={submitting}
+                        disabled={submitting || (['DIKIRIM', 'DITERIMA'].includes(dinasDistForm.status) && !dinasDistForm.sentAt)}
                         onClick={() =>
                           handleUpdateDistribution?.({
                             destination: 'DINAS',
@@ -1022,6 +1039,7 @@ export function LhppDetailModal({
                       </Button>
                     </div>
                   </div>
+                  )}
                 </div>
 
                 {(detailLhpp.distributionHistory || []).length > 0 && (
@@ -1036,10 +1054,11 @@ export function LhppDetailModal({
                       >
                         <span>
                           <strong>[{h.destination}]</strong> {h.previous_status || '-'} &rarr; {h.new_status}
-                          {h.change_reason ? ` · Alasan: ${h.change_reason}` : ''}
+                          {h.recipient_name && ` · Penerima: ${h.recipient_name}`}
+                          {h.reason ? ` · Alasan: ${h.reason}` : ''}
                         </span>
                         <span className="text-slate-500">
-                          {h.actor_name || 'Admin'} · {formatDate(h.created_at)}
+                          {h.actor_name || '—'} · Dicatat {formatDateTime(h.created_at)}
                         </span>
                       </div>
                     ))}
@@ -1156,11 +1175,11 @@ export function LhppDetailModal({
             </div>
           )}
 
-          {isPimpinan && detailLhpp.specialist_ak3_id !== currentUserId && (
+          {isPimpinan && (
             <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-500" />
               <span>
-                <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dan mengunduh dokumen. Pimpinan dapat mengesahkan LHPP ketika ditunjuk sebagai Ahli K3 Spesialis dengan SKP aktif sesuai bidang.
+                <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dan mengunduh dokumen.
               </span>
             </div>
           )}

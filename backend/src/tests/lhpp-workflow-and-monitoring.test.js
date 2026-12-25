@@ -7,11 +7,12 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { app } from '../app.js';
-import { query } from '../database/pool.js';
+import { query, afterCommit, withTransaction } from '../database/pool.js';
 import { env } from '../config/env.js';
 import {
   buildLhppTimeline,
   computeDistributionDuration,
+  computeDinasDistributionDuration,
   computeDistributionPhase,
   computeInspectorDuration,
   computeSuketProcessDuration,
@@ -60,35 +61,24 @@ describe('1. Unit Tests: Duration SLA Calculator & Distribution Phase (Asia/Jaka
     expect(res.stopped).toBe(false);
   });
 
-  it('enforces exact Inspector LHPP SLA day boundaries (1-14 green, 15-25 yellow, >25 red)', () => {
-    const baseStart = '2026-12-01';
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-01' }).days).toBe(1);
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-02' })).toMatchObject({
-      days: 1,
-      status: 'NORMAL',
-      color: 'green'
-    });
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-15' })).toMatchObject({
-      days: 14,
-      status: 'NORMAL',
-      color: 'green'
-    });
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-16' })).toMatchObject({
-      days: 15,
-      status: 'PERLU_PERHATIAN',
-      color: 'yellow'
-    });
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-26' })).toMatchObject({
-      days: 25,
-      status: 'PERLU_PERHATIAN',
-      color: 'yellow'
-    });
-    expect(computeInspectorDuration({ inspectedAt: baseStart, now: '2026-12-27' })).toMatchObject({
-      days: 26,
-      status: 'TERLAMBAT',
-      color: 'red'
-    });
-  });
+  it.each([[1,'green'],[10,'green'],[11,'yellow'],[20,'yellow'],[21,'red']])(
+    'Inspector day %i is %s and stays frozen during revision', (days, color) => {
+      const firstSubmittedAt = new Date(Date.UTC(2026,0,1 + days));
+      const duration = computeInspectorDuration({
+        inspectedAt: '2026-01-01', firstSubmittedAt, status: 'REVISI_INSPECTOR', now: '2026-08-01'
+      });
+      expect(duration).toMatchObject({days, color, stopped:true});
+      expect(computeInspectorDuration({inspectedAt:'2026-01-01',now:'2026-01-01'}).days).toBe(1);
+    }
+  );
+
+  it.each([[1,'green'],[30,'green'],[31,'yellow'],[60,'yellow'],[61,'red']])(
+    'Dinas day %i is %s from the actual dispatch date', (days, color) => {
+      const now = new Date(Date.UTC(2026,0,1 + days));
+      expect(computeDinasDistributionDuration({sentAt:'2026-01-01',status:'DIKIRIM',now}))
+        .toMatchObject({days,color});
+    }
+  );
 
   it('normalizes timestamps consistently using Asia/Jakarta calendar dates', () => {
     // 2026-12-01T17:30:00Z == 2026-12-02 00:30 WIB
@@ -109,7 +99,7 @@ describe('1. Unit Tests: Duration SLA Calculator & Distribution Phase (Asia/Jaka
       now: '2027-01-15'
     });
     expect(res.stopped).toBe(true);
-    expect(res.days).toBe(8);
+    expect(res.days).toBe(5);
     expect(res.initialDays).toBe(5);
     expect(res.firstSubmittedAt).toBe('2026-12-06');
     expect(res.revisionPeriods).toHaveLength(1);
@@ -383,7 +373,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(ordRes.status).toBe(201);
     orderId = ordRes.body.order.id;
 
-    // Schedule activities on distinct days + Manager approves + Admin assigns inspector1
+    // Marketing schedules and assigns. Manager only monitors.
     const baseMs = Date.now() + 86400000 * 30 + (crypto.randomInt(10, 120) * 86400000);
     for (const [idx, objId] of [[0, unit1Id], [1, unit2Id], [2, unit1Id]]) {
       const startAt = new Date(baseMs + idx * 86400000).toISOString();
@@ -634,6 +624,10 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(u1Row.inspectorDuration.stopped).toBe(true);
     expect(u2Row.status).toBe('SIAP_PREVIEW');
     expect(u2Row.inspectorDuration.stopped).toBe(false);
+    const firstPage = await request(app).get('/api/v1/lhpp/monitoring')
+      .query({limit:1, q:'PO-WF'}).set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect(firstPage.body.items).toHaveLength(1);
+    expect(firstPage.body.facets.categories.some(c => c.id === u1Row.category_id)).toBe(true);
 
     // Expired AK3 is NOT listed in eligible-ak3 and is rejected if forced
     const eligRes = await request(app)
@@ -785,6 +779,25 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(detailAfterAk3.body.lhpp.revisions.length).toBeGreaterThanOrEqual(6);
 
     // Stage 4: Separate Client vs Dinas distribution + date-change reason enforcement
+    const beforeFailure = await query(
+      'SELECT status, client_sent_at FROM lhpp_documents WHERE id=$1', [lhpp1Id]);
+    const effects = [];
+    await expect(withTransaction(async db => {
+      afterCommit(db, () => effects.push('unexpected'));
+      await db.query("UPDATE lhpp_documents SET client_sent_at=current_date WHERE id=$1", [lhpp1Id]);
+      await db.query('SELECT 1/0');
+    })).rejects.toMatchObject({code:'22012'});
+    await withTransaction(async db => afterCommit(db, () => effects.push('ok')));
+    await new Promise(resolve => setImmediate(resolve));
+    expect(effects).toEqual(['ok']);
+    expect((await query('SELECT status, client_sent_at FROM lhpp_documents WHERE id=$1', [lhpp1Id])).rows)
+      .toEqual(beforeFailure.rows);
+    await request(app).patch(`/api/v1/lhpp/${lhpp1Id}/distribution`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({destination:'KLIEN', status:'DITERIMA', sentAt:'2026-12-05'}).expect(400);
+    await request(app).patch(`/api/v1/lhpp/${lhpp1Id}/distribution`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({destination:'KLIEN', status:'DITERIMA', sentAt:'2026-12-05', referenceNo:'SIM'}).expect(409);
     const distClient = await request(app)
       .patch(`/api/v1/lhpp/${lhpp1Id}/distribution`)
       .set('Authorization', `Bearer ${adminToken}`)
@@ -858,6 +871,15 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
         referenceNo: 'DISNAKER-01'
       });
     expect(distDinas.status).toBe(200);
+    const receipts = distDinas.body.lhpp.distributionHistory.filter(h => h.new_status === 'DITERIMA');
+    expect(receipts).toHaveLength(2);
+    expect(receipts.every(h => h.recipient_name && h.created_at && h.actor_id)).toBe(true);
+    expect(receipts.some(h => h.reason === 'Koreksi tanggal aktual terima ekspedisi')).toBe(true);
+    expect(distDinas.body.lhpp.dinasDistributionDuration).toEqual(
+      computeDinasDistributionDuration({status:'DITERIMA',sentAt:'2026-12-08'}));
+    await request(app).patch(`/api/v1/lhpp/${lhpp1Id}/distribution`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({destination:'DINAS', status:'DIKIRIM', sentAt:'2026-12-08'}).expect(409);
     const metrics = await request(app).get('/api/v1/dashboard/summary')
       .set('Authorization','Bearer '+adminToken).expect(200);
     expect(metrics.body.metrics.suketUnregistered).toBeGreaterThan(0);
@@ -866,6 +888,21 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(toJakartaDateKey(distDinas.body.lhpp.client_sent_at)).toBe('2026-12-06');
 
     expect((await request(app).get(`/api/v1/verify/${code}`)).status).toBe(200);
+
+    const delivery = () => request(app).post(`/api/v1/lhpp/${lhpp1Id}/deliveries`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({deliveredAt:'2026-12-06T02:00:00Z',channel:'KURIR',recipientName:'PIC Simulasi'});
+    const both = await Promise.all([delivery(),delivery()]);
+    expect(both.map(r => r.status)).toEqual([201,201]);
+    expect(both[0].body.delivery.id).toBe(both[1].body.delivery.id);
+    const logged = await query('SELECT count(*)::int AS n FROM delivery_logs WHERE lhpp_id=$1',[lhpp1Id]);
+    expect(logged.rows[0].n).toBe(1);
+    const monitor = params => request(app).get('/api/v1/lhpp/monitoring')
+      .set('Authorization', `Bearer ${adminToken}`).query(params);
+    await monitor({dateFrom:'2026-02-30'}).expect(400);
+    await monitor({dateFrom:'2026-12-15',dateTo:'2026-12-01'}).expect(400);
+    const exact = await monitor({dateFrom:u1Row.inspectorDuration.startedAt,dateTo:u1Row.inspectorDuration.startedAt});
+    expect(exact.body.items.some(r=>r.id===lhpp1Id)).toBe(true);
 
     // Final Monitoring check with timeline & summary
     const monFinal = await request(app)
@@ -1061,7 +1098,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       .toBe('MENUNGGU_DISTRIBUSI_ADMIN');
   });
 
-  it('allows Manager (PIMPINAN) with valid SKP to be assigned and approve/return LHPP while blocking Manager without SKP', async () => {
+  it('keeps managers read-only for LHPP even with active SKP', async () => {
     const { rows: sysAdmins } = await query("SELECT * FROM users WHERE role = 'ADMIN_SISTEM' AND is_active = true LIMIT 1");
     const sysAdminToken = sysAdmins[0] ? makeToken(sysAdmins[0]) : makeToken({ id: adminKantor.id, role: 'ADMIN_SISTEM', full_name: 'SysAdmin' });
 
@@ -1161,7 +1198,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     await request(app)
       .post(`/api/v1/lhpp/${mgrDraft.lhppId}/submit-finalization`)
       .set('Authorization', `Bearer ${inspector1Token}`)
-      .send({ note: 'Siap direview Admin dan disahkan Manager ber-SKP', inspectionDate: '2025-12-18' })
+      .send({ note: 'Siap direview Admin', inspectionDate: '2025-12-18' })
       .expect(200);
     const { rows: [datedInspection] } = await query(
       'SELECT inspected_at, general_data FROM inspections WHERE id = $1', [mgrDraft.inspId]
@@ -1182,7 +1219,7 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     const eligIds = eligMgr.body.items.map((x) => x.id);
-    expect(eligIds).toContain(mgrWithSkp.id);
+    expect(eligIds).not.toContain(mgrWithSkp.id);
     expect(eligIds).not.toContain(mgrNoSkp.id);
 
     // Admin cannot assign mgrNoSkp
@@ -1193,45 +1230,18 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(badAssign.status).toBe(400);
     expect(badAssign.body.error?.code).toBe('AK3_COMPETENCY_INVALID');
 
-    // Admin assigns mgrWithSkp
-    await request(app)
-      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/admin-review`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ decision: 'APPROVE', specialistAk3Id: mgrWithSkp.id, note: 'Teruskan ke Manager AK3 PAA' })
-      .expect(200);
-
-    // Unassigned Manager without SKP is blocked from ak3-approve
-    await request(app)
-      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/ak3-approve`)
-      .set('Authorization', `Bearer ${mgrNoSkpToken}`)
-      .send({})
-      .expect(403);
-
-    // Assigned Manager with valid SKP can return AND approve LHPP
-    await request(app)
-      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/ak3-return`)
-      .set('Authorization', `Bearer ${mgrWithSkpToken}`)
-      .send({ note: 'Mohon perjelas kesimpulan pengujian khusus' })
-      .expect(200);
-
-    await request(app)
-      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/submit-to-admin`)
-      .set('Authorization', `Bearer ${inspector1Token}`)
-      .send({ note: 'Kesimpulan telah diperbaiki' })
-      .expect(200);
-
     await request(app)
       .post(`/api/v1/lhpp/${mgrDraft.lhppId}/admin-review`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ decision: 'APPROVE', specialistAk3Id: mgrWithSkp.id })
-      .expect(200);
-
-    const mgrApprove = await request(app)
-      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/ak3-approve`)
-      .set('Authorization', `Bearer ${mgrWithSkpToken}`)
-      .send({ note: 'Disahkan oleh Manager selaku Ahli K3 Spesialis PAA' })
-      .expect(200);
-    expect(mgrApprove.body.lhpp.status).toBe('MENUNGGU_DISTRIBUSI_ADMIN');
-    expect(mgrApprove.body.lhpp.ak3_approved_by).toBe(mgrWithSkp.id);
+      .expect(400);
+    for (const token of [mgrWithSkpToken, mgrNoSkpToken]) {
+      for (const action of ['ak3-return','ak3-approve']) {
+        await request(app).post(`/api/v1/lhpp/${mgrDraft.lhppId}/${action}`)
+          .set('Authorization', `Bearer ${token}`).send({note:'Uji batas kewenangan'}).expect(403);
+      }
+    }
+    const unchanged = await query('SELECT status FROM lhpp_documents WHERE id=$1',[mgrDraft.lhppId]);
+    expect(unchanged.rows[0].status).toBe('MENUNGGU_REVIEW_ADMIN');
   });
 });

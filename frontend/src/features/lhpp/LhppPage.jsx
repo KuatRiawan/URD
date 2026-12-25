@@ -721,7 +721,7 @@ export function LhppPage({ defaultView = 'list' }) {
         }
         subtitle={
           activeView === 'monitoring' || isPimpinan
-            ? 'Pantau pemeriksaan, pengesahan, dan distribusi per unit.'
+            ? 'Pantau progres tiap unit dari pemeriksaan hingga penerimaan dokumen.'
             : isInspector
               ? 'Kirim laporan Anda atau periksa LHPP yang ditugaskan untuk pengesahan.'
               : 'Periksa laporan, teruskan ke Ahli K3, lalu pantau distribusi.'

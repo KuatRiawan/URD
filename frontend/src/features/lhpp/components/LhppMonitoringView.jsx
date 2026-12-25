@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle,
   Eye,
@@ -203,10 +203,13 @@ export function LhppMonitoringView({ onOpenDetail }) {
     distributionCompleted: 0,
     delayed: 0
   });
+  const [facets, setFacets] = useState(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const requestId = useRef(0);
+  const [filterError, setFilterError] = useState(false);
   const [clients, setClients] = useState([]);
   const [inspectors, setInspectors] = useState([]);
 
@@ -214,13 +217,14 @@ export function LhppMonitoringView({ onOpenDetail }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      api.get('/clients', { params: { limit: 200 } }).catch(() => ({ data: { items: [] } })),
-      api.get('/inspectors', { params: { includeManagers: true } }).catch(() => ({ data: { items: [] } }))
+    Promise.allSettled([
+      api.get('/clients', { params: { limit: 200 } }),
+      api.get('/inspectors', { params: { includeManagers: true } })
     ]).then(([cRes, iRes]) => {
       if (!active) return;
-      setClients(cRes.data?.items || cRes.data?.data?.items || []);
-      setInspectors(iRes.data?.items || iRes.data?.data?.items || []);
+      setFilterError(cRes.status === 'rejected' || iRes.status === 'rejected');
+      setClients(cRes.value?.data?.items || cRes.value?.data?.data?.items || []);
+      setInspectors(iRes.value?.data?.items || iRes.value?.data?.data?.items || []);
     });
     return () => {
       active = false;
@@ -237,9 +241,14 @@ export function LhppMonitoringView({ onOpenDetail }) {
   }, [timelineRow]);
 
   const loadMonitoring = useCallback(async (silent = false) => {
+    const current = ++requestId.current;
     if (!silent) setLoading(true);
     setError('');
     try {
+      if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
+        setError('Tanggal akhir mendahului tanggal awal.');
+        return;
+      }
       const params = { page, limit };
       Object.entries(filters).forEach(([k, v]) => {
         if (v !== '' && v !== null && v !== undefined) {
@@ -247,17 +256,20 @@ export function LhppMonitoringView({ onOpenDetail }) {
         }
       });
       const res = await api.get('/lhpp/monitoring', { params });
+      if (requestId.current !== current) return;
       setItems(res.data?.items || []);
+      setFacets(res.data?.facets || null);
       if (res.data?.summary) setSummary(res.data.summary);
       setTotal(Number(res.data?.total || 0));
     } catch (err) {
+      if (requestId.current !== current) return;
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
           'Gagal memuat data Monitoring LHPP.'
       );
     } finally {
-      setLoading(false);
+      if (requestId.current === current) setLoading(false);
     }
   }, [filters, page]);
 
@@ -268,6 +280,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
   useAutoSync(() => loadMonitoring(true));
 
   const categoryOptions = useMemo(() => {
+    if (facets) return facets.categories;
     const map = new Map();
     items.forEach((r) => {
       if (r.category_id && r.category_name) {
@@ -275,9 +288,10 @@ export function LhppMonitoringView({ onOpenDetail }) {
       }
     });
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
-  }, [items]);
+  }, [items, facets]);
 
   const inspectionTypeOptions = useMemo(() => {
+    if (facets) return facets.types;
     const map = new Map();
     items.forEach((r) => {
       if (r.inspection_type_code) {
@@ -285,7 +299,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
       }
     });
     return Array.from(map.entries()).map(([code, name]) => ({ code, name }));
-  }, [items]);
+  }, [items, facets]);
 
   const updateFilter = (key, value) => {
     setPage(1);
@@ -334,18 +348,18 @@ export function LhppMonitoringView({ onOpenDetail }) {
     },
     {
       key: 'reviewAndAk3',
-      label: 'Review Admin & AK3',
-      value: Number(summary.waitingAdminReview || 0) + Number(summary.waitingAk3Approval || 0),
-      sub: `${summary.waitingAdminReview} review Admin · ${summary.waitingAk3Approval} pengesahan AK3`,
+      label: 'Menunggu QC Admin',
+      value: summary.waitingAdminReview,
+      sub: `${summary.waitingAk3Approval} menunggu pengesahan AK3`,
       tone: 'info',
       icon: UserCheck,
-      active: filters.status === 'MENUNGGU_REVIEW_ADMIN' || filters.status === 'MENUNGGU_PENGESAHAN_AK3',
+      active: filters.status === 'MENUNGGU_REVIEW_ADMIN',
       onClick: () =>
         updateFilter('status', filters.status === 'MENUNGGU_REVIEW_ADMIN' ? '' : 'MENUNGGU_REVIEW_ADMIN')
     },
     {
       key: 'distribution',
-      label: 'Distribusi & Selesai',
+      label: 'Distribusi Selesai',
       value: summary.distributionCompleted,
       sub: `${summary.waitingAdminDistribution} antre · ${summary.sentClient} klien · ${summary.sentDinas} dinas`,
       tone: 'success',
@@ -434,7 +448,10 @@ export function LhppMonitoringView({ onOpenDetail }) {
 
   return (
     <div className="space-y-4">
-      {/* 4 Kartu Ringkasan Utama */}
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+        <span><strong>Inspector</strong> · Perlu perhatian mulai hari ke-11, terlambat setelah 20 hari.</span>
+        <span><strong>Dinas</strong> · Perlu perhatian mulai hari ke-31, terlambat setelah 60 hari.</span>
+      </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {summaryCards.map((card) => {
           const IconComp = card.icon;
@@ -490,13 +507,14 @@ export function LhppMonitoringView({ onOpenDetail }) {
       <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-3.5 space-y-3 shadow-2xs">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
           {/* Segmented Stage Tabs */}
-          <div className="flex items-center gap-1 overflow-x-auto rounded-xl bg-slate-100/80 dark:bg-white/[0.05] p-1">
+          <div role="group" aria-label="Tahap LHPP" className="flex min-w-0 flex-wrap items-center gap-1 rounded-xl bg-slate-100/80 dark:bg-white/[0.05] p-1">
             {stageTabs.map((tab) => (
               <button
                 key={tab.key}
                 type="button"
+                aria-pressed={tab.active}
                 onClick={tab.onClick}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   tab.active
                     ? 'bg-white dark:bg-[#1E222D] text-[#1D1D1F] dark:text-white shadow-xs font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -517,8 +535,8 @@ export function LhppMonitoringView({ onOpenDetail }) {
           </div>
 
           {/* Search & Actions */}
-          <div className="flex items-center gap-2 flex-1 xl:max-w-md">
-            <div className="relative flex-1 min-w-[180px]">
+          <div className="flex w-full items-center gap-2 xl:max-w-sm">
+            <div className="relative flex-1 min-w-0">
               <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
@@ -596,20 +614,20 @@ export function LhppMonitoringView({ onOpenDetail }) {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Tanggal Mulai</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Pemeriksaan dari</label>
               <input
                 type="date"
-                aria-label="Tanggal Mulai"
+                aria-label="Pemeriksaan dari"
                 value={filters.dateFrom}
                 onChange={(e) => updateFilter('dateFrom', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Tanggal Sampai</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Pemeriksaan sampai</label>
               <input
                 type="date"
-                aria-label="Tanggal Sampai"
+                aria-label="Pemeriksaan sampai"
                 value={filters.dateTo}
                 onChange={(e) => updateFilter('dateTo', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
@@ -752,6 +770,11 @@ export function LhppMonitoringView({ onOpenDetail }) {
         )}
       </div>
 
+      {filterError && (
+        <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">
+          Sebagian pilihan filter gagal dimuat. Muat ulang halaman untuk mencoba lagi.
+        </p>
+      )}
       {/* Konten Monitoring */}
       {loading ? (
         <LoadingState label="Memuat data monitoring LHPP..." />
@@ -806,7 +829,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                 <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
                   <span className="break-words">{row.inspector_name || '-'}</span>
                   <span className="tabular-nums shrink-0">
-                    {row.inspected_at ? formatDate(row.inspected_at) : 'Belum diperiksa'}
+                    {row.inspectorDuration?.startedAt || row.inspected_at ? formatDate(row.inspectorDuration?.startedAt || row.inspected_at) : 'Belum diperiksa'}
                   </span>
                 </div>
 
@@ -933,7 +956,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                         {row.inspector_name || '-'}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5 whitespace-nowrap">
-                        {row.inspected_at ? formatDate(row.inspected_at) : 'Belum diperiksa'}
+                        {row.inspectorDuration?.startedAt || row.inspected_at ? formatDate(row.inspectorDuration?.startedAt || row.inspected_at) : 'Belum diperiksa'}
                       </div>
                     </TableCell>
 
@@ -1079,7 +1102,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                     {timelineRow.inspector_name || '-'}
                   </div>
                   <div className="text-[11px] text-slate-500 tabular-nums">
-                    Periksa: {timelineRow.inspected_at ? formatDate(timelineRow.inspected_at) : 'Belum dimulai'}
+                    Periksa: {timelineRow.inspectorDuration?.startedAt || timelineRow.inspected_at ? formatDate(timelineRow.inspectorDuration?.startedAt || timelineRow.inspected_at) : 'Belum dimulai'}
                   </div>
                   <div className="text-[11px] text-slate-500 tabular-nums">
                     Kirim: {timelineRow.submitted_to_admin_at ? formatDate(timelineRow.submitted_to_admin_at) : '-'}

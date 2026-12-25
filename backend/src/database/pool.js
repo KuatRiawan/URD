@@ -27,17 +27,30 @@ export async function query(text, params) {
   return pool.query(text, params);
 }
 
+const pendingEffects = new WeakMap();
+
+// Never deliver a push or WhatsApp message for a transaction that rolled back.
+export function afterCommit(client, effect) {
+  const pending = pendingEffects.get(client);
+  if (pending) pending.push(effect);
+  else setImmediate(effect);
+}
+
 export async function withTransaction(fn) {
   const client = await pool.connect();
+  const pending = [];
+  pendingEffects.set(client, pending);
   try {
     await client.query('BEGIN');
     const result = await fn(client);
     await client.query('COMMIT');
+    for (const effect of pending) setImmediate(effect);
     return result;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
   } finally {
+    pendingEffects.delete(client);
     client.release();
   }
 }

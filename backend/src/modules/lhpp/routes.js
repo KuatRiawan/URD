@@ -10,7 +10,7 @@ import { Router } from 'express';
 import Joi from 'joi';
 import { query, withTransaction } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
-import { authorize, authorizeAk3Approval } from '../../middleware/authorize.js';
+import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
 import { notifyRoles, createNotification } from '../../services/notify.js';
@@ -20,6 +20,7 @@ import { formatDocumentNumber, getCompanyProfile } from '../../services/system-s
 import {
   buildLhppTimeline,
   computeDistributionDuration,
+  computeDinasDistributionDuration,
   computeDistributionPhase,
   computeInspectorDuration,
   toJakartaDateKey
@@ -109,7 +110,7 @@ const deliverySchema = Joi.object({
   channel: Joi.string()
     .valid('EMAIL', 'WHATSAPP', 'KURIR', 'SERAH_TERIMA_LANGSUNG', 'LAINNYA')
     .required(),
-  recipientName: Joi.string().min(2).max(160).required(),
+  recipientName: Joi.string().trim().min(2).max(160).required(),
   recipientEmail: Joi.string().email().allow('', null),
   notes: Joi.string().max(1000).allow('', null)
 });
@@ -320,7 +321,7 @@ export async function fetchFullLhppContext(db, id) {
   const enrichedBase = {
     ...base,
     inspectorDuration: computeInspectorDuration({
-      inspectedAt: base.inspected_at,
+      inspectedAt: gd.inspection_date || base.inspected_at,
       submittedToAdminAt: base.submitted_to_admin_at,
       firstSubmittedAt: base.first_submitted_at,
       status: base.status,
@@ -330,7 +331,7 @@ export async function fetchFullLhppContext(db, id) {
       sentAt: base.client_sent_at,
       status: base.client_distribution_status
     }),
-    dinasDistributionDuration: computeDistributionDuration({
+    dinasDistributionDuration: computeDinasDistributionDuration({
       sentAt: base.dinas_sent_at,
       status: base.dinas_distribution_status
     }),
@@ -427,6 +428,7 @@ router.get('/', async (req, res, next) => {
       conds.push(`(${reviewStatusSql}) = $${params.length}`);
     }
     if (orderId) {
+      if (!UUID_REGEX.test(orderId)) throw new AppError(400, 'INVALID_ID', 'ID Booking tidak valid.');
       params.push(orderId);
       conds.push(`i.order_id = $${params.length}`);
     }
@@ -505,7 +507,7 @@ router.get('/', async (req, res, next) => {
           sentAt: row.client_sent_at,
           status: row.client_distribution_status
         }),
-        dinasDistributionDuration: computeDistributionDuration({
+        dinasDistributionDuration: computeDinasDistributionDuration({
           sentAt: row.dinas_sent_at,
           status: row.dinas_distribution_status
         }),
@@ -528,7 +530,7 @@ router.get(
       let categoryId = req.query.categoryId ? Number(req.query.categoryId) : null;
       const lhppId = (req.query.lhppId || '').trim();
 
-      if (!categoryId && lhppId) {
+      if (lhppId) {
         if (!UUID_REGEX.test(lhppId)) throw new AppError(400, 'INVALID_ID', 'Format lhppId tidak valid.');
         const curLhpp = await fetchFullLhppContext(query, lhppId);
         if (!curLhpp) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
@@ -558,7 +560,7 @@ router.get(
          JOIN inspector_competencies ic ON ic.inspector_id = u.id
          JOIN object_categories oc ON oc.id = ic.category_id
          WHERE u.is_active = true
-           AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
+           AND u.role IN ('AHLI_K3', 'INSPECTOR')
            AND ic.category_id = $1
            AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
            AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
@@ -603,13 +605,20 @@ router.get(
         params.push(req.user.id);
         conds.push(`(i.inspector_id = $${params.length} OR l.specialist_ak3_id = $${params.length})`);
       }
-      if (dateFrom) {
-        params.push(dateFrom);
-        conds.push(`COALESCE((i.inspected_at AT TIME ZONE 'Asia/Jakarta')::date, (l.created_at AT TIME ZONE 'Asia/Jakarta')::date) >= $${params.length}::date`);
+      // Use the same examination day as the list, detail and timeline, including historical records.
+      const inspectionDay = `COALESCE(NULLIF(i.general_data->>'inspection_date',''),
+        to_char(i.inspected_at AT TIME ZONE 'Asia/Jakarta','YYYY-MM-DD'))`;
+      for (const [day, operator] of [[dateFrom, '>='], [dateTo, '<=']]) {
+        if (!day) continue;
+        if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)
+            || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) {
+          throw new AppError(400, 'INVALID_DATE', 'Tanggal pemeriksaan tidak valid.');
+        }
+        params.push(day);
+        conds.push(`${inspectionDay} ${operator} $${params.length}`);
       }
-      if (dateTo) {
-        params.push(dateTo);
-        conds.push(`COALESCE((i.inspected_at AT TIME ZONE 'Asia/Jakarta')::date, (l.created_at AT TIME ZONE 'Asia/Jakarta')::date) <= $${params.length}::date`);
+      if (dateFrom && dateTo && dateFrom > dateTo) {
+        throw new AppError(400, 'INVALID_RANGE', 'Tanggal akhir mendahului tanggal awal.');
       }
       if (clientId && UUID_REGEX.test(clientId)) {
         params.push(clientId);
@@ -677,7 +686,7 @@ router.get(
          LEFT JOIN users u_spec ON u_spec.id = l.specialist_ak3_id
          LEFT JOIN users u_ak3 ON u_ak3.id = l.ak3_approved_by
          ${whereSql}
-         ORDER BY l.updated_at DESC`,
+         ORDER BY l.updated_at DESC, l.id`,
         params
       );
 
@@ -721,7 +730,7 @@ router.get(
         const revisions = revMap.get(row.id) || [];
         const distHistory = distMap.get(row.id) || [];
         const inspectorDuration = computeInspectorDuration({
-          inspectedAt: row.inspected_at,
+          inspectedAt: row.inspection_general_data?.inspection_date || row.inspected_at,
           submittedToAdminAt: row.submitted_to_admin_at,
           firstSubmittedAt: row.first_submitted_at,
           status: row.status,
@@ -733,7 +742,7 @@ router.get(
           status: row.client_distribution_status,
           now
         });
-        const dinasDistributionDuration = computeDistributionDuration({
+        const dinasDistributionDuration = computeDinasDistributionDuration({
           sentAt: row.dinas_sent_at,
           status: row.dinas_distribution_status,
           now
@@ -786,8 +795,15 @@ router.get(
         delayed: enriched.filter((r) => r.isDelayed).length
       };
 
+      // Scope options to authorized results before pagination.
+      const facets = {
+        categories: Array.from(new Map(rows.map(r => [r.category_id, r.category_name])),
+          ([id, name]) => ({id, name})),
+        types: Array.from(new Map(rows.filter(r => r.inspection_type_code)
+          .map(r => [r.inspection_type_code, r.inspection_type_name])), ([code, name]) => ({code, name}))
+      };
       const paged = enriched.slice(offset, offset + limit);
-      return res.json({ items: paged, summary, page, limit, total: enriched.length });
+      return res.json({ items: paged, summary, facets, page, limit, total: enriched.length });
     } catch (err) {
       return next(err);
     }
@@ -1228,6 +1244,7 @@ router.post(
       const note = req.body.note.trim();
 
       const updated = await withTransaction(async (db) => {
+        await db.query('SELECT id FROM lhpp_documents WHERE id=$1 FOR UPDATE', [id]);
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
         if (['TERBIT', 'FINAL'].includes(cur.status)) {
@@ -1316,7 +1333,7 @@ async function hasValidAk3Competency(db, userId, categoryId) {
      WHERE ic.inspector_id = $1
        AND ic.category_id = $2
        AND u.is_active = true
-       AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
+       AND u.role IN ('AHLI_K3', 'INSPECTOR')
        AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
        AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
      ORDER BY ic.valid_until DESC
@@ -1639,10 +1656,10 @@ router.post(
   }
 );
 
-// Tahap 3A: Pengesahan resmi oleh Ahli K3 Spesialis (termasuk Manager/Pimpinan yang memiliki SKP aktif sesuai bidang unit)
+// Tahap 3A: Pengesahan resmi oleh Ahli K3 Spesialis
 router.post(
   '/:id/ak3-approve',
-  authorizeAk3Approval('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'),
+  authorize('AHLI_K3', 'INSPECTOR'),
   validate(ak3ApproveSchema),
   async (req, res, next) => {
     try {
@@ -1809,10 +1826,10 @@ router.post(
   }
 );
 
-// Tahap 3B: Ahli K3 Spesialis (termasuk Manager/Pimpinan ber-SKP) mengembalikan dokumen untuk perbaikan disertai catatan
+// Tahap 3B: Ahli K3 Spesialis mengembalikan dokumen untuk perbaikan disertai catatan
 router.post(
   '/:id/ak3-return',
-  authorizeAk3Approval('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'),
+  authorize('AHLI_K3', 'INSPECTOR'),
   validate(ak3ReturnSchema),
   async (req, res, next) => {
     try {
@@ -1937,7 +1954,7 @@ router.patch(
 
 // Endpoint approval lama dinonaktifkan agar keputusan review/reject tidak dapat dipicu lewat API.
 router.post('/:id/review', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'), (_req, _res, next) => {
-  next(new AppError(410, 'LEGACY_REVIEW_REMOVED', 'Alur review dan approval LHPP telah dihapus. Gunakan pratinjau dan finalisasi Admin Kantor.'));
+  next(new AppError(410, 'LEGACY_REVIEW_REMOVED', 'Gunakan QC Admin dan pengesahan Ahli K3 Spesialis.'));
 });
 router.post('/:id/submit-review', authorize('INSPECTOR'), (_req, _res, next) => {
   next(new AppError(410, 'LEGACY_REVIEW_REMOVED', 'Gunakan alur kirim finalisasi LHPP yang baru.'));
@@ -2125,6 +2142,15 @@ router.post(
             'Hanya LHPP yang sudah disahkan yang dapat dicatat pengirimannya ke klien.'
           );
         }
+
+        // The parent row lock serializes concurrent retries for the same report.
+        const { rows: [existing] } = await db.query(
+          `SELECT * FROM delivery_logs WHERE lhpp_id=$1 AND delivered_at=$2 AND channel=$3
+           AND recipient_name=$4 AND recipient_email IS NOT DISTINCT FROM $5
+           AND notes IS NOT DISTINCT FROM $6 AND recorded_by=$7 LIMIT 1`,
+          [id, deliveredAt, channel, recipientName.trim(), recipientEmail || null, notes || null, req.user.id]
+        );
+        if (existing) return existing;
 
         const { rows } = await db.query(
           `INSERT INTO delivery_logs

@@ -1802,7 +1802,7 @@ function drawSignatureBlock(c, report, data, o = {}) {
     c.txt(line, centerX - colW / 2, top + i * 15.9, { size, bold: true, width: colW, align: 'center' });
   });
   top += lines.length * 15.9;
-  // Tanda tangan/QR
+  // Tanda tangan Inspector
   const sigY = top + 4;
   const sigPath = data.inspector_signature_path;
   if (sigPath && fs.existsSync(sigPath)) {
@@ -1811,8 +1811,6 @@ function drawSignatureBlock(c, report, data, o = {}) {
     } catch {
       // abaikan jika gagal dimuat
     }
-  } else if (o.qrBuffer) {
-    c.doc.image(o.qrBuffer, centerX - 30, sigY + 6, { width: 60 });
   }
   const nameTop = sigY + (o.nameOffset ?? 96);
   c.txt(report.signature.inspector, centerX - colW / 2, nameTop, { size, bold: true, width: colW, align: 'center' });
@@ -2224,7 +2222,7 @@ function drawConclusionSection(c, report, data, o = {}) {
     c.y += 20.7;
   }
   c.y += 28;
-  drawSignatureBlock(c, report, data, { qrBuffer: o.qrBuffer, centerX: o.centerX ?? 432 });
+  drawSignatureBlock(c, report, data, { centerX: o.centerX ?? 432 });
 }
 
 // ============================================================================
@@ -2324,7 +2322,7 @@ function renderPaa(c, report, data, ctx) {
   }
 
   // ---- VI/VII. KESIMPULAN & SYARAT ---------------------------------------
-  drawConclusionSection(c, report, data, { no: 'VI', rulesNo: 'VII', qrBuffer: ctx.qrBuffer });
+  drawConclusionSection(c, report, data, { no: 'VI', rulesNo: 'VII' });
 
   // ---- VIII. DOKUMENTASI --------------------------------------------------
   c.newPage();
@@ -2423,7 +2421,7 @@ function renderForklift(c, report, data, ctx) {
   }
 
   // ---- VI/VII. KESIMPULAN & SYARAT ---------------------------------------
-  drawConclusionSection(c, report, data, { no: 'VI', rulesNo: 'VII', qrBuffer: ctx.qrBuffer });
+  drawConclusionSection(c, report, data, { no: 'VI', rulesNo: 'VII' });
 
   // ---- VIII. DOKUMENTASI --------------------------------------------------
   c.newPage();
@@ -2849,7 +2847,7 @@ function renderGeneric(c, report, data, ctx, o) {
   drawFindings(c, report);
 
   // Kesimpulan, syarat, tanda tangan
-  drawConclusionSection(c, report, data, { ...o.conclusion, qrBuffer: ctx.qrBuffer });
+  drawConclusionSection(c, report, data, { ...o.conclusion });
 
   // Dokumentasi
   c.newPage();
@@ -3531,11 +3529,6 @@ function categoryOptions(report, data) {
 // ============================================================================
 export async function generateLhppPdfBuffer(data, options = {}) {
   const report = buildLhppReportContent(data);
-  const qrText = data.verification_code
-    ? `${env.appBaseUrl}/verifikasi/${data.verification_code}`
-    : `PT UPAYA RIKSA DAYA | LHPP: ${data.lhpp_no || 'DRAF'} | BAP: ${data.bap_no || '-'}`;
-  const qrBuffer = await QRCode.toBuffer(qrText, { width: 96, margin: 1 });
-
   const inspectionDate = new Date(data.inspection_date || data.published_at || Date.now());
   report.coverYear = String(Number.isNaN(inspectionDate.getTime()) ? new Date().getFullYear() : inspectionDate.getFullYear());
   report.coverRows = buildCoverRows(report, data);
@@ -3556,7 +3549,7 @@ export async function generateLhppPdfBuffer(data, options = {}) {
     try {
       const profile = pickProfile(report);
       const c = new LhppCanvas(doc, profile);
-      const ctx = { qrBuffer, captionPosition: options.captionPosition || 'top' };
+      const ctx = { captionPosition: options.captionPosition || 'top' };
 
       drawCoverPage(c, report, data);
 

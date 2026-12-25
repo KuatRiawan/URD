@@ -25,6 +25,9 @@ export async function recordDispatch(db, { id, destination, status, sentAt, refe
   const isClient = destination === 'KLIEN';
   const prevSentAt = isClient ? cur.client_sent_at : cur.dinas_sent_at;
   const prevStatus = isClient ? cur.client_distribution_status : cur.dinas_distribution_status;
+  if (prevStatus === 'DITERIMA' && status !== 'DITERIMA') {
+    throw new AppError(409, 'RECEIPT_LOCKED', 'Penerimaan sudah tercatat untuk tujuan ini.');
+  }
   const newSentAtStr = sentAt || null;
   const prevSentAtStr = toJakartaDateKey(prevSentAt);
 
@@ -51,10 +54,16 @@ export async function recordDispatch(db, { id, destination, status, sentAt, refe
   const nextReqClient = requiresClient !== undefined ? Boolean(requiresClient) : cur.requires_client_distribution !== false;
   const nextReqDinas = requiresDinas !== undefined ? Boolean(requiresDinas) : cur.requires_dinas_distribution !== false;
 
+  if ((!nextReqClient && cur.client_sent_at) || (!nextReqDinas && cur.dinas_sent_at)) {
+    throw new AppError(409, 'DESTINATION_IN_USE', 'Tujuan yang sudah dikirim tidak dapat dinonaktifkan.');
+  }
+  if (!nextReqClient && !nextReqDinas) {
+    throw new AppError(400, 'DESTINATION_REQUIRED', 'Pilih minimal satu tujuan distribusi.');
+  }
+  if (!(isClient ? nextReqClient : nextReqDinas) && (fromQueue || status !== 'BELUM_DIKIRIM')) {
+    throw new AppError(409, 'DESTINATION_DISABLED', 'Tujuan ini sudah tidak aktif.');
+  }
   if (fromQueue) {
-    if (!(isClient ? nextReqClient : nextReqDinas)) {
-      throw new AppError(409, 'DESTINATION_DISABLED', 'Tujuan ini sudah tidak aktif.');
-    }
     const matches = await db.query(
       `SELECT id FROM document_distributions WHERE document_type='LHPP'
        AND document_id=$1 AND target_destination=$2`, [id, isClient ? 'KLIEN' : 'DISNAKER']);
@@ -77,6 +86,26 @@ export async function recordDispatch(db, { id, destination, status, sentAt, refe
       && (!referenceNo || referenceNo === cur[`${prefix}_reference_no`])
       && (!notes || notes === cur[`${prefix}_distribution_notes`])
       && (!proofFileId || proofFileId === cur[`${prefix}_proof_file_id`])) return cur;
+
+  let recipientName = null;
+  if (status === 'DITERIMA') {
+    if (![referenceNo, notes, cur[prefix + '_reference_no'], cur[prefix + '_distribution_notes']]
+      .some(value => value?.trim()) && !proofFileId && !cur[prefix + '_proof_file_id']) {
+      throw new AppError(400, 'DELIVERY_EVIDENCE_REQUIRED', 'Cantumkan resi atau catatan penerima.');
+    }
+    if (!['DIKIRIM', 'DITERIMA'].includes(prevStatus)) {
+      throw new AppError(409, 'DISPATCH_REQUIRED', 'Catat pengiriman sebelum mengonfirmasi penerimaan.');
+    }
+    await prepareQueue(db, {...cur, requires_client_distribution:nextReqClient,
+      requires_dinas_distribution:nextReqDinas}, cur, actorId);
+    const recipients = await db.query(
+      `SELECT recipient_name FROM document_distributions WHERE document_type='LHPP'
+       AND document_id=$1 AND target_destination=$2`, [id, isClient ? 'KLIEN' : 'DISNAKER']);
+    if (recipients.rowCount !== 1 || !recipients.rows[0].recipient_name?.trim()) {
+      throw new AppError(409, 'RECIPIENT_REQUIRED', 'Periksa identitas penerima di antrean distribusi.');
+    }
+    recipientName = recipients.rows[0].recipient_name;
+  }
 
   if (isClient) {
     await db.query(
@@ -132,8 +161,8 @@ export async function recordDispatch(db, { id, destination, status, sentAt, refe
 
   await db.query(
     `INSERT INTO lhpp_distribution_history
-       (lhpp_id, destination, action, previous_sent_at, new_sent_at, previous_status, new_status, reference_no, reason, notes, proof_file_id, actor_id)
-     VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12)`,
+       (lhpp_id, destination, action, previous_sent_at, new_sent_at, previous_status, new_status, reference_no, reason, notes, proof_file_id, actor_id, recipient_name)
+     VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13)`,
     [
       id,
       destination,
@@ -142,11 +171,12 @@ export async function recordDispatch(db, { id, destination, status, sentAt, refe
       newSentAtStr,
       prevStatus,
       status,
-      referenceNo || null,
+      referenceNo || cur[prefix + '_reference_no'] || null,
       reason ? String(reason).trim() : null,
-      notes || null,
-      proofFileId || null,
-      actorId
+      notes || cur[prefix + '_distribution_notes'] || null,
+      proofFileId || cur[prefix + '_proof_file_id'] || null,
+      actorId,
+      recipientName
     ]
   );
 
@@ -179,7 +209,7 @@ export async function recordDispatch(db, { id, destination, status, sentAt, refe
       type: isClient ? 'LHPP_SENT_TO_CLIENT' : 'LHPP_SENT_TO_DINAS',
       title: `Distribusi LHPP (${isClient ? 'Klien' : 'Dinas'}): ${cur.lhpp_no || cur.object_name}`,
       body: `Status tujuan ${isClient ? 'Klien' : 'Dinas'}: ${status} · Progres keseluruhan: ${phase.label}.`,
-      link: '/app/lhpp?tab=monitoring'
+      link: `/app/lhpp?lhppId=${id}`
     },
     db
   );

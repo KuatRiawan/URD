@@ -45,7 +45,7 @@ const createDistributionSchema = Joi.object({
   orderId: Joi.string().uuid().required(),
   objectId: Joi.string().uuid().required(),
   targetDestination: Joi.string().valid('KLIEN', 'DISNAKER', 'LAINNYA').required(),
-  recipientName: Joi.string().required(),
+  recipientName: Joi.string().trim().required(),
   dispatchDate: dispatchDay,
   dispatchMedia: Joi.string()
     .valid('EMAIL', 'WHATSAPP', 'KURIR_FISIK', 'LANGSUNG', 'PORTAL', 'LAINNYA')
@@ -394,6 +394,11 @@ router.patch(
 
         const previous = ['DIKIRIM','DITERIMA'].includes(existing.status) ? existing.day : null;
         const day = actualDay(status,req.body.dispatchDate,previous);
+        if (existing.status === status && existing.day === day && existing.dispatch_media === nextMedia
+            && existing.tracking_reference === nextRef && existing.notes === nextNotes) {
+          return {...existing, recipient_target: existing.target_destination,
+            tracking_number: existing.tracking_reference, dispatched_at: existing.dispatch_date};
+        }
         const { rows } = await db.query(
           `UPDATE document_distributions
            SET status = $1,
