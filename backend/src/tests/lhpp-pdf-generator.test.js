@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { getLhppSkpAppendixPaths } from '../services/lhpp-skp.js';
 import { describe, expect, it, vi } from 'vitest';
 import QRCode from 'qrcode';
 import {
@@ -212,7 +214,7 @@ describe('LHPP PDF template output', () => {
     expect(pdfText).toMatch(/\/MediaBox \[0 0 615\.24 921\.36\]/);
     expect(pageCount).toBeGreaterThan(1);
     expect(pageCount).toBeGreaterThanOrEqual(4);
-    expect(pdfText.match(/\/Subtype \/Image/g)?.length || 0).toBeGreaterThanOrEqual(3);
+    expect(pdfText.match(/\/Subtype \/Image/g)?.length || 0).toBe(2);
     expect(pdfText).not.toContain('Tidak ditemukan ketidaksesuaian');
   });
 
@@ -245,7 +247,12 @@ describe('LHPP PDF template output', () => {
       const imageCount = (pdfText.match(/\/Subtype \/Image/g) || []).length;
 
       expect(pageCount, `${categoryCode} page count`).toBeGreaterThanOrEqual(4);
-      expect(imageCount, `${categoryCode} image count`).toBeGreaterThanOrEqual(3);
+      expect(imageCount, `${categoryCode} image count`).toBe(2);
+      const attachments = getLhppSkpAppendixPaths(categoryCode);
+      expect(attachments).toHaveLength(2);
+      for (const file of attachments) {
+        expect(pdf.includes(readFileSync(file)), file).toBe(true);
+      }
     }
   });
 
