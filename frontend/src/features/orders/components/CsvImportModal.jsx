@@ -1,3 +1,4 @@
+import { WarningCircle, X } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 
@@ -8,7 +9,9 @@ export function CsvImportModal({
   csvText,
   setCsvText,
   handleImportCsv,
-  submitting
+  submitting,
+  error,
+  setError
 }) {
   const modalFooter = (
     <div className="flex items-center justify-end gap-2.5 w-full">
@@ -42,6 +45,27 @@ export function CsvImportModal({
       footer={modalFooter}
     >
       <form id="csv-import-form" onSubmit={handleImportCsv} className="space-y-4 text-xs text-slate-800 dark:text-slate-200">
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-2 rounded-xl border border-rose-500/25 bg-rose-50/90 dark:bg-rose-950/30 px-3 py-2 text-xs text-rose-800 dark:text-rose-200"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <WarningCircle size={15} weight="fill" className="text-[#C81E1E] shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{error}</span>
+            </div>
+            {setError && (
+              <button
+                type="button"
+                aria-label="Tutup peringatan CSV"
+                onClick={() => setError('')}
+                className="p-0.5 text-rose-600 hover:text-rose-900 cursor-pointer shrink-0"
+              >
+                <X size={13} weight="bold" />
+              </button>
+            )}
+          </div>
+        )}
         <div>
           <label htmlFor="csv-order-text" className="block font-bold text-slate-800 dark:text-slate-200 mb-1.5">
             Format CSV: <code className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-slate-800 dark:text-slate-200 font-mono text-[11px]">KODE_KATEGORI,NAMA_UNIT,MEREK,MODEL,NOMOR_SERI,TAHUN,KAPASITAS,LOKASI_PASANG,CATATAN</code>

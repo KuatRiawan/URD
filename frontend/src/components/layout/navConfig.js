@@ -173,7 +173,7 @@ export function getSettingsSubmenus(role) {
   const hasRoleSpecificSettings = ['ADMIN_SISTEM', 'AHLI_K3', 'INSPECTOR'].includes(role);
 
   const items = [
-    { to: '/app/settings?tab=profile', label: 'Profil', isDefault: !isAdmin },
+    { to: '/app/settings?tab=profile', label: 'Profil', isDefault: !isAdmin, aliases: ['signature'] },
     { to: '/app/settings?tab=security', label: 'Kata Sandi' },
     { to: '/app/settings?tab=id_card', label: 'ID Card' }
   ];

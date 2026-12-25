@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { api } from '../../../lib/api/axios.js';
 import { INSPECTION_TYPE_OPTIONS } from '../orderConstants.js';
 
-export function useOrderManagement(role) {
+export function useOrderManagement(role, { onOrderCreated } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlStatus = searchParams.get('status') || '';
 
@@ -122,8 +122,8 @@ export function useOrderManagement(role) {
     const request = ++orderRequest.current;
     if (!isSilent) {
       setLoading(true);
+      setError('');
     }
-    setError('');
     try {
       const [ordersRes, clientsRes, inspectorsRes, catsRes] = await Promise.all([
         api.get('/orders', {
@@ -279,9 +279,15 @@ export function useOrderManagement(role) {
         setError('Pilih perusahaan klien terdaftar atau ketik nama perusahaan klien baru.');
         return;
       }
-      const { locationId, locationAddress, locationProvinceId, locationRegencyId } = createForm;
-      if (!locationId && ((role === 'MARKETING' && locationAddress?.trim()) || locationProvinceId || locationRegencyId)
-          && (!locationAddress?.trim() || !locationProvinceId || !locationRegencyId)) {
+      const { locationId, locationName, locationAddress, locationProvinceId, locationRegencyId } = createForm;
+      const hasNewLocationInput =
+        !locationId &&
+        Boolean(locationName?.trim() || locationAddress?.trim() || locationProvinceId || locationRegencyId);
+      if (
+        hasNewLocationInput &&
+        (role === 'MARKETING' || locationProvinceId || locationRegencyId) &&
+        (!locationAddress?.trim() || !locationProvinceId || !locationRegencyId)
+      ) {
         setError('Lengkapi alamat, provinsi, dan kota atau kabupaten lokasi baru.');
         return;
       }
@@ -362,7 +368,7 @@ export function useOrderManagement(role) {
         newLocation:
           !locationId && (createForm.locationName?.trim() || createForm.locationAddress?.trim())
             ? {
-                name: createForm.locationName?.trim() || 'Lokasi Utama Pabrik / Site',
+                name: (createForm.locationName?.trim() || createForm.locationAddress?.trim() || 'Lokasi Utama Pabrik / Site').slice(0, 160),
                 address: createForm.locationAddress?.trim() || '',
                 provinceId: createForm.locationProvinceId || '',
                 regencyId: createForm.locationRegencyId || ''
@@ -419,11 +425,17 @@ export function useOrderManagement(role) {
         serialNumber: '',
         capacity: '',
         installLocation: '',
-        quantity: 1
+        quantity: 1,
+        attributes: {}
       });
+      if (onOrderCreated) {
+        onOrderCreated(data?.order);
+        return data?.order;
+      }
       if (data?.order?.id) await openOrderDetail(data.order.id);
       setFeedback('Booking tersimpan. Lanjut atur jadwal dan tugaskan Inspector.');
       loadOrders();
+      return data?.order;
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
@@ -442,15 +454,15 @@ export function useOrderManagement(role) {
     try {
       const res = await api.get(`/orders/${orderId}`);
       setDetailData(res.data);
-      const ord = res.data.order;
+      const sched = res.data.schedule;
       setScheduleForm({
-        startAt: ord.schedule_start_at
-          ? new Date(ord.schedule_start_at).toISOString().slice(0, 16)
+        startAt: sched?.start_at
+          ? new Date(sched.start_at).toISOString().slice(0, 16)
           : '',
-        endAt: ord.schedule_end_at
-          ? new Date(ord.schedule_end_at).toISOString().slice(0, 16)
+        endAt: sched?.end_at
+          ? new Date(sched.end_at).toISOString().slice(0, 16)
           : '',
-        notes: ord.schedule_notes || '',
+        notes: sched?.notes || '',
         reason: ''
       });
       setSelectedInspectorIds(
@@ -556,14 +568,16 @@ export function useOrderManagement(role) {
   };
 
   const handleOpenCsvImport = (orderId = null) => {
+    setError('');
     setCsvTargetOrderId(orderId);
     setCsvText(
-      'Kategori,Nama Alat,Pabrik Pembuat,Nomor Seri,Kapasitas,Lokasi Pasang,Jumlah\nPAA,Overhead Crane 10T,Demag,SN-CR-9921,10 Ton,Workshop Bay 1,1\nPTP,Mesin Genset Silent,Cummins,SN-GN-8842,500 kVA,Power House,1'
+      'KODE_KATEGORI,NAMA_UNIT,MEREK,MODEL,NOMOR_SERI,TAHUN,KAPASITAS,LOKASI_PASANG,CATATAN\nPAA,Overhead Crane 10T,Demag,ZKKE-10T,SN-CR-9921,2024,10 Ton,Workshop Bay 1,Unit workshop utara\nPTP,Mesin Genset Silent,Cummins,C500D5,SN-GN-8842,2023,500 kVA,Power House,Standby power'
     );
     setCsvModalOpen(true);
   };
 
-  const handleImportCsv = async () => {
+  const handleImportCsv = async (e) => {
+    e?.preventDefault?.();
     if (!csvText.trim()) return;
 
     if (csvTargetOrderId) {
@@ -576,10 +590,12 @@ export function useOrderManagement(role) {
         await openOrderDetail(csvTargetOrderId);
         loadOrders();
       } catch (err) {
+        const errPayload = err.response?.data?.error;
+        const detailText = Array.isArray(errPayload?.details) && errPayload.details.length
+          ? ` (${errPayload.details.map((d) => `Baris ${d.row}: ${d.message}`).join('; ')})`
+          : '';
         setError(
-          err.response?.data?.error?.message ||
-            err.response?.data?.message ||
-            'Gagal mengimpor unit CSV ke Booking.'
+          `${errPayload?.message || err.response?.data?.message || 'Gagal mengimpor unit CSV ke Booking.'}${detailText}`
         );
       } finally {
         setSubmitting(false);
@@ -587,7 +603,10 @@ export function useOrderManagement(role) {
       return;
     }
 
-    const lines = csvText.trim().split('\n');
+    const lines = csvText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
     if (lines.length < 2) {
       setError('Format CSV tidak valid. Harus ada header dan minimal 1 baris data.');
       return;
@@ -597,33 +616,59 @@ export function useOrderManagement(role) {
       catMap[c.code.toUpperCase()] = c.id;
       catMap[c.name.toUpperCase()] = c.id;
     }
-    const defaultCatId = categories[0]?.id || 1;
     const parsedUnits = [];
-    for (let i = 1; i < lines.length; i++) {
-      const row = lines[i].split(',').map((s) => s.trim());
-      if (row.length < 2 || !row[1]) continue;
-      const catKey = (row[0] || '').toUpperCase();
-      const categoryId = catMap[catKey] || defaultCatId;
+    const rowErrors = [];
+    for (let i = 1; i < lines.length; i += 1) {
+      const row = lines[i].split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
+      const [catCode, name, brand, model, serialNo, year, capacity, installLocation, unitNotes] = row;
+      const categoryId = catMap[(catCode || '').toUpperCase()];
+      if (!categoryId) {
+        rowErrors.push(`Baris ${i + 1}: Kode kategori "${catCode || '-'}" tidak valid`);
+        continue;
+      }
+      if (!name || !serialNo) {
+        rowErrors.push(`Baris ${i + 1}: Nama unit dan nomor seri wajib diisi`);
+        continue;
+      }
+      const parsedYear = year ? Number(year) : null;
+      if (year && (!Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 2100)) {
+        rowErrors.push(`Baris ${i + 1}: Tahun pembuatan "${year}" tidak valid`);
+        continue;
+      }
       parsedUnits.push({
         categoryId,
-        name: row[1],
-        manufacturer: row[2] || '',
-        serialNumber: row[3] || `SN-IMP-${Date.now().toString().slice(-4)}-${i}`,
-        capacity: row[4] || '',
-        installLocation: row[5] || '',
-        quantity: Math.max(1, parseInt(row[6], 10) || 1)
+        name,
+        brand: brand || '',
+        manufacturer: brand || '',
+        model: model || '',
+        serialNumber: serialNo,
+        manufactureYear: parsedYear,
+        capacity: capacity || '',
+        installLocation: installLocation || '',
+        unitNotes: unitNotes || '',
+        quantity: 1,
+        attributes: {}
       });
+    }
+    if (rowErrors.length > 0) {
+      setError(`Terdapat baris CSV tidak valid: ${rowErrors.join('; ')}`);
+      return;
     }
     if (parsedUnits.length === 0) {
       setError('Tidak ada baris unit alat valid yang ditemukan di teks CSV.');
       return;
     }
+    setError('');
     setCreateForm((prev) => ({
       ...prev,
       units: [...prev.units, ...parsedUnits]
     }));
     setCsvModalOpen(false);
-    setFeedback(`Berhasil mengimpor ${parsedUnits.length} unit alat K3 dari CSV.`);
+    if (!createOpen) {
+      setCreateOpen(true);
+      setPoWizardStep(1);
+    }
+    setFeedback(`Berhasil mengimpor ${parsedUnits.length} unit alat K3 dari CSV ke formulir Booking.`);
   };
 
   const handleUpdateOrder = async (orderId, updateData) => {

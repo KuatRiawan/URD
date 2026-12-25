@@ -64,17 +64,32 @@ export function InspectionActivitiesSection({
 
   useEffect(() => {
     if (!initialActivityId) return;
-    document.getElementById(`inspection-activity-${initialActivityId}`)?.scrollIntoView({
+    document.getElementById(`inspection-activity-${initialActivityId}`)?.scrollIntoView?.({
       behavior: 'smooth',
       block: 'center'
     });
   }, [initialActivityId, activities]);
 
+  useEffect(() => {
+    setScheduleEditor(null);
+    setAssigning(null);
+    setCancelling(null);
+    setError('');
+    setForm({
+      objectId: onlyUnit?.object_id || onlyUnit?.id || '',
+      inspectionTypeCode: defaultType(onlyUnit),
+      plannedDate: '',
+      plannedStartTime: '',
+      notes: ''
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.id]);
+
   const loadTypes = useCallback(async () => {
     if (typesLoaded) return;
     try {
       const res = await api.get('/equipment-types/inspection-types');
-      setTypes(res.data?.items || []);
+      setTypes(res.data?.inspectionTypes || res.data?.items || []);
       setTypesLoaded(true);
     } catch (err) {
       setTypes([]);
@@ -141,10 +156,18 @@ export function InspectionActivitiesSection({
     document.getElementById(`assign-inspector-${assigning}`)?.scrollIntoView?.({ block: 'center' });
   }, [assigning, activities]);
 
+  const toYmd = (val) => {
+    if (!val) return '';
+    const match = String(val).match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+    const parsed = new Date(val);
+    return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+  };
+
   const openScheduleEditor = (activity) => {
     setScheduleEditor(activity.id);
     setScheduleForm({
-      plannedDate: activity.planned_date || (activity.planned_start_at ? new Date(activity.planned_start_at).toISOString().slice(0, 10) : ''),
+      plannedDate: toYmd(activity.planned_date || activity.planned_start_at),
       plannedStartTime: activity.planned_start_time
         ? String(activity.planned_start_time).slice(0, 5)
         : '',
@@ -189,7 +212,7 @@ export function InspectionActivitiesSection({
       async () => {
         const res = await api.post('/inspections/start', { activityId });
         const inspectionId = res.data?.inspection?.id;
-        navigate(inspectionId ? `/app/inspections?inspectionId=${encodeURIComponent(inspectionId)}` : '/app/inspections');
+        navigate(inspectionId ? `/app/dashboard?inspectionId=${encodeURIComponent(inspectionId)}` : '/app/dashboard');
       },
       'Pemeriksaan lapangan dimulai.'
     );

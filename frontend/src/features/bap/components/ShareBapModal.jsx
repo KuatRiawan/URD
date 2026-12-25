@@ -1,5 +1,5 @@
 import { responseFilename } from '../../../lib/utils/document-filename.js';
-import { useState, useId } from 'react';
+import { useEffect, useState, useId } from 'react';
 import {
   CheckCircle,
   Copy,
@@ -37,6 +37,11 @@ export function ShareBapModal({
   const [phone, setPhone] = useState(initialPhone);
   const [sharing, setSharing] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setPhone(initialPhone);
+    setCopied(false);
+  }, [bap?.id, initialPhone, visible]);
 
   if (!bap) return null;
 
@@ -175,9 +180,11 @@ Bidang Pemeriksaan dan Pengujian K3`;
   // 4. Unduh Berkas PDF
   const handleTriggerDownload = async () => {
     if (onDownloadPdf) {
-      await onDownloadPdf(bap.id, bap.bap_no);
-      await logShareAction('DIRECT_DOWNLOAD', 'Unduhan Lokal', 'Pengunduhan langsung dari dialog bagikan');
-      toast('Memulai pengunduhan dokumen PDF BAP...', 'info');
+      const ok = await onDownloadPdf(bap.id, bap.bap_no);
+      if (ok !== false) {
+        await logShareAction('DIRECT_DOWNLOAD', 'Unduhan Lokal', 'Pengunduhan langsung dari dialog bagikan');
+        toast('Memulai pengunduhan dokumen PDF BAP...', 'info');
+      }
     }
   };
 
@@ -244,19 +251,19 @@ Bidang Pemeriksaan dan Pengujian K3`;
             <label htmlFor={phoneInputId} className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Nomor WhatsApp Tujuan (Klien / PIC):
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
               <input
                 id={phoneInputId}
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="Contoh: 08123456789 atau 628123456789"
-                className="flex-1 px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#C81E1E]"
+                className="flex-1 min-w-0 px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#C81E1E]"
               />
               <button
                 type="button"
                 onClick={handleShareWhatsApp}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-10 sm:min-h-0 rounded-lg bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
               >
                 <WhatsappLogo size={16} weight="bold" />
                 <span>Kirim WhatsApp</span>

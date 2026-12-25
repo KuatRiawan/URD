@@ -335,11 +335,14 @@ export function BapPage() {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
+      return true;
     } catch (err) {
       setFeedback({
         type: 'error',
         message: err.response?.data?.error?.message || 'Gagal mengunduh PDF BAP.'
       });
+      return false;
     }
   };
 
@@ -357,6 +360,7 @@ export function BapPage() {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -458,7 +462,7 @@ export function BapPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleSelectFilterTab(tab.key)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`inline-flex shrink-0 items-center gap-2 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   active
                     ? 'bg-[#C81E1E] text-white shadow-[0_2px_8px_-2px_rgba(200,30,30,0.4)]'
                     : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.08] dark:hover:bg-white/[0.10]'
@@ -508,7 +512,7 @@ export function BapPage() {
                 setQuery('');
                 handleSelectFilterTab('');
               }}
-              className="h-10 px-3 text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1"
+              className="h-11 sm:h-10 px-3 text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1"
             >
               <ArrowClockwise size={14} />
               <span>Reset</span>
@@ -546,6 +550,7 @@ export function BapPage() {
       )}
 
       <BapDetailModal
+        key={selectedBap?.id ? `bap-detail-${selectedBap.id}` : 'bap-detail-closed'}
         user={user}
         selectedBap={selectedBap}
         onClose={() => {
@@ -595,6 +600,7 @@ export function BapPage() {
       />
 
       <ShareBapModal
+        key={shareBapTarget?.id ? `share-bap-${shareBapTarget.id}` : 'share-bap-closed'}
         isOpen={Boolean(shareBapTarget)}
         onClose={() => setShareBapTarget(null)}
         bap={shareBapTarget}

@@ -56,6 +56,7 @@ const clientSchema = Joi.object({
   industry: Joi.string().max(120).allow('', null),
   email: Joi.string().email().allow('', null),
   phone: Joi.string().max(40).allow('', null),
+  internalNotes: Joi.string().max(2000).allow('', null),
   isActive: Joi.boolean()
 });
 
@@ -118,7 +119,19 @@ router.get('/', async (req, res, next) => {
     if (search) {
       params.push(`%${search.toLowerCase()}%`);
       conds.push(
-        `(lower(c.name) LIKE $${params.length} OR lower(coalesce(c.industry,'')) LIKE $${params.length} OR lower(coalesce(c.npwp,'')) LIKE $${params.length})`
+        `(lower(c.name) LIKE $${params.length}
+          OR lower(coalesce(c.industry,'')) LIKE $${params.length}
+          OR lower(coalesce(c.npwp,'')) LIKE $${params.length}
+          OR EXISTS (
+            SELECT 1 FROM client_locations cl
+            LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
+            LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+            WHERE cl.client_id = c.id
+              AND (
+                lower(coalesce(r.name, cl.city, '')) LIKE $${params.length}
+                OR lower(coalesce(p.name, '')) LIKE $${params.length}
+              )
+          ))`
       );
     }
 
@@ -167,9 +180,14 @@ router.get('/:id', async (req, res, next) => {
     const { rows } = await query('SELECT * FROM clients WHERE id = $1', [id]);
     if (!rows[0]) throw new AppError(404, 'CLIENT_NOT_FOUND', 'Data klien tidak ditemukan.');
 
+    const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(req.user.role);
     const [locations, contacts, objects, orders, auditLogs] = await Promise.all([
       query(
-        `SELECT cl.*, p.name AS province_name,
+        `SELECT cl.*,
+                CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                          WHEN '32' THEN 'Jawa Barat'
+                          WHEN '36' THEN 'Banten'
+                          ELSE p.name END AS province_name,
                 COALESCE(r.name, cl.city) AS regency_name
          FROM client_locations cl
          LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
@@ -186,54 +204,98 @@ router.get('/:id', async (req, res, next) => {
          ORDER BY cc.is_primary DESC, cc.created_at ASC`,
         [id]
       ),
-      query(
-        `SELECT t.*, oc.code AS category_code, oc.name AS category_name,
-                cl.name AS location_name,
-                s.suket_no, s.valid_until, s.status AS suket_status,
-                (s.valid_until - CURRENT_DATE)::int AS days_remaining
-         FROM test_objects t
-         JOIN object_categories oc ON oc.id = t.category_id
-         LEFT JOIN client_locations cl ON cl.id = t.location_id
-         LEFT JOIN LATERAL (
-           SELECT s1.suket_no, s1.valid_until, s1.status
-           FROM suket_documents s1
-           WHERE s1.object_id = t.id AND s1.status = 'TERBIT'
-           ORDER BY s1.valid_until DESC NULLS LAST, s1.created_at DESC
-           LIMIT 1
-         ) s ON true
-         WHERE t.client_id = $1
-         ORDER BY t.created_at DESC`,
-        [id]
-      ),
-      query(
-        `SELECT o.id, o.order_no, o.po_number, o.po_date, o.service_type, o.source, o.status,
-                o.requested_date, o.created_at,
-                (SELECT count(*)::int FROM order_objects oo WHERE oo.order_id = o.id) AS object_count,
-                coalesce(
-                  (SELECT json_agg(json_build_object(
-                    'object_id', oo.object_id,
-                    'unit_status', oo.unit_status
-                  ))
-                  FROM order_objects oo WHERE oo.order_id = o.id),
-                  '[]'::json
-                ) AS unit_rows
-         FROM orders o
-         WHERE o.client_id = $1
-         ORDER BY o.created_at DESC
-         LIMIT 50`,
-        [id]
-      ),
-      query(
-        `SELECT al.id, al.action, al.entity, al.entity_id, al.summary, al.created_at,
-                u.full_name AS actor_name, u.role AS actor_role
-         FROM audit_logs al
-         LEFT JOIN users u ON u.id = al.user_id
-         WHERE (al.entity = 'clients' AND al.entity_id = $1)
-            OR (al.entity = 'client_contacts' AND al.summary->>'clientId' = $1)
-         ORDER BY al.created_at DESC
-         LIMIT 50`,
-        [id]
-      )
+      isInspector
+        ? query(
+            `SELECT DISTINCT t.*, oc.code AS category_code, oc.name AS category_name,
+                    cl.name AS location_name,
+                    s.suket_no, s.valid_until, s.status AS suket_status,
+                    (s.valid_until - CURRENT_DATE)::int AS days_remaining
+             FROM test_objects t
+             JOIN object_categories oc ON oc.id = t.category_id
+             LEFT JOIN client_locations cl ON cl.id = t.location_id
+             JOIN order_objects oo ON oo.object_id = t.id
+             JOIN assignments a ON a.order_id = oo.order_id
+             LEFT JOIN LATERAL (
+               SELECT s1.suket_no, s1.valid_until, s1.status
+               FROM suket_documents s1
+               WHERE s1.object_id = t.id AND s1.status = 'TERBIT'
+               ORDER BY s1.valid_until DESC NULLS LAST, s1.created_at DESC
+               LIMIT 1
+             ) s ON true
+             WHERE t.client_id = $1 AND a.inspector_id = $2 AND a.status IN ('MENUNGGU', 'DITERIMA')
+             ORDER BY t.created_at DESC`,
+            [id, req.user.id]
+          )
+        : query(
+            `SELECT t.*, oc.code AS category_code, oc.name AS category_name,
+                    cl.name AS location_name,
+                    s.suket_no, s.valid_until, s.status AS suket_status,
+                    (s.valid_until - CURRENT_DATE)::int AS days_remaining
+             FROM test_objects t
+             JOIN object_categories oc ON oc.id = t.category_id
+             LEFT JOIN client_locations cl ON cl.id = t.location_id
+             LEFT JOIN LATERAL (
+               SELECT s1.suket_no, s1.valid_until, s1.status
+               FROM suket_documents s1
+               WHERE s1.object_id = t.id AND s1.status = 'TERBIT'
+               ORDER BY s1.valid_until DESC NULLS LAST, s1.created_at DESC
+               LIMIT 1
+             ) s ON true
+             WHERE t.client_id = $1
+             ORDER BY t.created_at DESC`,
+            [id]
+          ),
+      isInspector
+        ? query(
+            `SELECT o.id, o.order_no, o.po_number, o.po_date, o.service_type, o.source, o.status,
+                    o.requested_date, o.created_at,
+                    (SELECT count(*)::int FROM order_objects oo WHERE oo.order_id = o.id) AS object_count,
+                    coalesce(
+                      (SELECT json_agg(json_build_object(
+                        'object_id', oo.object_id,
+                        'unit_status', oo.unit_status
+                      ))
+                      FROM order_objects oo WHERE oo.order_id = o.id),
+                      '[]'::json
+                    ) AS unit_rows
+             FROM orders o
+             JOIN assignments a ON a.order_id = o.id
+             WHERE o.client_id = $1 AND a.inspector_id = $2 AND a.status IN ('MENUNGGU', 'DITERIMA')
+             ORDER BY o.created_at DESC
+             LIMIT 50`,
+            [id, req.user.id]
+          )
+        : query(
+            `SELECT o.id, o.order_no, o.po_number, o.po_date, o.service_type, o.source, o.status,
+                    o.requested_date, o.created_at,
+                    (SELECT count(*)::int FROM order_objects oo WHERE oo.order_id = o.id) AS object_count,
+                    coalesce(
+                      (SELECT json_agg(json_build_object(
+                        'object_id', oo.object_id,
+                        'unit_status', oo.unit_status
+                      ))
+                      FROM order_objects oo WHERE oo.order_id = o.id),
+                      '[]'::json
+                    ) AS unit_rows
+             FROM orders o
+             WHERE o.client_id = $1
+             ORDER BY o.created_at DESC
+             LIMIT 50`,
+            [id]
+          ),
+      isInspector
+        ? Promise.resolve({ rows: [] })
+        : query(
+            `SELECT al.id, al.action, al.entity, al.entity_id, al.summary, al.created_at,
+                    u.full_name AS actor_name, u.role AS actor_role
+             FROM audit_logs al
+             LEFT JOIN users u ON u.id = al.user_id
+             WHERE (al.entity = 'clients' AND al.entity_id = $1)
+                OR (al.entity = 'client_contacts' AND al.summary->>'clientId' = $1)
+             ORDER BY al.created_at DESC
+             LIMIT 50`,
+            [id]
+          )
     ]);
 
     return res.json({
@@ -325,7 +387,7 @@ router.post(
   validate(clientSchema),
   async (req, res, next) => {
     try {
-      const { name, npwp, address, industry, email, phone, isActive } = req.body;
+      const { name, npwp, address, industry, email, phone, internalNotes, isActive } = req.body;
       const cleanName = name.trim();
       const cleanNpwp = npwp && npwp.trim() ? npwp.trim() : null;
 
@@ -349,8 +411,8 @@ router.post(
 
       const clientRecord = await withTransaction(async (db) => {
         const { rows } = await db.query(
-          `INSERT INTO clients (name, npwp, address, industry, email, phone, is_active, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          `INSERT INTO clients (name, npwp, address, industry, email, phone, internal_notes, is_active, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
            RETURNING *`,
           [
             cleanName,
@@ -359,6 +421,7 @@ router.post(
             industry || null,
             email || null,
             phone || null,
+            internalNotes || null,
             isActive ?? true,
             req.user.id
           ]
@@ -390,7 +453,7 @@ router.patch(
   async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { name, npwp, address, industry, email, phone, isActive } = req.body;
+      const { name, npwp, address, industry, email, phone, internalNotes, isActive } = req.body;
       const cleanName = name ? name.trim() : null;
       const cleanNpwp = npwp && npwp.trim() ? npwp.trim() : null;
 
@@ -421,8 +484,8 @@ router.patch(
         const { rows } = await db.query(
           `UPDATE clients
            SET name = $1, npwp = $2, address = $3, industry = $4, email = $5, phone = $6,
-               is_active = $7, updated_at = now()
-           WHERE id = $8
+               internal_notes = $7, is_active = $8, updated_at = now()
+           WHERE id = $9
            RETURNING *`,
           [
             cleanName || cur[0].name,
@@ -431,6 +494,7 @@ router.patch(
             industry !== undefined ? industry || null : cur[0].industry,
             email !== undefined ? email || null : cur[0].email,
             phone !== undefined ? phone || null : cur[0].phone,
+            internalNotes !== undefined ? internalNotes || null : cur[0].internal_notes,
             isActive ?? cur[0].is_active,
             id
           ]
@@ -463,11 +527,23 @@ router.post(
     try {
       const { id } = req.params;
       const { name, address, city, provinceId, regencyId } = req.body;
+      const { rows: clientRows } = await query('SELECT id FROM clients WHERE id = $1', [id]);
+      if (!clientRows[0]) {
+        throw new AppError(404, 'CLIENT_NOT_FOUND', 'Data klien tidak ditemukan.');
+      }
+      const { rows: regencyRows } = await query(
+        'SELECT name FROM indonesia_regencies WHERE province_id = $1 AND id = $2',
+        [provinceId, regencyId]
+      );
+      if (!regencyRows[0]) {
+        throw new AppError(400, 'INVALID_REGION', 'Kombinasi Provinsi dan Kota/Kabupaten tidak valid.');
+      }
+      const resolvedCity = city?.trim() || regencyRows[0].name;
       const { rows } = await query(
         `INSERT INTO client_locations (client_id, name, address, city, province_id, regency_id)
          VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING *`,
-        [id, name.trim(), address.trim(), city || null, provinceId || null, regencyId || null]
+        [id, name.trim(), address.trim(), resolvedCity, provinceId || null, regencyId || null]
       );
       await recordAudit({
         userId: req.user.id,

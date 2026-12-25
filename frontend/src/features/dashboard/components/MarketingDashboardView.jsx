@@ -39,8 +39,50 @@ function formatActivitySummary(act) {
     if (act.action === 'AUTH_LOGIN') {
       return `Sesi login (${summary.role || 'Marketing'})`;
     }
-    if (act.action === 'CREATE_ORDER') {
+    if (act.action === 'CREATE_ORDER' || act.action === 'ORDER_CREATE') {
       return `Booking Baru: ${summary.poNumber || summary.orderNo || 'Dokumen Klien'}`;
+    }
+    if (act.action === 'ORDER_UPDATE') {
+      return `Pembaruan Booking: ${summary.poNumber || summary.orderNo || 'Dokumen Klien'}`;
+    }
+    if (act.action === 'ORDER_ADD_UNITS') {
+      return `Penambahan ${summary.addedCount || 1} unit ke Booking`;
+    }
+    if (act.action === 'ORDER_UNIT_UPDATE') {
+      return 'Pembaruan data unit pada Booking';
+    }
+    if (act.action === 'ORDER_DELETE_UNIT') {
+      return 'Penghapusan unit dari Booking';
+    }
+    if (act.action === 'ORDER_ACTIVITY_CREATE') {
+      return `Aktivitas baru (${summary.inspectionTypeCode || 'Riksa Uji'})`;
+    }
+    if (act.action === 'ORDER_ACTIVITY_SCHEDULE_PROPOSE') {
+      return `Jadwal ditetapkan: ${summary.plannedDate || '-'}`;
+    }
+    if (act.action === 'ORDER_ACTIVITY_ASSIGN') {
+      return 'Penugasan Inspector pada aktivitas';
+    }
+    if (act.action === 'ORDER_ACTIVITY_CANCEL') {
+      return `Pembatalan aktivitas: ${summary.reason || '-'}`;
+    }
+    if (act.action === 'CLIENT_CREATE') {
+      return `Klien baru: ${summary.name || '-'}`;
+    }
+    if (act.action === 'CLIENT_UPDATE') {
+      return `Pembaruan klien: ${summary.name || '-'}`;
+    }
+    if (act.action === 'CLIENT_LOCATION_ADD') {
+      return `Lokasi baru: ${summary.name || '-'}`;
+    }
+    if (act.action === 'CLIENT_CONTACT_ADD') {
+      return `Kontak PIC baru: ${summary.name || '-'}`;
+    }
+    if (act.action === 'OBJECT_CREATE') {
+      return `Objek uji baru: ${summary.name || '-'}`;
+    }
+    if (act.action === 'UNIT_RENEWAL_ORDER_CREATE' || act.action === 'RENEWAL_ORDER_CREATE') {
+      return `Booking perpanjangan: ${summary.poNumber || summary.orderNo || '-'}`;
     }
     if (summary.message) return String(summary.message);
     if (summary.note) return String(summary.note);

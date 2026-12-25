@@ -68,7 +68,7 @@ const inlineUnitSchema = Joi.object({
 const createOrderSchema = Joi.object({
   bookingDocumentType: Joi.string().valid('PO', 'SPK', 'PO_SP', 'NON_PO'),
   poNumber: Joi.string().max(120).allow('', null),
-  inspectionTypeCode: Joi.string().valid('PERTAMA', 'BERKALA', 'KHUSUS'),
+  inspectionTypeCode: Joi.string().valid('PERTAMA', 'BERKALA', 'KHUSUS', 'ULANG'),
   poDate: Joi.date().iso().allow('', null),
   validFrom: Joi.date().iso().allow('', null),
   validUntil: Joi.date().iso().allow('', null),
@@ -109,10 +109,12 @@ const createOrderSchema = Joi.object({
 });
 
 const updateOrderSchema = Joi.object({
+  bookingDocumentType: Joi.string().valid('PO', 'SPK', 'PO_SP', 'NON_PO'),
   poNumber: Joi.string().max(120).allow('', null),
   poDate: Joi.date().iso().allow('', null),
   validFrom: Joi.date().iso().allow('', null),
   validUntil: Joi.date().iso().allow('', null),
+  inspectionTypeCode: Joi.string().valid('PERTAMA', 'BERKALA', 'KHUSUS', 'ULANG'),
   serviceType: Joi.string()
     .valid('PEMERIKSAAN_PERTAMA', 'PEMERIKSAAN_BERKALA', 'PEMERIKSAAN_KHUSUS', 'PERPANJANGAN', 'PEMERIKSAAN_ULANG'),
   source: Joi.string()
@@ -244,6 +246,8 @@ const activityCancelSchema = Joi.object({
 });
 
 const ACTIVITY_SELECT = `SELECT ia.*,
+  ia.planned_date::text AS planned_date,
+  o.order_no, o.po_number,
   it.name AS inspection_type_name,
   t.name AS object_name, t.serial_number, t.capacity, t.capacity_unit, t.brand,
   t.install_location, t.category_id,
@@ -255,6 +259,7 @@ const ACTIVITY_SELECT = `SELECT ia.*,
   l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status, l.review_notes AS lhpp_review_notes,
   b.id AS bap_id, b.bap_no, b.status AS bap_status, b.finalized_at AS bap_finalized_at
 FROM inspection_activities ia
+JOIN orders o ON o.id = ia.order_id
 JOIN inspection_types it ON it.code = ia.inspection_type_code
 JOIN test_objects t ON t.id = ia.object_id
 JOIN object_categories oc ON oc.id = t.category_id
@@ -529,7 +534,11 @@ router.get('/', async (req, res, next) => {
     params.push(limit, offset);
     const { rows } = await query(
       `SELECT o.*, c.name AS client_name,
-              s.start_at, s.end_at,
+              COALESCE(s.start_at, act_sched.earliest_start_at) AS start_at,
+              COALESCE(s.end_at, act_sched.latest_end_at) AS end_at,
+              act_sched.earliest_planned_date::text AS planned_date,
+              act_sched.earliest_planned_start_time::text AS planned_start_time,
+              COALESCE(act_sched.active_activity_count, 0)::int AS activity_count,
               (SELECT count(*)::int FROM order_objects oo WHERE oo.order_id = o.id) AS object_count,
               coalesce(
                 (SELECT json_agg(json_build_object(
@@ -541,18 +550,48 @@ router.get('/', async (req, res, next) => {
               ) AS unit_rows,
               coalesce(
                 (SELECT json_agg(json_build_object(
-                  'id', a.id,
-                  'inspectorId', a.inspector_id,
+                  'id', d.id,
+                  'inspectorId', d.inspector_id,
                   'fullName', u.full_name,
-                  'status', a.status
-                ))
-                FROM assignments a JOIN users u ON u.id = a.inspector_id
-                WHERE a.order_id = o.id AND a.status IN ('MENUNGGU','DITERIMA')),
+                  'status', d.status
+                ) ORDER BY u.full_name ASC)
+                FROM (
+                  SELECT DISTINCT ON (src.inspector_id) src.id, src.inspector_id, src.status
+                  FROM (
+                    SELECT a.id, a.inspector_id, a.status::text AS status, 1 AS prio
+                    FROM assignments a
+                    WHERE a.order_id = o.id AND a.status IN ('MENUNGGU','DITERIMA')
+                    UNION ALL
+                    SELECT ia.id, ia.inspector_id, 'DITERIMA'::text AS status, 2 AS prio
+                    FROM inspection_activities ia
+                    WHERE ia.order_id = o.id AND ia.inspector_id IS NOT NULL AND ia.status <> 'DIBATALKAN'
+                  ) src
+                  ORDER BY src.inspector_id, src.prio ASC
+                ) d
+                JOIN users u ON u.id = d.inspector_id),
                 '[]'::json
               ) AS assignments
        FROM orders o
        JOIN clients c ON c.id = o.client_id
        LEFT JOIN schedules s ON s.order_id = o.id
+       LEFT JOIN LATERAL (
+         SELECT
+           count(*) FILTER (WHERE ia.planned_date IS NOT NULL OR ia.planned_start_at IS NOT NULL)::int AS active_activity_count,
+           min(ia.planned_start_at) AS earliest_start_at,
+           max(ia.planned_end_at) AS latest_end_at,
+           min(ia.planned_date) AS earliest_planned_date,
+           (
+             SELECT ia2.planned_start_time
+             FROM inspection_activities ia2
+             WHERE ia2.order_id = o.id
+               AND ia2.status <> 'DIBATALKAN'
+               AND ia2.planned_date IS NOT NULL
+             ORDER BY ia2.planned_date ASC, ia2.planned_start_time ASC NULLS LAST
+             LIMIT 1
+           ) AS earliest_planned_start_time
+         FROM inspection_activities ia
+         WHERE ia.order_id = o.id AND ia.status <> 'DIBATALKAN'
+       ) act_sched ON true
        ${whereSql}
        ORDER BY o.created_at DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -801,11 +840,22 @@ router.post(
         }
 
         // 2. Jika Marketing menginput lokasi baru di dalam formulir Booking
-        if (!resolvedLocationId && (b.newLocation?.name?.trim() || b.newLocation?.address?.trim())) {
+        if (!resolvedLocationId && (b.newLocation?.name?.trim() || b.newLocation?.address?.trim() || b.newLocation?.provinceId || b.newLocation?.regencyId)) {
           if (req.user.role === 'MARKETING' && (!b.newLocation.provinceId || !b.newLocation.regencyId)) {
             throw new AppError(400, 'REGION_REQUIRED', 'Pilih Provinsi dan Kota/Kabupaten untuk lokasi pemeriksaan.');
           }
-          const locName = b.newLocation.name?.trim() || 'Lokasi Utama Pabrik / Site';
+          let resolvedCity = b.newLocation.city?.trim() || null;
+          if (b.newLocation.provinceId && b.newLocation.regencyId) {
+            const { rows: regRows } = await db.query(
+              'SELECT name FROM indonesia_regencies WHERE province_id = $1 AND id = $2',
+              [b.newLocation.provinceId, b.newLocation.regencyId]
+            );
+            if (!regRows[0]) {
+              throw new AppError(400, 'INVALID_REGION', 'Kombinasi Provinsi dan Kota/Kabupaten tidak valid.');
+            }
+            if (!resolvedCity) resolvedCity = regRows[0].name;
+          }
+          const locName = (b.newLocation.name?.trim() || 'Lokasi Utama Pabrik / Site').slice(0, 120);
           const locAddr =
             b.newLocation.address?.trim() ||
             b.newClient?.address?.trim() ||
@@ -818,7 +868,7 @@ router.post(
               resolvedClientId,
               locName,
               locAddr,
-              b.newLocation.city?.trim() || null,
+              resolvedCity,
               b.newLocation.provinceId || null,
               b.newLocation.regencyId || null
             ]
@@ -1071,9 +1121,22 @@ router.patch(
           }
         }
 
+        const effectiveDocType = b.bookingDocumentType || order.booking_document_type || 'PO';
+        if (effectiveDocType !== 'NON_PO' && b.poNumber !== undefined && !String(b.poNumber || '').trim()) {
+          throw new AppError(
+            400,
+            'BOOKING_DOCUMENT_REQUIRED',
+            'Nomor PO/SPK wajib diisi untuk Booking berbasis dokumen.'
+          );
+        }
+
         const updates = [];
         const params = [];
 
+        if (b.bookingDocumentType !== undefined) {
+          params.push(b.bookingDocumentType);
+          updates.push(`booking_document_type = $${params.length}`);
+        }
         if (b.poNumber !== undefined) {
           params.push(b.poNumber ? b.poNumber.trim() : null);
           updates.push(`po_number = $${params.length}`);
@@ -1091,6 +1154,13 @@ router.patch(
           updates.push(`valid_from = $${params.length}`);
           params.push(validity.validUntil);
           updates.push(`valid_until = $${params.length}`);
+        }
+        if (b.inspectionTypeCode !== undefined) {
+          params.push(normalizeInspectionTypeCode(b.inspectionTypeCode));
+          updates.push(`inspection_type_code = $${params.length}`);
+        } else if (b.serviceType !== undefined) {
+          params.push(normalizeInspectionTypeCode(b.serviceType));
+          updates.push(`inspection_type_code = $${params.length}`);
         }
         if (b.serviceType !== undefined) {
           params.push(b.serviceType);
@@ -1233,7 +1303,7 @@ router.post(
 // Perbarui detail unit di dalam Booking (identitas alat, jenis riksa uji, scope BAP, jadwal, catatan unit, status unit)
 router.patch(
   '/:id/units/:objectId',
-  authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'AHLI_K3'),
+  authorize('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR'),
   validate(updateUnitSchema),
   async (req, res, next) => {
     try {
@@ -1241,6 +1311,21 @@ router.patch(
       const b = req.body;
 
       const updated = await withTransaction(async (db) => {
+        const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
+        const order = ordRows[0];
+        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
+        if (order.status === 'SELESAI' || order.status === 'DIBATALKAN') {
+          throw new AppError(400, 'ORDER_CLOSED', 'Booking yang sudah selesai atau dibatalkan tidak dapat diubah unitnya.');
+        }
+
+        if (req.user.role === 'MARKETING' && (b.unitStatus !== undefined || b.inspectorId !== undefined)) {
+          throw new AppError(
+            403,
+            'FORBIDDEN',
+            'Marketing tidak diizinkan mengubah status pemeriksaan/dokumen unit secara langsung. Gunakan alur penjadwalan aktivitas.'
+          );
+        }
+
         const { rows: cur } = await db.query(
           'SELECT * FROM order_objects WHERE order_id = $1 AND object_id = $2',
           [id, objectId]
@@ -1255,6 +1340,21 @@ router.patch(
             [cur[0].id]);
           if (unit.incomplete) throw new AppError(409, 'UNIT_DOCUMENTS_PENDING',
             'Setiap aktivitas aktif memerlukan LHPP sah dan unit memerlukan BAP final.');
+        }
+
+        if (b.serialNumber && b.serialNumber.trim()) {
+          const { rows: dupSn } = await db.query(
+            `SELECT id FROM test_objects
+             WHERE client_id = $1 AND lower(btrim(serial_number)) = lower(btrim($2)) AND id <> $3`,
+            [order.client_id, b.serialNumber.trim(), objectId]
+          );
+          if (dupSn[0]) {
+            throw new AppError(
+              409,
+              'DUPLICATE_SERIAL_NUMBER',
+              `Objek dengan nomor seri "${b.serialNumber.trim()}" sudah terdaftar untuk klien ini.`
+            );
+          }
         }
 
         // Perbarui data test_objects jika identitas fisik / spesifikasi diubah
@@ -1350,6 +1450,18 @@ router.patch(
           reason: 'Pembaruan data rincian unit alat pada Booking'
         });
 
+        await recordAudit(
+          {
+            userId: req.user.id,
+            action: 'ORDER_UNIT_UPDATE',
+            entity: 'order_objects',
+            entityId: `${id}:${objectId}`,
+            summary: { orderId: id, objectId, fields: Object.keys(b) },
+            ip: req.ip
+          },
+          db
+        );
+
         return rows[0];
       });
 
@@ -1395,6 +1507,29 @@ router.delete(
           );
         }
 
+        const { rows: countRows } = await db.query(
+          'SELECT count(*)::int AS total FROM order_objects WHERE order_id = $1',
+          [id]
+        );
+        if (countRows[0].total <= 1) {
+          throw new AppError(
+            400,
+            'MIN_ONE_UNIT_REQUIRED',
+            'Booking harus memiliki minimal 1 unit alat. Batalkan Booking jika seluruh unit tidak jadi diperiksa.'
+          );
+        }
+
+        // Hapus draf BAP orphan untuk unit yang belum memiliki inspeksi terkirim
+        await db.query(
+          `DELETE FROM bap_documents
+           WHERE order_id = $1 AND object_id = $2
+             AND status = 'DRAF'
+             AND (inspection_id IS NULL OR NOT EXISTS (
+               SELECT 1 FROM inspections i WHERE i.id = bap_documents.inspection_id AND i.status <> 'DRAF'
+             ))`,
+          [id, objectId]
+        );
+
         // Hapus aktivitas pemeriksaan yang belum terlaksana untuk unit ini
         await db.query(
           `DELETE FROM inspection_activities
@@ -1408,6 +1543,8 @@ router.delete(
           'DELETE FROM order_objects WHERE order_id = $1 AND object_id = $2',
           [id, objectId]
         );
+
+        await syncOrderUnitStatus(db, { orderId: id, actorId: req.user.id });
 
         // Catat riwayat revisi dan audit
         const { rows: versionRows } = await db.query(
@@ -1911,6 +2048,24 @@ router.post(
              WHERE order_id = $2 AND object_id = $3 AND status = 'DRAF'`,
             [primaryInspectorId, id, objectId]
           );
+          const { rows: inspUserRows } = await db.query(
+            `SELECT full_name, signer_title, signature_file_id FROM users WHERE id = $1`,
+            [primaryInspectorId]
+          );
+          const inspUser = inspUserRows[0];
+          if (inspUser) {
+            await db.query(
+              `UPDATE bap_documents
+               SET inspector_signer_name = $1,
+                   inspector_signer_title = $2,
+                   inspector_signature_file_id = $3,
+                   inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
+                   updated_at = now()
+               WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'`,
+              [inspUser.full_name, inspUser.signer_title || 'Ahli K3 Spesialis', inspUser.signature_file_id || null, id, objectId]
+            );
+          }
+          await ensureBapsForOrderUnits(db, { orderId: id, objectId });
           await db.query(
             `UPDATE inspection_activities
              SET inspector_id = $1,
@@ -2442,6 +2597,9 @@ router.post(
         if (b.inspectorId && !['ADMIN_SISTEM', 'MARKETING'].includes(req.user.role)) {
           throw new AppError(403, 'FORBIDDEN', 'Penugasan Inspector dilakukan oleh Marketing atau Admin Sistem.');
         }
+        if (b.inspectorId && !hasSchedule) {
+          throw new AppError(409, 'SCHEDULE_REQUIRED', 'Tanggal aktivitas wajib ditetapkan sebelum penugasan Inspector.');
+        }
         if (b.inspectorId) {
           await resolveActivityInspector(db, b.inspectorId, {
             categoryId: unit.category_id,
@@ -2523,6 +2681,55 @@ router.post(
             snapshot: { date: activity.planned_date, startTime: activity.planned_start_time },
             actorId: req.user.id
           });
+        }
+
+        if (b.inspectorId) {
+          await db.query(
+            `UPDATE order_objects SET inspector_id = $1, updated_at = now()
+             WHERE order_id = $2 AND object_id = $3`,
+            [b.inspectorId, id, b.objectId]
+          );
+          await db.query(
+            `UPDATE inspections
+             SET inspector_id = $1, updated_at = now()
+             WHERE order_id = $2 AND object_id = $3 AND status = 'DRAF'`,
+            [b.inspectorId, id, b.objectId]
+          );
+          const { rows: inspUserRows } = await db.query(
+            `SELECT full_name, signer_title, signature_file_id FROM users WHERE id = $1`,
+            [b.inspectorId]
+          );
+          const inspUser = inspUserRows[0];
+          if (inspUser) {
+            await db.query(
+              `UPDATE bap_documents
+               SET inspector_signer_name = $1,
+                   inspector_signer_title = $2,
+                   inspector_signature_file_id = $3,
+                   inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
+                   updated_at = now()
+               WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'`,
+              [inspUser.full_name, inspUser.signer_title || 'Ahli K3 Spesialis', inspUser.signature_file_id || null, id, b.objectId]
+            );
+          }
+          await db.query(
+            `INSERT INTO assignments (order_id, inspector_id, status, responded_at, reject_reason, assigned_by)
+             VALUES ($1, $2, 'DITERIMA', now(), NULL, $3)
+             ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA')
+             DO UPDATE SET status = 'DITERIMA', responded_at = COALESCE(assignments.responded_at, now()), reject_reason = NULL, assigned_by = EXCLUDED.assigned_by`,
+            [id, b.inspectorId, req.user.id]
+          );
+          await ensureBapsForOrderUnits(db, { orderId: id, objectId: b.objectId });
+          await createNotification(
+            {
+              userId: b.inspectorId,
+              type: 'ASSIGNMENT_NEW',
+              title: `Penugasan Baru: ${order.po_number || order.order_no}`,
+              body: `Anda ditugaskan untuk ${typeRows[0].name} pada Booking ${order.po_number || order.order_no}. Penugasan langsung aktif dan siap dilaksanakan.`,
+              link: '/app/schedule'
+            },
+            db
+          );
         }
 
         await syncUnitStatusFromActivities(db, {
@@ -2652,7 +2859,7 @@ router.patch(
                status = CASE WHEN inspector_id IS NOT NULL THEN 'DITUGASKAN' ELSE 'TERJADWAL' END,
                updated_at = now()
            WHERE id = $5
-           RETURNING *`,
+           RETURNING *, planned_date::text AS planned_date`,
           [scheduleStartAt, endAt || null, plannedDate || null, plannedStartTime || null, activityId, req.user.id]
         );
 
@@ -2886,6 +3093,17 @@ router.post(
              AND status = 'DRAF'`,
           [inspectorId, activityId, id, cur.object_id]
         );
+        await db.query(
+          `UPDATE bap_documents
+           SET inspector_signer_name = $1,
+               inspector_signer_title = $2,
+               inspector_signature_file_id = $3,
+               inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
+               updated_at = now()
+           WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'`,
+          [inspector.full_name, inspector.signer_title || 'Ahli K3 Spesialis', inspector.signature_file_id || null, id, cur.object_id]
+        );
+        await ensureBapsForOrderUnits(db, { orderId: id, objectId: cur.object_id });
 
         await db.query(
           `INSERT INTO assignments (order_id, inspector_id, status, responded_at, reject_reason, assigned_by)
@@ -2942,7 +3160,7 @@ router.post(
             type: 'ASSIGNMENT_NEW',
             title: `Penugasan Baru: ${cur.object_name}`,
             body: `Anda ditugaskan untuk ${cur.inspection_type_name} pada Booking ${cur.po_number || cur.order_no}. Penugasan langsung aktif dan siap dilaksanakan.`,
-            link: '/app/schedules'
+            link: '/app/schedule'
           },
           db
         );
@@ -2965,7 +3183,7 @@ router.post(
           db
         );
 
-        return rows[0];
+        return loadActivityContext(db, id, activityId);
       });
 
       return res.json({ activity: updated });
@@ -2996,9 +3214,40 @@ router.post(
         const { rows } = await db.query(
           `UPDATE inspection_activities
            SET status = 'DIBATALKAN', cancel_reason = $1, updated_at = now()
-           WHERE id = $2 RETURNING *`,
+           WHERE id = $2 RETURNING *, planned_date::text AS planned_date`,
           [reason, activityId]
         );
+
+        if (cur.inspector_id) {
+          const { rows: stillActiveOnOrder } = await db.query(
+            `SELECT 1 FROM inspection_activities
+             WHERE order_id = $1 AND id <> $2 AND inspector_id = $3 AND status <> 'DIBATALKAN'
+             LIMIT 1`,
+            [id, activityId, cur.inspector_id]
+          );
+          if (!stillActiveOnOrder[0]) {
+            await db.query(
+              `UPDATE assignments
+               SET status = 'DIBATALKAN', responded_at = now(), reject_reason = 'Aktivitas dibatalkan'
+               WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')`,
+              [id, cur.inspector_id]
+            );
+          }
+        }
+
+        const { rows: stillActiveOnUnit } = await db.query(
+          `SELECT 1 FROM inspection_activities
+           WHERE order_id = $1 AND object_id = $2 AND id <> $3 AND status <> 'DIBATALKAN'
+           LIMIT 1`,
+          [id, cur.object_id, activityId]
+        );
+        if (!stillActiveOnUnit[0]) {
+          await db.query(
+            `UPDATE order_objects SET inspector_id = NULL, updated_at = now()
+             WHERE order_id = $1 AND object_id = $2`,
+            [id, cur.object_id]
+          );
+        }
 
         await recordActivityHistory(db, {
           activityId,
@@ -3014,6 +3263,18 @@ router.post(
           objectId: cur.object_id,
           actorId: req.user.id
         });
+
+        await recordAudit(
+          {
+            userId: req.user.id,
+            action: 'ORDER_ACTIVITY_CANCEL',
+            entity: 'inspection_activities',
+            entityId: activityId,
+            summary: { orderId: id, objectId: cur.object_id, reason },
+            ip: req.ip
+          },
+          db
+        );
 
         if (cur.inspector_id) {
           await createNotification(

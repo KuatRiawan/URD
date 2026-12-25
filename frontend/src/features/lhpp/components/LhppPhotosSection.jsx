@@ -49,7 +49,15 @@ export function LhppPhotosSection({
     return () => URL.revokeObjectURL(url);
   }, [photoFile]);
 
-  const editableStatus = ['DRAF', 'DRAFT', 'DIKEMBALIKAN', 'REVISION'].includes(detailLhpp?.status);
+  const editableStatus = [
+    'DRAF',
+    'DRAFT',
+    'SIAP_PREVIEW',
+    'REVISI_INSPECTOR',
+    'DIKEMBALIKAN',
+    'PERLU_REVISI',
+    'REVISION'
+  ].includes(detailLhpp?.status);
 
   return (
     <div className="border border-slate-200 dark:border-slate-700 rounded-md p-4 space-y-3 bg-white dark:bg-slate-800">
@@ -108,10 +116,13 @@ export function LhppPhotosSection({
                     <button
                       type="button"
                       onClick={async () => {
+                        let ok = true;
                         if (onUpdatePhotoCaption) {
-                          await onUpdatePhotoCaption(ph.id, editingCaptionText);
+                          ok = await onUpdatePhotoCaption(ph.id, editingCaptionText);
                         }
-                        setEditingPhotoId(null);
+                        if (ok !== false) {
+                          setEditingPhotoId(null);
+                        }
                       }}
                       title="Simpan keterangan"
                       className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
@@ -247,13 +258,29 @@ export function LhppPhotosSection({
             ))}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
-            <div className="sm:col-span-5">
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                className="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-900 dark:file:bg-slate-700 file:text-white hover:file:bg-slate-800"
-              />
+            <div className="sm:col-span-5 flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <label className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-lg bg-[#C81E1E] text-white text-[11px] font-semibold cursor-pointer hover:bg-[#a11616]">
+                  <Camera size={13} />
+                  <span>Kamera</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1 min-h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700">
+                  <span>Pilih Galeri</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+              </div>
             </div>
             <div className="sm:col-span-5">
               <input

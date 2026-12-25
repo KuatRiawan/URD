@@ -189,13 +189,23 @@ export function TopHeader({
       return identifier ? `/app/bap?search=${encodeURIComponent(identifier)}` : '/app/bap';
     }
 
-    // Jika notifikasi tentang kedaluwarsa Suket K3 / pengingat
+    // Jika notifikasi tentang kedaluwarsa Suket K3 / SKP / pengingat
     if (
       item.type === 'REMINDER_EXPIRED' ||
       textToScan.toLowerCase().includes('suket') ||
       textToScan.toLowerCase().includes('kedaluwarsa')
     ) {
+      if (['AHLI_K3', 'INSPECTOR'].includes(user?.role)) {
+        if (textToScan.toLowerCase().includes('skp') || textToScan.toLowerCase().includes('lisensi') || textToScan.toLowerCase().includes('kompetensi')) {
+          return '/app/settings?tab=role_specific';
+        }
+        return '/app/certificate-monitoring';
+      }
       return '/app/reminders';
+    }
+
+    if (item.link?.startsWith('/app/')) {
+      return item.link;
     }
 
     // Default untuk PO & Order & Penugasan: buka detail PO secara spesifik
@@ -267,7 +277,7 @@ export function TopHeader({
             />
           </span>
           <div className="sm:hidden leading-none min-w-0">
-            <span className="font-bold text-xs text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.015em] block leading-tight">
+            <span className="font-bold text-xs text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.015em] block leading-tight truncate max-w-[140px]">
               PT Upaya Riksa Daya
             </span>
             <span className="text-[10px] font-medium text-[#6E6E73] dark:text-[#98989D] block mt-0.5">
@@ -314,7 +324,7 @@ export function TopHeader({
           <button
             type="button"
             onClick={() => setOfflineDrawerOpen(true)}
-            className={`inline-flex h-10 w-10 sm:h-8.5 sm:w-auto items-center justify-center gap-1.5 sm:px-2.5 rounded-[10px] border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex h-10 min-w-10 px-2 sm:h-8.5 sm:w-auto items-center justify-center gap-1.5 sm:px-2.5 rounded-[10px] border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               !isOnline
                 ? 'bg-amber-500/15 text-amber-900 border-amber-500/30 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-800'
                 : pendingSyncCount > 0
@@ -446,6 +456,18 @@ export function TopHeader({
                   })
                 )}
               </div>
+              <div className="border-t border-black/[0.06] dark:border-white/[0.08] px-3 py-2 bg-[#FAFAFC] dark:bg-[#1B1F2A]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifMenuOpen(false);
+                    navigate('/app/notifications');
+                  }}
+                  className="w-full py-1.5 text-center text-xs font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline cursor-pointer"
+                >
+                  Lihat Semua &amp; Pengaturan Push
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -532,6 +554,18 @@ export function TopHeader({
                 >
                   <SignOut size={15} aria-hidden="true" />
                   <span>Keluar dari Akun</span>
+                </button>
+              </div>
+              <div className="border-t border-black/[0.06] dark:border-white/[0.08] px-3 py-2 bg-[#FAFAFC] dark:bg-[#1B1F2A]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifMenuOpen(false);
+                    navigate('/app/notifications');
+                  }}
+                  className="w-full py-1.5 text-center text-xs font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline cursor-pointer"
+                >
+                  Lihat Semua &amp; Pengaturan Push
                 </button>
               </div>
             </div>

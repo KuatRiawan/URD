@@ -138,7 +138,7 @@ export function ScheduleCalendarView({
     <div className="p-4 sm:p-5 space-y-4">
       {/* Calendar Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={goPrevMonth}
@@ -200,7 +200,8 @@ export function ScheduleCalendarView({
                 key={cell.key}
                 role="gridcell"
                 aria-selected={isSelected}
-                className={`min-h-[76px] sm:min-h-[96px] p-1.5 sm:p-2 text-left align-top flex flex-col gap-1 transition-colors ${
+                onClick={() => setSelectedDayKey(cell.key)}
+                className={`min-h-[76px] sm:min-h-[96px] p-1.5 sm:p-2 text-left align-top flex flex-col gap-1 transition-colors cursor-pointer ${
                   isSelected
                     ? 'bg-rose-50/70 dark:bg-rose-950/25 ring-1 ring-inset ring-[#C81E1E]/40'
                     : cell.inCurrentMonth
@@ -212,8 +213,11 @@ export function ScheduleCalendarView({
                   <button
                     type="button"
                     aria-label={`Pilih tanggal ${cell.key}`}
-                    onClick={() => setSelectedDayKey(cell.key)}
-                    className={`h-6 w-6 inline-flex items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedDayKey(cell.key);
+                    }}
+                    className={`h-7 w-7 sm:h-6 sm:w-6 inline-flex items-center justify-center rounded-full text-xs font-semibold tabular-nums cursor-pointer ${
                       cell.isToday
                         ? 'bg-[#C81E1E] text-white'
                         : cell.inCurrentMonth
@@ -241,7 +245,10 @@ export function ScheduleCalendarView({
                         type="button"
                         title={`${sch.object_name || sch.client_name}${sch.planned_start_time ? ` · ${String(sch.planned_start_time).slice(0, 5)}` : ''} (${sch.order_no})`}
                         aria-label={`Detail jadwal ${sch.object_name || sch.client_name} ${sch.order_no}`}
-                        onClick={() => onSelectSchedule?.(sch)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectSchedule?.(sch);
+                        }}
                         className={`min-h-7 truncate text-left rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer hover:ring-1 hover:ring-inset hover:ring-current ${
                           unassigned
                             ? 'bg-rose-100 text-[#C81E1E] dark:bg-rose-950/60 dark:text-rose-300'
@@ -269,7 +276,7 @@ export function ScheduleCalendarView({
       <div className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-[#FAFAFC] dark:bg-[#1B1F2A]/60 p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
-            Jadwal Tanggal {selectedDayKey} ({selectedDayEvents.length})
+            Jadwal Tanggal {formatDate(selectedDayKey)} ({selectedDayEvents.length})
           </h4>
         </div>
 

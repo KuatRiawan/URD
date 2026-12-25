@@ -86,6 +86,27 @@ export const uploadMiddleware = multer({
   }
 });
 
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+export const IMAGE_MIME_TYPES = ALLOWED_IMAGE_MIMES;
+
+export const imageUploadMiddleware = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: env.maxUploadBytes },
+  fileFilter(_req, file, cb) {
+    if (!ALLOWED_IMAGE_MIMES.has(file.mimetype)) {
+      return cb(
+        new AppError(
+          400,
+          'INVALID_IMAGE_TYPE',
+          'Format gambar harus berupa JPG, PNG, atau WEBP.'
+        )
+      );
+    }
+    return cb(null, true);
+  }
+});
+
 export async function saveUploadedFile(
   {
     buffer,

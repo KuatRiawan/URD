@@ -26,13 +26,17 @@ export function InspectorUnitTable({
       </TableHead>
       <TableBody>
         {units.map((u) => {
-          const isCompleted = [
+          const isReturned = ['DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'].includes(u.lhpp_status);
+          const isCompleted = !isReturned && ([
             'LHPP_FINAL',
             'LHPP_TERBIT',
+            'LHPP_MENUNGGU_REVIEW_ADMIN',
+            'LHPP_MENUNGGU_PENGESAHAN_AK3',
             'BAP_FINAL',
             'SIAP_DISTRIBUSI',
+            'SEBAGIAN_DOKUMEN_DIKIRIM',
             'SELESAI'
-          ].includes(u.unit_status) || u.inspection_status === 'TERKIRIM' || u.inspection_submitted_by_another;
+          ].includes(u.unit_status) || u.inspection_status === 'TERKIRIM' || u.inspection_submitted_by_another);
           const isInProgress = ['SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP'].includes(u.unit_status) || u.inspection_id;
 
           return (
@@ -51,7 +55,7 @@ export function InspectorUnitTable({
                 <div className="text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">{u.category_code}</span> &bull;{' '}
                   SN: <span className="font-mono font-semibold">{u.serial_number || '-'}</span>{' '}
-                  {u.capacity ? `&bull; ${u.capacity}` : ''}
+                  {u.capacity ? `• ${u.capacity}` : ''}
                 </div>
               </TableCell>
               <TableCell>

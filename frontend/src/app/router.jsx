@@ -139,6 +139,11 @@ export function RequireRole({ allowedRoles, children }) {
   return children;
 }
 
+function InspectionsRedirect() {
+  const location = useLocation();
+  return <Navigate to={`/app/dashboard${location.search || ''}`} replace />;
+}
+
 export function AppRoutes() {
   return (
     <Suspense fallback={<LoadingState message="Memuat halaman PT Upaya Riksa Daya..." />}>
@@ -192,7 +197,7 @@ export function AppRoutes() {
           }
         />
         <Route path="scheduling" element={<Navigate to="/app/schedule" replace />} />
-        <Route path="inspections" element={<Navigate to="/app/bap" replace />} />
+        <Route path="inspections" element={<InspectionsRedirect />} />
         <Route
           path="bap"
           element={

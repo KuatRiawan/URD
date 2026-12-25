@@ -56,6 +56,20 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
   const [errorMsg, setErrorMsg] = useState('');
   const [inspectDraft, setInspectDraft] = useState(null);
   const [copyFeedback, setCopyFeedback] = useState('');
+  const [photoPreviewUrls, setPhotoPreviewUrls] = useState({});
+
+  useEffect(() => {
+    const urls = {};
+    for (const p of summary.photos || []) {
+      if (p?.id && p?.file) {
+        urls[p.id] = URL.createObjectURL(p.file);
+      }
+    }
+    setPhotoPreviewUrls(urls);
+    return () => {
+      Object.values(urls).forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [summary.photos]);
 
   const refreshSummary = useCallback(async () => {
     try {
@@ -451,9 +465,9 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-500 shrink-0 overflow-hidden">
-                            {p.file ? (
+                            {photoPreviewUrls[p.id] ? (
                               <img
-                                src={URL.createObjectURL(p.file)}
+                                src={photoPreviewUrls[p.id]}
                                 alt="Pratinjau antrean"
                                 className="w-full h-full object-cover"
                               />

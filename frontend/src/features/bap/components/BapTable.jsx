@@ -28,7 +28,7 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
   return (
     <div className="space-y-4">
       {/* Tampilan Mobile: Kartu Berita Acara BAP */}
-      <div className="sm:hidden space-y-3">
+      <div className="lg:hidden space-y-3">
         {bapList.map((b) => {
           const picName = b.client_signer_name || b.document_data?.contact_name || b.contact_name || 'Belum diisi';
           const isPicSigned = Boolean(b.client_signed_at || b.client_signature_file_id);
@@ -150,7 +150,7 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
       </div>
 
       {/* Tampilan Desktop & Tablet: Tabel Tabular Lengkap */}
-      <div className="hidden sm:block">
+      <div className="hidden lg:block">
         <TableWrapper>
           <TableHead>
             <tr>

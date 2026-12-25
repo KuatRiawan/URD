@@ -61,7 +61,13 @@ export function InspectorDashboardView({
     }
   }, [actionError, toast]);
 
-  const [selectedDetailUnit, setSelectedDetailUnit] = useState(null);
+  const [selectedDetailKey, setSelectedDetailKey] = useState(null);
+  const selectedDetailUnit = selectedDetailKey
+    ? assignedUnits.find((u) => (u.activity_id || `${u.order_id}-${u.object_id}`) === selectedDetailKey) || null
+    : null;
+  const setSelectedDetailUnit = (unit) => {
+    setSelectedDetailKey(unit ? (unit.activity_id || `${unit.order_id}-${unit.object_id}`) : null);
+  };
   const [offlineReadiness, setOfflineReadiness] = useState(null);
 
   useEffect(() => {

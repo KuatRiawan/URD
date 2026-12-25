@@ -264,7 +264,7 @@ router.get('/inspection-types', async (_req, res, next) => {
     const { rows } = await query(
       `SELECT * FROM inspection_types ORDER BY display_order ASC`
     );
-    return res.json({ inspectionTypes: rows });
+    return res.json({ inspectionTypes: rows, items: rows });
   } catch (err) {
     return next(err);
   }

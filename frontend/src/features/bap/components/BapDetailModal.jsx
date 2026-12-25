@@ -183,8 +183,13 @@ export function BapDetailModal({
     selectedBap.inspector_signed_at ||
       selectedBap.inspector_signature_file_id ||
       selectedBap.inspector_sig_file_id ||
-      selectedBap.inspector_saved_signature_file_id
+      selectedBap.inspector_saved_sig_file_id
   );
+  const hasConclusion =
+    (form.is_compliant !== null && form.is_compliant !== undefined) ||
+    Boolean(selectedBap.conclusion) ||
+    (selectedBap.is_compliant !== null && selectedBap.is_compliant !== undefined);
+  const readyToFinalize = isPicSigned && isInspectorSigned && hasConclusion;
 
   return (
     <Modal
@@ -213,7 +218,7 @@ export function BapDetailModal({
             className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
               selectedBap.status === 'FINAL'
                 ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/25'
-                : isPicSigned && isInspectorSigned
+                : readyToFinalize
                   ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/60 dark:bg-emerald-950/20'
                   : 'border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/20'
             }`}
@@ -222,25 +227,42 @@ export function BapDetailModal({
               <p className="font-bold text-slate-900 dark:text-slate-100">
                 {selectedBap.status === 'FINAL'
                   ? 'BAP Sudah Final'
-                  : isPicSigned && isInspectorSigned
-                    ? 'Siap Difinalisasi — Kedua Tanda Tangan Sudah Lengkap'
-                    : !isInspectorSigned
-                      ? 'Menunggu Tanda Tangan Inspector'
-                      : 'Menunggu Tanda Tangan PIC Perusahaan'}
+                  : readyToFinalize
+                    ? 'Siap Difinalisasi (Kedua Tanda Tangan & Kesimpulan Lengkap)'
+                    : isPicSigned && isInspectorSigned && !hasConclusion
+                      ? 'Menunggu Hasil Riksa Uji (Kesimpulan)'
+                      : !isInspectorSigned
+                        ? 'Menunggu Tanda Tangan Inspector'
+                        : 'Menunggu Tanda Tangan PIC Perusahaan'}
               </p>
               <p className="text-slate-600 dark:text-slate-300 mt-0.5">
                 {selectedBap.status === 'FINAL'
                   ? 'Dokumen BAP sudah terkunci dan siap diunduh atau didistribusikan.'
-                  : isPicSigned && isInspectorSigned
+                  : readyToFinalize
                     ? canFinalize
                       ? 'Gunakan tombol Finalisasi & Kunci Berita Acara Riksa Uji untuk mengunci BAP.'
                       : 'TTD Inspector & PIC sudah masuk.'
-                    : !isInspectorSigned
-                      ? 'Inspector perlu menyimpan tanda tangan digital di menu Pengaturan Akun terlebih dahulu.'
-                      : 'Setelah data pemeriksaan lengkap, tanda tangan PIC akan memfinalisasi BAP.'}
+                    : isPicSigned && isInspectorSigned && !hasConclusion
+                      ? 'Tetapkan hasil riksa uji & simpan perubahan sebelum finalisasi.'
+                      : !isInspectorSigned
+                        ? 'Inspector perlu menyimpan tanda tangan digital di menu Pengaturan Akun terlebih dahulu.'
+                        : 'Setelah data pemeriksaan lengkap, tanda tangan PIC akan memfinalisasi BAP.'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!isInspectorSigned && isEditable && navigate && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    onClose?.();
+                    navigate('/app/settings?tab=signature');
+                  }}
+                >
+                  Atur TTD Profil
+                </Button>
+              )}
               {selectedBap.status === 'FINAL' && canDistribute && navigate && selectedBap.object_id && (
                 <Button type="button" touchFriendly onClick={() => {
                   onClose?.();
@@ -263,7 +285,7 @@ export function BapDetailModal({
                     onClose?.();
                     navigate(selectedBap.lhpp_id
                       ? `/app/lhpp?lhppId=${encodeURIComponent(selectedBap.lhpp_id)}`
-                      : `/app/inspections?inspectionId=${encodeURIComponent(selectedBap.inspection_id)}`);
+                      : `/app/dashboard?inspectionId=${encodeURIComponent(selectedBap.inspection_id)}`);
                   }}
                 >
                   {selectedBap.lhpp_id ? 'Buka LHPP Unit Ini' : 'Buka Pemeriksaan'}
@@ -761,6 +783,10 @@ export function BapDetailModal({
                   </div>
                 )}
               </div>
+            ) : !isEditable ? (
+              <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-4 py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                Belum ditandatangani PIC perusahaan.
+              </div>
             ) : (
               /* FORM TANDA TANGAN DIGITAL KHUSUS PIC PERWAKILAN KLIEN */
               <form onSubmit={onSubmitPicSignature} className="space-y-3">
@@ -926,16 +952,18 @@ export function BapDetailModal({
                   variant="primary"
                   size="sm"
                   icon={LockKey}
-                  disabled={submitting || !isPicSigned || !isInspectorSigned}
+                  disabled={submitting || !readyToFinalize}
                   loading={submitting}
                   onClick={handleFinalizeBap}
                   className="w-full justify-center text-xs"
                 >
                   Finalisasi &amp; Kunci Berita Acara Riksa Uji (BAP)
                 </Button>
-                {(!isPicSigned || !isInspectorSigned) && (
+                {!readyToFinalize && (
                   <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
-                    Lengkapi tanda tangan Inspector &amp; PIC terlebih dahulu agar BAP dapat difinalisasi.
+                    {!isPicSigned || !isInspectorSigned
+                      ? 'Lengkapi tanda tangan Inspector & PIC terlebih dahulu agar BAP dapat difinalisasi.'
+                      : 'Tetapkan hasil riksa uji & simpan perubahan terlebih dahulu sebelum finalisasi.'}
                   </p>
                 )}
               </div>

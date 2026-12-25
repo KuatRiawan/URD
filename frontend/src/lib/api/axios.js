@@ -33,6 +33,20 @@ export function getErrorMessage(err, fallback = 'Terjadi kendala saat memproses 
   return err?.message || fallback;
 }
 
+export async function extractBlobErrorMessage(err, fallback = 'Gagal memproses dokumen.') {
+  const data = err?.response?.data;
+  if (data && typeof Blob !== 'undefined' && data instanceof Blob) {
+    try {
+      const text = await data.text();
+      const parsed = JSON.parse(text);
+      return parsed?.error?.message || parsed?.message || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return getErrorMessage(err, fallback);
+}
+
 // Backend selalu mengirim galat dalam bentuk { error: { code, message } }.
 // Sebagian besar komponen membaca error.response.data.message, sehingga tanpa
 // normalisasi ini pengguna hanya melihat pesan generik dan tidak tahu penyebab

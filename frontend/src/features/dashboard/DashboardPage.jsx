@@ -157,14 +157,20 @@ export function DashboardPage() {
         return;
       }
 
-      const isFinished = [
-        'LHPP_FINAL',
-        'LHPP_TERBIT',
-        'BAP_FINAL',
-        'SIAP_DISTRIBUSI',
-        'SEBAGIAN_DOKUMEN_DIKIRIM',
-        'SELESAI'
-      ].includes(u.unit_status);
+      const isFinished =
+        [
+          'LHPP_FINAL',
+          'LHPP_TERBIT',
+          'LHPP_MENUNGGU_REVIEW_ADMIN',
+          'LHPP_MENUNGGU_PENGESAHAN_AK3',
+          'LHPP_DRAF',
+          'LHPP_SIAP_PREVIEW',
+          'FORM_TERKIRIM',
+          'BAP_FINAL',
+          'SIAP_DISTRIBUSI',
+          'SEBAGIAN_DOKUMEN_DIKIRIM',
+          'SELESAI'
+        ].includes(u.unit_status) || u.inspection_status === 'TERKIRIM';
 
       if (isFinished) {
         completedList.push(u);

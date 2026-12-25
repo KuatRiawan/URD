@@ -214,7 +214,7 @@ export function InspectorUnitCard({
         {isReturned && u.review_notes && (
           <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/80 p-3 text-xs text-rose-900 dark:text-rose-200 space-y-1">
             <div className="font-extrabold flex items-center gap-1.5 text-rose-800 dark:text-rose-300">
-              <WarningCircle size={15} weight="fill" className="text-rose-600" />
+              <WarningCircle size={15} weight="fill" className="text-rose-600 shrink-0" />
               <span>Perlu Perbaikan / Revisi QC:</span>
             </div>
             <p className="text-[11px] pl-5 leading-relaxed font-medium">
@@ -227,7 +227,7 @@ export function InspectorUnitCard({
       {/* Bagian Bawah: Tanggal Jadwal & Tombol Aksi Lapangan */}
       <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-          <Clock size={14} className="text-slate-400" />
+          <Clock size={14} className="text-slate-400 shrink-0" />
           <span>{u.planned_date || u.start_at ? formatDate(u.planned_date || u.start_at) : 'Sesuai agenda operasional'}</span>
         </div>
 

@@ -20,8 +20,9 @@ export function StepDataUmum({
   readOnly = false
 }) {
   const gd = draftGeneralData || {};
+  const todayIso = new Date().toISOString().slice(0, 10);
   const domainKey = String(inspection.domain_code || inspection.category_code || '').toUpperCase();
-  const defaultBrandModel = [inspection.brand, inspection.model].filter(Boolean).join(' / ');
+  const defaultBrandModel = [inspection.brand || inspection.manufacturer, inspection.model].filter(Boolean).join(' / ');
   const defaultCap = inspection.capacity
     ? /[a-zA-Z]/.test(String(inspection.capacity))
       ? String(inspection.capacity)
@@ -87,15 +88,14 @@ export function StepDataUmum({
 
   const handleResetField = (key) => {
     if (!setDraftGeneralData) return;
-    setDraftGeneralData((prev) => {
-      const next = { ...(prev || {}) };
-      delete next[key];
-      return next;
-    });
+    setDraftGeneralData((prev) => ({
+      ...(prev || {}),
+      [key]: null
+    }));
   };
 
   const isModified = (key) => {
-    if (gd[key] === undefined) return false;
+    if (gd[key] === undefined || gd[key] === null) return false;
     return String(gd[key] ?? '').trim() !== String(poDefaults[key] ?? '').trim();
   };
 
@@ -121,7 +121,7 @@ export function StepDataUmum({
 
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {fields.map((f) => {
-          const currentVal = gd[f.key] !== undefined ? gd[f.key] : poDefaults[f.key];
+          const currentVal = gd[f.key] !== undefined && gd[f.key] !== null ? gd[f.key] : poDefaults[f.key];
           const modified = isModified(f.key);
 
           return (
@@ -164,6 +164,7 @@ export function StepDataUmum({
                 <input
                   id={`bab1-${f.key}`}
                   type={f.type || 'text'}
+                  max={f.type === 'date' ? todayIso : undefined}
                   disabled={readOnly}
                   value={currentVal}
                   onChange={(e) => handleFieldChange(f.key, e.target.value)}

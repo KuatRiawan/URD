@@ -44,12 +44,19 @@ const updateBapDraftSchema = Joi.object({
 });
 
 const bapSignatureSchema = Joi.object({
-  signerRole: Joi.string().valid('AHLI_K3', 'PERWAKILAN_KLIEN').default('PERWAKILAN_KLIEN'),
+  signerRole: Joi.string().valid('AHLI_K3', 'INSPECTOR', 'PERWAKILAN_KLIEN', 'PIC_KLIEN').default('PERWAKILAN_KLIEN'),
   signerName: Joi.string().min(2).max(160).required(),
   signerTitle: Joi.string().max(160).allow('', null),
   dataUrl: Joi.string().min(20).allow('', null).optional(),
   useSavedSignature: Joi.boolean().optional()
 }).or('dataUrl', 'useSavedSignature');
+
+const shareLogSchema = Joi.object({
+  shareMethod: Joi.string().valid('WHATSAPP', 'EMAIL', 'COPY_LINK', 'COPY_SUMMARY', 'NATIVE_APP', 'DEVICE_NATIVE', 'NATIVE_SHARE', 'DIRECT_DOWNLOAD', 'NATIVE_OR_LINK').optional(),
+  method: Joi.string().valid('WHATSAPP', 'EMAIL', 'COPY_LINK', 'COPY_SUMMARY', 'NATIVE_APP', 'DEVICE_NATIVE', 'NATIVE_SHARE', 'DIRECT_DOWNLOAD', 'NATIVE_OR_LINK').optional(),
+  recipient: Joi.string().max(200).allow('', null),
+  notes: Joi.string().max(1000).allow('', null)
+}).unknown(true);
 
 const reopenBapSchema = Joi.object({
   reason: Joi.string().min(3).max(1000).required()
@@ -61,7 +68,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
  * Otomatis memastikan setiap unit alat yang valid pada suatu PO memiliki dokumen BAP (1 Unit = 1 BAP).
  * Berjalan secara idempoten: jika BAP sudah ada untuk (order_id, object_id), tidak akan dibuat duplikat.
  */
-export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = null, userId = null } = {}) {
+export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = null, inspectorId: filterInspectorId = null } = {}) {
   const params = [];
   const conds = [
     `o.status <> 'DIBATALKAN'`,
@@ -79,6 +86,22 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
   if (objectId) {
     params.push(objectId);
     conds.push(`oo.object_id = $${params.length}`);
+  }
+  if (filterInspectorId) {
+    params.push(filterInspectorId);
+    conds.push(
+      `(oo.inspector_id = $${params.length}
+        OR EXISTS (
+          SELECT 1 FROM inspection_activities ia
+          WHERE ia.order_id = oo.order_id AND ia.object_id = oo.object_id
+            AND ia.inspector_id = $${params.length} AND ia.status <> 'DIBATALKAN'
+        )
+        OR (oo.inspector_id IS NULL AND EXISTS (
+          SELECT 1 FROM assignments a
+          WHERE a.order_id = oo.order_id AND a.inspector_id = $${params.length}
+            AND a.status IN ('MENUNGGU', 'DITERIMA')
+        )))`
+    );
   }
 
   const { rows: pendingUnits } = await db.query(
@@ -118,24 +141,39 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
       }
 
       let { rows: inspRows } = await db.query(
-        `SELECT id, inspector_id FROM inspections
+        `SELECT id, inspector_id, activity_id FROM inspections
          WHERE order_id = $1 AND object_id = $2
+         ORDER BY CASE WHEN activity_id IS NOT NULL THEN 0 ELSE 1 END, created_at DESC
          LIMIT 1`,
         [unit.order_id, unit.object_id]
       );
       let inspection = inspRows[0];
 
-      if (!inspection) {
-        let inspectorId = unit.unit_inspector_id || null;
-        if (!inspectorId) {
-          const { rows: actRows } = await db.query(
-            `SELECT inspector_id FROM inspection_activities
-             WHERE order_id = $1 AND object_id = $2 AND status <> 'DIBATALKAN' AND inspector_id IS NOT NULL
-             ORDER BY sequence_no DESC LIMIT 1`,
-            [unit.order_id, unit.object_id]
+      const { rows: activeActRows } = await db.query(
+        `SELECT id, inspector_id FROM inspection_activities
+         WHERE order_id = $1 AND object_id = $2 AND status <> 'DIBATALKAN'
+         ORDER BY CASE WHEN inspector_id IS NOT NULL THEN 0 ELSE 1 END, sequence_no DESC
+         LIMIT 1`,
+        [unit.order_id, unit.object_id]
+      );
+      const activeActivityId = activeActRows[0]?.id || null;
+
+      if (inspection && !inspection.activity_id && activeActivityId) {
+        const { rows: actTaken } = await db.query(
+          `SELECT id FROM inspections WHERE activity_id = $1 LIMIT 1`,
+          [activeActivityId]
+        );
+        if (!actTaken[0]) {
+          await db.query(
+            `UPDATE inspections SET activity_id = $1, updated_at = now() WHERE id = $2 AND activity_id IS NULL`,
+            [activeActivityId, inspection.id]
           );
-          inspectorId = actRows[0]?.inspector_id || null;
+          inspection.activity_id = activeActivityId;
         }
+      }
+
+      if (!inspection) {
+        let inspectorId = unit.unit_inspector_id || activeActRows[0]?.inspector_id || null;
         if (!inspectorId) {
           const { rows: asgRows } = await db.query(
             `SELECT inspector_id FROM assignments
@@ -145,18 +183,9 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
           );
           inspectorId = asgRows[0]?.inspector_id || null;
         }
-        if (!inspectorId && userId) {
-          const { rows: uRows } = await db.query(
-            `SELECT id FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR')`,
-            [userId]
-          );
-          inspectorId = uRows[0]?.id || null;
-        }
+        // Jangan pernah membuat inspeksi atau membubuhkan TTD Inspector acak pada unit yang belum ditugaskan.
         if (!inspectorId) {
-          const { rows: defaultInspRows } = await db.query(
-            `SELECT id FROM users WHERE role IN ('AHLI_K3', 'INSPECTOR') AND is_active = true ORDER BY created_at ASC LIMIT 1`
-          );
-          inspectorId = defaultInspRows[0]?.id || null;
+          continue;
         }
 
         const { rows: verRows } = await db.query(
@@ -183,10 +212,10 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
 
         if (templateVersionId && inspectorId) {
           const { rows: newInspRows } = await db.query(
-            `INSERT INTO inspections (order_id, object_id, template_version_id, inspector_id, status)
-             VALUES ($1, $2, $3, $4, 'DRAF')
-             RETURNING id, inspector_id`,
-            [unit.order_id, unit.object_id, templateVersionId, inspectorId]
+            `INSERT INTO inspections (order_id, object_id, activity_id, template_version_id, inspector_id, status)
+             VALUES ($1, $2, $3, $4, $5, 'DRAF')
+             RETURNING id, inspector_id, activity_id`,
+            [unit.order_id, unit.object_id, activeActivityId || null, templateVersionId, inspectorId]
           );
           inspection = newInspRows[0];
         }
@@ -259,7 +288,7 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
           inspectorSignedAt,
           unit.contact_name || null,
           unit.contact_title || 'Perwakilan Perusahaan',
-          userId || null,
+          null,
           JSON.stringify(documentData)
         ]
       );
@@ -286,6 +315,7 @@ export async function fetchFullBapContext(db, id) {
             o.order_no, o.po_number, o.po_date, o.service_type,
             c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
             COALESCE(cc.name, (SELECT cc2.name FROM client_contacts cc2 WHERE cc2.client_id = c.id AND cc2.is_active = true ORDER BY cc2.is_primary DESC, cc2.created_at DESC LIMIT 1)) AS contact_name,
+            COALESCE(cc.phone, (SELECT cc2.phone FROM client_contacts cc2 WHERE cc2.client_id = c.id AND cc2.is_active = true ORDER BY cc2.is_primary DESC, cc2.created_at DESC LIMIT 1), c.phone) AS contact_phone,
             cl.name AS location_name, cl.address AS location_address,
             concat_ws(', ', NULLIF(COALESCE(r.name, cl.city), ''),
               NULLIF(CASE p.id WHEN '31' THEN 'DKI Jakarta'
@@ -410,7 +440,7 @@ export async function fetchFullBapContext(db, id) {
 
 export async function canAccessBap(db, bap, user) {
   if (!user) return false;
-  if (['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'PIMPINAN'].includes(user.role)) return true;
+  if (['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'].includes(user.role)) return true;
   if (!['AHLI_K3', 'INSPECTOR'].includes(user.role)) return false;
   if (bap.inspector_id === user.id) return true;
   if (bap.object_id && bap.inspector_id) return false;
@@ -480,7 +510,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
       }
 
       const { rows: unitRows } = await db.query(
-        `SELECT t.id, t.name, t.category_id, oc.code AS category_code, oo.scope_items, oc.default_bap_scopes
+        `SELECT t.id, t.name, t.category_id, oc.code AS category_code, oo.scope_items, oo.inspector_id AS unit_inspector_id, oc.default_bap_scopes
          FROM order_objects oo
          JOIN test_objects t ON t.id = oo.object_id
          JOIN object_categories oc ON oc.id = t.category_id
@@ -491,13 +521,17 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
       if (!unit) throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak terdaftar pada Booking ini.');
 
       if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
-        const ownsActivity = activity?.inspector_id === req.user.id;
+        const assignedInspectorId = activity?.inspector_id || unit.unit_inspector_id || null;
+        if (assignedInspectorId && assignedInspectorId !== req.user.id) {
+          throw new AppError(403, 'FORBIDDEN', 'Anda tidak ditugaskan untuk menyiapkan BAP pada unit ini.');
+        }
+        const ownsActivity = assignedInspectorId === req.user.id;
         const { rows: asgRows } = await db.query(
           `SELECT 1 FROM assignments
            WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA') LIMIT 1`,
           [orderId, req.user.id]
         );
-        if (!ownsActivity && (activity?.inspector_id || !asgRows[0])) {
+        if (!ownsActivity && !asgRows[0]) {
           throw new AppError(403, 'FORBIDDEN', 'Anda tidak ditugaskan untuk menyiapkan BAP pada unit ini.');
         }
       }
@@ -577,12 +611,32 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
         ? unit.default_bap_scopes
         : ['Pemeriksaan Data & Gambar', 'Pemeriksaan Visual', 'Uji Fungsi'];
 
+      const { rows: inspUserRows } = await db.query(
+        `SELECT full_name, signer_title, signature_file_id FROM users WHERE id = $1`,
+        [inspection.inspector_id || req.user.id]
+      );
+      const inspUser = inspUserRows[0];
+      const inspSigFileId = inspUser?.signature_file_id || null;
+
       const { rows: bapRows } = await db.query(
         `INSERT INTO bap_documents
-           (bap_no, inspection_id, order_id, object_id, status, inspection_date, scope_items, created_by)
-         VALUES ($1, $2, $3, $4, 'DRAF', COALESCE($5::date, CURRENT_DATE), $6::jsonb, $7)
+           (bap_no, inspection_id, order_id, object_id, status, inspection_date, scope_items,
+            inspector_signer_name, inspector_signer_title, inspector_signature_file_id, inspector_signed_at, created_by)
+         VALUES ($1, $2, $3, $4, 'DRAF', COALESCE($5::date, CURRENT_DATE), $6::jsonb,
+                 $7, $8, $9, CASE WHEN $9::uuid IS NOT NULL THEN now() ELSE NULL END, $10)
          RETURNING *`,
-        [bapNo, inspection.id, orderId, resolvedObjectId, inspectionDate || null, JSON.stringify(scopes), req.user.id]
+        [
+          bapNo,
+          inspection.id,
+          orderId,
+          resolvedObjectId,
+          inspectionDate || null,
+          JSON.stringify(scopes),
+          inspUser?.full_name || 'Ahli K3 Pemeriksa',
+          inspUser?.signer_title || 'Ahli K3 Spesialis',
+          inspSigFileId,
+          req.user.id
+        ]
       );
 
       await db.query(
@@ -635,9 +689,12 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
 
 router.get('/', async (req, res, next) => {
   try {
-    // Otomatis pastikan setiap unit alat pada Booking memiliki dokumen BAP (1 Unit = 1 BAP)
+    // Otomatis pastikan setiap unit alat pada Booking yang sudah ditugaskan memiliki dokumen BAP (1 Unit = 1 BAP)
     try {
-      await ensureBapsForOrderUnits({ query }, { userId: req.user?.id });
+      const syncOpts = ['AHLI_K3', 'INSPECTOR'].includes(req.user?.role)
+        ? { inspectorId: req.user.id }
+        : {};
+      await ensureBapsForOrderUnits({ query }, syncOpts);
     } catch (syncErr) {
       console.warn('[BAP Sync Warning]', syncErr?.message);
     }
@@ -702,11 +759,13 @@ router.get('/', async (req, res, next) => {
     const { rows } = await query(
       `SELECT b.*,
               o.order_no, o.po_number,
-              c.name AS client_name, c.address AS client_address,
+              c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
               COALESCE(b.client_signer_name, cc.name) AS contact_name,
+              COALESCE(cc.phone, c.phone) AS contact_phone,
               t.name AS object_name, t.serial_number, t.capacity, t.install_location,
               oc.code AS category_code, oc.name AS category_name,
               u.full_name AS inspector_name,
+              COALESCE(b.inspector_signature_file_id, u.signature_file_id) AS inspector_signature_file_id,
               l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status
        FROM bap_documents b
        JOIN inspections i ON i.id = b.inspection_id
@@ -811,13 +870,6 @@ router.put(
         );
 
         await db.query(
-          `UPDATE order_objects
-           SET scope_items = $1::jsonb, updated_at = now()
-           WHERE order_id = $2 AND object_id = $3`,
-          [JSON.stringify(scopeItems), cur.order_id, cur.object_id]
-        );
-
-        await db.query(
           `INSERT INTO bap_revisions (bap_id, version, action, reason, snapshot, actor_id)
            VALUES ($1, $2, 'UPDATED', 'Informasi BAP diperbarui oleh pengguna terotorisasi', $3, $4)`,
           [
@@ -866,7 +918,20 @@ router.post(
   async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { signerRole, signerName, signerTitle, dataUrl } = req.body;
+      const { signerRole: rawSignerRole, signerName, signerTitle, dataUrl } = req.body;
+      const signerRole = rawSignerRole === 'INSPECTOR'
+        ? 'AHLI_K3'
+        : rawSignerRole === 'PIC_KLIEN'
+          ? 'PERWAKILAN_KLIEN'
+          : rawSignerRole;
+
+      if (req.body.useSavedSignature && signerRole === 'PERWAKILAN_KLIEN') {
+        throw new AppError(
+          400,
+          'INVALID_SIGNATURE_MODE',
+          'Tanda tangan PIC Perusahaan tidak dapat menggunakan tanda tangan tersimpan akun. Silakan tanda tangani langsung pada kanvas.'
+        );
+      }
 
       const updated = await withTransaction(async (db) => {
         const cur = await fetchFullBapContext(db, id);
@@ -881,13 +946,17 @@ router.post(
 
         let file;
         if (req.body.useSavedSignature && !dataUrl) {
+          const targetInspectorId = cur.inspector_id;
+          if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role) && targetInspectorId !== req.user.id) {
+            throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat menggunakan tanda tangan tersimpan milik Anda sendiri.');
+          }
           const userRes = await db.query(
             'SELECT signature_file_id FROM users WHERE id = $1',
-            [req.user.id]
+            [targetInspectorId]
           );
           const userSigFileId = userRes.rows[0]?.signature_file_id;
           if (!userSigFileId) {
-            throw new AppError(400, 'NO_SAVED_SIGNATURE', 'Anda belum menyimpan tanda tangan digital di Pengaturan Profil.');
+            throw new AppError(400, 'NO_SAVED_SIGNATURE', 'Inspector belum menyimpan tanda tangan digital di Pengaturan Profil.');
           }
           const fileRes = await db.query(
             'SELECT * FROM file_attachments WHERE id = $1',
@@ -1335,7 +1404,11 @@ router.get('/:id/docx', async (req, res, next) => {
   }
 });
 
-router.post('/:id/share-log', async (req, res, next) => {
+router.post(
+  '/:id/share-log',
+  authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_KANTOR', 'ADMIN_SISTEM', 'MARKETING'),
+  validate(shareLogSchema),
+  async (req, res, next) => {
   try {
     const { id } = req.params;
     const { shareMethod, method, recipient, notes } = req.body || {};

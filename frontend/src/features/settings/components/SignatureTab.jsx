@@ -115,6 +115,9 @@ export function SignatureTab({
     user?.signerTitle || profileForm?.signerTitle || ''
   );
   const [showEditSig, setShowEditSig] = useState(!user?.signatureUrl);
+  const [userClickedEdit, setUserClickedEdit] = useState(false);
+  const [savedImgError, setSavedImgError] = useState(false);
+  const prevSigUrlRef = useRef(user?.signatureUrl || '');
 
   const currentSignatureUrl = user?.signatureUrl;
   const resolvedTitle = user?.signerTitle || profileForm?.signerTitle || '';
@@ -130,16 +133,44 @@ export function SignatureTab({
   }, [profileForm?.signerTitle, user?.signerTitle]);
 
   useEffect(() => {
+    const prev = prevSigUrlRef.current;
+    prevSigUrlRef.current = user?.signatureUrl || '';
+    setSavedImgError(false);
     if (!user?.signatureUrl) {
       setShowEditSig(true);
+      setUserClickedEdit(false);
+    } else if (!prev && user?.signatureUrl && !userClickedEdit) {
+      setShowEditSig(false);
     }
-  }, [user?.signatureUrl]);
+  }, [user?.signatureUrl, userClickedEdit]);
+
+  useEffect(() => {
+    return () => {
+      if (uploadedSigPreview) {
+        URL.revokeObjectURL(uploadedSigPreview);
+      }
+    };
+  }, [uploadedSigPreview]);
 
   const handleSigFileChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
+    const ALLOWED = new Set(['image/png', 'image/jpeg', 'image/webp']);
+    if (!ALLOWED.has(file.type)) {
+      setSaveSigError('Format tanda tangan harus PNG, JPG, atau WEBP.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setSaveSigError('Ukuran berkas tanda tangan maksimal 5 MB.');
+      return;
+    }
+
     setSaveSigError('');
+    if (uploadedSigPreview) {
+      URL.revokeObjectURL(uploadedSigPreview);
+    }
     if (autoCleanBg) {
       try {
         setCleaningBg(true);
@@ -283,13 +314,20 @@ export function SignatureTab({
         <div className="p-3.5 rounded-xl border border-black/[0.08] dark:border-white/[0.10] bg-[#F5F5F7]/60 dark:bg-white/[0.03] space-y-2.5">
           <div
             style={CHECKERBOARD_STYLE}
-            className="h-24 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center p-2.5 overflow-hidden"
+            className="h-24 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white flex items-center justify-center p-2.5 overflow-hidden"
           >
-            <img
-              src={currentSignatureUrl}
-              alt="Tanda Tangan Tersimpan"
-              className="max-h-20 max-w-full object-contain filter drop-shadow-xs"
-            />
+            {savedImgError ? (
+              <span className="text-xs text-rose-600 font-medium">
+                Gambar tanda tangan gagal dimuat. Klik Ganti untuk mengunggah ulang.
+              </span>
+            ) : (
+              <img
+                src={currentSignatureUrl}
+                alt="Tanda Tangan Tersimpan"
+                onError={() => setSavedImgError(true)}
+                className="max-h-20 max-w-full object-contain filter drop-shadow-xs"
+              />
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -299,7 +337,10 @@ export function SignatureTab({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowEditSig(true)}
+                onClick={() => {
+                  setUserClickedEdit(true);
+                  setShowEditSig(true);
+                }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer transition-colors"
               >
                 <ArrowClockwise size={13} weight="bold" aria-hidden="true" />
@@ -399,6 +440,7 @@ export function SignatureTab({
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
                     onPointerLeave={handlePointerUp}
+                    onPointerCancel={handlePointerUp}
                     className="cursor-crosshair touch-none w-full max-w-[440px] h-[130px]"
                   />
                   {!hasDrawn && (
@@ -432,7 +474,7 @@ export function SignatureTab({
                     <div className="space-y-1.5">
                       <div
                         style={CHECKERBOARD_STYLE}
-                        className="h-24 flex items-center justify-center rounded-lg p-2 border border-slate-200 dark:border-slate-700 overflow-hidden"
+                        className="h-24 flex items-center justify-center rounded-lg bg-white p-2 border border-slate-200 dark:border-slate-700 overflow-hidden"
                       >
                         <img
                           src={uploadedSigPreview}

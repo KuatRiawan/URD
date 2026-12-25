@@ -30,7 +30,7 @@ import {
   buildLhppDataSnapshot
 } from '../../services/lhpp-template-service.js';
 import { syncOrderUnitStatus } from '../../services/workflow.js';
-import { resolveAttachmentPath, saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
+import { imageUploadMiddleware, resolveAttachmentPath, saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
 
 async function validateSource(buffer, mime) {
@@ -115,6 +115,14 @@ const deliverySchema = Joi.object({
 });
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const EDITABLE_LHPP_PHOTO_STATUSES = new Set([
+  'DRAF',
+  'SIAP_PREVIEW',
+  'REVISI_INSPECTOR',
+  'DIKEMBALIKAN',
+  'PERLU_REVISI'
+]);
 
 export async function fetchFullLhppContext(db, id) {
   if (!id || typeof id !== 'string' || !UUID_REGEX.test(id)) {
@@ -522,6 +530,10 @@ router.get(
 
       if (!categoryId && lhppId) {
         if (!UUID_REGEX.test(lhppId)) throw new AppError(400, 'INVALID_ID', 'Format lhppId tidak valid.');
+        const curLhpp = await fetchFullLhppContext(query, lhppId);
+        if (!curLhpp) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
+        const allowed = await canAccessLhpp({ query }, curLhpp, req.user);
+        if (!allowed) throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses ke LHPP ini.');
         const { rows } = await query(
           `SELECT t.category_id
            FROM lhpp_documents l
@@ -932,7 +944,7 @@ router.put(
 router.post(
   '/:id/photos',
   authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'),
-  uploadMiddleware.single('photo'),
+  imageUploadMiddleware.single('photo'),
   async (req, res, next) => {
     try {
       const { id } = req.params;
@@ -943,8 +955,8 @@ router.post(
       if (!hasAccess) {
         throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat mengelola foto LHPP milik sendiri.');
       }
-      if (isPublishedLhpp(cur.status)) {
-        throw new AppError(409, 'LHPP_LOCKED', 'LHPP yang telah terbit terkunci dan tidak dapat ditambah foto.');
+      if (!EDITABLE_LHPP_PHOTO_STATUSES.has(cur.status) || isPublishedLhpp(cur.status)) {
+        throw new AppError(409, 'LHPP_LOCKED', 'Foto dokumentasi tidak dapat ditambah saat LHPP sedang direview, menunggu pengesahan, atau sudah terbit.');
       }
       const saved = await saveUploadedFile({
         buffer: req.file.buffer,
@@ -952,7 +964,10 @@ router.post(
         mimeType: req.file.mimetype,
         ownerType: 'LHPP_PHOTO',
         ownerId: id,
-        caption: req.body?.caption || 'Dokumentasi Foto Riksa Uji K3',
+        orderId: cur.order_id,
+        objectId: cur.object_id,
+        activityId: cur.activity_id || null,
+        caption: req.body?.caption !== undefined ? String(req.body.caption).trim() : '',
         uploadedBy: req.user.id
       });
       return res.status(201).json({ photo: saved });
@@ -975,8 +990,8 @@ router.delete(
       if (!hasAccess) {
         throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat mengelola foto LHPP milik sendiri.');
       }
-      if (isPublishedLhpp(cur.status)) {
-        throw new AppError(409, 'LHPP_LOCKED', 'LHPP yang telah terbit terkunci.');
+      if (!EDITABLE_LHPP_PHOTO_STATUSES.has(cur.status) || isPublishedLhpp(cur.status)) {
+        throw new AppError(409, 'LHPP_LOCKED', 'Foto dokumentasi tidak dapat dihapus saat LHPP sedang direview, menunggu pengesahan, atau sudah terbit.');
       }
       await query(
         `UPDATE file_attachments
@@ -1014,8 +1029,8 @@ router.patch(
       if (!hasAccess) {
         throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat mengelola foto LHPP milik sendiri.');
       }
-      if (isPublishedLhpp(cur.status)) {
-        throw new AppError(409, 'LHPP_LOCKED', 'LHPP yang sudah final/terbit terkunci dan keterangannya tidak dapat diubah.');
+      if (!EDITABLE_LHPP_PHOTO_STATUSES.has(cur.status) || isPublishedLhpp(cur.status)) {
+        throw new AppError(409, 'LHPP_LOCKED', 'Keterangan foto tidak dapat diubah saat LHPP sedang direview, menunggu pengesahan, atau sudah terbit.');
       }
       const { rows: updated } = await query(
         `UPDATE file_attachments
@@ -1393,6 +1408,15 @@ router.post(
           ]
         );
 
+        await db.query(
+          `UPDATE inspections
+           SET status = 'TERKIRIM',
+               submitted_at = COALESCE(submitted_at, now()),
+               updated_at = now()
+           WHERE id = $1 AND status <> 'TERKIRIM'`,
+          [cur.inspection_id]
+        );
+
         await syncOrderUnitStatus(db, {
           orderId: cur.order_id,
           objectId: cur.object_id,
@@ -1401,7 +1425,7 @@ router.post(
         });
 
         await db.query(
-          "UPDATE orders SET status = 'MENUNGGU_DOKUMEN', updated_at = now() WHERE id = $1 AND status <> 'SELESAI'",
+          "UPDATE orders SET status = 'MENUNGGU_DOKUMEN', updated_at = now() WHERE id = $1 AND status NOT IN ('SELESAI', 'DIBATALKAN')",
           [cur.order_id]
         );
 

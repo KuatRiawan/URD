@@ -127,7 +127,7 @@ export function NotificationsPage() {
         await loadNotifications();
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal menandai notifikasi telah dibaca.');
+      toast(err.response?.data?.message || 'Gagal menandai notifikasi telah dibaca.', 'error');
     }
   };
 
@@ -136,7 +136,7 @@ export function NotificationsPage() {
       await api.post('/notifications/read-all');
       await loadNotifications();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal menandai semua notifikasi.');
+      toast(err.response?.data?.message || 'Gagal menandai semua notifikasi.', 'error');
     }
   };
 
@@ -270,15 +270,15 @@ export function NotificationsPage() {
                   isUnread ? 'bg-[#C81E1E]/[0.03] dark:bg-rose-950/20' : 'bg-white dark:bg-[#151821]'
                 }`}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-3 min-w-0">
                   <div
-                    className={`mt-0.5 p-2 rounded-xl ${
+                    className={`mt-0.5 p-2 rounded-xl shrink-0 ${
                       isUnread ? 'bg-[#C81E1E] text-white shadow-2xs' : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D]'
                     }`}
                   >
                     <Bell size={18} weight="bold" />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-sm text-[#1D1D1F] dark:text-[#F5F5F7]">{item.title}</span>
                       {isUnread && <Badge tone="danger">Baru</Badge>}

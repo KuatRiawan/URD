@@ -59,6 +59,7 @@ router.get('/history/all', async (req, res, next) => {
   try {
     const { page, limit, offset } = parsePagination(req.query);
     const search = (req.query.q || '').trim();
+    const poNumber = (req.query.poNumber || '').trim();
     const clientId = (req.query.clientId || '').trim();
     const categoryId = req.query.categoryId ? Number(req.query.categoryId) : null;
     const objectId = (req.query.objectId || '').trim();
@@ -69,6 +70,10 @@ router.get('/history/all', async (req, res, next) => {
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       params.push(req.user.id);
       conds.push(`i.inspector_id = $${params.length}`);
+    }
+    if (poNumber) {
+      params.push(poNumber.toLowerCase());
+      conds.push(`(lower(coalesce(o.po_number, '')) = $${params.length} OR lower(o.order_no) = $${params.length})`);
     }
     if (clientId) {
       params.push(clientId);
@@ -351,6 +356,18 @@ router.get('/:id', async (req, res, next) => {
 router.get('/:id/qr', async (req, res, next) => {
   try {
     const { id } = req.params;
+    if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+      const { rows: allowed } = await query(
+        `SELECT 1 FROM order_objects oo
+         JOIN assignments a ON a.order_id = oo.order_id
+         WHERE oo.object_id = $1 AND a.inspector_id = $2 AND a.status IN ('MENUNGGU', 'DITERIMA')
+         LIMIT 1`,
+        [id, req.user.id]
+      );
+      if (!allowed[0]) {
+        throw new AppError(403, 'FORBIDDEN', 'Objek uji ini tidak termasuk dalam penugasan Anda.');
+      }
+    }
     const { rows } = await query(
       `SELECT t.id, t.name, t.serial_number, c.name AS client_name
        FROM test_objects t JOIN clients c ON c.id = t.client_id
@@ -370,6 +387,18 @@ router.get('/:id/qr', async (req, res, next) => {
 router.get('/:id/qr-sticker.pdf', async (req, res, next) => {
   try {
     const { id } = req.params;
+    if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+      const { rows: allowed } = await query(
+        `SELECT 1 FROM order_objects oo
+         JOIN assignments a ON a.order_id = oo.order_id
+         WHERE oo.object_id = $1 AND a.inspector_id = $2 AND a.status IN ('MENUNGGU', 'DITERIMA')
+         LIMIT 1`,
+        [id, req.user.id]
+      );
+      if (!allowed[0]) {
+        throw new AppError(403, 'FORBIDDEN', 'Objek uji ini tidak termasuk dalam penugasan Anda.');
+      }
+    }
     const { rows } = await query(
       `SELECT t.id, t.name, t.serial_number, t.capacity, t.capacity_unit, t.install_location,
               c.name AS client_name, oc.name AS category_name, oc.code AS category_code,

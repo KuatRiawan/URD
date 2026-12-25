@@ -424,16 +424,38 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       .catch(() => setError('Draf belum masuk antrean sinkronisasi. Coba simpan ulang.'));
   }, [activeDetail?.inspection?.id, activeDetail?.inspection?.status, draftPayload, inspectionId, user?.id]);
 
+  const flushDraftToServer = useCallback(async () => {
+    if (!activeDetail?.inspection?.id || activeDetail.inspection.status !== 'DRAF') return true;
+    const payloadObj = JSON.parse(draftPayload);
+    if (!navigator.onLine) {
+      await enqueueOfflineDraft(activeDetail.inspection.id, payloadObj, user?.id);
+      return 'offline';
+    }
+    await api.put(`/inspections/${activeDetail.inspection.id}/draft`, payloadObj);
+    lastQueuedDraftRef.current = draftPayload;
+    setLastSavedAt(new Date());
+    return 'synced';
+  }, [activeDetail?.inspection?.id, activeDetail?.inspection?.status, draftPayload, user?.id]);
+
   const handleSaveDraft = async () => {
     if (!activeDetail?.inspection || !user?.id) return;
     setSubmitting(true);
     setError('');
     try {
-      await enqueueOfflineDraft(activeDetail.inspection.id, JSON.parse(draftPayload), user.id);
-      setFeedback('Draf tersimpan di perangkat dan akan disinkronkan otomatis.');
-      setLastSavedAt(new Date());
-    } catch {
-      setError('Draf belum masuk antrean sinkronisasi. Coba simpan ulang.');
+      const result = await flushDraftToServer();
+      if (result === 'offline') {
+        setFeedback('Draf tersimpan lokal di perangkat dan akan disinkronkan saat online.');
+        setLastSavedAt(new Date());
+      } else {
+        setFeedback('Draf berhasil disimpan ke server.');
+        onSaved?.();
+      }
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal menyimpan draf ke server. Periksa koneksi lalu coba lagi.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -502,7 +524,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       title: 'Kosongkan Draf Isian?',
       message:
         'Apakah Anda yakin ingin mengosongkan draf di perangkat ini dan memuat ulang data asli dari server?',
-      confirmText: 'Ya, Kosongkan Draf',
+      confirmLabel: 'Ya, Kosongkan Draf',
       tone: 'danger'
     });
     if (!ok) return;
@@ -697,7 +719,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
         relatedPhotos > 0
           ? `Hapus kategori "${category.title}" beserta ${relatedPhotos} foto di dalamnya?`
           : `Apakah Anda yakin ingin menghapus kategori "${category.title}"?`,
-      confirmText: 'Ya, Hapus Kategori',
+      confirmLabel: 'Ya, Hapus Kategori',
       tone: 'danger'
     });
     if (!ok) return;
@@ -797,8 +819,29 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     const inspectionId = activeDetail.inspection.id;
     setError('');
 
-    const items = Array.from(files).map((file, idx) => ({
+    const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+    const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    const validFiles = [];
+    const rejectedNames = [];
+    for (const f of Array.from(files)) {
+      if (f.size > MAX_PHOTO_BYTES) {
+        rejectedNames.push(`${f.name} (melebihi 25 MB)`);
+        continue;
+      }
+      if (f.type && !ALLOWED_IMAGE_TYPES.has(f.type) && !f.type.startsWith('image/')) {
+        rejectedNames.push(`${f.name} (bukan gambar JPG/PNG/WEBP)`);
+        continue;
+      }
+      validFiles.push(f);
+    }
+    if (rejectedNames.length) {
+      setError(`Beberapa berkas ditolak: ${rejectedNames.join(', ')}`);
+    }
+    if (!validFiles.length) return;
+
+    const items = validFiles.map((file, idx) => ({
       tempId: crypto.randomUUID(),
+      inspectionId,
       categoryId,
       file,
       previewUrl: URL.createObjectURL(file),
@@ -837,14 +880,18 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
   };
 
   const handleRetryUploadItem = async (tempId) => {
-    if (!activeDetail?.inspection?.id || !tempId) return;
+    if (!tempId) return;
     const item = uploadQueueRef.current.find((q) => q.tempId === tempId);
     if (!item) return;
-    const status = await uploadSingleQueuedPhoto(activeDetail.inspection.id, item);
+    const targetInspId = item.inspectionId || activeDetail?.inspection?.id;
+    if (!targetInspId) return;
+    const status = await uploadSingleQueuedPhoto(targetInspId, item);
     if (status === 'offline') {
       setFeedback('Foto tersimpan di perangkat dan akan disinkronkan otomatis.');
     } else if (status === 'sent') {
-      await refreshDocData(activeDetail.inspection.id).catch(() => {});
+      if (targetInspId === activeDetail?.inspection?.id) {
+        await refreshDocData(targetInspId).catch(() => {});
+      }
       setFeedback('Foto berhasil diunggah ulang.');
       onSaved?.();
     }
@@ -882,7 +929,13 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     setSubmitting(true);
     setError('');
     try {
+      if (newFile.size > 25 * 1024 * 1024) {
+        throw new Error('Ukuran foto pengganti maksimal 25 MB.');
+      }
       const prepared = await compressImage(newFile);
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(prepared?.type)) {
+        throw new Error('Format foto pengganti harus JPG, PNG, atau WEBP.');
+      }
       const fd = new FormData();
       fd.append('photo', prepared);
 
@@ -908,7 +961,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     const ok = await confirm({
       title: 'Hapus Foto Dokumentasi',
       message: 'Apakah Anda yakin ingin menghapus foto dokumentasi ini?',
-      confirmText: 'Ya, Hapus Foto',
+      confirmLabel: 'Ya, Hapus Foto',
       tone: 'danger'
     });
     if (!ok) return;
@@ -950,11 +1003,41 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       });
       setFeedback('Keterangan foto berhasil disimpan.');
       if (onSaved) onSaved();
+      return true;
+    } catch (err) {
+      const msg =
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal memperbarui keterangan foto.';
+      setError(msg);
+      throw new Error(msg, { cause: err });
+    }
+  };
+
+  const handleUpdatePhotoCategory = async (photoId, docCategoryId) => {
+    if (!activeDetail?.inspection?.id || !photoId) return;
+    setError('');
+    try {
+      const nextCatId = docCategoryId || null;
+      await api.patch(`/inspections/${activeDetail.inspection.id}/photos/${photoId}`, {
+        docCategoryId: nextCatId
+      });
+      setActiveDetail((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          photos: (prev.photos || []).map((p) =>
+            p.id === photoId ? { ...p, docCategoryId: nextCatId, doc_category_id: nextCatId } : p
+          )
+        };
+      });
+      setFeedback('Kategori foto berhasil diperbarui.');
+      if (onSaved) onSaved();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal memperbarui keterangan foto.'
+          'Gagal memindahkan kategori foto.'
       );
     }
   };
@@ -1191,14 +1274,16 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       activeDetail?.inspection?.inspector_saved_sig_url ||
       inspectorSig
   );
-  const canSubmit = hasSavedSignature && online && !submitting && !uploadQueue.length &&
-    !pendingPhotos.some((photo) => photo.inspectionId === inspectionId);
+  const currentUploadQueue = uploadQueue.filter((q) => !q.inspectionId || q.inspectionId === inspectionId);
+  const currentPendingPhotos = pendingPhotos.filter((photo) => photo.inspectionId === inspectionId);
+  const canSubmit = hasSavedSignature && online && !submitting && !currentUploadQueue.length &&
+    !currentPendingPhotos.length;
 
   return {
     activeDetail,
     docCategories,
-    uploadQueue,
-    pendingPhotos: pendingPhotos.filter((photo) => photo.inspectionId === inspectionId),
+    uploadQueue: currentUploadQueue,
+    pendingPhotos: currentPendingPhotos,
     loading,
     error,
     setError,
@@ -1230,6 +1315,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     setFindingForm,
     signatures,
     openDetail,
+    flushDraftToServer,
     handleSaveDraft,
     handleSaveFieldProgressAndBap,
     handleDiscardDraft,
@@ -1248,6 +1334,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     handleUploadPhotoDirect,
     handleReplacePhoto,
     handleUpdatePhotoCaption,
+    handleUpdatePhotoCategory,
     handleDeletePhoto,
     handleUploadItemInlinePhoto,
     handleUploadNameplatePhoto,

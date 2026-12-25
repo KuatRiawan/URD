@@ -20,7 +20,6 @@ import { api } from '../../../lib/api/axios.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
-import { ErrorBanner } from '../../../components/feedback/StateViews.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { useFeedback } from '../../../components/ui/FeedbackProvider.jsx';
 import {
@@ -71,7 +70,8 @@ export function OrderDetailModal({
   handleAddUnitsToOrder,
   handleUploadPoAttachment,
   handleUpdateOrderUnit,
-  openOrderDetail
+  openOrderDetail,
+  onRefreshList
 }) {
   const { confirm } = useFeedback();
   const [activeTab, setActiveTab] = useState('UNITS');
@@ -88,15 +88,27 @@ export function OrderDetailModal({
     propCanManageActivitySchedule ?? ['ADMIN_SISTEM', 'MARKETING'].includes(user?.role);
   const canManageStatus = propCanManageStatus ?? ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
 
+  const isInspectorRole = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
+
   useEffect(() => {
     setShowScheduleInline(Boolean(initialActivityId));
+    if (initialActivityId && user?.role !== 'MARKETING') {
+      setActiveTab('SCHEDULE');
+      setShowPerUnitActivities(true);
+    } else if (activeOrder?.id) {
+      setActiveTab('UNITS');
+    }
     setShowActivityHistory(false);
     setActivityHistory([]);
     setActivityHistoryError('');
-  }, [activeOrder?.id, initialActivityId]);
+    setEditingPo(false);
+    setAddingUnits(false);
+    setEditingUnitId(null);
+  }, [activeOrder?.id, initialActivityId, user?.role]);
 
   const [editingPo, setEditingPo] = useState(false);
   const [poForm, setPoForm] = useState({
+    bookingDocumentType: 'PO_SP',
     poNumber: '',
     poDate: '',
     validFrom: '',
@@ -162,6 +174,7 @@ export function OrderDetailModal({
   useEffect(() => {
     if (activeOrder) {
       setPoForm({
+        bookingDocumentType: activeOrder.booking_document_type || 'PO_SP',
         poNumber: activeOrder.po_number || '',
         poDate: activeOrder.po_date ? new Date(activeOrder.po_date).toISOString().slice(0, 10) : '',
         validFrom: activeOrder.valid_from ? new Date(activeOrder.valid_from).toISOString().slice(0, 10) : '',
@@ -258,10 +271,52 @@ export function OrderDetailModal({
     }
   };
 
+  const handleDownloadPoAttachment = async () => {
+    const fileId = detailData?.order?.po_attachment_id || activeOrder?.po_attachment_id;
+    if (!fileId) return;
+    const filename =
+      detailData?.order?.po_attachment_name || activeOrder?.po_attachment_name || 'Lampiran-Booking';
+    try {
+      const res = await api.get(`/dashboard/files/${fileId}`, { responseType: 'blob' });
+      const blob = new Blob([res.data], {
+        type: res.headers?.['content-type'] || 'application/octet-stream'
+      });
+      const url = window.URL.createObjectURL(blob);
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+      setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      setError?.(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal membuka lampiran dokumen Booking.'
+      );
+    }
+  };
+
+  const handleReloadOrder = async () => {
+    await Promise.all([
+      openOrderDetail?.(activeOrder.id),
+      onRefreshList?.()
+    ]);
+    if (showActivityHistory) {
+      loadActivityHistory();
+    }
+  };
+
   const totalUnits = unitProgress?.totalUnits || (detailData?.objects || []).length || 0;
   const completedUnits = unitProgress?.completed || 0;
   const progressPercent = totalUnits > 0 ? Math.round((completedUnits / totalUnits) * 100) : 0;
-  const hasAssignments = (detailData?.assignments || activeOrder?.assignments || []).length > 0;
+  const hasAssignments =
+    (detailData?.assignments || activeOrder?.assignments || []).length > 0 ||
+    (detailData?.activities || []).some((a) => a.inspector_id && a.status !== 'DIBATALKAN');
   const isCompleted = activeOrder?.status === 'SELESAI';
 
   const titleText = activeOrder
@@ -294,7 +349,27 @@ export function OrderDetailModal({
     >
       {activeOrder && (
         <div className="space-y-4 text-sm">
-          {error && <ErrorBanner message={error} onRetry={() => setError('')} />}
+          {error && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-200 flex items-start justify-between gap-2"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <Warning size={16} weight="fill" className="shrink-0 mt-0.5 text-[#C81E1E]" aria-hidden="true" />
+                <span className="leading-relaxed break-words">{error}</span>
+              </div>
+              {setError && (
+                <button
+                  type="button"
+                  onClick={() => setError('')}
+                  aria-label="Tutup pesan kesalahan"
+                  className="shrink-0 p-0.5 rounded text-rose-500 hover:text-rose-800 dark:hover:text-rose-100 cursor-pointer"
+                >
+                  <X size={14} weight="bold" />
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Segmented Control Navigasi Tab Gaya Native Mobile */}
           {(canManage ||
@@ -365,6 +440,42 @@ export function OrderDetailModal({
                   </Badge>
                 </div>
 
+                {/* Info Klien, Lokasi Site, & Kontak PIC */}
+                {(activeOrder.location_name || activeOrder.location_address || activeOrder.contact_name || activeOrder.contact_phone) && (
+                  <div className="rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Lokasi Site</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200 block break-words">
+                        {[activeOrder.location_name, activeOrder.location_address, activeOrder.location_city].filter(Boolean).join(', ') || '-'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Kontak PIC</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200 block">
+                        {activeOrder.contact_name || '-'}
+                      </span>
+                      {activeOrder.contact_phone && (
+                        <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                          <a
+                            href={`tel:${activeOrder.contact_phone}`}
+                            className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            Telp: {activeOrder.contact_phone}
+                          </a>
+                          <a
+                            href={`https://wa.me/${String(activeOrder.contact_phone).replace(/\D/g, '').replace(/^0/, '62')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                          >
+                            WhatsApp
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {/* Tombol Aksi Dokumen PO Tingkat Atas */}
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
                   {hasAssignments && (
@@ -384,7 +495,7 @@ export function OrderDetailModal({
                     </button>
                   )}
 
-                  {isCompleted && handleDownloadBastPdf && (
+                  {isCompleted && !isInspectorRole && handleDownloadBastPdf && (
                     <button
                       type="button"
                       onClick={() => handleDownloadBastPdf(activeOrder.id, activeOrder.po_number, activeOrder.order_no)}
@@ -437,13 +548,28 @@ export function OrderDetailModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
                       <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                        {activeOrder.booking_document_type === 'NON_PO'
-                          ? 'Nomor Booking'
-                          : `Nomor ${activeOrder.booking_document_type === 'PO_SP' ? 'PO/SPK' : activeOrder.booking_document_type || 'PO'} Klien *`}
+                        Sumber Booking *
+                      </label>
+                      <select
+                        value={poForm.bookingDocumentType}
+                        onChange={(e) => setPoForm({ ...poForm, bookingDocumentType: e.target.value })}
+                        className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+                      >
+                        <option value="PO_SP">Dari PO/SPK</option>
+                        <option value="PO">PO (Dokumen Lama)</option>
+                        <option value="SPK">SPK (Dokumen Lama)</option>
+                        <option value="NON_PO">Non PO</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                        {poForm.bookingDocumentType === 'NON_PO'
+                          ? 'Nomor Booking (Opsional)'
+                          : `Nomor ${poForm.bookingDocumentType === 'PO_SP' ? 'PO/SPK' : poForm.bookingDocumentType || 'PO'} Klien *`}
                       </label>
                       <input
                         type="text"
-                        required={activeOrder.booking_document_type !== 'NON_PO'}
+                        required={poForm.bookingDocumentType !== 'NON_PO'}
                         value={poForm.poNumber}
                         onChange={(e) => setPoForm({ ...poForm, poNumber: e.target.value })}
                         className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100"
@@ -497,6 +623,7 @@ export function OrderDetailModal({
                       >
                         <option value="PEMERIKSAAN_PERTAMA">Pemeriksaan Pertama (Alat Baru)</option>
                         <option value="PEMERIKSAAN_BERKALA">Pemeriksaan Berkala (Rutin)</option>
+                        <option value="PEMERIKSAAN_KHUSUS">Pemeriksaan Khusus</option>
                         <option value="PERPANJANGAN">Perpanjangan Suket K3</option>
                         <option value="PEMERIKSAAN_ULANG">Pemeriksaan Ulang / Re-audit</option>
                       </select>
@@ -561,15 +688,14 @@ export function OrderDetailModal({
                 </div>
                 <div className="flex items-center gap-2">
                   {(detailData?.order?.po_attachment_id || activeOrder.po_attachment_id) && (
-                    <a
-                      href={`/api/v1/files/${detailData?.order?.po_attachment_id || activeOrder.po_attachment_id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={handleDownloadPoAttachment}
                       className="h-8 px-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
                     >
                       <DownloadSimple size={13} />
                       <span>Unduh Berkas</span>
-                    </a>
+                    </button>
                   )}
                   {canManage && activeOrder.status !== 'SELESAI' && activeOrder.status !== 'DIBATALKAN' && (
                     <label className="h-8 px-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">
@@ -692,7 +818,7 @@ export function OrderDetailModal({
                       inspectors={inspectors}
                       user={user}
                       initialActivityId={initialActivityId}
-                      onReload={() => openOrderDetail?.(activeOrder.id)}
+                      onReload={handleReloadOrder}
                     />
                   )}
 
@@ -1090,7 +1216,7 @@ export function OrderDetailModal({
                           )}
                         </div>
 
-                        {(canManage || ['AHLI_K3', 'INSPECTOR'].includes(user?.role)) && editingUnitId !== obj.id && (
+                        {canManage && !['SELESAI', 'DIBATALKAN'].includes(activeOrder.status) && editingUnitId !== obj.id && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1134,14 +1260,15 @@ export function OrderDetailModal({
                 </div>
               )}
 
-              {showPerUnitActivities && (
+              {(showPerUnitActivities || (isInspectorRole && (detailData?.activities || []).length > 0)) && (
                 <InspectionActivitiesSection
                   order={activeOrder}
                   units={detailData?.objects || []}
                   activities={detailData?.activities || []}
                   inspectors={inspectors}
                   user={user}
-                  onReload={() => openOrderDetail?.(activeOrder.id)}
+                  initialActivityId={initialActivityId}
+                  onReload={handleReloadOrder}
                 />
               )}
               {canManageSchedule && (

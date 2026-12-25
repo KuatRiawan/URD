@@ -39,14 +39,20 @@ export function AssignmentDetailModal({
 
   if (!isOpen || !u) return null;
 
-  const isCompleted = [
-    'LHPP_FINAL',
-    'LHPP_TERBIT',
-    'BAP_FINAL',
-    'SIAP_DISTRIBUSI',
-    'SEBAGIAN_DOKUMEN_DIKIRIM',
-    'SELESAI'
-  ].includes(u.unit_status);
+  const isCompleted =
+    [
+      'LHPP_FINAL',
+      'LHPP_TERBIT',
+      'LHPP_MENUNGGU_REVIEW_ADMIN',
+      'LHPP_MENUNGGU_PENGESAHAN_AK3',
+      'LHPP_DRAF',
+      'LHPP_SIAP_PREVIEW',
+      'FORM_TERKIRIM',
+      'BAP_FINAL',
+      'SIAP_DISTRIBUSI',
+      'SEBAGIAN_DOKUMEN_DIKIRIM',
+      'SELESAI'
+    ].includes(u.unit_status) || u.inspection_status === 'TERKIRIM';
   const isInProgress = ['SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP'].includes(u.unit_status);
   const isReturned = ['DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'].includes(u.lhpp_status);
 
@@ -70,6 +76,7 @@ export function AssignmentDetailModal({
       document.body.appendChild(link);
       link.click();
       link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
     } catch {
       setDownloadError('Gagal mengunduh berkas Surat Tugas. Pastikan Anda telah ditugaskan pada order ini.');
     } finally {
@@ -169,7 +176,7 @@ export function AssignmentDetailModal({
         {/* Header Unit Info & Status */}
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-lg bg-[#C81E1E] text-white font-extrabold text-[10px] tracking-wide uppercase">
                 {u.category_code} &bull; {u.category_name || 'Riksa Uji K3'}
               </span>
@@ -225,7 +232,7 @@ export function AssignmentDetailModal({
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800/80">
                 <span className="text-slate-500 dark:text-slate-400">Pabrik Pembuat</span>
                 <span className="font-medium text-slate-900 dark:text-white">
-                  {u.manufacturer || '-'}
+                  {u.manufacturer || u.brand || '-'}
                 </span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800/80">
@@ -237,7 +244,7 @@ export function AssignmentDetailModal({
               <div className="flex justify-between py-1">
                 <span className="text-slate-500 dark:text-slate-400">Model / Tipe</span>
                 <span className="font-medium text-slate-900 dark:text-white">
-                  {u.model_number || '-'}
+                  {u.model || u.model_number || '-'}
                 </span>
               </div>
             </div>
@@ -304,7 +311,7 @@ export function AssignmentDetailModal({
         {/* Bagian Surat Tugas Resmi & Jadwal */}
         <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <CalendarCheck size={18} weight="bold" className="text-[#C81E1E]" />
               <span className="font-bold text-slate-900 dark:text-white">
                 Jadwal Pelaksanaan &amp; Surat Tugas

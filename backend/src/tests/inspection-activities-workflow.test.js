@@ -463,6 +463,9 @@ describe('Aktivitas Pemeriksaan Mandiri, Penjadwalan Marketing & BAP Awal', () =
     const khusus = (await activityByType(orderId, 'KHUSUS'))[0];
     const { rows } = await query('SELECT id FROM inspections WHERE activity_id = $1', [khusus.id]);
     const inspectionId = rows[0].id;
+    // Test sebelumnya telah mengirim LHPP untuk aktivitas KHUSUS sehingga inspeksi terkunci TERKIRIM.
+    // Buka kembali ke DRAF untuk memverifikasi perilaku fase kerja pada draf inspeksi aktif.
+    await query(`UPDATE inspections SET status = 'DRAF', submitted_at = NULL WHERE id = $1`, [inspectionId]);
 
     // Fase awal draf adalah lapangan, dan nilainya datang dari server (bukan localStorage).
     const initial = await request(app)

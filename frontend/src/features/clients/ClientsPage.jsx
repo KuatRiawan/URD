@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { Plus } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
@@ -22,6 +22,8 @@ export function ClientsPage() {
   const { user } = useAuth();
   const toast = useToast();
   const { clientId: targetClient } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') || '';
   const canManagePortal = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
   const canViewPortal = canManagePortal || ['PIMPINAN', 'MANAGER'].includes(user?.role);
   const canEdit = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
@@ -29,7 +31,12 @@ export function ClientsPage() {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(urlQuery);
+
+  useEffect(() => {
+    setQ(urlQuery);
+    setPage(1);
+  }, [urlQuery]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -131,8 +138,13 @@ export function ClientsPage() {
       setSaving(true);
       if (editing) {
         await api.patch(`/clients/${editing.id}`, formData);
+        setSubFeedback('Data klien berhasil diperbarui.');
+        if (detailData?.client?.id === editing.id) {
+          openDetail(editing.id);
+        }
       } else {
         await api.post('/clients', formData);
+        setSubFeedback('Perusahaan klien baru berhasil ditambahkan.');
       }
       setFormOpen(false);
       loadClients();
@@ -157,9 +169,9 @@ export function ClientsPage() {
       setPortalTokens(tokenRes?.data?.items || []);
       if (canViewPortal && !tokenRes) setSubFeedback('Tautan portal belum dapat dimuat.');
     } catch (err) {
-      if (!signal?.aborted) setError(extractErrorMessage(err));
+      if (!signal?.aborted) toast(extractErrorMessage(err), 'error');
     }
-  }, [canViewPortal]);
+  }, [canViewPortal, toast]);
 
   useEffect(() => {
     if (!targetClient) return;
@@ -200,7 +212,15 @@ export function ClientsPage() {
 
   const handleAddLocation = async (e) => {
     e.preventDefault();
-    if (!detailData || !locForm.name.trim() || !locForm.provinceId || !locForm.regencyId) return;
+    if (!detailData) return;
+    if (!locForm.name.trim() || locForm.name.trim().length < 3) {
+      setSubFeedback('Gagal: Alamat atau nama site minimal 3 karakter.');
+      return;
+    }
+    if (!locForm.provinceId || !locForm.regencyId) {
+      setSubFeedback('Gagal: Pilih Provinsi dan Kota/Kabupaten terlebih dahulu.');
+      return;
+    }
     try {
       await api.post(`/clients/${detailData.client.id}/locations`, {
         ...locForm,
@@ -316,6 +336,15 @@ export function ClientsPage() {
         onSearchChange={(val) => {
           setPage(1);
           setQ(val);
+          setSearchParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              if (val) next.set('q', val);
+              else next.delete('q');
+              return next;
+            },
+            { replace: true }
+          );
         }}
       />
 

@@ -156,9 +156,9 @@ export function ObjectsPage() {
       const { data } = await api.get(`/objects/${id}`, { signal });
       if (!signal?.aborted) setDetailData(data);
     } catch (err) {
-      if (!signal?.aborted) setError(extractErrorMessage(err));
+      if (!signal?.aborted) toast(extractErrorMessage(err), 'error');
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     if (!objectId) return;
@@ -175,7 +175,7 @@ export function ObjectsPage() {
       const { data } = await api.get(`/objects/${id}/qr`);
       setQrModal(data);
     } catch (err) {
-      setError(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
     }
   };
 
@@ -192,7 +192,7 @@ export function ObjectsPage() {
       });
       openDetail(detailData.object.id);
     } catch (err) {
-      setError(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
     } finally {
       setUploadingFile(false);
       e.target.value = '';
@@ -206,7 +206,7 @@ export function ObjectsPage() {
       await api.post(`/reminders/units/${objectId}/create-renewal-order`);
       navigate('/app/orders');
     } catch (err) {
-      setError(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
     } finally {
       setLoading(false);
     }

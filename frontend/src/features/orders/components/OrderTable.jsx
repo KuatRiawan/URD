@@ -26,18 +26,34 @@ export function OrderTable({
   user
 }) {
   const isMarketing = user?.role === 'MARKETING';
+  const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
   const detailLabel = 'Detail';
 
   const getOrderAttention = (order) => {
     if (['SELESAI', 'DIBATALKAN'].includes(order.status)) return null;
     const hasAssignments = Array.isArray(order.assignments) && order.assignments.length > 0;
-    if (['ORDER_BARU', 'TERDAFTAR'].includes(order.status) || !order.start_at) {
+    const hasSchedule = Boolean(
+      order.start_at || order.planned_date || Number(order.activity_count || 0) > 0
+    );
+    const pastSchedulingStage = ['SEDANG_DIPERIKSA', 'MENUNGGU_LAPORAN', 'MENUNGGU_DOKUMEN'].includes(order.status);
+    if (['ORDER_BARU', 'TERDAFTAR'].includes(order.status) || (!hasSchedule && !pastSchedulingStage)) {
       return { tone: 'danger', label: 'Perlu dijadwalkan' };
     }
     if (!hasAssignments) {
       return { tone: 'warning', label: 'Belum ada petugas' };
     }
     return null;
+  };
+
+  const formatOrderSchedule = (order) => {
+    if (order.planned_date) {
+      const dateStr = formatDate(order.planned_date);
+      return order.planned_start_time
+        ? `${dateStr} · ${String(order.planned_start_time).slice(0, 5)} WIB`
+        : dateStr;
+    }
+    if (order.start_at) return formatDateTime(order.start_at);
+    return 'Belum dijadwalkan';
   };
 
   return (
@@ -183,12 +199,12 @@ export function OrderTable({
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader className="min-w-[175px]">Nomor Booking &amp; Order</TableCell>
-              <TableCell isHeader className="min-w-[200px]">Klien &amp; Layanan</TableCell>
-              <TableCell isHeader className="min-w-[170px]">Progres Unit</TableCell>
-              <TableCell isHeader className="min-w-[140px]">Ahli K3</TableCell>
-              <TableCell isHeader className="w-[145px]">Status</TableCell>
-              <TableCell isHeader align="right" className="w-[115px]">Aksi</TableCell>
+              <TableCell isHeader className="!px-3 min-w-[160px]">Nomor Booking &amp; Order</TableCell>
+              <TableCell isHeader className="!px-3 min-w-[165px]">Klien &amp; Layanan</TableCell>
+              <TableCell isHeader className="!px-3 min-w-[145px]">Progres Unit</TableCell>
+              <TableCell isHeader className="!px-3 min-w-[120px]">Ahli K3</TableCell>
+              <TableCell isHeader className="!px-3 w-[125px]">Status</TableCell>
+              <TableCell isHeader align="right" className="!px-3 w-[90px]">Aksi</TableCell>
             </tr>
           </TableHead>
           <TableBody>
@@ -211,7 +227,7 @@ export function OrderTable({
                   }
                 >
                   <TableCell
-                    className={`font-mono text-xs whitespace-nowrap ${
+                    className={`!px-3 font-mono text-xs whitespace-nowrap ${
                       attention?.tone === 'danger'
                         ? 'border-l-[3px] border-l-[#C81E1E]'
                         : attention?.tone === 'warning'
@@ -236,15 +252,15 @@ export function OrderTable({
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs">
-                    <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[220px]">
+                  <TableCell className="!px-3 text-xs">
+                    <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[180px]">
                       {order.client_name}
                     </div>
-                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[220px] mt-0.5">
+                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[180px] mt-0.5">
                       {SERVICE_TYPE_LABELS[order.service_type] || order.service_type}
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs text-slate-700 dark:text-slate-300">
+                  <TableCell className="!px-3 text-xs text-slate-700 dark:text-slate-300">
                     <div className="flex items-center justify-between gap-2 font-bold text-slate-900 dark:text-white">
                       <span>{prog.completed || 0} / {prog.totalUnits || order.object_count || 0} Unit Selesai</span>
                       <span className="text-[11px] font-mono text-slate-500 font-normal">
@@ -276,28 +292,28 @@ export function OrderTable({
                       />
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {order.start_at ? formatDateTime(order.start_at) : 'Belum dijadwalkan'}
+                      {formatOrderSchedule(order)}
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="!px-3 text-xs">
                     {(order.assignments || []).length === 0 ? (
                       <span className="text-[#86868B] dark:text-[#8E8E93]">Belum ditugaskan</span>
                     ) : (
                       <div className="space-y-0.5">
                         {(order.assignments || []).map((asg) => (
-                          <div key={asg.id} className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[160px]">
+                          <div key={asg.id} className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7] truncate max-w-[135px]">
                             {asg.fullName}
                           </div>
                         ))}
                       </div>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="!px-3">
                     <Badge tone={STATUS_TONE[order.status] || 'neutral'}>
                       {ORDER_STATUS_LABELS[order.status] || order.status}
                     </Badge>
                   </TableCell>
-                  <TableCell align="right" onClick={(e) => e.stopPropagation()}>
+                  <TableCell align="right" className="!px-3" onClick={(e) => e.stopPropagation()}>
                     <div className="inline-flex items-center gap-1.5 justify-end whitespace-nowrap">
                       <Button
                         variant="secondary"
@@ -307,7 +323,7 @@ export function OrderTable({
                       >
                         {detailLabel}
                       </Button>
-                      {((!isMarketing && hasAssignments) || (isCompleted && handleDownloadBastPdf)) && (
+                      {((!isMarketing && hasAssignments) || (isCompleted && !isInspector && handleDownloadBastPdf)) && (
                         <ActionMenu
                           label="Dokumen Booking"
                           items={[
@@ -321,7 +337,7 @@ export function OrderTable({
                                   order.po_number
                                 )
                             },
-                            isCompleted && handleDownloadBastPdf && {
+                            isCompleted && !isInspector && handleDownloadBastPdf && {
                               label: 'BAST (PDF)',
                               icon: DownloadSimple,
                               onClick: () => handleDownloadBastPdf(order.id, order.po_number, order.order_no)

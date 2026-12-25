@@ -9,7 +9,7 @@ import {
   User
 } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
-import { useToast } from '../../components/ui/FeedbackProvider.jsx';
+import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { isStrongPassword } from '../../components/ui/PasswordStrengthIndicator.jsx';
 import { api } from '../../lib/api/axios.js';
 import { Button } from '../../components/ui/Button.jsx';
@@ -24,6 +24,7 @@ import { RoleSettingsTab } from './components/RoleSettingsTab.jsx';
 export function SettingsPage() {
   const { user, updateUser } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
   const [searchParams, setSearchParams] = useSearchParams();
   const avatarFileInputRef = useRef(null);
 
@@ -69,6 +70,16 @@ export function SettingsPage() {
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState(null);
   const [passwordError, setPasswordError] = useState(null);
+
+  useEffect(() => {
+    if (rawParamTab === 'signature') {
+      const t = setTimeout(() => {
+        document.getElementById('signature-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 200);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [rawParamTab]);
 
   useEffect(() => {
     if (profileSuccess) {
@@ -127,7 +138,6 @@ export function SettingsPage() {
       setProfileForm((prev) => ({ ...prev, avatarUrl: data.avatarUrl }));
       updateUser(data.user);
       setPendingAvatarFile(null);
-      setProfileSuccess('Foto profil berhasil diunggah.');
       toast('Foto profil berhasil diunggah.', 'success');
     } catch (err) {
       const msg =
@@ -158,7 +168,6 @@ export function SettingsPage() {
       });
       updateUser(data.user);
       setMeData((prev) => (prev ? { ...prev, ...data.user } : data.user));
-      setProfileSuccess('Profil berhasil diperbarui.');
       toast('Profil berhasil diperbarui.', 'success');
     } catch (err) {
       const msg = err?.response?.data?.message || 'Gagal memperbarui profil. Silakan coba kembali.';
@@ -217,7 +226,13 @@ export function SettingsPage() {
   };
 
   const handleDeleteSignature = async () => {
-    if (!window.confirm('Apakah Anda yakin ingin menghapus tanda tangan digital tersimpan?')) return;
+    const ok = await confirm({
+      title: 'Hapus Tanda Tangan Tersimpan?',
+      message: 'Tanda tangan digital tersimpan Anda akan dihapus dari profil. Dokumen BAP/LHPP yang sudah final tidak akan berubah.',
+      confirmLabel: 'Ya, Hapus',
+      tone: 'danger'
+    });
+    if (!ok) return;
     setSignatureLoading(true);
     try {
       const { data } = await api.delete('/auth/signature');
@@ -262,7 +277,6 @@ export function SettingsPage() {
         newPassword: passwordForm.newPassword
       });
       const msg = data.message || 'Kata sandi berhasil diperbarui.';
-      setPasswordSuccess(msg);
       toast(msg, 'success');
       setPasswordForm({
         currentPassword: '',

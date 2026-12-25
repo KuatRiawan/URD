@@ -183,8 +183,9 @@ export function LhppDetailModal({
       });
       toast('Keterangan foto LHPP berhasil diperbarui.', 'success');
       if (handleRefreshDetail) {
-        await handleRefreshDetail(detailLhpp.id);
+        await handleRefreshDetail();
       }
+      return true;
     } catch (err) {
       toast(
         err.response?.data?.error?.message ||
@@ -192,11 +193,21 @@ export function LhppDetailModal({
           'Gagal memperbarui keterangan foto LHPP.',
         'error'
       );
+      return false;
     }
   };
 
   const uploadSourceDocument = async () => {
     if (!detailLhpp?.id || !sourceDocFile) return;
+    const lowerName = String(sourceDocFile.name || '').toLowerCase();
+    if (!lowerName.endsWith('.docx') && !lowerName.endsWith('.pdf')) {
+      toast('Format berkas LHPP harus berupa Word (.docx) atau PDF (.pdf).', 'error');
+      return;
+    }
+    if (sourceDocFile.size > 25 * 1024 * 1024) {
+      toast('Ukuran berkas LHPP maksimal 25 MB.', 'error');
+      return;
+    }
     setUploadingDoc(true);
     try {
       const fd = new FormData();
@@ -237,6 +248,7 @@ export function LhppDetailModal({
       onClose={onClose}
       title={detailLhpp ? `LHPP · ${detailLhpp.object_name || detailLhpp.lhpp_no || 'Detail'}` : 'Detail LHPP'}
       size="xl"
+      fullScreenMobile={true}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <div className="text-xs text-slate-500">
@@ -348,6 +360,7 @@ export function LhppDetailModal({
                   <input
                     id="lhpp-inspection-date"
                     type="date"
+                    max={new Date().toISOString().slice(0, 10)}
                     required
                     value={inspectionDate}
                     onChange={(event) => setInspectionDate(event.target.value)}
@@ -685,11 +698,6 @@ export function LhppDetailModal({
                 {detailLhpp.bap_no && (
                   <span className="text-xs font-mono text-[#C81E1E] dark:text-red-400 font-bold">
                     · BAP: {detailLhpp.bap_no} ({detailLhpp.bap_status})
-                  </span>
-                )}
-                {detailLhpp.verification_code && (
-                  <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                    · Kode QR: {detailLhpp.verification_code}
                   </span>
                 )}
                 {published && (
@@ -1160,6 +1168,7 @@ export function LhppDetailModal({
           {/* Bab VIII: Lampiran Dokumentasi Foto Riksa Uji (khusus Inspector) */}
           {isInspector && !isMarketing && (detailLhpp.inspector_id === currentUserId || detailLhpp.photos?.length > 0) && (
             <LhppPhotosSection
+              key={detailLhpp.id}
               detailLhpp={detailLhpp}
               isInspector={detailLhpp.inspector_id === currentUserId}
               photoFile={photoFile}

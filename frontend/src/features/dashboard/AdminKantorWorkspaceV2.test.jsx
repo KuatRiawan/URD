@@ -39,6 +39,7 @@ describe('Admin Kantor Workspace V2 UI & Workflow Verification', () => {
       order_no: 'ORD-2026-001',
       lhpp_id: 'lhpp-1',
       lhpp_status: 'FINAL',
+      conclusion: 'MEMENUHI_SYARAT',
       inspector_sig_file_id: 'sig-1',
       client_sig_file_id: 'sig-2',
       revisions: [

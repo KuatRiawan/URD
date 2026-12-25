@@ -550,9 +550,27 @@ router.post(
 );
 
 // PRD Section 4.2 Dokumen #6: Stiker / Label QR Code Suket Siap Cetak
-router.get('/:id/qr-sticker.pdf', async (req, res, next) => {
+router.get('/:id/qr-sticker.pdf', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'MANAGER', 'MARKETING', 'AHLI_K3', 'INSPECTOR'), async (req, res, next) => {
   try {
     const { id } = req.params;
+    if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+      const { rows: allowed } = await query(
+        `SELECT 1 FROM suket_documents s
+         LEFT JOIN lhpp_documents l ON l.id = s.lhpp_id
+         LEFT JOIN inspections i ON i.id = l.inspection_id
+         WHERE s.id = $1
+           AND (i.inspector_id = $2 OR l.specialist_ak3_id = $2 OR EXISTS (
+             SELECT 1 FROM order_objects oo
+             JOIN assignments a ON a.order_id = oo.order_id
+             WHERE oo.object_id = s.object_id AND a.inspector_id = $2 AND a.status IN ('MENUNGGU', 'DITERIMA')
+           ))
+         LIMIT 1`,
+        [id, req.user.id]
+      );
+      if (!allowed[0]) {
+        throw new AppError(403, 'FORBIDDEN', 'Suket ini tidak termasuk dalam penugasan Anda.');
+      }
+    }
     const { rows } = await query(
       `SELECT s.*,
               t.name AS object_name, t.serial_number, t.capacity, t.capacity_unit, t.install_location,

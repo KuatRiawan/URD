@@ -284,7 +284,7 @@ export function OrdersPage() {
 
       {loading ? (
         <LoadingState label="Memuat daftar Booking dan pemeriksaan..." />
-      ) : error && !createOpen && !detailOpen ? (
+      ) : error && !createOpen && !detailOpen && !csvModalOpen ? (
         <ErrorBanner message={error} onRetry={loadOrders} />
       ) : orders.length === 0 ? (
         <EmptyState
@@ -396,6 +396,7 @@ export function OrdersPage() {
         handleUploadPoAttachment={handleUploadPoAttachment}
         handleUpdateOrderUnit={handleUpdateOrderUnit}
         openOrderDetail={openOrderDetail}
+        onRefreshList={() => loadOrders(true)}
         categories={categories}
         clients={clients}
       />
@@ -403,12 +404,17 @@ export function OrdersPage() {
       {/* Modal Impor CSV Unit */}
       <CsvImportModal
         open={csvModalOpen}
-        onClose={() => setCsvModalOpen(false)}
+        onClose={() => {
+          setError('');
+          setCsvModalOpen(false);
+        }}
         csvTargetOrderId={csvTargetOrderId}
         csvText={csvText}
         setCsvText={setCsvText}
         handleImportCsv={handleImportCsv}
         submitting={submitting}
+        error={error}
+        setError={setError}
       />
 
       {/* Modal Pratinjau PDF Resmi (Surat Tugas) Sebelum Unduh */}

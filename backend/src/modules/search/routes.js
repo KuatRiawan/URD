@@ -24,7 +24,7 @@ router.get('/', async (req, res, next) => {
          FROM orders o
          JOIN clients c ON c.id = o.client_id
          JOIN assignments a ON a.order_id = o.id
-         WHERE a.inspector_id = $2
+         WHERE a.inspector_id = $2 AND a.status IN ('MENUNGGU', 'DITERIMA')
            AND (lower(o.order_no) LIKE $1 OR lower(coalesce(o.po_number, '')) LIKE $1 OR lower(c.name) LIKE $1)
          ORDER BY o.created_at DESC
          LIMIT 6`
@@ -41,7 +41,7 @@ router.get('/', async (req, res, next) => {
          FROM clients c
          JOIN orders o ON o.client_id = c.id
          JOIN assignments a ON a.order_id = o.id
-         WHERE a.inspector_id = $2 AND lower(c.name) LIKE $1
+         WHERE a.inspector_id = $2 AND a.status IN ('MENUNGGU', 'DITERIMA') AND lower(c.name) LIKE $1
          ORDER BY c.name ASC
          LIMIT 6`
       : `SELECT id, name, address, phone, is_active
@@ -58,7 +58,7 @@ router.get('/', async (req, res, next) => {
          JOIN clients c ON c.id = t.client_id
          JOIN order_objects oo ON oo.object_id = t.id
          JOIN assignments a ON a.order_id = oo.order_id
-         WHERE a.inspector_id = $2
+         WHERE a.inspector_id = $2 AND a.status IN ('MENUNGGU', 'DITERIMA')
            AND (lower(t.name) LIKE $1 OR lower(coalesce(t.serial_number, '')) LIKE $1)
          ORDER BY t.name ASC
          LIMIT 6`

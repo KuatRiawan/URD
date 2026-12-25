@@ -71,14 +71,14 @@ export function InspectionHeaderSection({
                 className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                   isFinal
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : inspection.lhpp_status === 'REVISION'
+                    : ['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'REVISION'].includes(inspection.lhpp_status)
                     ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                 }`}
               >
                 {isFinal
                   ? 'Dokumentasi Lapangan Selesai'
-                  : inspection.lhpp_status === 'DIKEMBALIKAN' || inspection.lhpp_status === 'REVISION'
+                  : ['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'REVISION'].includes(inspection.lhpp_status)
                   ? 'Perlu Revisi'
                   : 'Draf Lapangan'}
               </span>
@@ -134,14 +134,15 @@ export function InspectionHeaderSection({
         </div>
 
         {/* Notifikasi Revisi jika ada permintaan revisi aktif */}
-        {latestRevision && inspection.lhpp_status === 'REVISION' && (
+        {['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'REVISION'].includes(inspection.lhpp_status) &&
+          (latestRevision?.reason || inspection.lhpp_review_notes) && (
           <div className="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 flex items-start gap-3">
             <WarningCircle size={20} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" weight="bold" />
             <div className="space-y-1 text-xs">
               <span className="font-bold text-rose-900 dark:text-rose-200 block">
-                Catatan Revisi dari {latestRevision.actor_name || 'Admin Kantor'} (#{latestRevision.revision_no || 1}):
+                Catatan Revisi dari {latestRevision?.actor_name || 'Admin Kantor'} (#{latestRevision?.revision_no || 1}):
               </span>
-              <p className="text-rose-800 dark:text-rose-300">{latestRevision.reason}</p>
+              <p className="text-rose-800 dark:text-rose-300">{latestRevision?.reason || inspection.lhpp_review_notes}</p>
             </div>
           </div>
         )}

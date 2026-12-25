@@ -66,19 +66,29 @@ function maybeMultipartCompetency(req, res, next) {
 
 router.get('/', async (req, res, next) => {
   try {
-    const includeManagers = ['1', 'true'].includes(String(req.query.includeManagers || '').toLowerCase());
+    const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(req.user?.role);
+    const includeManagers = !isInspector && ['1', 'true'].includes(String(req.query.includeManagers || '').toLowerCase());
     const allowedRoles = includeManagers
       ? ['AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER']
       : ['AHLI_K3', 'INSPECTOR'];
-    const { rows: inspectors } = await query(
-      `SELECT u.id, u.full_name AS "fullName", u.email, u.phone, u.role, u.is_active AS "isActive",
-              COALESCE(i.employee_no, u.employee_id) AS "employeeNo", i.notes
-       FROM users u
-       LEFT JOIN inspectors i ON i.user_id = u.id
-       WHERE u.role = ANY($1::text[]) AND u.archived_at IS NULL
-       ORDER BY CASE WHEN u.role IN ('AHLI_K3', 'INSPECTOR') THEN 0 ELSE 1 END, u.full_name ASC`,
-      [allowedRoles]
-    );
+    const { rows: inspectors } = isInspector
+      ? await query(
+          `SELECT u.id, u.full_name AS "fullName", u.email, u.phone, u.role, u.is_active AS "isActive",
+                  COALESCE(i.employee_no, u.employee_id) AS "employeeNo", i.notes
+           FROM users u
+           LEFT JOIN inspectors i ON i.user_id = u.id
+           WHERE u.id = $1 AND u.archived_at IS NULL`,
+          [req.user.id]
+        )
+      : await query(
+          `SELECT u.id, u.full_name AS "fullName", u.email, u.phone, u.role, u.is_active AS "isActive",
+                  COALESCE(i.employee_no, u.employee_id) AS "employeeNo", i.notes
+           FROM users u
+           LEFT JOIN inspectors i ON i.user_id = u.id
+           WHERE u.role = ANY($1::text[]) AND u.archived_at IS NULL
+           ORDER BY CASE WHEN u.role IN ('AHLI_K3', 'INSPECTOR') THEN 0 ELSE 1 END, u.full_name ASC`,
+          [allowedRoles]
+        );
 
     const { rows: competencies } = await query(
       `SELECT ic.id, ic.inspector_id AS "inspectorId", ic.category_id AS "categoryId",
@@ -101,7 +111,9 @@ router.get('/', async (req, res, next) => {
        JOIN object_categories oc ON oc.id = ic.category_id
        LEFT JOIN file_attachments sf ON sf.id = ic.skp_file_id
        LEFT JOIN file_attachments lf ON lf.id = ic.license_file_id
-       ORDER BY ic.valid_until ASC`
+       ${isInspector ? 'WHERE ic.inspector_id = $1' : ''}
+       ORDER BY ic.valid_until ASC`,
+      isInspector ? [req.user.id] : []
     );
 
     const byInspector = {};

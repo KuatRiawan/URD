@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   ArrowRight,
@@ -91,6 +91,14 @@ export function ClientDetailModal({
   });
   const [equipmentCategoryFilter, setEquipmentCategoryFilter] = useState('ALL');
   const [equipmentSearch, setEquipmentSearch] = useState('');
+
+  const detailClientId = detailData?.client?.id;
+  useEffect(() => {
+    setActiveTab('PROFILE');
+    setEditingPicId(null);
+    setEquipmentCategoryFilter('ALL');
+    setEquipmentSearch('');
+  }, [detailClientId]);
 
   if (!detailData) return null;
 
@@ -560,7 +568,7 @@ export function ClientDetailModal({
                         <option value="">Semua Lokasi / Kantor Pusat</option>
                         {locations.map((loc) => (
                           <option key={loc.id} value={loc.id}>
-                            {loc.name} {loc.city ? `(${loc.city})` : ''}
+                            {loc.name} {(loc.regency_name || loc.city) ? `(${loc.regency_name || loc.city})` : ''}
                           </option>
                         ))}
                       </select>
@@ -669,7 +677,7 @@ export function ClientDetailModal({
                         <option value="">Semua Lokasi / Kantor Pusat</option>
                         {locations.map((loc) => (
                           <option key={loc.id} value={loc.id}>
-                            {loc.name} {loc.city ? `(${loc.city})` : ''}
+                            {loc.name} {(loc.regency_name || loc.city) ? `(${loc.regency_name || loc.city})` : ''}
                           </option>
                         ))}
                       </select>
@@ -880,7 +888,7 @@ export function ClientDetailModal({
                     </div>
 
                     <div className="shrink-0 flex items-center gap-2">
-                      {onCreateRenewalOrder && (
+                      {canEdit && onCreateRenewalOrder && (
                         <Button
                           type="button"
                           variant="primary"
@@ -946,7 +954,7 @@ export function ClientDetailModal({
                         iconPosition="right"
                         onClick={() => {
                           onClose();
-                          navigate('/app/orders');
+                          navigate(`/app/orders?orderId=${encodeURIComponent(ord.id)}`);
                         }}
                         title="Buka detail di modul Order"
                       >

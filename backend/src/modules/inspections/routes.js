@@ -16,7 +16,7 @@ import { generateBapDocxBuffer, generateLhppDocxBuffer } from '../../services/do
 import { formatDocumentNumber } from '../../services/system-settings-service.js';
 import { BAP_SCOPE_CATALOG, syncOrderUnitStatus } from '../../services/workflow.js';
 import { recordActivityHistory } from '../../services/inspection-activities.js';
-import { resolveAttachmentPath, saveDataUrlPng, saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
+import { imageUploadMiddleware, resolveAttachmentPath, saveDataUrlPng, saveUploadedFile, validateFileMagicBytes } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
 import { fetchFullBapContext } from '../bap/routes.js';
 import { fetchFullLhppContext } from '../lhpp/routes.js';
@@ -117,7 +117,7 @@ async function saveGeneralData(db, id, body = {}) {
   }
   await db.query(
     `UPDATE inspections
-     SET general_data = COALESCE(general_data, '{}'::jsonb) || $1::jsonb,
+     SET general_data = jsonb_strip_nulls(COALESCE(general_data, '{}'::jsonb) || $1::jsonb),
          inspected_at = CASE WHEN $3 THEN $4::date::timestamp AT TIME ZONE 'Asia/Jakarta' ELSE inspected_at END,
          updated_at = now()
      WHERE id = $2`,
@@ -832,8 +832,10 @@ router.get('/', async (req, res, next) => {
 
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       params.push(req.user.id);
-      conds.push(`(i.inspector_id = $${params.length} OR i.order_id IN (
-        SELECT order_id FROM assignments WHERE inspector_id = $${params.length} AND status IN ('MENUNGGU','DITERIMA')
+      conds.push(`(i.inspector_id = $${params.length} OR EXISTS (
+        SELECT 1 FROM order_objects oo_own
+        WHERE oo_own.order_id = i.order_id AND oo_own.object_id = i.object_id
+          AND oo_own.inspector_id = $${params.length}
       ))`);
     }
     if (status) {
@@ -1024,7 +1026,7 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
       }
 
       const { rows: objRows } = await db.query(
-        `SELECT t.* FROM order_objects oo
+        `SELECT t.*, oo.inspector_id AS unit_inspector_id FROM order_objects oo
          JOIN test_objects t ON t.id = oo.object_id
          WHERE oo.order_id = $1 AND oo.object_id = $2`,
         [orderId, objectId]
@@ -1034,12 +1036,45 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
         throw new AppError(400, 'OBJECT_NOT_IN_ORDER', 'Objek uji tidak terdaftar pada order ini.');
       }
 
-      const { rows: existing } = activity
+      if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+        const assignedUnitInspector = activity?.inspector_id || obj.unit_inspector_id || null;
+        if (assignedUnitInspector && assignedUnitInspector !== req.user.id) {
+          throw new AppError(403, 'FORBIDDEN', 'Unit alat ini ditugaskan kepada Ahli K3 lain.');
+        }
+      }
+
+      let { rows: existing } = activity
         ? await db.query('SELECT * FROM inspections WHERE activity_id = $1', [activityId])
         : await db.query(
             'SELECT * FROM inspections WHERE order_id = $1 AND object_id = $2 AND activity_id IS NULL',
             [orderId, objectId]
           );
+
+      if (activity && !existing[0]) {
+        const { rows: orphanRows } = await db.query(
+          `SELECT * FROM inspections
+           WHERE order_id = $1 AND object_id = $2 AND activity_id IS NULL AND status = 'DRAF'
+           ORDER BY created_at DESC LIMIT 1`,
+          [orderId, objectId]
+        );
+        if (orphanRows[0]) {
+          const orphan = orphanRows[0];
+          if (orphan.inspector_id && orphan.inspector_id !== req.user.id && ['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+            throw new AppError(403, 'FORBIDDEN', 'Draf pemeriksaan ini milik Ahli K3 lain.');
+          }
+          const { rows: adopted } = await db.query(
+            `UPDATE inspections
+             SET activity_id = $1,
+                 inspector_id = COALESCE(inspector_id, $2),
+                 inspected_at = COALESCE(inspected_at, now()),
+                 updated_at = now()
+             WHERE id = $3
+             RETURNING *`,
+            [activityId, req.user.id, orphan.id]
+          );
+          existing = adopted;
+        }
+      }
       if (existing[0]) {
         if (existing[0].status !== 'DRAF') {
           if (existing[0].inspector_id !== req.user.id) {
@@ -1048,17 +1083,22 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
           }
           return existing[0];
         }
-        await seedIdentityPrefillIfEmpty(db, existing[0].id, existing[0].template_version_id, orderId, objectId, activity);
-        // Pastikan inspector_id diperbarui ke pengguna yang sedang memulai pemeriksaan
-        if (existing[0].inspector_id !== req.user.id) {
-          await db.query(
-            'UPDATE inspections SET inspector_id = $1, updated_at = now() WHERE id = $2',
-            [req.user.id, existing[0].id]
-          );
-          existing[0].inspector_id = req.user.id;
+        if (existing[0].inspector_id && existing[0].inspector_id !== req.user.id && ['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+          throw new AppError(403, 'FORBIDDEN', 'Draf pemeriksaan ini milik Ahli K3 lain.');
         }
+        if (!existing[0].inspected_at) {
+          const { rows: touched } = await db.query(
+            `UPDATE inspections
+             SET inspected_at = now(), updated_at = now()
+             WHERE id = $1
+             RETURNING *`,
+            [existing[0].id]
+          );
+          if (touched[0]) existing[0] = touched[0];
+        }
+        await seedIdentityPrefillIfEmpty(db, existing[0].id, existing[0].template_version_id, orderId, objectId, activity);
         // Pemeriksaan mungkin sudah dibuat lebih awal saat BAP disiapkan.
-        // Memulai pemeriksaan tetap harus menandai aktivitas sedang diperiksa.
+        // Memulai pemeriksaan tetap harus menandai aktivitas/unit sedang diperiksa.
         if (activity) {
           await db.query(
             `UPDATE inspection_activities
@@ -1074,14 +1114,14 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
             note: 'Pemeriksaan lapangan dimulai',
             actorId: req.user.id
           });
-          await syncOrderUnitStatus(db, {
-            orderId,
-            objectId,
-            unitStatus: 'SEDANG_DIPERIKSA',
-            inspectorId: req.user.id,
-            actorId: req.user.id
-          });
         }
+        await syncOrderUnitStatus(db, {
+          orderId,
+          objectId,
+          unitStatus: 'SEDANG_DIPERIKSA',
+          inspectorId: req.user.id,
+          actorId: req.user.id
+        });
         await recordAudit(
           {
             userId: req.user.id,
@@ -1212,7 +1252,7 @@ router.get('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
     const { rows } = await query(
-      `SELECT i.*, o.order_no, o.po_number, o.po_date, o.status AS order_status, o.notes AS order_notes,
+      `SELECT i.*, o.order_no, o.po_number, o.po_date, o.service_type, o.status AS order_status, o.notes AS order_notes,
               c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
               cl.name AS location_name, cl.address AS location_address,
               concat_ws(', ', NULLIF(COALESCE(r.name, cl.city), ''),
@@ -1222,7 +1262,7 @@ router.get('/:id', async (req, res, next) => {
                                  ELSE p.name END, '')) AS location_city,
               cc.name AS contact_name, cc.phone AS contact_phone, cc.email AS contact_email,
               s.start_at AS schedule_start_at, s.end_at AS schedule_end_at, s.notes AS schedule_notes,
-              act.inspection_type_code, itype.name AS inspection_type_name,
+              COALESCE(act.inspection_type_code, o.inspection_type_code) AS inspection_type_code, itype.name AS inspection_type_name,
               act.planned_start_at AS activity_start_at, act.planned_end_at AS activity_end_at,
               act.planned_date AS activity_date, act.planned_start_time AS activity_start_time,
               act.schedule_status AS activity_schedule_status,
@@ -1570,12 +1610,6 @@ router.put('/:id/draft', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), vali
 
       if (Array.isArray(scopeItems) && scopeItems.length > 0) {
         await db.query(
-          `UPDATE order_objects
-           SET scope_items = $1::jsonb, updated_at = now()
-           WHERE order_id = $2 AND object_id = $3`,
-          [JSON.stringify(scopeItems), insp.order_id, insp.object_id]
-        );
-        await db.query(
           `UPDATE bap_documents
            SET scope_items = $1::jsonb, updated_at = now()
            WHERE inspection_id = $2 AND status <> 'FINAL'`,
@@ -1748,13 +1782,13 @@ router.post('/:id/findings', authorize('AHLI_K3'), validate(findingSchema), asyn
 router.post(
   '/:id/findings/:findingId/photos',
   authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'),
-  uploadMiddleware.single('photo'),
+  imageUploadMiddleware.single('photo'),
   async (req, res, next) => {
     try {
       const { id, findingId } = req.params;
       if (!req.file) throw new AppError(400, 'NO_FILE', 'Foto wajib dipilih.');
-      await withTransaction(async (db) => {
-        await assertEditableInspection(db, id, req.user);
+      const insp = await withTransaction(async (db) => {
+        const curInsp = await assertEditableInspection(db, id, req.user);
         const { rows } = await db.query(
           'SELECT 1 FROM inspection_findings WHERE id = $1 AND inspection_id = $2',
           [findingId, id]
@@ -1762,6 +1796,7 @@ router.post(
         if (!rows[0]) {
           throw new AppError(404, 'FINDING_NOT_FOUND', 'Temuan tidak ditemukan pada inspeksi ini.');
         }
+        return curInsp;
       });
       const saved = await saveUploadedFile({
         buffer: req.file.buffer,
@@ -1769,6 +1804,9 @@ router.post(
         mimeType: req.file.mimetype,
         ownerType: 'INSPECTION_FINDING',
         ownerId: findingId,
+        orderId: insp.order_id,
+        objectId: insp.object_id,
+        activityId: insp.activity_id || null,
         caption: req.body.caption || null,
         uploadedBy: req.user.id
       });
@@ -1779,17 +1817,21 @@ router.post(
   }
 );
 
-// Pastikan inspeksi belum memiliki LHPP berstatus FINAL/TERBIT sebelum mengubah kategori/foto.
+// Pastikan inspeksi belum memiliki LHPP berstatus review/final/terbit sebelum mengubah kategori/foto.
 async function assertInspectionNotFinalized(db, inspectionId) {
   const { rows } = await db.query(
     `SELECT status FROM lhpp_documents WHERE inspection_id = $1 ORDER BY created_at DESC LIMIT 1`,
     [inspectionId]
   );
-  if (rows[0] && isPublishedLhpp(rows[0].status)) {
+  if (
+    rows[0] &&
+    (isPublishedLhpp(rows[0].status) ||
+      ['MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'].includes(rows[0].status))
+  ) {
     throw new AppError(
       409,
       'LHPP_FINALIZED',
-      'Dokumentasi tidak dapat diubah karena LHPP sudah berstatus final/terbit.'
+      'Dokumentasi tidak dapat diubah karena LHPP sedang direview, menunggu pengesahan, atau sudah final/terbit.'
     );
   }
 }
@@ -1971,7 +2013,7 @@ router.delete(
 router.post(
   '/:id/photos',
   authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
-  uploadMiddleware.single('photo'),
+  imageUploadMiddleware.single('photo'),
   async (req, res, next) => {
     try {
       const { id } = req.params;
@@ -2122,7 +2164,7 @@ router.patch(
 router.put(
   '/:id/photos/:photoId/replace',
   authorize('INSPECTOR', 'AHLI_K3', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
-  uploadMiddleware.single('photo'),
+  imageUploadMiddleware.single('photo'),
   async (req, res, next) => {
     try {
       const { id, photoId } = req.params;
@@ -2143,13 +2185,14 @@ router.put(
         );
         if (!curRows[0]) throw new AppError(404, 'PHOTO_NOT_FOUND', 'Foto tidak ditemukan.');
 
+        validateFileMagicBytes(req.file.buffer, req.file.mimetype);
         const extMap = {
           'image/jpeg': '.jpg',
           'image/png': '.png',
-          'image/webp': '.webp',
-          'application/pdf': '.pdf'
+          'image/webp': '.webp'
         };
-        const ext = extMap[req.file.mimetype] || '.jpg';
+        const ext = extMap[req.file.mimetype];
+        if (!ext) throw new AppError(400, 'INVALID_IMAGE_TYPE', 'Format foto pengganti harus JPG, PNG, atau WEBP.');
         const storageKey = `${Date.now()}-${crypto.randomUUID()}${ext}`;
         const fullPath = resolveAttachmentPath(storageKey);
         fs.mkdirSync(path.dirname(fullPath), { recursive: true });
@@ -2193,7 +2236,18 @@ router.patch(
       await assertInspectionNotFinalized({ query }, id);
       const caption = req.body?.caption !== undefined ? String(req.body.caption).trim() : null;
       const rawCategory = (req.body?.docCategory || req.body?.category || '').trim().toUpperCase();
-      const docCategoryId = req.body?.docCategoryId || null;
+      const hasCategoryProp = Object.hasOwn(req.body || {}, 'docCategoryId');
+      const docCategoryId = hasCategoryProp ? (req.body.docCategoryId || null) : undefined;
+      if (docCategoryId) {
+        const { rows: catRows } = await query(
+          `SELECT id FROM inspection_doc_categories
+           WHERE id = $1 AND inspection_id = $2 AND deleted_at IS NULL`,
+          [docCategoryId, id]
+        );
+        if (!catRows[0]) {
+          throw new AppError(404, 'CATEGORY_NOT_FOUND', 'Kategori dokumentasi tidak ditemukan pada inspeksi ini.');
+        }
+      }
       const displayOrder =
         req.body?.displayOrder !== undefined && req.body?.displayOrder !== null && !Number.isNaN(Number(req.body.displayOrder))
           ? Number(req.body.displayOrder)
@@ -2207,14 +2261,14 @@ router.patch(
         `UPDATE file_attachments
          SET caption = COALESCE($1, caption),
              doc_category = COALESCE($2, doc_category),
-             doc_category_id = COALESCE($3, doc_category_id),
+             doc_category_id = CASE WHEN $7::boolean THEN $3::uuid ELSE doc_category_id END,
              display_order = COALESCE($4, display_order)
          WHERE id = $5 AND owner_id = $6 AND owner_type = 'INSPECTION_FINDING' AND deleted_at IS NULL
          RETURNING id, original_name AS "originalName", caption, doc_category AS "docCategory",
                    doc_category, doc_category_id AS "docCategoryId", doc_category_id,
                    order_id AS "orderId", object_id AS "objectId", activity_id AS "activityId",
                    display_order AS "displayOrder", mime_type AS "mimeType", created_at AS "createdAt"`,
-        [caption, docCategory, docCategoryId, displayOrder, photoId, id]
+        [caption, docCategory, docCategoryId ?? null, displayOrder, photoId, id, hasCategoryProp]
       );
       if (!updated[0]) {
         throw new AppError(404, 'PHOTO_NOT_FOUND', 'Foto tidak ditemukan.');
@@ -2264,19 +2318,32 @@ router.post(
   async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { signerRole, signerName, signerTitle, dataUrl, useSavedSignature } = req.body;
+      const { signerRole: rawSignerRole, signerName, signerTitle, dataUrl, useSavedSignature } = req.body;
+      const isInspectorRole = ['AHLI_K3', 'INSPECTOR'].includes(rawSignerRole);
+      const signerRole = isInspectorRole ? 'AHLI_K3' : 'PERWAKILAN_KLIEN';
+
+      if (useSavedSignature && !isInspectorRole) {
+        throw new AppError(
+          400,
+          'INVALID_SIGNATURE_MODE',
+          'Tanda tangan PIC Perusahaan tidak dapat menggunakan tanda tangan tersimpan akun.'
+        );
+      }
 
       const sig = await withTransaction(async (db) => {
-        await assertEditableInspection(db, id, req.user);
+        const curInsp = await assertEditableInspection(db, id, req.user);
         let file;
         if (useSavedSignature && !dataUrl) {
+          if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role) && curInsp.inspector_id !== req.user.id) {
+            throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat menggunakan tanda tangan tersimpan milik Anda sendiri.');
+          }
           const userRes = await db.query(
             'SELECT signature_file_id FROM users WHERE id = $1',
-            [req.user.id]
+            [curInsp.inspector_id]
           );
           const userSigFileId = userRes.rows[0]?.signature_file_id;
           if (!userSigFileId) {
-            throw new AppError(400, 'NO_SAVED_SIGNATURE', 'Anda belum menyimpan tanda tangan digital di Pengaturan Profil.');
+            throw new AppError(400, 'NO_SAVED_SIGNATURE', 'Inspector belum menyimpan tanda tangan digital di Pengaturan Profil.');
           }
           const fileRes = await db.query(
             'SELECT * FROM file_attachments WHERE id = $1',
@@ -2328,15 +2395,15 @@ router.post(
           await db.query(
             `UPDATE bap_documents
              SET inspector_signer_name = $1, inspector_signer_title = $2, inspector_signature_file_id = $3, inspector_signed_at = now(), updated_at = now()
-             WHERE inspection_id = $4`,
-            [signerName.trim(), signerTitle || 'Ahli K3 Pemeriksa', file.id, id]
+             WHERE (inspection_id = $4 OR (order_id = $5 AND object_id = $6)) AND status <> 'FINAL'`,
+            [signerName.trim(), signerTitle || 'Ahli K3 Pemeriksa', file.id, id, curInsp.order_id, curInsp.object_id]
           );
         } else {
           await db.query(
             `UPDATE bap_documents
              SET client_signer_name = $1, client_signer_title = $2, client_signature_file_id = $3, client_signed_at = now(), updated_at = now()
-             WHERE inspection_id = $4`,
-            [signerName.trim(), signerTitle || 'Pemilik Alat / Perwakilan Klien', file.id, id]
+             WHERE (inspection_id = $4 OR (order_id = $5 AND object_id = $6)) AND status <> 'FINAL'`,
+            [signerName.trim(), signerTitle || 'Pemilik Alat / Perwakilan Klien', file.id, id, curInsp.order_id, curInsp.object_id]
           );
         }
 
@@ -2821,7 +2888,7 @@ router.post(
               type: 'INSPECTION_REVISION_REQUESTED',
               title: `Revisi Inspeksi: ${insp.object_name}`,
               body: `Catatan revisi (${insp.order_no}): ${formattedReason}`,
-              link: '/app/inspections'
+              link: `/app/dashboard?inspectionId=${id}`
             },
             db
           );
@@ -2848,67 +2915,37 @@ router.post(
   }
 );
 
-async function resolveOrCreateInspectionBapContext(db, inspectionId, _currentUser) {
-  const { rows: curBap } = await db.query(
-    'SELECT id FROM bap_documents WHERE inspection_id = $1 ORDER BY created_at DESC LIMIT 1',
+async function resolveInspectionBapContextForRead(db, inspectionId, currentUser) {
+  const { rows: inspRows } = await db.query(
+    `SELECT id, order_id, object_id, inspector_id FROM inspections WHERE id = $1`,
     [inspectionId]
   );
-  if (curBap[0]) {
-    return await fetchFullBapContext(db, curBap[0].id);
+  const insp = inspRows[0];
+  if (!insp) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+
+  if (['AHLI_K3', 'INSPECTOR'].includes(currentUser?.role)) {
+    await assertInspectionOwnership(db, insp, currentUser);
+  } else if (!['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING', 'PIMPINAN', 'MANAGER'].includes(currentUser?.role)) {
+    throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses ke dokumen BAP ini.');
   }
 
-  const { rows: inspRows } = await db.query(
-    `SELECT i.*, o.client_id, o.location_id, t.category_id,
-            oc.code AS category_code, oc.default_bap_scopes,
-            oo.scope_items AS unit_scope_items
-     FROM inspections i
-     JOIN orders o ON o.id = i.order_id
-     JOIN test_objects t ON t.id = i.object_id
-     JOIN object_categories oc ON oc.id = t.category_id
-     LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
-     WHERE i.id = $1`,
-    [inspectionId]
+  const { rows: curBap } = await db.query(
+    `SELECT id FROM bap_documents
+     WHERE inspection_id = $1 OR (order_id = $2 AND object_id = $3)
+     ORDER BY CASE WHEN inspection_id = $1 THEN 0 ELSE 1 END, created_at DESC
+     LIMIT 1`,
+    [inspectionId, insp.order_id, insp.object_id]
   );
-  if (!inspRows[0]) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
-  const insp = inspRows[0];
-
-  const unitScopes =
-    Array.isArray(insp.unit_scope_items) && insp.unit_scope_items.length
-      ? insp.unit_scope_items
-      : Array.isArray(insp.default_bap_scopes) && insp.default_bap_scopes.length
-      ? insp.default_bap_scopes
-      : ['Pemeriksaan Data & Gambar', 'Pemeriksaan Visual', 'Uji Fungsi'];
-
-  const { rows: seqRows } = await db.query("SELECT nextval('bap_no_seq') AS seq");
-  const bapNo = await formatDocumentNumber('bap', {
-    seq: seqRows[0].seq,
-    categoryCode: insp.category_code || 'K3',
-    date: new Date()
-  });
-
-  const { rows: newBap } = await db.query(
-    `INSERT INTO bap_documents
-       (bap_no, inspection_id, order_id, object_id, status, inspection_date, scope_items, notes)
-     VALUES ($1, $2, $3, $4, 'DRAF', COALESCE($5, CURRENT_DATE), $6, $7)
-     RETURNING id`,
-    [
-      bapNo,
-      inspectionId,
-      insp.order_id,
-      insp.object_id,
-      insp.inspected_at || null,
-      JSON.stringify(unitScopes),
-      insp.conclusion_notes || 'Draf BAP disiapkan untuk penandatanganan di lokasi riksa uji.'
-    ]
-  );
-
-  return await fetchFullBapContext(db, newBap[0].id);
+  if (!curBap[0]) {
+    throw new AppError(404, 'BAP_NOT_FOUND', 'Dokumen BAP belum tersedia untuk unit pemeriksaan ini.');
+  }
+  return fetchFullBapContext(db, curBap[0].id);
 }
 
-// M3-15: Unduh Pratinjau / File BAP PDF langsung dari form inspeksi
+// M3-15: Unduh Pratinjau / File BAP PDF langsung dari form inspeksi (read-only, tanpa side-effect insert)
 router.get('/:id/bap/pdf', async (req, res, next) => {
   try {
-    const bap = await resolveOrCreateInspectionBapContext({ query }, req.params.id, req.user);
+    const bap = await resolveInspectionBapContextForRead({ query }, req.params.id, req.user);
     if (!bap) throw new AppError(404, 'BAP_NOT_FOUND', 'Dokumen BAP tidak ditemukan.');
     const pdfBuf = await generateBapPdfBuffer(bap);
     const filename = documentFilename('BAP', bap, 'pdf');
@@ -2920,10 +2957,10 @@ router.get('/:id/bap/pdf', async (req, res, next) => {
   }
 });
 
-// M3-16: Unduh File BAP DOCX langsung dari form inspeksi
+// M3-16: Unduh File BAP DOCX langsung dari form inspeksi (read-only, tanpa side-effect insert)
 router.get('/:id/bap/docx', async (req, res, next) => {
   try {
-    const bap = await resolveOrCreateInspectionBapContext({ query }, req.params.id, req.user);
+    const bap = await resolveInspectionBapContextForRead({ query }, req.params.id, req.user);
     if (!bap) throw new AppError(404, 'BAP_NOT_FOUND', 'Dokumen BAP tidak ditemukan.');
     const docxBuf = await generateBapDocxBuffer(bap);
     const filename = documentFilename('BAP', bap, 'docx');

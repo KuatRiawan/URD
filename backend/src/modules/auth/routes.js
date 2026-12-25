@@ -8,7 +8,7 @@ import { query, withTransaction } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
-import { saveDataUrlPng, saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
+import { imageUploadMiddleware, saveDataUrlPng, saveUploadedFile } from '../../storage/file-storage.js';
 import { AppError } from '../../utils/http.js';
 
 const router = Router();
@@ -420,7 +420,7 @@ router.put('/profile', authenticate, validate(updateProfileSchema), async (req, 
   }
 });
 
-router.post('/avatar', authenticate, uploadMiddleware.single('avatar'), async (req, res, next) => {
+router.post('/avatar', authenticate, imageUploadMiddleware.single('avatar'), async (req, res, next) => {
   try {
     if (!req.file) {
       throw new AppError(400, 'NO_FILE', 'Berkas foto profil wajib diunggah.');
@@ -460,7 +460,7 @@ router.post('/avatar', authenticate, uploadMiddleware.single('avatar'), async (r
 router.post('/signature', authenticate, async (req, res, next) => {
   const isMultipart = req.is('multipart/form-data');
   if (isMultipart) {
-    return uploadMiddleware.single('signature')(req, res, async (err) => {
+    return imageUploadMiddleware.single('signature')(req, res, async (err) => {
       if (err) return next(err);
       try {
         if (!req.file) {

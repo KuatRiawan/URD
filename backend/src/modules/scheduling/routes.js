@@ -3,19 +3,33 @@ import Joi from 'joi';
 import { query } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
+import { findInspectorScheduleConflicts } from '../../services/inspection-activities.js';
 import { AppError } from '../../utils/http.js';
 
 const router = Router();
 router.use(authenticate);
 
 // Cek potensi konflik jadwal untuk Ahli K3 sebelum penugasan/penjadwalan disubmit
-router.get('/conflicts', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'PIMPINAN'), async (req, res, next) => {
+router.get('/conflicts', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING', 'AHLI_K3', 'PIMPINAN'), async (req, res, next) => {
   try {
     const schema = Joi.object({
       inspectorId: Joi.string().uuid().required(),
-      startAt: Joi.date().iso().required(),
-      endAt: Joi.date().iso().greater(Joi.ref('startAt')).required(),
-      excludeOrderId: Joi.string().uuid().allow('', null)
+      startAt: Joi.date().iso().allow('', null),
+      endAt: Joi.date().iso().allow('', null),
+      plannedDate: Joi.date().iso().allow('', null),
+      plannedStartTime: Joi.string().pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/).allow('', null),
+      excludeOrderId: Joi.string().uuid().allow('', null),
+      excludeActivityId: Joi.string().uuid().allow('', null)
+    }).custom((val, helpers) => {
+      const hasRange = Boolean(val.startAt && val.endAt);
+      const hasDate = Boolean(val.plannedDate);
+      if (!hasRange && !hasDate) {
+        return helpers.error('any.required');
+      }
+      if (hasRange && new Date(val.endAt) <= new Date(val.startAt)) {
+        return helpers.error('date.greater');
+      }
+      return val;
     });
     const { error, value } = schema.validate(req.query);
     if (error) {
@@ -26,27 +40,29 @@ router.get('/conflicts', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'P
       throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat memeriksa konflik jadwal milik sendiri.');
     }
 
-    const { rows: conflicts } = await query(
-      `SELECT o.id AS order_id, o.order_no, o.po_number,
-              c.name AS client_name,
-              s.start_at, s.end_at,
-              u.full_name AS inspector_name
-       FROM assignments a
-       JOIN orders o ON o.id = a.order_id
-       JOIN clients c ON c.id = o.client_id
-       JOIN schedules s ON s.order_id = o.id
-       JOIN users u ON u.id = a.inspector_id
-       WHERE a.inspector_id = $1
-         AND ($2::uuid IS NULL OR a.order_id <> $2::uuid)
-         AND a.status IN ('MENUNGGU', 'DITERIMA')
-         AND o.status NOT IN ('SELESAI', 'DIBATALKAN')
-         AND tstzrange(s.start_at, s.end_at) && tstzrange($3::timestamptz, $4::timestamptz)`,
-      [value.inspectorId, value.excludeOrderId || null, value.startAt, value.endAt]
+    const conflicts = await findInspectorScheduleConflicts(
+      { query },
+      {
+        inspectorId: value.inspectorId,
+        startAt: value.startAt || null,
+        endAt: value.endAt || null,
+        plannedDate: value.plannedDate || null,
+        plannedStartTime: value.plannedStartTime || null,
+        excludeOrderId: value.excludeOrderId || null,
+        excludeActivityId: value.excludeActivityId || null
+      }
     );
+
+    const inspectorIds = [...new Set(conflicts.length ? [value.inspectorId] : [])];
+    let inspectorName = null;
+    if (inspectorIds.length) {
+      const { rows: uRows } = await query('SELECT full_name FROM users WHERE id = $1', [value.inspectorId]);
+      inspectorName = uRows[0]?.full_name || null;
+    }
 
     return res.json({
       hasConflict: conflicts.length > 0,
-      conflicts
+      conflicts: conflicts.map((c) => ({ ...c, inspector_name: inspectorName }))
     });
   } catch (err) {
     return next(err);

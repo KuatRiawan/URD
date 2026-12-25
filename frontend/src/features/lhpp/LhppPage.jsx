@@ -799,7 +799,7 @@ export function LhppPage({ defaultView = 'list' }) {
       </div>
       {loading ? (
         <LoadingState label="Memuat dokumen LHPP..." />
-      ) : error ? (
+      ) : error && !detailOpen ? (
         <ErrorBanner message={error} onRetry={loadData} />
       ) : items.length === 0 ? (
         <EmptyState
@@ -836,6 +836,9 @@ export function LhppPage({ defaultView = 'list' }) {
         onClose={() => {
           setDetailOpen(false);
           setFocusUpload(false);
+          setError('');
+          setPhotoFile(null);
+          setPhotoCaption('');
           if (targetLhppId || searchParam) {
             openedLhppRef.current = null;
             setSearchParams((prev) => {

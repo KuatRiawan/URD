@@ -12,7 +12,7 @@ import {
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { useConfirm, useToast } from '../../../components/ui/FeedbackProvider.jsx';
-import { api } from '../../../lib/api/axios.js';
+import { api, extractBlobErrorMessage } from '../../../lib/api/axios.js';
 import { useInspectionDetailForm } from '../hooks/useInspectionDetailForm.js';
 import { InspectionHeaderSection } from './InspectionHeaderSection.jsx';
 import { InspectionStepNav } from './InspectionStepNav.jsx';
@@ -61,13 +61,19 @@ export function InspectionDetailModal({
     formStep,
     setFormStep,
     lastSavedAt,
+    flushDraftToServer,
     handleSaveDraft,
+    handleCreateCategory,
+    handleRenameCategory,
+    handleDeleteCategory,
+    handleReorderCategories,
     handleUploadPhotosBatch,
     handleRetryUploadItem,
     handleDismissUploadItem,
     handleReorderPhotos,
     handleReplacePhoto,
     handleUpdatePhotoCaption,
+    handleUpdatePhotoCategory,
     handleDeletePhoto,
     handleSubmitFinal,
     handleReopenInspection,
@@ -119,6 +125,9 @@ export function InspectionDetailModal({
     });
     setError('');
     try {
+      if (isDraftStatus && isInspector && online && flushDraftToServer) {
+        await flushDraftToServer().catch(() => {});
+      }
       const response = await api.get(`/inspections/${inspection.id}/lhpp/docx`, {
         responseType: 'blob'
       });
@@ -133,7 +142,7 @@ export function InspectionDetailModal({
         loading: false
       });
     } catch (err) {
-      const msg = err.response?.data?.message || 'Gagal memuat pratinjau dokumen LHPP (.docx).';
+      const msg = await extractBlobErrorMessage(err, 'Gagal memuat pratinjau dokumen LHPP (.docx).');
       setLhppPreview({ open: false, blob: null, title: '', filename: '', loading: false });
       setError(msg);
       toast(msg, 'error');
@@ -167,7 +176,7 @@ export function InspectionDetailModal({
       URL.revokeObjectURL(url);
       toast('Dokumen LHPP (.docx) 8 bab berhasil diunduh.', 'success');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Gagal mengunduh file LHPP Word (.docx).';
+      const msg = await extractBlobErrorMessage(err, 'Gagal mengunduh file LHPP Word (.docx).');
       setError(msg);
       toast(msg, 'error');
     } finally {
@@ -180,9 +189,18 @@ export function InspectionDetailModal({
     : !hasSavedSignature
     ? 'Lengkapi TTD di Profil Dahulu'
     : 'Selesaikan Dokumentasi Lapangan';
+  const submitDisabledReason = !online
+    ? 'Sambungkan internet untuk menyelesaikan dokumentasi.'
+    : uploadQueue.length > 0
+    ? 'Tunggu hingga seluruh foto selesai diunggah.'
+    : pendingPhotos.length > 0
+    ? 'Sinkronkan foto tertunda terlebih dahulu.'
+    : !hasSavedSignature
+    ? 'Simpan tanda tangan digital di Pengaturan Profil.'
+    : '';
 
   const modalFooter = (
-    <div className={`flex ${currentStep === 2 ? 'flex-col-reverse sm:flex-row' : 'flex-row'} items-center justify-between gap-2 w-full`}>
+    <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 w-full">
       <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
         {currentStep === 2 && (
           <Button
@@ -215,7 +233,7 @@ export function InspectionDetailModal({
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 sm:w-auto justify-end">
+      <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto justify-end">
         {currentStep === 1 && (
           <Button
             type="button"
@@ -230,18 +248,26 @@ export function InspectionDetailModal({
         {currentStep === 2 && (
           <>
             {isInspector && isDraftStatus ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                icon={PaperPlaneTilt}
-                disabled={!canSubmit}
-                loading={submitting}
-                className="w-full sm:w-auto"
-                onClick={handleSubmitFinal}
-              >
-                {submitLabel}
-              </Button>
+              <div className="flex flex-col items-stretch sm:items-end gap-1 w-full sm:w-auto">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  icon={PaperPlaneTilt}
+                  disabled={!canSubmit}
+                  loading={submitting}
+                  title={submitDisabledReason || undefined}
+                  className="w-full sm:w-auto"
+                  onClick={handleSubmitFinal}
+                >
+                  {submitLabel}
+                </Button>
+                {!canSubmit && submitDisabledReason && (
+                  <span className="text-[11px] text-amber-700 dark:text-amber-300 text-center sm:text-right">
+                    {submitDisabledReason}
+                  </span>
+                )}
+              </div>
             ) : (
               <>
                 <Button
@@ -386,8 +412,9 @@ export function InspectionDetailModal({
         />
 
         {currentStep === 1 && (
-          <div key="section-1" className="animate-section-in">
+          <div key={`section-1-${inspection.id}`} className="animate-section-in">
             <StepDataUmum
+              key={inspection.id}
               inspection={inspection}
               draftGeneralData={draftObjectAttributes}
               setDraftGeneralData={setDraftObjectAttributes}
@@ -397,8 +424,9 @@ export function InspectionDetailModal({
         )}
 
         {currentStep === 2 && (
-          <div key="section-2" className="animate-section-in">
+          <div key={`section-2-${inspection.id}`} className="animate-section-in">
             <StepDocumentation
+              key={inspection.id}
               photos={activeDetail.photos || []}
               uploadQueue={uploadQueue}
               pendingPhotos={pendingPhotos}
@@ -406,11 +434,16 @@ export function InspectionDetailModal({
               online={online}
               readOnly={!isInspector || !isDraftStatus}
               submitting={submitting}
+              onCreateCategory={handleCreateCategory}
+              onRenameCategory={handleRenameCategory}
+              onDeleteCategory={handleDeleteCategory}
+              onReorderCategories={handleReorderCategories}
               onUploadPhotosBatch={handleUploadPhotosBatch}
               onRetryUploadItem={handleRetryUploadItem}
               onDismissUploadItem={handleDismissUploadItem}
               onReplacePhoto={handleReplacePhoto}
               onUpdatePhotoCaption={handleUpdatePhotoCaption}
+              onUpdatePhotoCategory={handleUpdatePhotoCategory}
               onDeletePhoto={handleDeletePhoto}
               onReorderPhotos={handleReorderPhotos}
             />

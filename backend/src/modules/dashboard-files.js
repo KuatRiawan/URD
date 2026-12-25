@@ -35,20 +35,25 @@ async function inspectorCanAccessAttachment(file, inspectorId) {
     INSPECTION_FINDING: `SELECT EXISTS (
       SELECT 1 FROM inspections i
       LEFT JOIN inspection_findings f ON f.inspection_id = i.id
-      WHERE (i.id = $1 OR f.id = $1) AND i.inspector_id = $2
+      LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
+      WHERE (i.id = $1 OR f.id = $1) AND (i.inspector_id = $2 OR oo.inspector_id = $2)
     ) AS allowed`,
     INSPECTION_SIGNATURE: `SELECT EXISTS (
-      SELECT 1 FROM inspections WHERE id = $1 AND inspector_id = $2
+      SELECT 1 FROM inspections i
+      LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
+      WHERE i.id = $1 AND (i.inspector_id = $2 OR oo.inspector_id = $2)
     ) AS allowed`,
     BAP_SIGNATURE: `SELECT EXISTS (
       SELECT 1 FROM bap_documents b
       JOIN inspections i ON i.id = b.inspection_id
-      WHERE b.id = $1 AND i.inspector_id = $2
+      LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
+      WHERE b.id = $1 AND (i.inspector_id = $2 OR oo.inspector_id = $2)
     ) AS allowed`,
     BAP_PDF: `SELECT EXISTS (
       SELECT 1 FROM bap_documents b
       JOIN inspections i ON i.id = b.inspection_id
-      WHERE b.id = $1 AND i.inspector_id = $2
+      LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
+      WHERE b.id = $1 AND (i.inspector_id = $2 OR oo.inspector_id = $2)
     ) AS allowed`,
     LHPP_PDF: `SELECT EXISTS (
       SELECT 1 FROM lhpp_documents l
@@ -116,7 +121,22 @@ async function canRoleAccessAttachment(file, user) {
   if (role === 'ADMIN_SISTEM') return true;
   if (file.owner_type === 'USER_AVATAR') return true;
   if (file.owner_type === 'USER_SIGNATURE') {
-    return file.owner_id === user.id || file.uploaded_by === user.id;
+    if (file.owner_id === user.id || file.uploaded_by === user.id) return true;
+    if (['ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'].includes(role)) {
+      const { rows } = await query(
+        `SELECT (
+           EXISTS (SELECT 1 FROM bap_documents b WHERE b.inspector_signature_file_id = $1)
+           OR EXISTS (SELECT 1 FROM users u
+                      JOIN inspections i ON i.inspector_id = u.id
+                      WHERE u.signature_file_id = $1
+                        AND (EXISTS (SELECT 1 FROM bap_documents b WHERE b.inspection_id = i.id)
+                             OR EXISTS (SELECT 1 FROM lhpp_documents l WHERE l.inspection_id = i.id)))
+         ) AS allowed`,
+        [file.id]
+      );
+      return Boolean(rows[0]?.allowed);
+    }
+    return false;
   }
   if (['AHLI_K3', 'INSPECTOR'].includes(role)) {
     return inspectorCanAccessAttachment(file, user.id);
@@ -268,7 +288,8 @@ router.get('/summary', async (req, res, next) => {
                   c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
                   cl.name AS location_name, cl.address AS location_address, cl.city AS location_city,
                   cc.name AS contact_name, cc.phone AS contact_phone, cc.email AS contact_email,
-                  t.name AS object_name, t.serial_number, t.capacity, t.install_location,
+                  t.name AS object_name, t.brand, t.manufacturer, t.model, t.manufacture_year,
+                  t.serial_number, t.capacity, t.install_location,
                   oc.code AS category_code, oc.name AS category_name,
                   act.planned_date::text AS planned_date,
                   COALESCE(act.planned_start_at, CASE WHEN act.planned_date IS NULL THEN s.start_at END) AS start_at,
@@ -357,7 +378,8 @@ router.get('/summary', async (req, res, next) => {
         urgentExpiringRes,
         recentActivitiesRes,
         regionalMappingRes,
-        monthlyTrendRes
+        monthlyTrendRes,
+        mktExtraRes
       ] = await Promise.all([
         query(`SELECT count(*)::int AS count FROM clients WHERE is_active = true`),
         query(`
@@ -453,23 +475,36 @@ router.get('/summary', async (req, res, next) => {
           LIMIT 8
         `, [req.user.id]),
         query(`
-          SELECT coalesce(nullif(trim(cl.city), ''), 'Pusat / Jabodetabek') AS region_name,
+          SELECT coalesce(nullif(trim(r.name), ''), nullif(trim(cl.city), ''), 'Pusat / Jabodetabek') AS region_name,
                  count(DISTINCT o.id)::int AS order_count,
                  count(oo.id)::int AS unit_count,
                  count(DISTINCT c.id)::int AS client_count
           FROM orders o
           JOIN clients c ON c.id = o.client_id
           LEFT JOIN client_locations cl ON cl.id = o.location_id
+          LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
           LEFT JOIN order_objects oo ON oo.order_id = o.id
           GROUP BY 1
           ORDER BY unit_count DESC, order_count DESC
           LIMIT 8
         `),
-        query(getTrendSql(req.query.period))
+        query(getTrendSql(req.query.period)),
+        query(`
+          SELECT
+            (SELECT count(*)::int FROM inspection_activities
+             WHERE schedule_status = 'DISETUJUI'
+               AND status NOT IN ('SELESAI', 'DIBATALKAN')
+               AND inspector_id IS NULL) AS unassigned_schedules,
+            (SELECT count(*)::int FROM operational_issues
+             WHERE status NOT IN ('SELESAI', 'TIDAK_DAPAT_DILANJUTKAN')) AS open_issues,
+            (SELECT count(*)::int FROM operational_issues
+             WHERE status NOT IN ('SELESAI', 'TIDAK_DAPAT_DILANJUTKAN') AND priority = 'TINGGI') AS high_priority_issues
+        `).catch(() => ({ rows: [{ unassigned_schedules: 0, open_issues: 0, high_priority_issues: 0 }] }))
       ]);
 
       const ordStats = orderStatsRes.rows[0] || {};
       const expStats = expiringStatsRes.rows[0] || {};
+      const mktExtra = mktExtraRes?.rows?.[0] || {};
 
       return res.json({
         role,
@@ -482,11 +517,16 @@ router.get('/summary', async (req, res, next) => {
           completedOrders: ordStats.completed_orders || 0,
           totalOrders: ordStats.total || 0,
           expiringUnitsCount: expStats.within_30_days || 0,
+          suketExpiring30d: expStats.within_30_days || 0,
           remindersH7: expStats.h7_count || 0,
           remindersH14: expStats.h14_count || 0,
           remindersH30: expStats.h30_count || 0,
           pendingFollowupsCount: pendingFollowupsRes.rows[0]?.count || 0,
-          renewedClientsCount: renewedClientsRes.rows[0]?.count || 0
+          pendingFollowups: pendingFollowupsRes.rows[0]?.count || 0,
+          renewedClientsCount: renewedClientsRes.rows[0]?.count || 0,
+          unassignedSchedules: mktExtra.unassigned_schedules || 0,
+          openIssues: mktExtra.open_issues || 0,
+          highPriorityIssues: mktExtra.high_priority_issues || 0
         },
         recentOrders: recentOrdersRes.rows,
         urgentExpiringUnits: urgentExpiringRes.rows,
@@ -594,13 +634,14 @@ router.get('/summary', async (req, res, next) => {
         ORDER BY unit_count DESC, oc.code ASC
       `),
       query(`
-        SELECT coalesce(nullif(trim(cl.city), ''), 'Pusat / Jabodetabek') AS region_name,
+        SELECT coalesce(nullif(trim(r.name), ''), nullif(trim(cl.city), ''), 'Pusat / Jabodetabek') AS region_name,
                count(DISTINCT o.id)::int AS order_count,
                count(oo.id)::int AS unit_count,
                count(DISTINCT c.id)::int AS client_count
         FROM orders o
         JOIN clients c ON c.id = o.client_id
         LEFT JOIN client_locations cl ON cl.id = o.location_id
+        LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
         LEFT JOIN order_objects oo ON oo.order_id = o.id
         GROUP BY 1
         ORDER BY unit_count DESC, order_count DESC
@@ -956,7 +997,7 @@ router.get('/work-queue', async (req, res, next) => {
         description: `Klien: ${r.client_name} (Order: ${r.order_no})${!isInspector ? ` - Ahli K3: ${r.inspector_name}` : ''}`,
         createdAt: r.created_at,
         actionLabel: isPimpinan ? 'Pantau Inspeksi' : 'Lanjutkan Form',
-        link: isPimpinan ? '/app/lhpp?view=monitoring' : '/app/inspections'
+        link: isPimpinan ? '/app/lhpp?view=monitoring' : '/app/dashboard'
       });
     }
 
