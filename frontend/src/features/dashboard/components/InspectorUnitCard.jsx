@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useState } from 'react';
 import {
   ArrowRight,
@@ -31,7 +32,7 @@ export function InspectorUnitCard({
     'SELESAI'
   ].includes(u.unit_status) || u.inspection_status === 'TERKIRIM' || u.inspection_submitted_by_another;
   const isInProgress = ['SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP'].includes(u.unit_status);
-  const isReturned = u.lhpp_status === 'DIKEMBALIKAN';
+  const isReturned = ['DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'].includes(u.lhpp_status);
 
   const contactPhone = u.contact_phone || u.client_phone;
   const waNumber = contactPhone ? contactPhone.replace(/\D/g, '').replace(/^0/, '62') : null;
@@ -89,7 +90,7 @@ export function InspectorUnitCard({
 
   return (
     <article
-      aria-label={`Tugas pemeriksaan untuk ${u.object_name}{u.activity_type_name && <span className="block text-xs font-normal">{u.activity_type_name}</span>}`}
+      aria-label={`Tugas pemeriksaan untuk ${u.object_name}${u.activity_type_name ? ' · ' + u.activity_type_name : ''}`}
       className={`rounded-2xl border bg-white dark:bg-[#151821] p-4 sm:p-5 flex flex-col justify-between transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_20px_-4px_rgba(0,0,0,0.06)] ${
         isReturned
           ? 'border-[#C81E1E]/35 bg-rose-50/20 dark:bg-rose-950/10'
@@ -145,14 +146,14 @@ export function InspectorUnitCard({
           <div className="flex items-center justify-between gap-2">
             <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 min-w-0">
               <Building size={15} className="text-slate-400 shrink-0" />
-              <span className="truncate">{u.client_name}</span>
+              <span className="break-words">{u.client_name}</span>
             </div>
             <button
               type="button"
               onClick={handlePreviewOrDownloadLetter}
               disabled={downloadingLetter}
               aria-label="Pratinjau Surat Tugas Resmi"
-              className="inline-flex items-center gap-1 min-h-10 sm:min-h-9 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-[#C81E1E] dark:hover:text-rose-400 transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50"
+              className="inline-flex items-center gap-1 min-h-11 sm:min-h-9 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-[#C81E1E] dark:hover:text-rose-400 transition-colors cursor-pointer shrink-0 shadow-2xs disabled:opacity-50"
               title="Pratinjau Surat Tugas Resmi sebelum mengunduh"
             >
               <Eye size={13} className="text-[#C81E1E] shrink-0" weight="bold" />
@@ -246,7 +247,12 @@ export function InspectorUnitCard({
           )}
 
           {/* Aksi Pelaksanaan */}
-          {isCompleted ? (
+          {isReturned && u.lhpp_id && u.inspection_status === 'TERKIRIM' ? (
+            <Link to={`/app/lhpp?lhppId=${u.lhpp_id}&action=upload`}
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-[#C81E1E] px-3 text-xs font-bold text-white">
+              Revisi LHPP
+            </Link>
+          ) : isCompleted ? (
             <Button
               variant="outline"
               size="sm"

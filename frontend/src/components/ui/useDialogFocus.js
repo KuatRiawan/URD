@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react';
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const dialogStack = [];
+
 export function useDialogFocus(open, dialogRef, onClose, closeOnEscape = true) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -10,20 +12,22 @@ export function useDialogFocus(open, dialogRef, onClose, closeOnEscape = true) {
   useEffect(() => {
     if (!open) return undefined;
     const previousFocus = document.activeElement;
+    dialogStack.push(dialogRef);
+    const isTop = () => dialogStack.at(-1) === dialogRef;
 
     const getFocusable = () => [
       ...(dialogRef.current?.querySelectorAll(FOCUSABLE_SELECTOR) || [])
-    ];
+    ].filter(el => !el.closest('[hidden], [inert], [aria-hidden="true"]') &&
+      !el.matches('input[type="hidden"], :disabled') && (el.checkVisibility?.({ visibilityProperty: true }) ?? getComputedStyle(el).display !== 'none'));
 
     // Fokus awal yang cerdas: prioritaskan input form, hindari tombol tutup header
     const focusTimer = window.setTimeout(() => {
       const panel = dialogRef.current;
-      if (!panel) return;
+      // Pengguna mungkin sudah mengetik sebelum transisi pembuka selesai.
+      if (!panel || !isTop() || panel.contains(document.activeElement)) return;
 
       // 1. Elemen input/select/textarea pertama yang aktif (untuk form/wizard)
-      const firstField = panel.querySelector(
-        'select:not([disabled]), input:not([type="hidden"]):not([disabled]), textarea:not([disabled])'
-      );
+      const firstField = getFocusable().find(el => el.matches('select, input:not([type=file]), textarea'));
       if (firstField) {
         firstField.focus({ preventScroll: true });
         return;
@@ -46,7 +50,9 @@ export function useDialogFocus(open, dialogRef, onClose, closeOnEscape = true) {
     }, 40);
 
     const handleKeyDown = (event) => {
+      if (!isTop() || event.defaultPrevented) return;
       if (event.key === 'Escape') {
+        event.preventDefault();
         if (!closeOnEscape) return;
         onCloseRef.current?.();
         return;
@@ -69,7 +75,9 @@ export function useDialogFocus(open, dialogRef, onClose, closeOnEscape = true) {
     return () => {
       window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKeyDown);
-      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+      const restore = isTop();
+      dialogStack.splice(dialogStack.lastIndexOf(dialogRef), 1);
+      if (restore && previousFocus instanceof HTMLElement && previousFocus.isConnected) {
         previousFocus.focus();
       }
     };

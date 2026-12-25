@@ -163,6 +163,7 @@ export function TopHeader({
 
   // Logika navigasi cerdas langsung ke halaman detail dokumen/order
   const resolveNotificationDestination = (item) => {
+    if (item.link?.startsWith('/app/') && item.link.includes('?')) return item.link;
     const textToScan = `${item.title || ''} ${item.body || ''} ${item.link || ''}`;
 
     // Ekstrak nomor PO atau nomor Order dari judul/deskripsi
@@ -227,7 +228,7 @@ export function TopHeader({
     }
 
     // Emit event custom agar jika user sudah berada di halaman orders, modal langsung terbuka
-    if (identifier) {
+    if (identifier && dest.startsWith('/app/orders?orderNo=')) {
       window.dispatchEvent(
         new CustomEvent('urd:open-order-detail', { detail: { identifier } })
       );
@@ -255,7 +256,7 @@ export function TopHeader({
         </button>
 
         {/* Mobile Logo Brand */}
-        <div className="flex items-center gap-2.5 lg:hidden">
+        <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
           <span className="inline-flex items-center justify-center rounded-lg bg-white p-1 border border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)] shrink-0">
             <img
               src={logoUrd}
@@ -266,7 +267,7 @@ export function TopHeader({
             />
           </span>
           <div className="sm:hidden leading-none min-w-0">
-            <span className="font-bold text-xs text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.015em] block truncate max-w-[132px]">
+            <span className="font-bold text-xs text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.015em] block leading-tight">
               PT Upaya Riksa Daya
             </span>
             <span className="text-[10px] font-medium text-[#6E6E73] dark:text-[#98989D] block mt-0.5">
@@ -278,10 +279,10 @@ export function TopHeader({
         {/* Breadcrumb Navigation */}
         <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-xs text-[#6E6E73] dark:text-[#98989D] font-medium min-w-0">
           <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] shrink-0 whitespace-nowrap">URD</span>
-          <span className="hidden xl:inline text-black/20 dark:text-white/20 shrink-0">/</span>
-          <span className="hidden xl:inline text-[#6E6E73] dark:text-[#98989D] whitespace-nowrap">{currentNav?.group || 'Menu'}</span>
+          <span className="hidden 2xl:inline text-black/20 dark:text-white/20 shrink-0">/</span>
+          <span className="hidden 2xl:inline text-[#6E6E73] dark:text-[#98989D] whitespace-nowrap">{currentNav?.group || 'Menu'}</span>
           <span className="text-black/20 dark:text-white/20 shrink-0">/</span>
-          <span className="font-semibold text-[#C81E1E] dark:text-rose-400 truncate whitespace-nowrap">{currentNav?.label || 'Dasbor'}</span>
+          <span className="font-semibold text-[#C81E1E] dark:text-rose-400 whitespace-normal leading-tight">{currentNav?.label || 'Dasbor'}</span>
         </nav>
       </div>
 
@@ -304,8 +305,8 @@ export function TopHeader({
           className="hidden sm:inline-flex h-8.5 px-3 items-center gap-2 rounded-[10px] border border-black/[0.07] dark:border-white/[0.08] bg-black/[0.035] dark:bg-white/[0.05] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] transition-all cursor-pointer whitespace-nowrap shrink-0"
         >
           <MagnifyingGlass size={14} className="text-[#6E6E73] dark:text-[#98989D] shrink-0" aria-hidden="true" />
-          <span className="hidden md:inline xl:hidden">Cari...</span>
-          <span className="hidden xl:inline">Cari nomor Booking, klien, alat...</span>
+          <span className="hidden md:inline 2xl:hidden">Cari...</span>
+          <span className="hidden 2xl:inline">Cari Booking, klien, alat</span>
         </button>
 
         {/* Status Offline & Sinkronisasi Khusus Inspector */}
@@ -320,6 +321,7 @@ export function TopHeader({
                 ? 'bg-[#C81E1E]/10 text-[#C81E1E] border-[#C81E1E]/25 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-900'
                 : 'bg-white/80 dark:bg-white/[0.05] text-[#1D1D1F] dark:text-[#F5F5F7] border-black/[0.08] dark:border-white/[0.09] hover:bg-black/[0.04]'
             }`}
+            aria-label="Penyimpanan Offline & Antrean Sinkronisasi"
             title="Penyimpanan Offline & Antrean Sinkronisasi"
           >
             {!isOnline ? (
@@ -357,7 +359,7 @@ export function TopHeader({
             className="relative h-10 w-10 sm:h-8.5 sm:w-auto px-0 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-full sm:rounded-[10px] border border-black/[0.08] dark:border-white/[0.09] bg-white/80 dark:bg-white/[0.05] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer whitespace-nowrap shrink-0"
           >
             <Bell size={16} aria-hidden="true" className="text-[#6E6E73] dark:text-[#98989D]" />
-            <span className="hidden md:inline">Notifikasi</span>
+            <span className="hidden xl:inline">Notifikasi</span>
             {unreadCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 sm:static inline-flex min-w-4.5 h-4.5 items-center justify-center rounded-full bg-[#C81E1E] px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-[#151821]">
                 {unreadCount}

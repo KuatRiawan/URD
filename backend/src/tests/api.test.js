@@ -1,8 +1,9 @@
-import { approveLhpp } from './approve-lhpp.js';
+import { approveLhpp, uploadLhppPreview } from './approve-lhpp.js';
 import crypto from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seedDatabase } from '../../seeds/seed.js';
+import { env } from '../config/env.js';
 import { app } from '../app.js';
 import { runMigrations } from '../database/migrate.js';
 import { pool, query } from '../database/pool.js';
@@ -147,6 +148,35 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
   });
 
   describe('2. Otorisasi Berbasis Peran (RBAC)', () => {
+    it('membatasi QR OpenWA, meneruskan kunci server dan tidak menyimpan QR di cache', async () => {
+      const session = role => request(app).get('/api/v1/system-settings/openwa/session')
+        .set('Authorization', `Bearer ${tokens[role]}`);
+      const oldToken = env.whatsapp.openWaToken;
+      const fetchMock = vi.spyOn(globalThis, 'fetch');
+      try {
+        expect((await session('ADMIN_KANTOR')).status).toBe(403);
+        env.whatsapp.openWaToken = '';
+        expect((await session('ADMIN_SISTEM')).body.code).toBe('OPENWA_NOT_CONFIGURED');
+        expect(fetchMock).not.toHaveBeenCalled();
+        env.whatsapp.openWaToken = crypto.randomBytes(32).toString('hex');
+        fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
+        expect((await session('ADMIN_SISTEM')).body.code).toBe('OPENWA_KEY_MISMATCH');
+        fetchMock.mockResolvedValueOnce(Response.json({ connected: false, qr: 'synthetic-qr' }));
+        const qr = await session('ADMIN_SISTEM');
+        expect(qr.status).toBe(200);
+        expect(qr.headers['cache-control']).toContain('no-store');
+        expect(qr.body.qrImage).toMatch(/^data:image\/png;base64,/);
+        expect(fetchMock).toHaveBeenCalledWith(`${env.whatsapp.openWaBridge}/session`, expect.objectContaining({
+          headers: { Authorization: env.whatsapp.openWaToken }, redirect: 'error'
+        }));
+        fetchMock.mockResolvedValueOnce(Response.json({ connected: true, qr: 'stale' }));
+        expect((await session('ADMIN_SISTEM')).body).toEqual({ connected: true, qrImage: null });
+      } finally {
+        env.whatsapp.openWaToken = oldToken;
+        fetchMock.mockRestore();
+      }
+    });
+
     it('hanya ADMIN_SISTEM yang dapat mengelola daftar pengguna', async () => {
       const forbiddenRes = await request(app)
         .get('/api/v1/users')
@@ -239,7 +269,9 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .send({
           name: 'Pabrik Plant 1 Cikarang',
           address: 'Jl. Jababeka Raya Kav. A-9',
-          city: 'Bekasi'
+          provinceId: '32',
+          regencyId: '3216',
+          city: 'Kabupaten Bekasi'
         });
       expect(locRes.status).toBe(201);
       locationId = locRes.body.location.id;
@@ -345,6 +377,8 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
+          bookingDocumentType: 'NON_PO',
+          inspectionTypeCode: 'BERKALA',
           clientId,
           locationId,
           contactId,
@@ -429,6 +463,8 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
+          bookingDocumentType: 'NON_PO',
+          inspectionTypeCode: 'BERKALA',
           clientId,
           serviceType: 'PEMERIKSAAN_BERKALA',
           source: 'EMAIL',
@@ -511,6 +547,8 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
+          bookingDocumentType: 'NON_PO',
+          inspectionTypeCode: 'BERKALA',
           clientId,
           serviceType: 'PEMERIKSAAN_BERKALA',
           source: 'EMAIL',
@@ -579,7 +617,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       }
     });
 
-    it('Inspector melaporkan kendala, Pimpinan memantau, Marketing menindaklanjuti dengan histori', async () => {
+    it('Inspector melaporkan kendala, Pimpinan memantau, Admin Kantor menindaklanjuti dengan histori', async () => {
       const create = await request(app)
         .post('/api/v1/issues')
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
@@ -606,6 +644,13 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .get(`/api/v1/dashboard/files/${evidence.body.evidence.id}`)
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`);
       expect(evidenceAccess.status).toBe(200);
+      await request(app).get(`/api/v1/issues/${issueId}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`).expect(200);
+      await request(app).patch(`/api/v1/issues/${issueId}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`)
+        .send({ status: 'SEDANG_DITANGANI', actionNote: 'Uji hak akses' }).expect(403);
+      await request(app).get(`/api/v1/dashboard/files/${evidence.body.evidence.id}`)
+        .set('Authorization', `Bearer ${tokens.MARKETING}`).expect(403);
 
       const globalSearch = await request(app)
         .get(`/api/v1/search?q=${create.body.issue.issue_no}`)
@@ -625,6 +670,16 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       expect(managerList.status).toBe(200);
       expect(managerList.body.items.some((issue) => issue.id === issueId)).toBe(true);
 
+      const linked = await request(app).get('/api/v1/issues')
+        .query({ issueId, tab: 'ACTION_NEEDED', page: 1, limit: 20 })
+        .set('Authorization', `Bearer ${tokens.PIMPINAN}`).expect(200);
+      expect(linked.body.total).toBe(1);
+      expect(linked.body.items[0].id).toBe(issueId);
+      const resolved = await request(app).get('/api/v1/issues')
+        .query({ issueId, tab: 'RESOLVED' })
+        .set('Authorization', `Bearer ${tokens.PIMPINAN}`).expect(200);
+      expect(resolved.body.total).toBe(0);
+
       const forbiddenUpdate = await request(app)
         .patch(`/api/v1/issues/${issueId}`)
         .set('Authorization', `Bearer ${tokens.PIMPINAN}`)
@@ -643,6 +698,8 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`);
       expect(detail.status).toBe(200);
       expect(detail.body.events).toHaveLength(3);
+      expect(detail.body.events.find(event => event.event_type === 'BUKTI_DITAMBAHKAN').note)
+        .toContain('bukti-kendala.png');
       expect(detail.body.evidence).toHaveLength(1);
       const audited = await query(
         "SELECT count(*)::int AS total FROM audit_logs WHERE entity = 'operational_issues' AND entity_id = $1",
@@ -787,33 +844,34 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`);
       expect(legacySubmitReview.status).toBe(410);
 
+      await uploadLhppPreview(lhppId, tokens.AHLI_K3_PAA);
       const submitForFinalization = await request(app)
         .post(`/api/v1/lhpp/${lhppId}/submit-finalization`)
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`);
       expect(submitForFinalization.status).toBe(200);
-      expect(submitForFinalization.body.lhpp.status).toBe('SIAP_PREVIEW');
+      expect(submitForFinalization.body.lhpp.status).toBe('MENUNGGU_REVIEW_ADMIN');
 
-      // Marketing dapat mengembalikan LHPP yang belum layak terbit (bukan hanya memfinalisasi).
+      // Admin Kantor dapat mengembalikan LHPP yang belum layak terbit (bukan hanya memfinalisasi).
       // Tanpa alasan yang jelas permintaan harus ditolak.
       const returnWithoutNote = await request(app)
-        .post(`/api/v1/lhpp/${lhppId}/return`)
+        .post(`/api/v1/lhpp/${lhppId}/admin-review`)
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
-        .send({ note: 'salah' });
+        .send({ decision: 'RETURN', note: 'x' });
       expect(returnWithoutNote.status).toBe(400);
 
-      // Hanya Marketing/Admin Sistem yang boleh mengembalikan dokumen.
+      // Hanya Admin Kantor/Admin Sistem yang boleh mengembalikan dokumen.
       const returnByInspector = await request(app)
-        .post(`/api/v1/lhpp/${lhppId}/return`)
+        .post(`/api/v1/lhpp/${lhppId}/admin-review`)
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`)
-        .send({ note: 'Inspector tidak berwenang mengembalikan dokumen ini.' });
+        .send({ decision: 'RETURN', note: 'Inspector tidak berwenang mengembalikan dokumen ini.' });
       expect(returnByInspector.status).toBe(403);
 
       const returnRes = await request(app)
-        .post(`/api/v1/lhpp/${lhppId}/return`)
+        .post(`/api/v1/lhpp/${lhppId}/admin-review`)
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`)
-        .send({ note: 'Kesimpulan unit belum sesuai temuan; mohon perbaiki analisis dan foto pendukung.' });
+        .send({ decision: 'RETURN', note: 'Kesimpulan unit belum sesuai temuan; mohon perbaiki analisis dan foto pendukung.' });
       expect(returnRes.status).toBe(200);
-      expect(returnRes.body.lhpp.status).toBe('DIKEMBALIKAN');
+      expect(returnRes.body.lhpp.status).toBe('REVISI_INSPECTOR');
       expect(returnRes.body.lhpp.review_notes).toContain('mohon perbaiki analisis');
 
       // Unit kembali ke tahap revisi dan PO tercatat menunggu laporan (bukan macet).
@@ -839,7 +897,7 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .post(`/api/v1/lhpp/${lhppId}/submit-finalization`)
         .set('Authorization', `Bearer ${tokens.AHLI_K3_PAA}`);
       expect(resubmit.status).toBe(200);
-      expect(resubmit.body.lhpp.status).toBe('SIAP_PREVIEW');
+      expect(resubmit.body.lhpp.status).toBe('MENUNGGU_REVIEW_ADMIN');
       expect(resubmit.body.lhpp.version).toBeGreaterThan(returnRes.body.lhpp.version);
 
       const inspectorFinalize = await request(app)
@@ -952,6 +1010,17 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`);
       expect(auditRes.status).toBe(200);
       expect(auditRes.body.items.length).toBeGreaterThan(5);
+      const loginLogs = await request(app)
+        .get('/api/v1/audit-logs?category=AUTH&q=AUTH_LOGIN&limit=1&page=2')
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`);
+      expect(loginLogs.status).toBe(200);
+      expect(loginLogs.body.total).toBeGreaterThan(1);
+      expect(loginLogs.body.items).toHaveLength(1);
+      expect(loginLogs.body.items[0].action).toBe('AUTH_LOGIN');
+      const orders = await request(app)
+        .get('/api/v1/audit-logs?category=ORDER&q=AUTH_LOGIN')
+        .set('Authorization', `Bearer ${tokens.ADMIN_SISTEM}`);
+      expect(orders.body.total).toBe(0);
 
       await expect(
         query("DELETE FROM audit_logs WHERE action = 'AUTH_LOGIN'")
@@ -972,6 +1041,8 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
+          bookingDocumentType: 'PO_SP',
+          inspectionTypeCode: 'BERKALA',
           clientId,
           locationId,
           contactId,
@@ -1049,6 +1120,8 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
+          bookingDocumentType: 'PO_SP',
+          inspectionTypeCode: 'BERKALA',
           clientId,
           poNumber: 'po-urd-2026-001',
           serviceType: 'PEMERIKSAAN_BERKALA',
@@ -1651,6 +1724,8 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
+          bookingDocumentType: 'PO_SP',
+          inspectionTypeCode: 'PERTAMA',
           clientId,
           locationId,
           contactId,
@@ -1769,6 +1844,8 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
+          bookingDocumentType: 'NON_PO',
+          inspectionTypeCode: 'BERKALA',
           clientId,
           locationId,
           contactId,

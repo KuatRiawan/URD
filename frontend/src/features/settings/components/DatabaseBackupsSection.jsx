@@ -67,7 +67,7 @@ export function DatabaseBackupsSection({
               <div>
                 <strong className="block font-semibold">Cakupan Teknis Arsip SQL Dump Database:</strong>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                  Setiap snapshot menghasilkan file dump SQL relasional lengkap (`BEGIN ... INSERT INTO ... COMMIT`) dari 24 tabel operasional (orders, unit alat, jadwal, inspeksi, BAP, LHPP, Suket K3, pengguna, dan audit logs) beserta verifikasi checksum integritas SHA-256.
+                  Cadangan berisi data operasional dalam format SQL dan nilai SHA-256 untuk memeriksa keutuhan berkas.
                 </p>
               </div>
             </div>
@@ -169,7 +169,7 @@ export function DatabaseBackupsSection({
             </button>
           </div>
           <CardDescription>
-            Demi keamanan data dan mencegah insiden kerusakan transaksi yang sedang berjalan, restorasi database PostgreSQL dilakukan melalui antarmuka baris perintah (CLI) oleh Administrator Infrastruktur, bukan melalui tombol otomatis di web browser.
+            Hubungi administrator infrastruktur untuk memulihkan data PostgreSQL dengan aman.
           </CardDescription>
         </CardHeader>
         {showRunbook && (

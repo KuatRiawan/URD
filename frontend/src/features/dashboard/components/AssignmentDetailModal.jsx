@@ -48,7 +48,7 @@ export function AssignmentDetailModal({
     'SELESAI'
   ].includes(u.unit_status);
   const isInProgress = ['SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP'].includes(u.unit_status);
-  const isReturned = u.lhpp_status === 'DIKEMBALIKAN';
+  const isReturned = ['DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'].includes(u.lhpp_status);
 
   const contactPhone = u.contact_phone || u.client_phone;
   const waNumber = contactPhone ? contactPhone.replace(/\D/g, '').replace(/^0/, '62') : null;

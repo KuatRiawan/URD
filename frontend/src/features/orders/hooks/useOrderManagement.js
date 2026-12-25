@@ -1,10 +1,10 @@
 import { responseFilename } from '../../../lib/utils/document-filename.js';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../../lib/api/axios.js';
 import { INSPECTION_TYPE_OPTIONS } from '../orderConstants.js';
 
-export function useOrderManagement() {
+export function useOrderManagement(role) {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlStatus = searchParams.get('status') || '';
 
@@ -58,6 +58,9 @@ export function useOrderManagement() {
   const [createOpen, setCreateOpen] = useState(false);
   const [poWizardStep, setPoWizardStep] = useState(1);
   const [clientMode, setClientMode] = useState('EXISTING');
+  const clientRequest = useRef(0);
+  const [clientLocations, setClientLocations] = useState([]);
+  const [clientContacts, setClientContacts] = useState([]);
   const [clientObjects, setClientObjects] = useState([]);
   const [createForm, setCreateForm] = useState({
     bookingDocumentType: 'PO_SP',
@@ -114,7 +117,9 @@ export function useOrderManagement() {
   // State Peringatan Konflik Jadwal
   const [scheduleConflicts, setScheduleConflicts] = useState([]);
 
+  const orderRequest = useRef(0);
   const loadOrders = useCallback(async (isSilent = false) => {
+    const request = ++orderRequest.current;
     if (!isSilent) {
       setLoading(true);
     }
@@ -128,19 +133,21 @@ export function useOrderManagement() {
         api.get('/inspectors').catch(() => ({ data: { items: [] } })),
         api.get('/objects/categories').catch(() => ({ data: { categories: [] } }))
       ]);
+      if (request !== orderRequest.current) return;
       setOrders(ordersRes.data?.items || []);
       setTotal(ordersRes.data?.total || 0);
       setClients(clientsRes.data?.items || []);
       setInspectors(inspectorsRes.data?.items || []);
       setCategories(catsRes.data?.categories || []);
     } catch (err) {
+      if (request !== orderRequest.current) return;
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
           'Gagal memuat daftar Booking & order pemeriksaan.'
       );
     } finally {
-      if (!isSilent) {
+      if (request === orderRequest.current) {
         setLoading(false);
       }
     }
@@ -166,20 +173,27 @@ export function useOrderManagement() {
       contactPhone: '',
       contactEmail: ''
     }));
-    if (!clientId) {
-      setClientObjects([]);
-      return;
+    const request = ++clientRequest.current;
+    setClientLocations([]);
+    setClientContacts([]);
+    setClientObjects([]);
+    if (!clientId) return;
+
+    const [profile, history] = await Promise.allSettled([
+      api.get(`/clients/${clientId}`),
+      api.get(`/clients/${clientId}/equipment-history`)
+    ]);
+    if (request !== clientRequest.current) return;
+    if (profile.status === 'fulfilled') {
+      setClientLocations(profile.value.data.locations || []);
+      setClientContacts(profile.value.data.contacts || []);
+    } else {
+      setError('Lokasi dan PIC belum dimuat. Pilih kembali klien untuk mencoba lagi.');
     }
-    try {
-      const res = await api.get(`/clients/${clientId}/equipment-history`);
-      setClientObjects(res.data?.items || []);
-    } catch {
-      try {
-        const fallback = await api.get('/objects', { params: { clientId, limit: 100 } });
-        setClientObjects(fallback.data?.items || []);
-      } catch {
-        setClientObjects([]);
-      }
+    if (history.status === 'fulfilled') {
+      setClientObjects(history.value.data.items || []);
+    } else if (profile.status === 'fulfilled') {
+      setClientObjects((profile.value.data.objects || []).filter(obj => obj.is_active !== false));
     }
   };
 
@@ -265,6 +279,12 @@ export function useOrderManagement() {
         setError('Pilih perusahaan klien terdaftar atau ketik nama perusahaan klien baru.');
         return;
       }
+      const { locationId, locationAddress, locationProvinceId, locationRegencyId } = createForm;
+      if (!locationId && ((role === 'MARKETING' && locationAddress?.trim()) || locationProvinceId || locationRegencyId)
+          && (!locationAddress?.trim() || !locationProvinceId || !locationRegencyId)) {
+        setError('Lengkapi alamat, provinsi, dan kota atau kabupaten lokasi baru.');
+        return;
+      }
       setPoWizardStep(3);
       return;
     }
@@ -319,7 +339,11 @@ export function useOrderManagement() {
     setSubmitting(true);
     setError('');
     try {
+      const locationId = clientMode === 'EXISTING' ? createForm.locationId || null : null;
+      const contactId = clientMode === 'EXISTING' ? createForm.contactId || null : null;
       const { data } = await api.post('/orders', {
+        locationId,
+        contactId,
         bookingDocumentType: createForm.bookingDocumentType,
         poNumber: createForm.poNumber?.trim() || null,
         poDate: createForm.poDate || null,
@@ -336,7 +360,7 @@ export function useOrderManagement() {
               }
             : null,
         newLocation:
-          createForm.locationName?.trim() || createForm.locationAddress?.trim()
+          !locationId && (createForm.locationName?.trim() || createForm.locationAddress?.trim())
             ? {
                 name: createForm.locationName?.trim() || 'Lokasi Utama Pabrik / Site',
                 address: createForm.locationAddress?.trim() || '',
@@ -345,9 +369,7 @@ export function useOrderManagement() {
               }
             : null,
         newContact:
-          createForm.contactName?.trim() ||
-          createForm.contactPhone?.trim() ||
-          createForm.contactEmail?.trim()
+          !contactId && (createForm.contactName?.trim() || createForm.contactPhone?.trim() || createForm.contactEmail?.trim())
             ? {
                 name: createForm.contactName?.trim() || 'PIC K3 / Operasional',
                 position: createForm.contactPosition?.trim() || 'PIC K3 / HSE',
@@ -364,6 +386,8 @@ export function useOrderManagement() {
         units: pendingUnits,
       });
       setCreateOpen(false);
+      setClientMode('EXISTING');
+      handleClientChange('');
       setPoWizardStep(1);
       setCreateForm({
         bookingDocumentType: 'PO_SP',
@@ -840,6 +864,8 @@ export function useOrderManagement() {
     clientMode,
     setClientMode,
     clientObjects,
+    clientContacts,
+    clientLocations,
     createForm,
     setCreateForm,
     newUnitRow,

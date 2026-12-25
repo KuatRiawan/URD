@@ -204,7 +204,9 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
     const conds = [];
     const params = [];
 
-    if (status) {
+    if (status === 'EXPIRING_SOON') {
+      conds.push('s.valid_until IS NOT NULL AND s.valid_until - CURRENT_DATE <= 30');
+    } else if (status) {
       params.push(status);
       conds.push(`s.status = $${params.length}`);
     }

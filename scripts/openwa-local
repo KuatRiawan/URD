@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Jalankan OpenWA secara lokal tanpa menerbitkan port di jaringan kantor.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+root="$PWD"
+dir="$root/.local/openwa"
+mkdir -p "$dir/session"
+cd "$dir"
+if [[ ! -f key ]]; then
+  (set -C; openssl rand -hex 32 >key)
+fi
+export WA_API_KEY="$(cat key)"
+if [[ -n "${WA_OPENWA_TOKEN:-}" ]]; then
+  export WA_API_KEY="$WA_OPENWA_TOKEN"
+elif [[ -f "$root/.env" ]]; then
+  configured=$(sed -n 's/^WA_OPENWA_TOKEN=//p' "$root/.env" | head -1)
+  if [[ -n "$configured" ]]; then export WA_API_KEY="$configured"; fi
+fi
+if [[ ${#WA_API_KEY} -lt 32 ]]; then echo 'Periksa WA_OPENWA_TOKEN (minimal 32 karakter).' >&2; exit 1; fi
+if [[ ! -x "${WA_EXECUTABLE_PATH:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}" ]]; then
+  echo 'Atur WA_EXECUTABLE_PATH ke lokasi Google Chrome.' >&2
+  exit 1
+fi
+export WA_EXECUTABLE_PATH="${WA_EXECUTABLE_PATH:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+if ! node -e "process.exit(require('./node_modules/@open-wa/wa-automate/package.json').version === '5.15.2' ? 0 : 1)" 2>/dev/null; then
+  PUPPETEER_SKIP_DOWNLOAD=true npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund --save-exact @open-wa/wa-automate@5.15.2
+fi
+export WA_HOST=127.0.0.1 WA_PORT=18080 WA_SESSION_ID=urd-local WA_SESSION_DATA_PATH="$dir/session"
+export WA_QR_TIMEOUT=0 WA_QR_LOG_SKIP=true
+node "$root/deploy/openwa/bridge.mjs" --local &
+bridge=$!
+trap 'kill "$bridge" 2>/dev/null || true; if [[ -n "${wa:-}" ]]; then kill "$wa" 2>/dev/null || true; fi' EXIT
+trap 'exit 0' TERM INT
+echo 'Buka Pengaturan → Gateway → Lihat status dan QR. Jalankan ulang backend setelah membuat kunci pertama kali.'
+node node_modules/@open-wa/wa-automate/dist/cli.cjs --use-chrome > openwa.log 2>&1 &
+wa=$!
+while kill -0 "$bridge" && kill -0 "$wa"; do sleep 2; done
+echo 'Layanan berhenti. Periksa port lokal dan .local/openwa/openwa.log.' >&2
+exit 1

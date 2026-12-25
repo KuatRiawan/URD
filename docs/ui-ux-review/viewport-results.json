@@ -1,0 +1,1144 @@
+{
+  "browser": "Chrome/159.0.8154.113",
+  "sizes": [
+    [
+      375,
+      812
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      430,
+      932
+    ],
+    [
+      768,
+      1024
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      1440,
+      900
+    ]
+  ],
+  "method": "Per URL, pengujian terakhir. Jumlah kesalahan HTTP dan konsol sesudah login, lebar berlebih maksimum dalam piksel, dan label navigasi yang terpotong.",
+  "results": [
+    {
+      "role": "Admin Kantor",
+      "route": "/app/bap",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/certificate-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/clients",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/dashboard",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/distributions",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/distributions?status=DITERIMA",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/history",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/issues",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/issues?tab=HIGH_PRIORITY",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/lhpp",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/lhpp-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/lhpp?status=MENUNGGU_REVIEW_ADMIN",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/lhpp?view=monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/notifications",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/objects",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/orders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/reminders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/reminders?tab=log",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/reminders?tab=missing",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/reminders?tab=skp",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/schedule",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/settings",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/suket",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/suket?status=EXPIRING_SOON",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Admin Kantor",
+      "route": "/app/suket?view=register",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/audit-logs",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/bap",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/certificate-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/clients",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/dashboard",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/distributions",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/history",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/issues",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/lhpp",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/lhpp-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/lhpp?view=monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/notifications",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/objects",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/orders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/reminders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/schedule",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/schedule?tab=skp",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/settings",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/settings?tab=role_specific&subtab=backups",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/settings?tab=role_specific&subtab=company_profile",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/settings?tab=role_specific&subtab=equipment_master",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/settings?tab=role_specific&subtab=gateways",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/settings?tab=role_specific&subtab=lhpp_templates",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/settings?tab=role_specific&subtab=numbering",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/settings?tab=role_specific&subtab=reminders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/settings?tab=role_specific&subtab=system_info",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/suket",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/users",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/users?tab=competencies",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Super Admin",
+      "route": "/app/users?tab=rbac_matrix",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/bap",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/certificate-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/clients",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/dashboard",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/history",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/issues",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/issues?tab=RESOLVED",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/lhpp",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/lhpp-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/lhpp?view=monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/notifications",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/objects",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/orders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/schedule",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/settings",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/settings?tab=role_specific",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Ahli K3 Spesialis",
+      "route": "/app/suket",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/bap",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/bap?status=DRAF",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/certificate-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/clients",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/dashboard",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/history",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/issues",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/issues?tab=ACTION_NEEDED",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/lhpp",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/lhpp-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/lhpp?status=REVISI_INSPECTOR",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/lhpp?view=monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/notifications",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/objects",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/orders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/schedule",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/settings",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/settings?tab=id_card",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/settings?tab=signature",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Inspector",
+      "route": "/app/suket",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/certificate-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/clients",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/dashboard",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/history",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/issues",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/lhpp",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/lhpp-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/lhpp?view=monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/notifications",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/objects",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/orders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/orders?status=ORDER_BARU",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/orders?status=TERJADWAL",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/reminders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/reminders?tab=all",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/schedule",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/schedule?status=ASSIGNED",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/settings",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/settings?tab=role_specific",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/settings?tab=security",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Marketing",
+      "route": "/app/suket",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/audit-logs",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/audit-logs?category=ORDER",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/bap",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/certificate-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/clients",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/dashboard",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/dashboard?tab=activities",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/dashboard?tab=documents",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/dashboard?tab=orders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/dashboard?tab=overview",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/dashboard?tab=workload",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/distributions",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/history",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/issues",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/lhpp",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/lhpp-monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/lhpp?view=monitoring",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/notifications",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/objects",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/orders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/reminders",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/schedule",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/settings",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/settings?tab=role_specific",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/app/suket",
+      "screens": 6,
+      "errors": 0,
+      "maxOverflow": 0,
+      "clippedNav": 0
+    }
+  ]
+}

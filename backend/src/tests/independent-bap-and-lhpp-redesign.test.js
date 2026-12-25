@@ -17,31 +17,26 @@ describe('URD Independent BAP & Inspector LHPP Workflow Redesign', () => {
     expect(adminLogin.status).toBe(200);
     adminToken = adminLogin.body.accessToken;
 
-    // 2. Find an active order with test objects that has no published LHPP/Suket
-    const objRes = await query(
-      `SELECT oo.order_id, oo.object_id 
-       FROM order_objects oo
-       JOIN orders o ON o.id = oo.order_id
-       JOIN test_objects t ON t.id = oo.object_id
-       WHERE NOT EXISTS (
-         SELECT 1 FROM inspections i
-         JOIN lhpp_documents l ON l.inspection_id = i.id
-         WHERE i.order_id = oo.order_id AND i.object_id = oo.object_id
-           AND l.status IN ('FINAL', 'DISERAHKAN', 'DISETUJUI_AK3')
-       )
-       LIMIT 1`
+    // Siapkan unit sendiri agar urutan suite atau finalisasi BAP lain tidak memengaruhi tes.
+    const stamp = Date.now();
+    const { rows: [admin] } = await query("SELECT id FROM users WHERE role = 'ADMIN_SISTEM' LIMIT 1");
+    const { rows: [client] } = await query(
+      "INSERT INTO clients (name, address, created_by) VALUES ($1, 'Bekasi', $2) RETURNING id",
+      [`PT Uji BAP ${stamp}`, admin.id]
     );
-    expect(objRes.rows.length).toBeGreaterThan(0);
-    testOrderId = objRes.rows[0].order_id;
-    testObjectId = objRes.rows[0].object_id;
-
-    // Fixture deterministik: suite lain (mis. saved-digital-signature) dapat memfinalisasi
-    // BAP pada unit yang sama. Tanpa reset, prepare mengembalikan BAP FINAL dan rangkaian
-    // test ini gagal bukan karena regresi produk. Hanya menyentuh database test.
-    await query(
-      `UPDATE bap_documents SET status = 'DRAF' WHERE order_id = $1 AND object_id = $2`,
-      [testOrderId, testObjectId]
+    const { rows: [unit] } = await query(
+      `INSERT INTO test_objects (client_id, category_id, name, serial_number, created_by)
+       SELECT $1, id, 'Forklift', $2, $3 FROM object_categories WHERE code = 'PAA' RETURNING id`,
+      [client.id, `SN-BAP-${stamp}`, admin.id]
     );
+    const { rows: [order] } = await query(
+      `INSERT INTO orders (order_no, po_number, client_id, service_type, source, status, created_by)
+       VALUES ($1, $2, $3, 'PEMERIKSAAN_BERKALA', 'DOKUMEN_PO', 'BERLANGSUNG', $4) RETURNING id`,
+      [`ORD-BAP-${stamp}`, `PO-BAP-${stamp}`, client.id, admin.id]
+    );
+    testOrderId = order.id;
+    testObjectId = unit.id;
+    await query('INSERT INTO order_objects (order_id, object_id) VALUES ($1, $2)', [testOrderId, testObjectId]);
   });
 
   it('1. POST /api/v1/bap/prepare - Mempersiapkan draf BAP mandiri per unit (1 Unit = 1 BAP)', async () => {
@@ -72,7 +67,7 @@ describe('URD Independent BAP & Inspector LHPP Workflow Redesign', () => {
     );
     const originalClientName = beforeClientRes.rows[0].name;
 
-    const customBapNo = `0999/BAP-TEST/URD/XI/2026`;
+    const customBapNo = `${Date.now()}/BAP-TEST/URD/XI/2026`;
     const res = await request(app)
       .put(`/api/v1/bap/${bapId}/draft`)
       .set('Authorization', `Bearer ${adminToken}`)

@@ -23,7 +23,7 @@ export function AppVersionInfo({ className = '' }) {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`Informasi versi aplikasi ${APP_VERSION}`}
-        className={`font-mono underline decoration-dotted underline-offset-2 hover:text-[#C81E1E] dark:hover:text-rose-400 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E] rounded-xs ${className}`}
+        className={`min-h-6 min-w-6 font-mono underline decoration-dotted underline-offset-2 hover:text-[#C81E1E] dark:hover:text-rose-400 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E] rounded-xs ${className}`}
       >
         {APP_VERSION}
       </button>

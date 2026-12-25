@@ -689,6 +689,16 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(admApp.body.lhpp.status).toBe('MENUNGGU_PENGESAHAN_AK3');
     expect(admApp.body.lhpp.specialist_ak3_id).toBe(specialistAk3.id);
 
+    const ownerDetail = await request(app).get(`/api/v1/lhpp/${lhpp1Id}`)
+      .set('Authorization', `Bearer ${inspector1Token}`).expect(200);
+    const fieldPhoto = ownerDetail.body.lhpp.photos.find(photo => photo.ownerType === 'INSPECTION_FINDING');
+    expect(fieldPhoto).toBeDefined();
+    const reviewerDetail = await request(app).get(`/api/v1/lhpp/${lhpp1Id}`)
+      .set('Authorization', `Bearer ${specialistAk3Token}`).expect(200);
+    expect(reviewerDetail.body.lhpp.photos.map(photo => photo.id)).not.toContain(fieldPhoto.id);
+    await request(app).get(`/api/v1/dashboard/files/${fieldPhoto.id}`)
+      .set('Authorization', `Bearer ${specialistAk3Token}`).expect(403);
+
     // Non-designated Inspector & Admin & Manager blocked from AK3 approve
     const wrongAk3 = await request(app)
       .post(`/api/v1/lhpp/${lhpp1Id}/ak3-approve`)

@@ -35,6 +35,8 @@ function parseTrustProxy(raw, isProd) {
 
 const isProd = process.env.NODE_ENV === 'production';
 
+const localOpenWaKey = path.resolve(__dirname, '../../../.local/openwa/key');
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd,
@@ -76,7 +78,9 @@ export const env = {
     from: process.env.SMTP_FROM || 'PT Upaya Riksa Daya <urd@upayariksadaya.com>'
   },
   whatsapp: {
-    openWaToken: process.env.WA_OPENWA_TOKEN || '',
+    openWaToken: process.env.WA_OPENWA_TOKEN ||
+      (!isProd && !isTest && fs.existsSync(localOpenWaKey) ? fs.readFileSync(localOpenWaKey, 'utf8').trim() : ''),
+    openWaBridge: isProd ? 'http://urd-openwa-bridge:8080' : 'http://127.0.0.1:18081',
     apiUrl: process.env.WA_API_URL || 'https://api.fonnte.com/send',
     token: process.env.WA_API_TOKEN || ''
   },

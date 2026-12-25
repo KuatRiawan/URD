@@ -64,7 +64,13 @@ describe('MobileBottomNav and MobileNavDrawer Integration', () => {
       '/app/notifications', '/app/settings', '/app/users'
     ]);
 
-    for (const role of ['MARKETING', 'ADMIN_KANTOR', 'AHLI_K3', 'PIMPINAN', 'ADMIN_SISTEM']) {
+    for (const role of ['MARKETING', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'ADMIN_SISTEM']) {
+      const desktop = getVisibleNav(role);
+      expect(new Set(desktop.map(item => item.to)).size).toBe(desktop.length);
+      expect(desktop.every(item => knownRoutes.has(item.to.split('?')[0]))).toBe(true);
+      if (role === 'AHLI_K3' || role === 'INSPECTOR') {
+        expect(desktop.find(item => item.to === '/app/schedule').submenus).toBeUndefined();
+      }
       const config = getMobileNavConfig(role);
       const routes = [
         ...config.primary.map(({ to }) => to),

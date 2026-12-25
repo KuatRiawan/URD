@@ -1,4 +1,4 @@
-import { approveLhpp } from './approve-lhpp.js';
+import { approveLhpp, uploadLhppPreview } from './approve-lhpp.js';
 import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -133,6 +133,8 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
       .post('/api/v1/orders')
       .set('Authorization', `Bearer ${marketingToken}`)
       .send({
+        bookingDocumentType: 'PO_SP',
+        inspectionTypeCode: 'BERKALA',
         clientId,
         poNumber: `PO-URD-V2-${suffix}`,
         poDate: '2026-11-05',
@@ -295,11 +297,12 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
     expect(subRes.status).toBe(200);
 
     // Uji endpoint submit-finalization oleh role AHLI_K3 / INSPECTOR
+    await uploadLhppPreview(lhpp1Id, inspectorToken);
     const subLhppRes = await request(app)
       .post(`/api/v1/lhpp/${lhpp1Id}/submit-finalization`)
       .set('Authorization', `Bearer ${inspectorToken}`);
     expect(subLhppRes.status).toBe(200);
-    expect(subLhppRes.body.lhpp.status).toBe('SIAP_PREVIEW');
+    expect(subLhppRes.body.lhpp.status).toBe('MENUNGGU_REVIEW_ADMIN');
   });
 
   it('5. Memverifikasi status BAP Unit 1 mandiri berstatus DRAF sebelum finalisasi', async () => {

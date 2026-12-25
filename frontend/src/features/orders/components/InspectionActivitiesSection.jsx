@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   CalendarPlus,
@@ -31,6 +31,7 @@ export function InspectionActivitiesSection({
   inspectors = [],
   user,
   initialActivityId = '',
+  startAdding = false,
   onReload
 }) {
   const toast = useToast();
@@ -43,10 +44,13 @@ export function InspectionActivitiesSection({
   const [typesLoaded, setTypesLoaded] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding);
+  const selectable = units.filter(unit => unit.unit_status !== 'DIBATALKAN');
+  const onlyUnit = selectable.length === 1 ? selectable[0] : null;
+  const defaultType = unit => unit?.inspection_type_code || order.inspection_type_code || 'BERKALA';
   const [form, setForm] = useState({
-    objectId: '',
-    inspectionTypeCode: 'BERKALA',
+    objectId: onlyUnit?.object_id || onlyUnit?.id || '',
+    inspectionTypeCode: defaultType(onlyUnit),
     plannedDate: '',
     plannedStartTime: '',
     notes: ''
@@ -66,7 +70,7 @@ export function InspectionActivitiesSection({
     });
   }, [initialActivityId, activities]);
 
-  const loadTypes = async () => {
+  const loadTypes = useCallback(async () => {
     if (typesLoaded) return;
     try {
       const res = await api.get('/equipment-types/inspection-types');
@@ -76,7 +80,11 @@ export function InspectionActivitiesSection({
       setTypes([]);
       setError(err.response?.data?.error?.message || 'Jenis pemeriksaan gagal dimuat. Coba lagi sebelum menambahkan aktivitas.');
     }
-  };
+  }, [typesLoaded]);
+
+  useEffect(() => {
+    if (startAdding) loadTypes();
+  }, [startAdding, loadTypes]);
 
   const visibleActivities = useMemo(() => {
     if (!isInspector) return activities;
@@ -124,9 +132,14 @@ export function InspectionActivitiesSection({
       setAdding(false);
       setAssigning(newActivityId || null);
       setAssignInspectorId('');
-      setForm({ objectId: '', inspectionTypeCode: 'BERKALA', plannedDate: '', plannedStartTime: '', notes: '' });
+      setForm({ objectId: onlyUnit?.object_id || onlyUnit?.id || '', inspectionTypeCode: defaultType(onlyUnit), plannedDate: '', plannedStartTime: '', notes: '' });
     }
   };
+
+  useEffect(() => {
+    if (!assigning) return;
+    document.getElementById(`assign-inspector-${assigning}`)?.scrollIntoView?.({ block: 'center' });
+  }, [assigning, activities]);
 
   const openScheduleEditor = (activity) => {
     setScheduleEditor(activity.id);
@@ -216,7 +229,7 @@ export function InspectionActivitiesSection({
             Aktivitas Pemeriksaan ({visibleActivities.length})
           </h4>
         </div>
-        {canManage && order.status !== 'SELESAI' && order.status !== 'DIBATALKAN' && (
+        {!(startAdding && adding) && canManage && order.status !== 'SELESAI' && order.status !== 'DIBATALKAN' && (
           <button
             type="button"
             onClick={() => {
@@ -245,11 +258,16 @@ export function InspectionActivitiesSection({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Unit Alat *</label>
+              <label htmlFor="activity-objectId" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Unit Alat *</label>
               <select
                 required
+                id="activity-objectId"
                 value={form.objectId}
-                onChange={(e) => setForm({ ...form, objectId: e.target.value })}
+                onChange={(e) => {
+                  const objectId = e.target.value;
+                  const unit = selectable.find(u => (u.object_id || u.id) === objectId);
+                  setForm({ ...form, objectId, inspectionTypeCode: defaultType(unit) });
+                }}
                 className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs cursor-pointer"
               >
                 <option value="">Pilih unit alat…</option>
@@ -263,9 +281,10 @@ export function InspectionActivitiesSection({
               </select>
             </div>
             <div>
-              <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Jenis Pemeriksaan *</label>
+              <label htmlFor="activity-inspectionTypeCode" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Jenis Pemeriksaan *</label>
               <select
                 required
+                id="activity-inspectionTypeCode"
                 value={form.inspectionTypeCode}
                 onChange={(e) => setForm({ ...form, inspectionTypeCode: e.target.value })}
                 className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs cursor-pointer"
@@ -285,33 +304,35 @@ export function InspectionActivitiesSection({
               </select>
             </div>
             <div>
-              <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Tanggal Pemeriksaan *</label>
+              <label htmlFor="activity-plannedDate" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Tanggal Pemeriksaan *</label>
               <input
                 type="date"
                 required
+                id="activity-plannedDate"
                 value={form.plannedDate}
                 onChange={(e) => setForm({ ...form, plannedDate: e.target.value })}
                 className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs"
               />
             </div>
             <div>
-              <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Jam Mulai (Opsional)</label>
+              <label htmlFor="activity-plannedStartTime" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">Jam Mulai (Opsional)</label>
               <input
                 type="time"
+                id="activity-plannedStartTime"
                 value={form.plannedStartTime}
                 onChange={(e) => setForm({ ...form, plannedStartTime: e.target.value })}
                 className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs"
               />
             </div>
           </div>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Setelah jadwal tersimpan, pilih Inspector untuk menerima tugas.
             </p>
             <button
               type="submit"
               disabled={busy === 'create'}
-              className="h-9 px-4 rounded-xl bg-[#C81E1E] text-xs font-bold text-white hover:bg-[#a11616] disabled:opacity-50 cursor-pointer"
+              className="min-h-11 px-4 rounded-xl bg-[#C81E1E] text-xs font-bold text-white hover:bg-[#a11616] disabled:opacity-50 cursor-pointer"
             >
               {busy === 'create' ? 'Menyimpan…' : 'Simpan Aktivitas'}
             </button>
@@ -319,7 +340,7 @@ export function InspectionActivitiesSection({
         </form>
       )}
 
-      {visibleActivities.length === 0 ? (
+      {visibleActivities.length === 0 && adding ? null : visibleActivities.length === 0 ? (
         <p className="text-xs text-slate-500 dark:text-slate-400 py-3">
           Belum ada aktivitas pemeriksaan. Tambahkan aktivitas untuk menentukan jenis pemeriksaan dan jadwalnya.
         </p>
@@ -366,7 +387,7 @@ export function InspectionActivitiesSection({
                         Alasan penolakan Manager: {activity.rejection_reason}
                       </p>
                     )}
-                    {activity.lhpp_status === 'DIKEMBALIKAN' && activity.lhpp_review_notes && (
+                    {['DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'].includes(activity.lhpp_status) && activity.lhpp_review_notes && (
                       <p className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
                         Catatan revisi Admin Kantor: {activity.lhpp_review_notes}
                       </p>
@@ -546,7 +567,7 @@ export function InspectionActivitiesSection({
                       type="button"
                       disabled={!assignInspectorId || Boolean(busy)}
                       onClick={() => assignInspector(activityId)}
-                      className="h-9 px-3 rounded-xl bg-blue-700 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+                      className="min-h-11 px-3 rounded-xl bg-blue-700 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
                     >
                       Simpan Penugasan
                     </button>

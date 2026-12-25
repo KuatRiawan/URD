@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { ErrorState, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { api } from '../../lib/api/axios.js';
@@ -23,11 +23,17 @@ export function DashboardPage() {
 
   // Inspector Field Dashboard Filters & Controls
   const [fieldSearch, setFieldSearch] = useState('');
-  const [fieldTab, setFieldTab] = useState('TODAY'); // 'ALL' | 'TODAY' | 'PENDING' | 'UPCOMING' | 'COMPLETED'
+  const [selectedTab, setFieldTab] = useState(null); // 'ALL' | 'TODAY' | 'PENDING' | 'UPCOMING' | 'COMPLETED'
   const [fieldViewMode, setFieldViewMode] = useState('CARDS'); // 'CARDS' | 'TABLE'
   const [displayMode, setDisplayMode] = useState('TABBED'); // 'TABBED' | 'STACKED'
 
+  const activeSummary = useRef(null);
   const loadSummary = useCallback(async (isRefresh = false, customPeriod = period) => {
+    // A period click and its effect can request the same summary in one render.
+    const key = `${dashboardCacheKey}:${customPeriod}`;
+    if (activeSummary.current?.key === key) return;
+    const request = { key };
+    activeSummary.current = request;
     const readCachedDashboard = () => {
       try {
         const raw = localStorage.getItem(dashboardCacheKey);
@@ -48,6 +54,7 @@ export function DashboardPage() {
         params: customPeriod ? { period: customPeriod } : undefined,
         timeout: 8000
       });
+      if (activeSummary.current !== request) return;
       setData(res.data);
       setOfflineCachedAt(null);
       try {
@@ -59,6 +66,7 @@ export function DashboardPage() {
         // ignore quota errors
       }
     } catch (err) {
+      if (activeSummary.current !== request) return;
       const isNetworkFailure =
         !err?.response ||
         ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(err?.code) ||
@@ -73,8 +81,11 @@ export function DashboardPage() {
         setError(extractErrorMessage(err));
       }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (activeSummary.current === request) {
+        activeSummary.current = null;
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [period, dashboardCacheKey]);
 
@@ -139,7 +150,12 @@ export function DashboardPage() {
     const upcomingList = [];
     const completedList = [];
 
+    const scheduledDay = unit => unit.planned_date || (unit.start_at && jakartaDay.format(new Date(unit.start_at)));
     assignedUnits.forEach((u) => {
+      if (['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI'].includes(u.lhpp_status)) {
+        pendingList.push(u);
+        return;
+      }
 
       const isFinished = [
         'LHPP_FINAL',
@@ -155,7 +171,7 @@ export function DashboardPage() {
         return;
       }
 
-      const scheduleDateStr = u.planned_date || (u.start_at && jakartaDay.format(new Date(u.start_at)));
+      const scheduleDateStr = scheduledDay(u);
 
       const isInspectingNow = u.unit_status === 'SEDANG_DIPERIKSA';
       const isScheduledToday = scheduleDateStr === todayStr;
@@ -177,10 +193,15 @@ export function DashboardPage() {
     return {
       today: todayList,
       pending: pendingList,
-      upcoming: upcomingList,
+      upcoming: upcomingList.sort((a, b) => scheduledDay(a).localeCompare(scheduledDay(b))),
       completed: completedList
     };
   }, [assignedUnits, todayStr]);
+
+  // Tampilkan pekerjaan yang masih perlu dilakukan saat jadwal hari ini kosong.
+  const fieldTab = selectedTab || (categorizedUnits.today.length ? 'TODAY'
+    : categorizedUnits.pending.length ? 'PENDING'
+      : categorizedUnits.upcoming.length ? 'UPCOMING' : 'ALL');
 
   // Filter pencarian pada unit yang ditugaskan
   const matchesSearch = useCallback(

@@ -36,7 +36,7 @@ export function ActionMenu({
       return;
     }
 
-    const menuWidth = 200;
+    const menuWidth = Math.min(256, viewportWidth - 16);
     const actualHeight = menuRef.current?.offsetHeight;
     const estimatedHeight = actualHeight || Math.max(visibleItems.length * 38 + 12, 76);
 
@@ -111,6 +111,9 @@ export function ActionMenu({
   useEffect(() => {
     if (!open) return undefined;
 
+    const buttons = () => [...menuRef.current.querySelectorAll('[role=menuitem]:not(:disabled)')];
+    buttons()[0]?.focus({ preventScroll: true });
+
     const handlePointerDown = (event) => {
       if (
         triggerRef.current?.contains(event.target) ||
@@ -122,7 +125,17 @@ export function ActionMenu({
     };
 
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Tab') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const options = buttons();
+        const next = options.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1);
+        options[(next + options.length) % options.length]?.focus();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -171,7 +184,7 @@ export function ActionMenu({
         width: `${position.width}px`,
         zIndex: 9999
       }}
-      className={`min-w-[190px] rounded-xl border border-black/[0.08] dark:border-white/[0.12] bg-white/95 dark:bg-[#1C1F2B]/95 backdrop-blur-md p-1 shadow-[0_10px_32px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] animate-menu-in ${
+      className={`max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain rounded-xl border border-black/[0.08] dark:border-white/[0.12] bg-white/95 dark:bg-[#1C1F2B]/95 backdrop-blur-md p-1 shadow-[0_10px_32px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] animate-menu-in ${
         position.placement === 'top' ? 'origin-bottom-right' : 'origin-top-right'
       }`}
     >
@@ -188,14 +201,14 @@ export function ActionMenu({
               setOpen(false);
               item.onClick?.();
             }}
-            className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2.5 sm:py-2 min-h-[40px] sm:min-h-[34px] text-left text-xs font-medium transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[34px] text-left text-xs font-medium transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed ${
               isDanger
                 ? 'text-[#C81E1E] dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
                 : 'text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-[#F5F5F7] dark:hover:bg-white/[0.07]'
             }`}
           >
             {Icon && <Icon size={15} weight="bold" className="shrink-0 opacity-80" aria-hidden="true" />}
-            <span className="truncate">{item.label}</span>
+            <span className="whitespace-normal break-words min-w-0">{item.label}</span>
           </button>
         );
       })}

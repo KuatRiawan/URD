@@ -133,12 +133,11 @@ function getPipelineStage(row) {
 
 function PipelineProgress({ row }) {
   const stage = getPipelineStage(row);
-  const showDistSummary =
-    stage.step >= 4 ||
-    row.client_distribution_status === 'DIKIRIM' ||
-    row.dinas_distribution_status === 'DIKIRIM';
-  const clientSent = row.client_distribution_status === 'DIKIRIM';
-  const dinasSent = row.dinas_distribution_status === 'DIKIRIM';
+  const destinations = [
+    ['Klien', row.client_distribution_status, row.requires_client_distribution],
+    ['Dinas', row.dinas_distribution_status, row.requires_dinas_distribution]
+  ].filter(([, , required]) => required !== false);
+  const showDistSummary = stage.step >= 4 || destinations.some(([, status]) => ['DIKIRIM', 'DITERIMA'].includes(status));
 
   return (
     <div className="space-y-1.5 min-w-[125px]">
@@ -157,14 +156,12 @@ function PipelineProgress({ row }) {
         {stage.label}
       </div>
       {showDistSummary && (
-        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
-          <span className={clientSent ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>
-            Klien {clientSent ? '✓' : '○'}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className={dinasSent ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>
-            Dinas {dinasSent ? '✓' : '○'}
-          </span>
+        <div className="text-xs text-slate-600 dark:text-slate-300">
+          {destinations.map(([label, status]) => (
+            <div key={label} className={status === 'DITERIMA' ? 'text-emerald-700 dark:text-emerald-300' : ''}>
+              {label} · {LHPP_DISTRIBUTION_STATUS_LABELS[status] || 'Belum Dikirim'}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -212,7 +209,6 @@ export function LhppMonitoringView({ onOpenDetail }) {
 
   const [clients, setClients] = useState([]);
   const [inspectors, setInspectors] = useState([]);
-  const [ak3List, setAk3List] = useState([]);
 
   const [timelineRow, setTimelineRow] = useState(null);
 
@@ -220,13 +216,11 @@ export function LhppMonitoringView({ onOpenDetail }) {
     let active = true;
     Promise.all([
       api.get('/clients', { params: { limit: 200 } }).catch(() => ({ data: { items: [] } })),
-      api.get('/inspectors', { params: { limit: 200 } }).catch(() => ({ data: { items: [] } })),
-      api.get('/lhpp/eligible-ak3').catch(() => ({ data: { items: [] } }))
-    ]).then(([cRes, iRes, aRes]) => {
+      api.get('/inspectors', { params: { includeManagers: true } }).catch(() => ({ data: { items: [] } }))
+    ]).then(([cRes, iRes]) => {
       if (!active) return;
       setClients(cRes.data?.items || cRes.data?.data?.items || []);
       setInspectors(iRes.data?.items || iRes.data?.data?.items || []);
-      setAk3List(aRes.data?.items || []);
     });
     return () => {
       active = false;
@@ -473,17 +467,17 @@ export function LhppMonitoringView({ onOpenDetail }) {
               onClick={card.onClick}
               className={`text-left rounded-2xl border bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all cursor-pointer flex items-center gap-3.5 ${activeCardCls}`}
             >
-              <div className={`p-2.5 rounded-xl shrink-0 ${iconWrapCls}`}>
+              <div className={`hidden sm:block p-2.5 rounded-xl shrink-0 ${iconWrapCls}`}>
                 <IconComp size={18} weight="bold" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] truncate">
+                <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] break-words">
                   {card.label}
                 </div>
                 <div className={`text-xl font-bold tabular-nums leading-snug ${valueCls}`}>
                   {card.value}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 break-words mt-0.5">
                   {card.sub}
                 </div>
               </div>
@@ -605,6 +599,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Tanggal Mulai</label>
               <input
                 type="date"
+                aria-label="Tanggal Mulai"
                 value={filters.dateFrom}
                 onChange={(e) => updateFilter('dateFrom', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
@@ -614,6 +609,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Tanggal Sampai</label>
               <input
                 type="date"
+                aria-label="Tanggal Sampai"
                 value={filters.dateTo}
                 onChange={(e) => updateFilter('dateTo', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
@@ -622,6 +618,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Klien</label>
               <select
+                aria-label="Klien"
                 value={filters.clientId}
                 onChange={(e) => updateFilter('clientId', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
@@ -637,14 +634,15 @@ export function LhppMonitoringView({ onOpenDetail }) {
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Inspector</label>
               <select
+                aria-label="Inspector"
                 value={filters.inspectorId}
                 onChange={(e) => updateFilter('inspectorId', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
               >
                 <option value="">Semua Inspector</option>
-                {inspectors.map((i) => (
+                {inspectors.filter(i => !['PIMPINAN', 'MANAGER'].includes(i.role)).map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.full_name}
+                    {i.fullName}
                   </option>
                 ))}
               </select>
@@ -652,14 +650,15 @@ export function LhppMonitoringView({ onOpenDetail }) {
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Ahli K3 Spesialis</label>
               <select
+                aria-label="Ahli K3 Spesialis"
                 value={filters.specialistAk3Id}
                 onChange={(e) => updateFilter('specialistAk3Id', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
               >
                 <option value="">Semua Ahli K3 Spesialis</option>
-                {ak3List.map((a) => (
+                {inspectors.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.full_name}
+                    {a.fullName}
                   </option>
                 ))}
               </select>
@@ -667,6 +666,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status Distribusi</label>
               <select
+                aria-label="Status Distribusi"
                 value={filters.distributionStatus}
                 onChange={(e) => updateFilter('distributionStatus', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
@@ -683,6 +683,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status Review Admin</label>
               <select
+                aria-label="Status Review Admin"
                 value={filters.reviewStatus}
                 onChange={(e) => updateFilter('reviewStatus', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
@@ -698,6 +699,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status Pengesahan AK3</label>
               <select
+                aria-label="Status Pengesahan AK3"
                 value={filters.ak3Status}
                 onChange={(e) => updateFilter('ak3Status', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
@@ -714,7 +716,8 @@ export function LhppMonitoringView({ onOpenDetail }) {
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 mb-1">Kategori Unit Alat</label>
                 <select
-                  value={filters.categoryId}
+                  aria-label="Kategori Unit Alat"
+                value={filters.categoryId}
                   onChange={(e) => updateFilter('categoryId', e.target.value)}
                   className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 >
@@ -731,7 +734,8 @@ export function LhppMonitoringView({ onOpenDetail }) {
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 mb-1">Jenis Riksa Uji</label>
                 <select
-                  value={filters.inspectionTypeCode}
+                  aria-label="Jenis Riksa Uji"
+                value={filters.inspectionTypeCode}
                   onChange={(e) => updateFilter('inspectionTypeCode', e.target.value)}
                   className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 >
@@ -785,12 +789,12 @@ export function LhppMonitoringView({ onOpenDetail }) {
                       : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#151821]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                   <div className="min-w-0">
-                    <span className="font-mono font-semibold text-xs text-slate-900 dark:text-white block truncate">
+                    <span className="font-mono font-semibold text-xs text-slate-900 dark:text-white block break-words">
                       {row.po_number || row.order_no}
                     </span>
-                    <span className="text-[11px] text-slate-500 block truncate">
+                    <span className="text-[11px] text-slate-500 block break-words">
                       {row.client_name} · {row.object_name}
                     </span>
                   </div>
@@ -800,7 +804,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                 <PipelineProgress row={row} />
 
                 <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                  <span className="truncate">{row.inspector_name || '-'}</span>
+                  <span className="break-words">{row.inspector_name || '-'}</span>
                   <span className="tabular-nums shrink-0">
                     {row.inspected_at ? formatDate(row.inspected_at) : 'Belum diperiksa'}
                   </span>
@@ -813,11 +817,11 @@ export function LhppMonitoringView({ onOpenDetail }) {
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     {row.clientDistributionDuration?.days !== null &&
                       row.clientDistributionDuration?.days !== undefined && (
-                        <SlaPill sla={row.clientDistributionDuration} />
+                        <span className="inline-flex items-center gap-1 text-xs">Klien <SlaPill sla={row.clientDistributionDuration} /></span>
                       )}
                     {row.dinasDistributionDuration?.days !== null &&
                       row.dinasDistributionDuration?.days !== undefined && (
-                        <SlaPill sla={row.dinasDistributionDuration} />
+                        <span className="inline-flex items-center gap-1 text-xs">Dinas <SlaPill sla={row.dinasDistributionDuration} /></span>
                       )}
                   </div>
                 ) : null}

@@ -245,7 +245,7 @@ export async function fetchFullLhppContext(db, id) {
     [base.inspection_id]
   );
   const photos = await runner(
-    `SELECT id, original_name AS "originalName", caption, doc_category, doc_category AS "docCategory",
+    `SELECT id, owner_type AS "ownerType", original_name AS "originalName", caption, doc_category, doc_category AS "docCategory",
             doc_category_id, doc_category_id AS "docCategoryId",
             order_id AS "orderId", object_id AS "objectId", activity_id AS "activityId",
             display_order, display_order AS "displayOrder", mime_type AS "mimeType",
@@ -454,7 +454,7 @@ router.get('/', async (req, res, next) => {
               oc.id AS category_id, oc.code AS category_code, oc.name AS category_name,
               COALESCE(itype.name, act.inspection_type_code, t.inspection_type_code) AS inspection_type_name,
               b.id AS bap_id_ref, b.bap_no, b.status AS bap_status,
-              u.full_name AS inspector_name,
+              i.inspector_id, u.full_name AS inspector_name,
               u_spec.full_name AS specialist_ak3_name,
               u_adm.full_name AS admin_reviewer_name,
               u_ak3.full_name AS ak3_approver_name,
@@ -478,7 +478,7 @@ router.get('/', async (req, res, next) => {
        LEFT JOIN users u_adm ON u_adm.id = l.admin_reviewed_by
        LEFT JOIN users u_ak3 ON u_ak3.id = l.ak3_approved_by
        ${whereSql}
-       ORDER BY l.updated_at DESC
+       ORDER BY l.updated_at DESC, l.id
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
@@ -808,6 +808,10 @@ router.get('/:id', async (req, res, next) => {
     return res.json({
       lhpp: {
         ...data,
+        // Foto lapangan mengikuti hak akses /dashboard/files.
+        photos: ['AHLI_K3', 'INSPECTOR'].includes(req.user.role) && data.inspector_id !== req.user.id
+          ? data.photos.filter(photo => photo.ownerType === 'LHPP_PHOTO' && data.specialist_ak3_id === req.user.id)
+          : data.photos,
         resolved_template: resolvedTemplate,
         validation: validation
       }

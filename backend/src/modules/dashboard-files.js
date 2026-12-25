@@ -692,7 +692,7 @@ router.get('/summary', async (req, res, next) => {
           pg_size_pretty(pg_database_size(current_database())) AS db_size
       `).catch(() => ({ rows: [{}] })),
       query(`
-        SELECT oo.id AS order_object_id, oo.unit_status,
+        SELECT oo.id AS order_object_id, oo.unit_status, act.id AS activity_id,
                o.id AS order_id, o.order_no, o.po_number,
                c.name AS client_name,
                t.id AS object_id, t.name AS object_name, t.serial_number,
@@ -730,6 +730,8 @@ router.get('/summary', async (req, res, next) => {
       });
       return {
         orderObjectId: row.order_object_id,
+        activityId: row.activity_id,
+        inspectionId: row.inspection_id,
         orderId: row.order_id,
         orderNo: row.order_no,
         poNumber: row.po_number,

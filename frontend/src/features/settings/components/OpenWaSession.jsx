@@ -4,7 +4,8 @@ import { api } from '../../../lib/api/axios.js';
 import { Button } from '../../../components/ui/Button.jsx';
 
 export function OpenWaSession() {
-  const [show, setShow] = useState(true);
+  const [show, setShow] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [session, setSession] = useState(null);
 
   useEffect(() => {
@@ -17,11 +18,15 @@ export function OpenWaSession() {
           signal: controller.signal,
           timeout: 5000
         });
-        if (!controller.signal.aborted) setSession(data);
-      } catch {
-        if (!controller.signal.aborted) setSession({ unavailable: true });
-      } finally {
-        if (!controller.signal.aborted) nextPoll = setTimeout(refresh, 4000);
+        if (controller.signal.aborted) return;
+        setSession(data);
+        if (!data.connected) nextPoll = setTimeout(refresh, 4000);
+      } catch (error) {
+        const data = error.response?.data;
+        if (!controller.signal.aborted) setSession({
+          unavailable: true,
+          message: data?.code?.startsWith('OPENWA_') ? data.message : null
+        });
       }
     }
     void refresh();
@@ -29,12 +34,12 @@ export function OpenWaSession() {
       controller.abort();
       clearTimeout(nextPoll);
     };
-  }, [show]);
+  }, [show, retry]);
 
   const status = session?.connected
     ? 'WhatsApp terhubung'
     : session?.unavailable
-      ? 'Layanan OpenWA belum dapat dijangkau. Status akan diperiksa ulang.'
+      ? session.message || 'OpenWA belum dapat dijangkau. Periksa koneksi layanan lalu coba lagi.'
       : session?.qrImage
         ? 'Menunggu pemindaian QR'
         : 'Menunggu QR dari OpenWA';
@@ -51,6 +56,14 @@ export function OpenWaSession() {
       {show && (
         <>
           <p role="status" className="font-medium">{status}</p>
+          {session?.unavailable && (
+            <Button type="button" variant="secondary" onClick={() => {
+              setSession(null);
+              setRetry(value => value + 1);
+            }}>
+              Coba lagi
+            </Button>
+          )}
           {session?.qrImage && !session.connected && (
             <div className="space-y-2">
               <p>Buka WhatsApp di ponsel, pilih Perangkat Tertaut, lalu pindai QR.</p>

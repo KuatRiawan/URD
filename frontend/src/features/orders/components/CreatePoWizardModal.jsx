@@ -7,6 +7,8 @@ import { StepPoClient } from './StepPoClient.jsx';
 import { StepPoUnits } from './StepPoUnits.jsx';
 import { StepPoReview } from './StepPoReview.jsx';
 
+const focusError = element => element?.focus();
+
 export function CreatePoWizardModal({
   open,
   onClose,
@@ -96,11 +98,14 @@ export function CreatePoWizardModal({
       subtitle={`Langkah ${poWizardStep} dari ${totalSteps}: ${PO_WIZARD_STEPS[poWizardStep - 1]}`}
       maxWidth="max-w-4xl"
       size="xl"
+      closeOnEscape={!submitting}
+      closeOnBackdrop={false}
+      fullScreenMobile
       footer={modalFooter}
     >
       <div className="space-y-5 text-slate-800 dark:text-slate-200 pb-2">
         {/* Modern Minimalist Stepper */}
-        <div className="border-b border-slate-100 dark:border-slate-800/80 pb-4 mb-4">
+        <div className="sm:border-b border-slate-100 dark:border-slate-800/80 sm:pb-4 sm:mb-4">
           {/* Desktop/Tablet Stepper: Horizontal steps with status */}
           <div className="hidden sm:flex items-center justify-between gap-2">
             {PO_WIZARD_STEPS.map((stepName, idx) => {
@@ -150,14 +155,6 @@ export function CreatePoWizardModal({
 
           {/* Mobile Minimalist Stepper */}
           <div className="sm:hidden space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-900 dark:text-white">
-                Tahap {poWizardStep} dari {totalSteps}: {PO_WIZARD_STEPS[poWizardStep - 1]}
-              </span>
-              <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px]">
-                {Math.round((poWizardStep / totalSteps) * 100)}%
-              </span>
-            </div>
             <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
               <div
                 className="bg-[#C81E1E] h-full rounded-full transition-all duration-300"
@@ -170,6 +167,8 @@ export function CreatePoWizardModal({
         {error && (
           <div
             role="alert"
+            tabIndex={-1}
+            ref={focusError}
             className="flex items-start justify-between gap-3 rounded-xl border border-rose-500/25 bg-rose-50/90 dark:bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-200"
           >
             <div className="flex items-start gap-2 min-w-0">
@@ -227,6 +226,7 @@ export function CreatePoWizardModal({
 
           {poWizardStep === 4 && (
             <StepPoReview
+              clientObjects={clientObjects}
               createForm={createForm}
               setCreateForm={setCreateForm}
               clientMode={clientMode}

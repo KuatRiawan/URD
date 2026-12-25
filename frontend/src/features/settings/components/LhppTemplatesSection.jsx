@@ -353,6 +353,7 @@ export function LhppTemplatesSection() {
         <div className="flex flex-wrap items-center gap-2">
           {/* Filter Domain */}
           <select
+            aria-label="Bidang template"
             value={domainFilter}
             onChange={(e) => setDomainFilter(e.target.value)}
             className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-[#1C1F2B] px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
@@ -365,6 +366,7 @@ export function LhppTemplatesSection() {
 
           {/* Filter Format */}
           <select
+            aria-label="Format template"
             value={formatFilter}
             onChange={(e) => setFormatFilter(e.target.value)}
             className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-[#1C1F2B] px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none"

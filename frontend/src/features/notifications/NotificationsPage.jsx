@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Bell, BellRinging, BellSlash, Check, Checks, PaperPlaneTilt } from '@phosphor-icons/react';
-import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
+import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -22,6 +22,8 @@ export function NotificationsPage() {
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [pushState, setPushState] = useState({
@@ -100,15 +102,16 @@ export function NotificationsPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await api.get('/notifications', { params: { limit: 50 } });
+      const res = await api.get('/notifications', { params: { page, limit: 20 } });
       setItems(res.data?.items || []);
+      setTotal(Number(res.data?.total || 0));
       setUnreadCount(res.data?.unreadCount || 0);
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal memuat daftar notifikasi sistem.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     loadNotifications();
@@ -311,6 +314,9 @@ export function NotificationsPage() {
             );
           })}
         </div>
+      )}
+      {!loading && !error && total > 20 && (
+        <PaginationBar page={page} total={total} onPageChange={setPage} itemLabel="notifikasi" />
       )}
     </div>
   );

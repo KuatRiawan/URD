@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowCounterClockwise,
   ArrowLeft,
@@ -13,6 +13,7 @@ import {
   WarningCircle,
   X
 } from '@phosphor-icons/react';
+import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 
 export function StepDocumentation({
@@ -42,15 +43,6 @@ export function StepDocumentation({
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
   const replaceInputRefs = useRef({});
-
-  useEffect(() => {
-    if (!enlargedPhoto) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setEnlargedPhoto(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enlargedPhoto]);
 
   const handleFilesSelected = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -114,7 +106,7 @@ export function StepDocumentation({
         icon={Camera}
         disabled={submitting}
         onClick={() => cameraInputRef.current?.click()}
-        className="w-full sm:w-auto text-xs sm:text-sm whitespace-nowrap"
+        className="w-full sm:w-auto text-xs sm:text-sm min-w-0"
       >
         Ambil Foto
       </Button>
@@ -125,9 +117,9 @@ export function StepDocumentation({
         icon={FolderOpen}
         disabled={submitting}
         onClick={() => galleryInputRef.current?.click()}
-        className="w-full sm:w-auto text-xs sm:text-sm whitespace-nowrap"
+        className="w-full sm:w-auto text-xs sm:text-sm min-w-0"
       >
-        Unggah dari Galeri
+        Pilih dari galeri
       </Button>
     </div>
   );
@@ -159,10 +151,10 @@ export function StepDocumentation({
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            DOKUMENTASI LAPANGAN (BAB VIII LHPP)
+            Foto lapangan · Bab VIII LHPP
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Ambil foto langsung dari kamera atau unggah dari galeri, lalu isi keterangan masing-masing foto.
+            Beri keterangan untuk setiap foto.
           </p>
         </div>
         <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
@@ -287,9 +279,7 @@ export function StepDocumentation({
             <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
               Belum ada foto dokumentasi
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              Tekan <strong>Ambil Foto</strong> untuk memotret langsung dari kamera atau <strong>Unggah dari Galeri</strong> untuk memilih beberapa foto sekaligus.
-            </p>
+
           </div>
           {!readOnly && <div className="pt-1">{renderActionButtons(false)}</div>}
         </div>
@@ -342,6 +332,7 @@ export function StepDocumentation({
                       <input
                         id={`cap-${ph.id}`}
                         type="text"
+                        enterKeyHint="done"
                         disabled={readOnly || !online}
                         value={captionVal}
                         onChange={(e) =>
@@ -375,7 +366,7 @@ export function StepDocumentation({
                           onClick={() => handleMovePhoto(idx, -1)}
                           title="Geser foto ke kiri/atas"
                           aria-label="Geser foto sebelumnya"
-                          className="min-h-[36px] min-w-[32px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                          className="min-h-[44px] min-w-[32px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowLeft size={14} weight="bold" />
                         </button>
@@ -385,7 +376,7 @@ export function StepDocumentation({
                           onClick={() => handleMovePhoto(idx, 1)}
                           title="Geser foto ke kanan/bawah"
                           aria-label="Geser foto berikutnya"
-                          className="min-h-[36px] min-w-[32px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                          className="min-h-[44px] min-w-[32px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowRight size={14} weight="bold" />
                         </button>
@@ -403,7 +394,7 @@ export function StepDocumentation({
                           type="button"
                           disabled={isReplacing || submitting || !online}
                           onClick={() => replaceInputRefs.current[ph.id]?.click()}
-                          className="min-h-[36px] px-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="min-h-[44px] px-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <ArrowsClockwise size={13} className={isReplacing ? 'animate-spin' : ''} />
                           <span>{isReplacing ? 'Mengganti...' : 'Ganti'}</span>
@@ -412,7 +403,7 @@ export function StepDocumentation({
                           type="button"
                           disabled={isReplacing || submitting || !online}
                           onClick={() => onDeletePhoto && onDeletePhoto(ph.id)}
-                          className="min-h-[36px] px-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="min-h-[44px] px-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <Trash size={13} />
                           <span>Hapus</span>
@@ -439,32 +430,20 @@ export function StepDocumentation({
 
       {/* Lightbox Pratinjau Foto */}
       {enlargedPhoto && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
-          onClick={() => setEnlargedPhoto(null)}
+        <Modal
+          open
+          title="Pratinjau foto"
+          size="xl"
+          closeAriaLabel="Tutup pratinjau foto"
+          onClose={() => setEnlargedPhoto(null)}
         >
-          <div
-            className="relative max-w-4xl max-h-[90vh] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={enlargedPhoto.url}
-              alt={enlargedPhoto.caption}
-              className="max-w-full max-h-[80vh] object-contain mx-auto"
-            />
-            <div className="p-3 bg-slate-900 text-white flex items-center justify-between gap-4 text-xs">
-              <span>{enlargedPhoto.caption}</span>
-              <button
-                type="button"
-                onClick={() => setEnlargedPhoto(null)}
-                className="p-1.5 hover:text-rose-400 cursor-pointer"
-                aria-label="Tutup pratinjau foto"
-              >
-                <X size={18} />
-              </button>
-            </div>
-          </div>
-        </div>
+          <img
+            src={enlargedPhoto.url}
+            alt={enlargedPhoto.caption}
+            className="mx-auto max-h-[65dvh] max-w-full object-contain"
+          />
+          <p className="mt-3 break-words text-sm">{enlargedPhoto.caption}</p>
+        </Modal>
       )}
     </div>
   );

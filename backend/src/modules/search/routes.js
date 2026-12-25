@@ -141,7 +141,7 @@ router.get('/', async (req, res, next) => {
       query(orderSql, params),
       query(clientSql, params),
       query(objectSql, params),
-      query(bapSql, params),
+      role === 'MARKETING' ? { rows: [] } : query(bapSql, params),
       query(lhppSql, params),
       query(issueSql, params)
     ]);
@@ -156,7 +156,7 @@ router.get('/', async (req, res, next) => {
         title: `Booking ${r.po_number || r.order_no}`,
         subtitle: `${r.client_name} - Layanan: ${r.service_type}`,
         status: r.status,
-        link: '/app/orders'
+        link: `/app/orders?orderId=${r.id}`
       });
     }
 
@@ -168,7 +168,7 @@ router.get('/', async (req, res, next) => {
         title: r.name,
         subtitle: r.address || 'Alamat belum diisi',
         status: r.is_active ? 'AKTIF' : 'NONAKTIF',
-        link: '/app/clients'
+        link: `/app/clients/${r.id}`
       });
     }
 
@@ -180,7 +180,7 @@ router.get('/', async (req, res, next) => {
         title: `${r.name} ${r.serial_number ? `(SN: ${r.serial_number})` : ''}`,
         subtitle: `Kategori: ${r.category_code} - Klien: ${r.client_name}`,
         status: 'TERDAFTAR',
-        link: '/app/objects'
+        link: `/app/objects/${r.id}`
       });
     }
 
@@ -192,7 +192,7 @@ router.get('/', async (req, res, next) => {
         title: r.bap_no,
         subtitle: `Objek: ${r.object_name} - Klien: ${r.client_name}`,
         status: r.status,
-        link: '/app/bap'
+        link: `/app/bap?bapId=${r.id}`
       });
     }
 
@@ -204,7 +204,7 @@ router.get('/', async (req, res, next) => {
         title: r.lhpp_no || 'LHPP (Draf / Belum Bernomor)',
         subtitle: `Objek: ${r.object_name} - Klien: ${r.client_name}`,
         status: r.status,
-        link: '/app/lhpp'
+        link: `/app/lhpp?lhppId=${r.id}`
       });
     }
 

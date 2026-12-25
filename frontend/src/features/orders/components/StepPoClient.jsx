@@ -72,6 +72,7 @@ export function StepPoClient({
 
   const switchToNewClientWithQuery = () => {
     const typed = clientQuery.trim();
+    handleClientChange('');
     setClientMode('NEW');
     if (typed) {
       setCreateForm((prev) => ({ ...prev, newClientName: typed }));
@@ -86,7 +87,9 @@ export function StepPoClient({
       setDropdownOpen(true);
       return;
     }
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && dropdownOpen) {
+      e.preventDefault();
+      e.stopPropagation();
       setDropdownOpen(false);
       setClientQuery('');
       return;
@@ -171,21 +174,22 @@ export function StepPoClient({
       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-4 text-xs">
         {/* Pilih atau Input Klien */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="po-client-select" className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+          <div className="flex flex-wrap gap-x-2 items-center justify-between mb-1.5">
+            <label htmlFor={clientMode === 'NEW' ? 'po-client-name' : 'po-client-select'} className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <Buildings size={16} className="text-[#C81E1E]" weight="bold" />
               <span>Perusahaan Klien *</span>
             </label>
             <button
               type="button"
               onClick={() => {
+                handleClientChange('');
                 setClientMode((prev) => (prev === 'EXISTING' ? 'NEW' : 'EXISTING'));
                 setError('');
               }}
               className="text-xs font-bold text-[#C81E1E] dark:text-red-400 hover:underline cursor-pointer"
             >
               {clientMode === 'EXISTING'
-                ? '+ Input Klien Baru Sekaligus'
+                ? '+ Klien baru'
                 : 'Pilih dari Klien Terdaftar'}
             </button>
           </div>
@@ -222,7 +226,7 @@ export function StepPoClient({
                   placeholder={
                     selectedClient
                       ? selectedClient.name
-                      : 'Cari nama perusahaan klien atau bidang industri...'
+                      : 'Cari nama klien'
                   }
                   className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-9 pr-16 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:font-normal placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-[#C81E1E]"
                 />
@@ -364,7 +368,7 @@ export function StepPoClient({
           <div className="flex items-center justify-between">
             <div className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <MapPin size={16} className="text-[#C81E1E]" weight="bold" />
-              <span>Lokasi Pabrik / Site Pelaksanaan Riksa Uji</span>
+              <span>Lokasi pemeriksaan</span>
             </div>
             {clientMode === 'EXISTING' && clientLocations.length > 0 && (
               <span className="text-[11px] font-semibold text-slate-500">
@@ -376,7 +380,7 @@ export function StepPoClient({
           {clientMode === 'EXISTING' && clientLocations.length > 0 && (
             <div>
               <label htmlFor="po-location-select" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Pilih dari Lokasi Cabang / Site Terdaftar:
+                Lokasi terdaftar
               </label>
               <select
                 id="po-location-select"
@@ -384,7 +388,7 @@ export function StepPoClient({
                 onChange={(e) => handleSelectLocation(e.target.value)}
                 className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-slate-400"
               >
-                <option value="">+ Input Lokasi / Site Baru Manual...</option>
+                <option value="">Lokasi baru</option>
                 {clientLocations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
                     {loc.name} {loc.regency_name || loc.city ? `(${loc.regency_name || loc.city})` : ''} · {loc.address}
@@ -397,12 +401,11 @@ export function StepPoClient({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="po-location-name" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Alamat / Site *
+                Alamat lokasi
               </label>
               <input
                 id="po-location-name"
                 type="text"
-                required
                 value={createForm.locationAddress}
                 onChange={(e) =>
                   setCreateForm((prev) => ({
@@ -419,7 +422,7 @@ export function StepPoClient({
             <IndonesianRegionFields
               provinceId={createForm.locationProvinceId}
               regencyId={createForm.locationRegencyId}
-              required={!createForm.locationId}
+              required={Boolean(!createForm.locationId && createForm.locationAddress?.trim())}
               onChange={(provinceId, regencyId) =>
                 setCreateForm((prev) => ({
                   ...prev,
@@ -433,12 +436,12 @@ export function StepPoClient({
           </div>
         </div>
 
-        {/* Bagian Kontak PIC K3 / HSE Klien */}
+        {/* Bagian Kontak PIC */}
         <div className="pt-3 border-t border-slate-200 dark:border-slate-700/60 space-y-3">
           <div className="flex items-center justify-between">
             <div className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <User size={16} className="text-[#C81E1E]" weight="bold" />
-              <span>Kontak PIC K3 / HSE Klien</span>
+              <span>Kontak PIC</span>
             </div>
             {clientMode === 'EXISTING' && activeContacts.length > 0 && (
               <span className="text-[11px] font-semibold text-slate-500">
@@ -450,7 +453,7 @@ export function StepPoClient({
           {clientMode === 'EXISTING' && activeContacts.length > 0 && (
             <div>
               <label htmlFor="po-contact-select" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Pilih dari Kontak PIC Terdaftar:
+                PIC terdaftar
               </label>
               <select
                 id="po-contact-select"
@@ -458,7 +461,7 @@ export function StepPoClient({
                 onChange={(e) => handleSelectContact(e.target.value)}
                 className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-slate-400"
               >
-                <option value="">+ Input Kontak PIC Baru Manual...</option>
+                <option value="">PIC baru</option>
                 {activeContacts.map((ct) => {
                   const tags = [];
                   if (ct.is_primary) tags.push('PIC Utama');
@@ -477,7 +480,7 @@ export function StepPoClient({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="po-contact-name" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Nama Kontak PIC *
+                Nama PIC
               </label>
               <input
                 id="po-contact-name"
@@ -496,11 +499,11 @@ export function StepPoClient({
             </div>
             <div>
               <label htmlFor="po-contact-phone" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                No. WhatsApp / Telepon PIC *
+                Telepon atau WhatsApp PIC
               </label>
               <input
                 id="po-contact-phone"
-                type="text"
+                type="tel"
                 value={createForm.contactPhone}
                 onChange={(e) =>
                   setCreateForm((prev) => ({

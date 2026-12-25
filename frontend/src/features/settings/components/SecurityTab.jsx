@@ -55,8 +55,9 @@ export function SecurityTab({
           />
           <button
             type="button"
+            aria-label={showCurrentPassword ? 'Sembunyikan kata sandi saat ini' : 'Tampilkan kata sandi saat ini'}
             onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            className="absolute right-0 top-1/2 -translate-y-1/2 grid size-11 sm:size-9 place-items-center text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
           >
             {showCurrentPassword ? <EyeSlash size={16} /> : <Eye size={16} />}
           </button>
@@ -84,8 +85,9 @@ export function SecurityTab({
             />
             <button
               type="button"
+              aria-label={showNewPassword ? 'Sembunyikan kata sandi baru' : 'Tampilkan kata sandi baru'}
               onClick={() => setShowNewPassword(!showNewPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              className="absolute right-0 top-1/2 -translate-y-1/2 grid size-11 sm:size-9 place-items-center text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
             >
               {showNewPassword ? <EyeSlash size={16} /> : <Eye size={16} />}
             </button>
@@ -111,8 +113,9 @@ export function SecurityTab({
             />
             <button
               type="button"
+              aria-label={showConfirmPassword ? 'Sembunyikan konfirmasi kata sandi' : 'Tampilkan konfirmasi kata sandi'}
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              className="absolute right-0 top-1/2 -translate-y-1/2 grid size-11 sm:size-9 place-items-center text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
             >
               {showConfirmPassword ? <EyeSlash size={16} /> : <Eye size={16} />}
             </button>

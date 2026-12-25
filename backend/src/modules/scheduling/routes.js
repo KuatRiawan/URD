@@ -109,7 +109,7 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING',
     const { rows } = await query(
       `SELECT ia.id, ia.order_id, ia.object_id, ia.inspection_type_code, ia.inspector_id,
               it.name AS inspection_type_name,
-              ia.planned_start_at, ia.planned_end_at, ia.planned_date, ia.planned_start_time, ia.status,
+              ia.planned_start_at, ia.planned_end_at, ia.planned_date::text AS planned_date, ia.planned_start_time, ia.status,
               o.order_no, o.po_number, o.status AS order_status, o.service_type,
               c.name AS client_name,
               cl.name AS location_name,

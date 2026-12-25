@@ -4,6 +4,16 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { parsePagination } from '../../utils/http.js';
 
+const categoryPrefixes = new Map([
+  ['AUTH', ['AUTH_', 'USER_', 'LOGIN_']],
+  ['COMP', ['INSPECTOR_']],
+  ['ORDER', ['ORDER_']],
+  ['INSP', ['INSPECTION_', 'CHECKLIST_']],
+  ['LHPP', ['LHPP_', 'SUKET_']],
+  ['SYSTEM', ['SYSTEM_', 'MASTER_', 'CALIBRATION_']],
+  ['BACKUP', ['DATABASE_']]
+]);
+
 const router = Router();
 router.use(authenticate, authorize('ADMIN_SISTEM', 'PIMPINAN'));
 
@@ -20,6 +30,11 @@ router.get('/', async (req, res, next) => {
     const conds = [];
     const params = [];
 
+    const prefixes = categoryPrefixes.get(String(req.query.category || '').toUpperCase());
+    if (prefixes) {
+      params.push(prefixes);
+      conds.push(`EXISTS (SELECT 1 FROM unnest($${params.length}::text[]) AS p(prefix) WHERE starts_with(a.action, p.prefix))`);
+    }
     if (action) {
       params.push(`%${action}%`);
       conds.push(`a.action ILIKE $${params.length}`);
@@ -62,7 +77,7 @@ router.get('/', async (req, res, next) => {
        FROM audit_logs a
        LEFT JOIN users u ON u.id = a.user_id
        ${whereSql}
-       ORDER BY a.created_at DESC
+       ORDER BY a.created_at DESC, a.id DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );

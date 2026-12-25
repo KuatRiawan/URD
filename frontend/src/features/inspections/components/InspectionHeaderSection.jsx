@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ArrowUUpLeft,
-  CheckCircle,
   Clock,
   Eye,
   MapPin,
@@ -13,7 +12,7 @@ import { Modal } from '../../../components/ui/Modal.jsx';
 
 export function InspectionHeaderSection({
   activeDetail,
-  lastSavedAt,
+  actions,
   user,
   onDownloadDocx,
   downloadingDocx = false,
@@ -59,7 +58,7 @@ export function InspectionHeaderSection({
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Sisi Kiri: Identitas Utama Alat */}
-          <div className="space-y-1.5">
+          <div className="min-w-0 break-words space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white flex items-center gap-2">
                 <Wrench size={20} className="text-[#C81E1E]" weight="bold" />
@@ -101,19 +100,9 @@ export function InspectionHeaderSection({
             </div>
           </div>
 
-          {/* Sisi Kanan: Aksi LHPP Word & Status Simpan */}
+          {/* Aksi dokumen dan kendala */}
           <div className="flex flex-wrap items-center gap-2">
-            {lastSavedAt && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700/60 font-mono">
-                <CheckCircle size={13} className="text-emerald-500" weight="fill" />
-                Tersimpan:{' '}
-                {lastSavedAt instanceof Date
-                  ? lastSavedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-                  : typeof lastSavedAt === 'string' && lastSavedAt.includes('T')
-                  ? new Date(lastSavedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-                  : String(lastSavedAt)}
-              </span>
-            )}
+            {actions}
             {onDownloadDocx && (
               <Button
                 type="button"
@@ -125,7 +114,7 @@ export function InspectionHeaderSection({
                 onClick={() => onDownloadDocx()}
                 title="Lihat pratinjau dokumen LHPP 8 Bab lengkap sebelum mengunduh file Word (.docx)"
               >
-                {downloadingDocx ? 'Menyiapkan Pratinjau...' : 'Pratinjau & Unduh LHPP (.docx)'}
+                {downloadingDocx ? 'Menyiapkan Pratinjau...' : 'Pratinjau LHPP'}
               </Button>
             )}
 

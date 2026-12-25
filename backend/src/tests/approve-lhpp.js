@@ -5,6 +5,14 @@ import { app } from '../app.js';
 import { env } from '../config/env.js';
 import { query } from '../database/pool.js';
 
+export async function uploadLhppPreview(id, inspector) {
+  const url = '/api/v1/lhpp/' + id;
+  const auth = 'Bearer ' + inspector;
+  const preview = await request(app).get(url + '/pdf').set('Authorization', auth).expect(200);
+  await request(app).post(url + '/document').set('Authorization', auth)
+    .attach('file', preview.body, 'laporan.pdf').expect(201);
+}
+
 // Jalankan proses resmi dengan berkas PDF hasil pratinjau dari data uji.
 export async function approveLhpp(id, admin) {
   const url = '/api/v1/lhpp/' + id;
@@ -15,9 +23,10 @@ export async function approveLhpp(id, admin) {
   const session = sub => jwt.sign({ sub }, env.jwtSecret, { expiresIn: '5m' });
   const inspector = session(lhpp.inspector_id);
   expect(lhpp.inspected_at).toBeTruthy();
-  const preview = await call('get', '/pdf', inspector).expect(200);
-  await call('post', '/document', inspector).attach('file', preview.body, 'laporan.pdf').expect(201);
-  await call('post', '/submit-to-admin', inspector).send({}).expect(200);
+  if (lhpp.status !== 'MENUNGGU_REVIEW_ADMIN') {
+    await uploadLhppPreview(id, inspector);
+    await call('post', '/submit-to-admin', inspector).send({}).expect(200);
+  }
   const eligible = await request(app).get('/api/v1/lhpp/eligible-ak3?lhppId=' + id)
     .set('Authorization', 'Bearer ' + admin).expect(200);
   let specialist = eligible.body.items.find(u => u.id !== lhpp.inspector_id);

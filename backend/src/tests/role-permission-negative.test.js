@@ -99,6 +99,8 @@ describe('Negative Permission & Security Enforcement Test Suite', () => {
       .post('/api/v1/orders')
       .set('Authorization', `Bearer ${tokens.MARKETING}`)
       .send({
+        bookingDocumentType: 'PO_SP',
+        inspectionTypeCode: 'PERTAMA',
         clientId: client1Id,
         serviceType: 'PEMERIKSAAN_PERTAMA',
         source: 'DOKUMEN_PO',

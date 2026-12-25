@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import {
   Eye,
   EyeSlash,
@@ -76,7 +76,6 @@ function getUrdGreeting(date = new Date()) {
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
 
   const [activeScope, setActiveScope] = useState(null);
@@ -87,7 +86,11 @@ export function LoginPage() {
   const [errorMsg, setErrorMsg] = useState('');
 
   if (!loading && user) {
-    return <Navigate to="/app/dashboard" replace />;
+    const from = location.state?.from;
+    const target = from?.pathname?.startsWith('/app/')
+      ? { pathname: from.pathname, search: from.search, hash: from.hash }
+      : '/app/dashboard';
+    return <Navigate to={target} replace />;
   }
 
   const greeting = getUrdGreeting();
@@ -111,8 +114,6 @@ export function LoginPage() {
     try {
       setSubmitting(true);
       await login(cleanUsername, password);
-      const target = location.state?.from?.pathname || '/app/dashboard';
-      navigate(target, { replace: true });
     } catch (err) {
       setErrorMsg(
         extractErrorMessage(err, 'Username atau kata sandi tidak sesuai. Silakan periksa kembali.')

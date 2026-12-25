@@ -201,7 +201,10 @@ export function attachSubmenus(item, role) {
   const byPath = {
     '/app/dashboard': ['PIMPINAN', 'MANAGER'].includes(role) ? EXECUTIVE_DASHBOARD_SUBMENUS : null,
     '/app/orders': PO_SUBMENUS,
-    '/app/schedule': SCHEDULE_SUBMENUS,
+    '/app/schedule': SCHEDULE_SUBMENUS.filter(submenu =>
+      (!submenu.to.includes('tab=skp') || role === 'ADMIN_SISTEM') &&
+      (!['AHLI_K3', 'INSPECTOR'].includes(role) || submenu.isDefault)
+    ),
     '/app/lhpp': LHPP_SUBMENUS,
     '/app/bap': BAP_SUBMENUS,
     '/app/distributions': DISTRIBUTION_SUBMENUS,
@@ -219,6 +222,7 @@ export function attachSubmenus(item, role) {
   };
 
   const submenus = byPath[item.to];
+  if (submenus?.length === 1 && submenus[0].to === item.to) return item;
   return submenus ? { ...item, submenus } : item;
 }
 
@@ -301,7 +305,7 @@ export const NAV_ITEMS = [
   {
     to: '/app/orders',
     group: 'Operasional',
-    label: 'Booking & Order Masuk',
+    label: 'Booking',
     icon: ClipboardText,
     submenus: PO_SUBMENUS,
     roles: ['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'INSPECTOR', 'AHLI_K3', 'PIMPINAN', 'MANAGER']
@@ -426,7 +430,7 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Pelaksanaan Lapangan',
-        label: 'Booking & Order Masuk',
+        label: 'Booking',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
@@ -463,7 +467,7 @@ function buildNav(role) {
       {
         to: '/app/settings',
         group: 'Akun',
-        label: 'Pengaturan Akun & SKP',
+        label: 'Akun & SKP',
         icon: Gear
       }
     ];
@@ -481,7 +485,7 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Monitoring Operasional',
-        label: 'Booking & Order Masuk',
+        label: 'Booking',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
@@ -572,14 +576,14 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Komersial & CRM',
-        label: 'Booking & Order Masuk',
+        label: 'Booking',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
       {
         to: '/app/schedule',
         group: 'Komersial & CRM',
-        label: 'Kalender Jadwal Inspeksi',
+        label: 'Kalender Inspeksi',
         icon: CalendarCheck
       },
       {
@@ -645,14 +649,14 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Operasional & Jadwal',
-        label: 'Booking & Order Masuk',
+        label: 'Booking',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
       {
         to: '/app/schedule',
         group: 'Operasional & Jadwal',
-        label: 'Monitoring Jadwal & Penugasan K3',
+        label: 'Jadwal Tim',
         icon: CalendarCheck
       },
       {
@@ -742,7 +746,7 @@ function buildNav(role) {
       {
         to: '/app/orders',
         group: 'Operasional Lapangan',
-        label: 'Booking & Order Masuk',
+        label: 'Booking',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
@@ -779,7 +783,7 @@ function buildNav(role) {
       {
         to: '/app/distributions',
         group: 'Dokumen & Sertifikasi',
-        label: 'Distribusi Dokumen & BAST',
+        label: 'Distribusi & BAST',
         icon: ShareNetwork
       },
       {
@@ -835,7 +839,7 @@ export function getMobileNavConfig(role) {
   if (['AHLI_K3', 'INSPECTOR'].includes(role)) {
     return {
       primary: [
-        { to: '/app/dashboard', label: 'Tugas Saya', icon: Gauge },
+        { to: '/app/dashboard', label: 'Tugas', icon: Gauge },
         { to: '/app/bap', label: 'BAP', icon: ClipboardText },
         { to: '/app/issues', label: 'Kendala', icon: WarningOctagon },
         { to: '/app/history', label: 'Riwayat', icon: ClockCounterClockwise }
@@ -845,7 +849,7 @@ export function getMobileNavConfig(role) {
           title: 'Pelaksanaan Lapangan',
           items: [
             { to: '/app/objects', label: 'Objek Uji K3', icon: Cube },
-            { to: '/app/orders', label: 'Booking & Order Masuk', icon: ClipboardText, submenus: PO_SUBMENUS },
+            { to: '/app/orders', label: 'Booking', icon: ClipboardText, submenus: PO_SUBMENUS },
             { to: '/app/schedule', label: 'Jadwal & Agenda', icon: CalendarCheck }
           ]
         },
@@ -860,7 +864,7 @@ export function getMobileNavConfig(role) {
           title: 'Akun & Notifikasi',
           items: [
             { to: '/app/notifications', label: 'Notifikasi', icon: Bell },
-            { to: '/app/settings', label: 'Pengaturan Akun & SKP', icon: Gear }
+            { to: '/app/settings', label: 'Akun & SKP', icon: Gear }
           ]
         }
       ]
@@ -871,8 +875,8 @@ export function getMobileNavConfig(role) {
     return {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
-        { to: '/app/orders', label: 'Booking Masuk', icon: ClipboardText },
-        { to: '/app/schedule', label: 'Jadwal Tim', icon: CalendarCheck },
+        { to: '/app/orders', label: 'Booking', icon: ClipboardText },
+        { to: '/app/schedule', label: 'Jadwal', icon: CalendarCheck },
         { to: '/app/lhpp', label: 'Dokumen', icon: Scroll }
       ],
       moreGroups: [
@@ -911,7 +915,7 @@ export function getMobileNavConfig(role) {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
         { to: '/app/users', label: 'Pengguna', icon: Users },
-        { to: '/app/orders', label: 'Booking & Order', icon: ClipboardText },
+        { to: '/app/orders', label: 'Booking', icon: ClipboardText },
         { to: '/app/audit-logs', label: 'Log Audit', icon: Article }
       ],
       moreGroups: [
@@ -992,9 +996,9 @@ export function getMobileNavConfig(role) {
     return {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
-        { to: '/app/orders', label: 'Booking Masuk', icon: ClipboardText },
+        { to: '/app/orders', label: 'Booking', icon: ClipboardText },
         { to: '/app/schedule', label: 'Jadwal K3', icon: CalendarCheck },
-        { to: '/app/lhpp', label: 'QC Dokumen', icon: Scroll }
+        { to: '/app/lhpp', label: 'QC LHPP', icon: Scroll }
       ],
       moreGroups: [
         {

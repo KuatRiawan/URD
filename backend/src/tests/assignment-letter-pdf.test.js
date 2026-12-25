@@ -157,6 +157,8 @@ describe('Surat Tugas PDF Generator & Endpoint', () => {
       .post('/api/v1/orders')
       .set({ Authorization: `Bearer ${mktToken}` })
       .send({
+        bookingDocumentType: 'PO_SP',
+        inspectionTypeCode: 'BERKALA',
         clientId: clientRes.body.client.id,
         poNumber: `PO-ST-${suffix}`,
         poDate: '2026-12-01',
@@ -208,7 +210,7 @@ describe('Surat Tugas PDF Generator & Endpoint', () => {
 
     const assignRes = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${activityId}/assign`)
-      .set({ Authorization: `Bearer ${adminToken}` })
+      .set({ Authorization: `Bearer ${mktToken}` })
       .send({ inspectorId: assignedInspector.id });
     expect(assignRes.status).toBe(200);
 

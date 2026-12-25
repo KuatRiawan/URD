@@ -40,12 +40,12 @@ export function UserTable({ users, onViewUser, onEditUser, onToggleActive }) {
           >
             {/* Header: Nama & Status */}
             <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-black/[0.05] dark:border-white/[0.06]">
-              <div className="min-w-0">
+              <div className="min-w-0 [overflow-wrap:anywhere]">
                 <h3 className="font-bold text-sm text-[#1D1D1F] dark:text-[#F5F5F7] leading-snug">
                   {u.fullName}
                 </h3>
                 <p className="text-[11px] font-mono text-[#6E6E73] dark:text-[#98989D] mt-0.5">
-                  @{u.username || u.email} · {u.email}
+                  {u.username && u.username !== u.email ? `@${u.username} · ` : ''}{u.email}
                 </p>
                 {(u.employeeId || u.employeeNo) && (
                   <p className="text-[10px] font-mono font-semibold text-[#C81E1E] dark:text-rose-400 mt-0.5">
@@ -142,7 +142,7 @@ export function UserTable({ users, onViewUser, onEditUser, onToggleActive }) {
                     )}
                   </div>
                   <div className="font-mono text-[11px] text-[#6E6E73] dark:text-[#98989D] pl-8">
-                    @{u.username || u.email} · {u.email}
+                    {u.username && u.username !== u.email ? `@${u.username} · ` : ''}{u.email}
                   </div>
                 </TableCell>
                 <TableCell className="text-xs">

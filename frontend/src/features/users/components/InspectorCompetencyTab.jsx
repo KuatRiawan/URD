@@ -301,7 +301,7 @@ export function InspectorCompetencyTab() {
                   <span
                     className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
                       active
-                        ? 'bg-white/20 text-white'
+                        ? 'bg-red-900 text-white'
                         : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7]'
                     }`}
                   >
@@ -454,7 +454,7 @@ export function InspectorCompetencyTab() {
                             <button
                               type="button"
                               onClick={() => openEditCompetency(ins, c)}
-                              className="p-1 text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+                              className="inline-grid size-11 sm:size-8 place-items-center text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                               title="Edit / Perpanjang SKP"
                               aria-label={`Edit SKP ${c.certificateNo}`}
                             >
@@ -463,7 +463,7 @@ export function InspectorCompetencyTab() {
                             <button
                               type="button"
                               onClick={() => handleDeleteCompetency(ins.id, c.id, c.certificateNo)}
-                              className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              className="inline-grid size-11 sm:size-8 place-items-center text-slate-500 hover:text-rose-600 cursor-pointer"
                               title="Hapus SKP"
                               aria-label={`Hapus SKP ${c.certificateNo}`}
                             >

@@ -17,6 +17,7 @@ describe('URD Business Workflow & Role Separation Tests', () => {
   ];
 
   it('OrderDetailModal: exposes schedule and history actions in the Marketing Booking detail page', async () => {
+    const types = vi.spyOn(api, 'get').mockResolvedValueOnce({ data: { items: [] } });
     const activeOrder = {
       id: 'ord-1',
       order_no: 'ORD/202611/0001',
@@ -60,7 +61,10 @@ describe('URD Business Workflow & Role Separation Tests', () => {
 
     expect(screen.queryByText(/Jadwal & Tim K3/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Jadwalkan Inspeksi' }));
-    expect(await screen.findByRole('button', { name: /Tambah Aktivitas/i })).toBeDefined();
+    expect(await screen.findByRole('button', { name: 'Simpan Aktivitas' })).toBeDefined();
+
+    expect(types).toHaveBeenCalledWith('/equipment-types/inspection-types');
+    types.mockRestore();
 
     // Marketing must not see the legacy global scheduling and assignment forms.
     expect(screen.queryByText(/Simpan Jadwal Inspeksi/i)).toBeNull();
@@ -147,7 +151,7 @@ describe('URD Business Workflow & Role Separation Tests', () => {
 
   it('Marketing navigation includes the inspection calendar', () => {
     const scheduleEntry = getVisibleNav('MARKETING').find((item) => item.to === '/app/schedule');
-    expect(scheduleEntry?.label).toBe('Kalender Jadwal Inspeksi');
+    expect(scheduleEntry?.label).toBe('Kalender Inspeksi');
     expect(getMobileNavConfig('MARKETING').primary.some((item) => item.to === '/app/schedule')).toBe(true);
   });
 

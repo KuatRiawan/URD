@@ -46,7 +46,8 @@ function getItemBadge(type) {
   }
 }
 
-export function WorkQueueWidget() {
+export function WorkQueueWidget({ summary }) {
+  const [retry, setRetry] = useState(0);
   const [queue, setQueue] = useState([]);
   const [meta, setMeta] = useState({ total: 0, shown: 0, truncated: false });
   const [loading, setLoading] = useState(true);
@@ -57,10 +58,10 @@ export function WorkQueueWidget() {
     let isMounted = true;
     (async () => {
       try {
-        setLoading(true);
-        setError('');
+        // Keep the current queue visible during background refreshes.
         const res = await api.get('/dashboard/work-queue');
         if (!isMounted) return;
+        setError('');
         const items = res.data?.items || [];
         setQueue(items);
         setMeta({
@@ -78,14 +79,14 @@ export function WorkQueueWidget() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [summary, retry]);
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
+      <div role="status" aria-busy="true" className="min-h-56 lg:min-h-96 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
         <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-xs">
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#C81E1E] border-t-transparent" />
-          <span>Memeriksa antrean pekerjaan operasional...</span>
+          <span>Memuat antrean tindakan…</span>
         </div>
       </div>
     );
@@ -96,7 +97,11 @@ export function WorkQueueWidget() {
       <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-4 text-xs text-rose-700 dark:text-rose-400">
         <div className="flex items-center gap-2">
           <WarningCircle size={16} />
-          <span>Gagal memuat antrean pekerjaan: {error}</span>
+          <span role="alert">Antrean gagal dimuat. {error}</span>
+          <button type="button" className="ml-auto shrink-0 rounded-lg border border-current px-3 py-2 font-semibold"
+            onClick={() => { setLoading(true); setRetry(value => value + 1); }}>
+            Coba lagi
+          </button>
         </div>
       </div>
     );
@@ -271,8 +276,7 @@ export function WorkQueueWidget() {
 
         {meta.truncated && (
           <div className="border-t border-slate-200/90 dark:border-slate-800 bg-amber-50/70 dark:bg-amber-950/20 px-5 py-2.5 text-[11px] font-medium text-amber-900 dark:text-amber-300">
-            Menampilkan {meta.shown} dari {meta.total} tindakan. Daftar diurutkan berdasarkan urgensi,
-            lalu yang paling lama menunggu. Buka menu terkait untuk menindaklanjuti sisanya.
+            {meta.shown} dari {meta.total} tindakan, diurutkan menurut urgensi dan waktu tunggu. Buka menu terkait untuk melihat sisanya.
           </div>
         )}
       </div>

@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 
-const openWaUrl = 'http://openwa:8080';
+const local = process.argv.includes('--local');
+const openWaUrl = local ? 'http://127.0.0.1:18080' : 'http://openwa:8080';
 const key = process.env.WA_API_KEY;
 if (!key || key.length < 32) throw new Error('WA_API_KEY is required');
 
@@ -28,6 +29,9 @@ async function readForm(request) {
 }
 
 createServer(async (request, response) => {
+  if (!authenticated(request.headers.authorization)) {
+    return sendJson(response, 401, { status: false, reason: 'Kunci gateway tidak valid.' });
+  }
   if (request.method === 'GET' && request.url === '/session') {
     try {
       const upstream = await fetch(`${openWaUrl}/health`, { signal: AbortSignal.timeout(1800) });
@@ -43,10 +47,6 @@ createServer(async (request, response) => {
   if (request.method !== 'POST' || request.url !== '/send') {
     return sendJson(response, 404, { status: false, reason: 'Endpoint tidak ditemukan.' });
   }
-  if (!authenticated(request.headers.authorization)) {
-    return sendJson(response, 401, { status: false, reason: 'Kunci gateway tidak valid.' });
-  }
-
   try {
     const form = await readForm(request);
     const number = form?.get('target')?.replace(/[+\s-]/g, '').replace(/^0/, '62');
@@ -62,6 +62,7 @@ createServer(async (request, response) => {
 
     const upstream = await fetch(`${openWaUrl}/api/messages/sendText`, {
       method: 'POST',
+      redirect: 'error',
       headers: { 'X-API-Key': key, 'Content-Type': 'application/json' },
       body: JSON.stringify({ to: `${number}@c.us`, content: message }),
       signal: AbortSignal.timeout(4000)
@@ -76,4 +77,4 @@ createServer(async (request, response) => {
   } catch {
     return sendJson(response, 422, { status: false, reason: 'Pengiriman belum terkonfirmasi. Periksa sesi OpenWA.' });
   }
-}).listen(8080, '0.0.0.0');
+}).listen(local ? 18081 : 8080, local ? '127.0.0.1' : '0.0.0.0');

@@ -500,7 +500,7 @@ router.put(
             : supplied;
           delete nextValue.token;
           if (provider === 'OPENWA') {
-            if (!env.whatsapp.openWaToken) throw new AppError(400, 'OPENWA_NOT_CONFIGURED', 'OpenWA belum disiapkan di server.');
+            if (env.whatsapp.openWaToken.length < 32) throw new AppError(400, 'OPENWA_NOT_CONFIGURED', 'OpenWA belum disiapkan di server.');
             delete nextValue.api_url;
             delete nextValue.api_key;
           }
@@ -1183,19 +1183,27 @@ router.post('/test-email', authorize('ADMIN_SISTEM'), validate(Joi.object({
 // QR penautan hanya tersedia melalui sesi Admin Sistem.
 router.get('/openwa/session', authorize('ADMIN_SISTEM'), async (_req, res) => {
   res.set('Cache-Control', 'no-store');
+  const { openWaBridge, openWaToken } = env.whatsapp;
+  if (openWaToken.length < 32) {
+    return res.status(503).json({ code: 'OPENWA_NOT_CONFIGURED', message: 'Kunci OpenWA belum disiapkan di server. Hubungi pengelola server.' });
+  }
   try {
-    const result = await fetch('http://urd-openwa-bridge:8080/session', {
+    const result = await fetch(`${openWaBridge}/session`, {
+      headers: { Authorization: openWaToken },
       signal: AbortSignal.timeout(3000),
       redirect: 'error'
     });
+    if (result.status === 401) {
+      return res.status(503).json({ code: 'OPENWA_KEY_MISMATCH', message: 'Kunci server dan layanan OpenWA berbeda. Minta pengelola server menyamakannya.' });
+    }
     if (!result.ok) throw new Error('OpenWA unavailable');
     const { connected, qr } = await result.json();
-    const qrImage = connected !== true && typeof qr === 'string' && qr.length <= 2048
+    const qrImage = connected !== true && typeof qr === 'string' && qr.length > 0 && qr.length <= 2048
       ? await QRCode.toDataURL(qr, { width: 320, margin: 4 })
       : null;
     return res.json({ connected: connected === true, qrImage });
   } catch {
-    return res.status(503).json({ message: 'Layanan OpenWA belum dapat dijangkau.' });
+    return res.status(503).json({ code: 'OPENWA_OFFLINE', message: 'Layanan OpenWA tidak terjangkau. Pastikan OpenWA dan penghubungnya aktif, lalu coba lagi.' });
   }
 });
 

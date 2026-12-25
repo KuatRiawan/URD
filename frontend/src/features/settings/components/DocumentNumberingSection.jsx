@@ -77,7 +77,7 @@ export function DocumentNumberingSection({
             <CardTitle>Standar Format Penomoran Dokumen Otomatis</CardTitle>
           </div>
           <CardDescription>
-            Konfigurasi pola penomoran dokumen resmi perusahaan. Setiap pola wajib menyertakan tag {'{COUNTER}'} agar nomor urut tetap unik. Dokumen yang telah terbit tidak akan berubah.
+            Sertakan {'{COUNTER}'} agar nomor unik. Nomor dokumen yang sudah terbit tetap sama.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6 text-xs">
@@ -126,7 +126,7 @@ export function DocumentNumberingSection({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <label className="block font-bold text-slate-800 dark:text-slate-200">
+                      <label htmlFor={`pattern-${item.field}`} className="block font-bold text-slate-800 dark:text-slate-200">
                         {item.label}
                       </label>
                       {valid ? (
@@ -141,7 +141,7 @@ export function DocumentNumberingSection({
                         </span>
                       )}
                     </div>
-                    <input
+                    <input id={`pattern-${item.field}`}
                       type="text"
                       required
                       value={numberingForm[item.field] || ''}
@@ -216,10 +216,10 @@ export function DocumentNumberingSection({
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          <label htmlFor={`numbering-${key}-legal_basis`} className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Dasar Hukum / Acuan Regulasi K3 *
                           </label>
-                          <input
+                          <input id={`numbering-${key}-legal_basis`}
                             type="text"
                             required
                             value={item.legal_basis || ''}
@@ -229,10 +229,10 @@ export function DocumentNumberingSection({
                         </div>
 
                         <div>
-                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          <label htmlFor={`numbering-${key}-signatory_title`} className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Jabatan Otorisasi / Penandatangan *
                           </label>
-                          <input
+                          <input id={`numbering-${key}-signatory_title`}
                             type="text"
                             required
                             value={item.signatory_title || ''}
@@ -242,10 +242,10 @@ export function DocumentNumberingSection({
                         </div>
 
                         <div className="sm:col-span-2">
-                          <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          <label htmlFor={`numbering-${key}-footer_note`} className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                             Catatan Kaki / Klausul Keabsahan Dokumen
                           </label>
-                          <input
+                          <input id={`numbering-${key}-footer_note`}
                             type="text"
                             value={item.footer_note || ''}
                             onChange={(e) => updateDocTemplateField(key, 'footer_note', e.target.value)}

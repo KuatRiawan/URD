@@ -160,7 +160,7 @@ export function AppRoutes() {
         <Route index element={<Navigate to="/app/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route
-          path="clients"
+          path="clients/:clientId?"
           element={
             <RequireRole allowedRoles={['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'AHLI_K3', 'PIMPINAN']}>
               <ClientsPage />
@@ -168,7 +168,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="objects"
+          path="objects/:objectId?"
           element={
             <RequireRole allowedRoles={['ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'AHLI_K3', 'PIMPINAN']}>
               <ObjectsPage />

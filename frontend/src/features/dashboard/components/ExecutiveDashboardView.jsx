@@ -622,7 +622,7 @@ export function ExecutiveDashboardView({
 
                           return (
                             <tr
-                              key={u.orderObjectId || u.id || u.inspectionId || idx}
+                              key={u.inspectionId || u.activityId || u.orderObjectId || u.id || idx}
                               className="hover:bg-[#F5F5F7]/50 dark:hover:bg-white/[0.02] transition-colors"
                             >
                               <td className="py-2.5 px-4">
@@ -670,7 +670,7 @@ export function ExecutiveDashboardView({
                       const inspectedAt = u.inspectedAt || u.inspected_at;
 
                       return (
-                        <div key={u.orderObjectId || u.id || idx} className="p-3.5 space-y-1.5">
+                        <div key={u.inspectionId || u.activityId || u.orderObjectId || u.id || idx} className="p-3.5 space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
@@ -792,7 +792,7 @@ export function ExecutiveDashboardView({
                 </div>
               </div>
 
-              <WorkQueueWidget onRefresh={() => loadSummary(true)} />
+              <WorkQueueWidget summary={data} />
             </div>
 
             {/* Right 4-cols: Unified Team Workload + Recent Activity */}
@@ -1053,7 +1053,7 @@ export function ExecutiveDashboardView({
                               className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C1F2B] text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-[#F5F5F7] dark:hover:bg-white/[0.06] transition-colors"
                             >
                               <Eye size={13} />
-                              <span className="hidden sm:inline">Detail</span>
+                              <span>Detail</span>
                             </Link>
                           </td>
                         </tr>

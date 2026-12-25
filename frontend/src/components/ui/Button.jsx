@@ -70,7 +70,7 @@ export const Button = forwardRef(function Button(
       type={type}
       disabled={isDisabled}
       aria-label={resolvedAriaLabel}
-      className={`inline-flex items-center justify-center tracking-[-0.01em] transition-all duration-150 focus-visible:outline-hidden select-none active:scale-[0.985] disabled:opacity-45 disabled:cursor-not-allowed ${variantClass} ${sizeClass} ${className}`}
+      className={`urd-button inline-flex items-center justify-center tracking-[-0.01em] transition-all duration-150 focus-visible:outline-hidden select-none active:scale-[0.985] disabled:opacity-45 disabled:cursor-not-allowed ${variantClass} ${sizeClass} ${className}`}
       {...props}
     >
       {loading ? (

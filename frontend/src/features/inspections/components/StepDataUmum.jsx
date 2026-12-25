@@ -109,7 +109,7 @@ export function StepDataUmum({
             I. DATA UMUM (BAB I LHPP)
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Terisi otomatis dari Booking &amp; unit alat. Perubahan hanya berlaku untuk LHPP dokumen ini dan tidak mengubah data Booking asli.
+            Data dari Booking. Perubahan hanya berlaku untuk LHPP ini.
           </p>
         </div>
         {modifiedCount > 0 && (
@@ -123,7 +123,6 @@ export function StepDataUmum({
         {fields.map((f) => {
           const currentVal = gd[f.key] !== undefined ? gd[f.key] : poDefaults[f.key];
           const modified = isModified(f.key);
-          const hasPoDefault = Boolean(poDefaults[f.key]);
 
           return (
             <div
@@ -157,10 +156,6 @@ export function StepDataUmum({
                         </button>
                       )}
                     </>
-                  ) : hasPoDefault ? (
-                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      Dari Booking
-                    </span>
                   ) : null}
                 </div>
               </div>

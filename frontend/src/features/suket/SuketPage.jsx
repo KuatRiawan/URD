@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   MagnifyingGlass,
@@ -6,7 +6,7 @@ import {
 } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
-import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
+import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
@@ -47,6 +47,8 @@ export function SuketPage({ defaultView = 'list' }) {
   const [pendingLoading, setPendingLoading] = useState(false);
   const [pendingError, setPendingError] = useState('');
   const [pendingRefreshKey, setPendingRefreshKey] = useState(0);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -83,6 +85,7 @@ export function SuketPage({ defaultView = 'list' }) {
 
   useEffect(() => {
     setStatusFilter(urlStatus);
+    setPage(1);
   }, [urlStatus]);
 
   const handleStatusChange = (nextStatus) => {
@@ -124,7 +127,9 @@ export function SuketPage({ defaultView = 'list' }) {
     note: ''
   });
 
+  const listRequest = useRef(0);
   const loadData = useCallback(async () => {
+    const request = ++listRequest.current;
     if (restrictToMonitoring || activeView === 'monitoring') {
       setLoading(false);
       return;
@@ -136,22 +141,25 @@ export function SuketPage({ defaultView = 'list' }) {
         api.get('/suket', {
           params: {
             q: q || undefined,
-            status: (statusFilter === 'EXPIRING_SOON' ? undefined : statusFilter) || undefined,
-            limit: 50
+            status: statusFilter || undefined,
+            page, limit: 20
           }
         }),
         api.get('/objects', { params: { limit: 100 } }).catch(() => ({ data: { items: [] } })),
         api.get('/lhpp', { params: { limit: 100 } }).catch(() => ({ data: { items: [] } }))
       ]);
+      if (request !== listRequest.current) return;
       setItems(suketRes.data?.items || []);
+      setTotal(Number(suketRes.data?.total || 0));
       setObjects(objRes.data?.items || []);
       setLhppList(lhppRes.data?.items || []);
     } catch (err) {
+      if (request !== listRequest.current) return;
       setError(err.response?.data?.message || 'Gagal memuat registri Surat Keterangan (Suket) K3.');
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
-  }, [q, statusFilter, restrictToMonitoring, activeView]);
+  }, [q, statusFilter, restrictToMonitoring, activeView, page]);
 
   useEffect(() => {
     loadData();
@@ -364,15 +372,6 @@ export function SuketPage({ defaultView = 'list' }) {
     }
   };
 
-  const displayedItems = useMemo(() => {
-    if (statusFilter === 'EXPIRING_SOON') {
-      return items.filter(
-        (i) => i.days_remaining !== null && i.days_remaining !== undefined && i.days_remaining <= 30
-      );
-    }
-    return items;
-  }, [items, statusFilter]);
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -534,8 +533,8 @@ export function SuketPage({ defaultView = 'list' }) {
           <input
             type="search"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari nomor Suket K3, objek uji, atau klien..."
+            onChange={(e) => { setPage(1); setQ(e.target.value); }}
+            aria-label="Cari Suket" placeholder="Cari Suket, unit, atau klien"
             className="w-full h-9 pl-9 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
           />
         </div>
@@ -546,6 +545,7 @@ export function SuketPage({ defaultView = 'list' }) {
           className="h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E] transition-colors cursor-pointer"
         >
           <option value="">Semua Status Pengajuan</option>
+          <option value="EXPIRING_SOON">Segera habis</option>
           {Object.entries(SUKET_STATUS_LABELS).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -560,16 +560,14 @@ export function SuketPage({ defaultView = 'list' }) {
         <ErrorBanner message={error} onRetry={loadData} />
       ) : items.length === 0 ? (
         <EmptyState
-          title="Belum ada data Suket K3"
-          description="Catat pengajuan dan penerbitan Suket K3 Disnaker untuk memantau masa berlaku berkala."
-        />
-      ) : displayedItems.length === 0 ? (
-        <EmptyState
-          title="Tidak ada data Suket K3 pada filter ini"
-          description="Pilih tab status lain di atas untuk melihat berkas Suket K3."
+          title={q || statusFilter ? 'Tidak ada Suket yang sesuai' : 'Belum ada data Suket K3'}
+          description={q || statusFilter ? 'Ubah pencarian atau status.' : 'Pengajuan dan penerbitan Suket K3 akan muncul di sini.'}
         />
       ) : (
-        <SuketTable items={displayedItems} onOpenDetail={openDetail} />
+        <SuketTable items={items} onOpenDetail={openDetail} />
+      )}
+      {!loading && !error && total > 20 && (
+        <PaginationBar page={page} total={total} onPageChange={setPage} itemLabel="Suket" />
       )}
         </>
       )}

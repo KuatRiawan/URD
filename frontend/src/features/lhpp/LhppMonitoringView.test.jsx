@@ -113,6 +113,16 @@ describe('LhppMonitoringView Component', () => {
     });
   });
 
+  it('membedakan penerimaan klien dari pengiriman ke Dinas', async () => {
+    api.get.mockImplementation(async url => ({ data: { items: url === '/lhpp/monitoring'
+      ? [{ ...MOCK_MONITORING_ITEMS[1], status: 'DISTRIBUSI_PROSES',
+           client_distribution_status: 'DITERIMA', dinas_distribution_status: 'DIKIRIM' }]
+      : [] } }));
+    render(<BrowserRouter><LhppMonitoringView onOpenDetail={vi.fn()} /></BrowserRouter>);
+    expect((await screen.findAllByText('Klien · Diterima')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Dinas · Dikirim').length).toBeGreaterThan(0);
+  });
+
   it('renders summary counts, SLA duration badges with text labels, and opens Timeline modal', async () => {
     const onOpenDetail = vi.fn();
     render(

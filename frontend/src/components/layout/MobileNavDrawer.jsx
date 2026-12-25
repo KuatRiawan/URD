@@ -196,7 +196,7 @@ export function MobileNavDrawer({
                             >
                               <Icon size={17} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
                             </div>
-                            <span className="text-[13px] truncate">{item.label}</span>
+                            <span className="text-[13px] whitespace-normal break-words text-left leading-snug">{item.label}</span>
                           </div>
                           <CaretDown
                             size={15}
@@ -245,7 +245,7 @@ export function MobileNavDrawer({
                                         onClick={onClose}
                                         data-submenu-active={isSubActive ? 'true' : undefined}
                                         aria-current={isSubActive && !activeNestedTo ? 'page' : undefined}
-                                        className="flex-1 min-w-0 py-2 px-2.5 text-[12px] truncate cursor-pointer"
+                                        className="flex-1 min-w-0 min-h-11 flex items-center py-2 px-2.5 text-[12px] whitespace-normal break-words text-left leading-snug cursor-pointer"
                                       >
                                         {sub.label}
                                       </Link>
@@ -294,7 +294,7 @@ export function MobileNavDrawer({
                                                   : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white font-medium'
                                               }`}
                                             >
-                                              <span className="truncate">{nested.label}</span>
+                                              <span className="whitespace-normal break-words text-left leading-snug">{nested.label}</span>
                                               {isNestedActive && (
                                                 <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0 ml-1.5" />
                                               )}
@@ -353,7 +353,7 @@ export function MobileNavDrawer({
                       >
                         <Icon size={17} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
                       </div>
-                      <span className="text-[13px] truncate flex-1">{item.label}</span>
+                      <span className="text-[13px] whitespace-normal break-words text-left leading-snug flex-1">{item.label}</span>
                       {isActive && (
                         <span className="h-1.5 w-1.5 rounded-full bg-[#C81E1E] dark:bg-rose-400 mr-1" />
                       )}

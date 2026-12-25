@@ -9,8 +9,6 @@ services:
     restart: unless-stopped
     shm_size: 512m
     mem_limit: 2g
-    ports:
-      - "127.0.0.1:18080:8080"
     env_file: .env
     environment:
 
@@ -19,6 +17,7 @@ services:
       WA_SESSION_ID: urd
       WA_SESSION_DATA_PATH: /sessions
       WA_QR_TIMEOUT: "0"
+      WA_QR_LOG_SKIP: "true"
       WA_EXECUTABLE_PATH: /usr/bin/google-chrome
       WA_IN_DOCKER: "true"
       WA_CHROMIUM_ARGS: '["--no-sandbox"]'
@@ -33,6 +32,8 @@ services:
     command: ["node", "/app/bridge.mjs"]
     init: true
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:18081:8080"
     user: node
     read_only: true
     cap_drop: [ALL]

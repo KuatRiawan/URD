@@ -742,7 +742,7 @@ export function ManagementDashboardView({
         <div className="lg:col-span-8 space-y-6">
           {/* Untuk Admin Kantor: Tampilkan Antrean Kerja Operasional Prioritas di Paling Atas */}
           {isAdminKantor && (
-            <WorkQueueWidget onRefresh={() => loadSummary(true)} />
+            <WorkQueueWidget summary={data} />
           )}
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
@@ -798,7 +798,7 @@ export function ManagementDashboardView({
           {isMarketing ? (
             <IndonesiaMapWidget regions={data?.analytics?.regionalMapping || []} />
           ) : !isAdminKantor ? (
-            <WorkQueueWidget onRefresh={() => loadSummary(true)} />
+            <WorkQueueWidget summary={data} />
           ) : null}
         </div>
 

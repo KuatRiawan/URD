@@ -335,7 +335,7 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
           </div>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-sm">
+        <label className="inline-flex min-h-11 items-center gap-2 text-sm cursor-pointer">
           <input type="checkbox" checked={Boolean(filters.perlu_dicek)}
             onChange={e => updateFilter('perlu_dicek', e.target.checked ? 'true' : '')} />
           Hanya yang perlu dicek

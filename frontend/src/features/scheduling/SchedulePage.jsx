@@ -9,7 +9,7 @@ import { Button } from '../../components/ui/Button.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { api } from '../../lib/api/axios.js';
 import { isConnectionFailure } from '../../lib/utils/offline-sync.js';
-import { readInspectorSchedule, refreshInspectorSchedule } from '../../lib/utils/inspector-schedule-cache.js';
+import { loadAgenda, mergeSchedules, readInspectorSchedule, refreshInspectorSchedule } from '../../lib/utils/inspector-schedule-cache.js';
 import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 import { ScheduleAgendaSection } from './components/ScheduleAgendaSection.jsx';
 import { InspectorCompetencySection } from './components/InspectorCompetencySection.jsx';
@@ -32,10 +32,6 @@ export function SchedulePage() {
     canManageSkp && (searchParams.get('tab') || '').toLowerCase() === 'skp' ? 'skp' : 'agenda';
 
   const [schedules, setSchedules] = useState([]);
-  const [calendarMonth, setCalendarMonth] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
   const [inspectors, setInspectors] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -81,48 +77,19 @@ export function SchedulePage() {
       }
 
       if (isMarketing) {
-        const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
-        const firstWeekdayOffset = (monthStart.getDay() + 6) % 7;
-        const rangeStart = new Date(monthStart.getFullYear(), monthStart.getMonth(), 1 - firstWeekdayOffset);
-        const monthEnd = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0);
-        const lastWeekdayOffset = (7 - ((monthEnd.getDay() + 6) % 7) - 1 + 7) % 7;
-        const rangeEnd = new Date(monthEnd.getFullYear(), monthEnd.getMonth(), monthEnd.getDate() + lastWeekdayOffset);
-        const dateKey = (date) =>
-          `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-        const activityRes = await api.get('/schedules/activities', {
-          params: { from: dateKey(rangeStart), to: dateKey(rangeEnd) }
-        });
-        setSchedules(
-          (activityRes.data?.items || []).map((activity) => ({
-            ...activity,
-            activityId: activity.id,
-            activity_status: activity.status,
-            start_at:
-              activity.planned_start_at ||
-              `${activity.planned_date}T${activity.planned_start_time || '00:00:00'}+07:00`,
-            end_at: activity.planned_end_at || null,
-            service_type: activity.inspection_type_name,
-            assignments: activity.inspector_id
-              ? [{
-                  id: activity.inspector_id,
-                  inspectorId: activity.inspector_id,
-                  fullName: activity.inspector_name,
-                  status: 'DITERIMA'
-                }]
-              : []
-          }))
-        );
+        const activityRes = await api.get('/schedules/activities');
+        setSchedules(mergeSchedules([], activityRes.data?.items || []));
         setInspectors([]);
         setCategories([]);
         return;
       }
 
       const [schedRes, inspRes, catRes] = await Promise.all([
-        api.get('/schedules'),
+        loadAgenda(api),
         api.get('/inspectors', { params: { includeManagers: 1 } }),
         api.get('/objects/categories').catch(() => ({ data: { categories: [] } }))
       ]);
-      setSchedules(schedRes.data?.items || []);
+      setSchedules(schedRes);
       setInspectors(inspRes.data?.items || []);
       setCategories(catRes.data?.categories || []);
     } catch (err) {
@@ -138,7 +105,7 @@ export function SchedulePage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, calendarMonth, isInspector, isMarketing, user?.id]);
+  }, [activeTab, isInspector, isMarketing, user?.id]);
 
   useEffect(() => {
     loadData();
@@ -307,12 +274,12 @@ export function SchedulePage() {
             ? 'Pilih jadwal pada kalender untuk melihat unit, aktivitas, Inspector, dan riwayat Booking.'
             : isScheduleMonitor
             ? 'Pantau agenda lapangan dan tim Inspector. Penjadwalan per unit Booking dikelola Marketing.'
-            : 'Pantau agenda lapangan multi-inspector serta kelola lisensi & SKP Ahli K3 pengesah LHPP.'
+            : isInspector ? 'Lihat penugasan per unit. Buka Tugas Saya untuk mulai memeriksa.' : 'Pantau jadwal dan kelola lisensi Ahli K3.'
         }
       />
 
       {/* Tab Navigasi Halaman */}
-      <div className="border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
+      {tabs.length > 1 && <div className="border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -332,10 +299,10 @@ export function SchedulePage() {
             </button>
           );
         })}
-      </div>
+      </div>}
 
       {loading ? (
-        <LoadingState label="Memuat jadwal dan data lisensi Ahli K3..." />
+        <LoadingState label="Memuat jadwal..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadData} />
       ) : activeTab === 'skp' ? (
@@ -358,7 +325,7 @@ export function SchedulePage() {
             canManageSchedule={canManageSchedule}
             onOpenAssignInspectors={openAssignInspectors}
             initialViewMode={isMarketing ? 'calendar' : 'list'}
-            onCalendarMonthChange={setCalendarMonth}
+            personal={isInspector}
             onSelectSchedule={(schedule) => {
               const params = new URLSearchParams({ orderId: schedule.order_id });
               if (schedule.activityId) params.set('activityId', schedule.activityId);

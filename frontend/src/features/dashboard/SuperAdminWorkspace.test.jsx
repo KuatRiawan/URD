@@ -388,7 +388,7 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
         />
       );
 
-      expect(screen.getByText(/Master 7 Kategori Objek Uji K3 & Skema Atribut Teknis/i)).toBeDefined();
+      expect(screen.getByText(/Master alat dan pemeriksaan/i)).toBeDefined();
       expect(screen.getAllByText(/Pesawat Angkat & Pesawat Angkut/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/Registri Alat Ukur Riksa Uji & Sertifikat Kalibrasi KAN/i)).toBeDefined();
       expect(screen.getByText(/Ultrasonic Thickness Gauge/i)).toBeDefined();
@@ -508,6 +508,8 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       api.get.mockResolvedValueOnce({ data: { connected: false, qrImage: 'data:image/png;base64,AA==' } });
       const props = { smtpForm: {}, setWaForm: vi.fn() };
       const { rerender } = render(<GatewaysSection {...props} waForm={{ provider: 'OpenWA' }} />);
+      expect(screen.queryByAltText('Kode QR penautan WhatsApp OpenWA')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Lihat status dan QR' }));
       expect(await screen.findByAltText('Kode QR penautan WhatsApp OpenWA')).toBeDefined();
       expect(screen.queryByText('Phone Number ID')).toBeNull();
       expect(screen.queryByText(/Endpoint URL API/)).toBeNull();

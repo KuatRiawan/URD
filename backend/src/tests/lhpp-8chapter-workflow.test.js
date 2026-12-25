@@ -380,6 +380,8 @@ describe('8-Chapter LHPP DOCX Generation (Template-First & Dynamic BAB VIII)', (
         .post('/api/v1/orders')
         .set({ Authorization: `Bearer ${mktToken}` })
         .send({
+          bookingDocumentType: 'PO_SP',
+          inspectionTypeCode: 'BERKALA',
           clientId,
           poNumber: poNo,
           poDate: '2026-12-01',
@@ -434,7 +436,7 @@ describe('8-Chapter LHPP DOCX Generation (Template-First & Dynamic BAB VIII)', (
 
       const assignRes = await request(app)
         .post(`/api/v1/orders/${orderId}/activities/${activityId}/assign`)
-        .set({ Authorization: `Bearer ${adminToken}` })
+        .set({ Authorization: `Bearer ${mktToken}` })
         .send({ inspectorId: inspector.id });
       expect(assignRes.status).toBe(200);
 
@@ -697,15 +699,15 @@ describe('8-Chapter LHPP DOCX Generation (Template-First & Dynamic BAB VIII)', (
         .set({ Authorization: `Bearer ${inspToken}` })
         .send();
       expect(submitReview.status).toBe(200);
-      expect(submitReview.body.lhpp.status).toBe('SIAP_PREVIEW');
+      expect(submitReview.body.lhpp.status).toBe('MENUNGGU_REVIEW_ADMIN');
 
       // 8. Admin Kantor returns for revision -> Inspector resubmits -> photos intact
       const retRes = await request(app)
-        .post(`/api/v1/lhpp/${lhppId}/return`)
+        .post(`/api/v1/lhpp/${lhppId}/admin-review`)
         .set({ Authorization: `Bearer ${adminToken}` })
-        .send({ note: 'Mohon lengkapi catatan pengukuran defleksi garpu pada BAB V.' });
+        .send({ decision: 'RETURN', note: 'Mohon lengkapi catatan pengukuran defleksi garpu pada BAB V.' });
       expect(retRes.status).toBe(200);
-      expect(retRes.body.lhpp.status).toBe('DIKEMBALIKAN');
+      expect(retRes.body.lhpp.status).toBe('REVISI_INSPECTOR');
 
       const lhppDetail = await request(app)
         .get(`/api/v1/lhpp/${lhppId}`)
@@ -719,7 +721,7 @@ describe('8-Chapter LHPP DOCX Generation (Template-First & Dynamic BAB VIII)', (
         .set({ Authorization: `Bearer ${inspToken}` })
         .send();
       expect(resubmit.status).toBe(200);
-      expect(resubmit.body.lhpp.status).toBe('SIAP_PREVIEW');
+      expect(resubmit.body.lhpp.status).toBe('MENUNGGU_REVIEW_ADMIN');
       expect(resubmit.body.lhpp.version).toBeGreaterThanOrEqual(2);
     } finally {
       await query('UPDATE users SET signature_file_id = $1 WHERE id = $2', [origSigFileId || null, inspector.id]);

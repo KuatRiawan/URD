@@ -51,12 +51,12 @@ describe('Booking Sidebar Dropdown & Modal Verification', () => {
     expect(screen.getByLabelText(/Nomor PO\/SPK \(Opsional\)/i)).toHaveAttribute('placeholder', 'Opsional');
   });
 
-  it('SidebarNav renders Booking & Order Masuk with expandable submenus', () => {
+  it('SidebarNav renders Booking with expandable submenus', () => {
     const navItems = getVisibleNav('ADMIN_KANTOR');
     const poItem = navItems.find((item) => item.to === '/app/orders');
 
     expect(poItem).toBeDefined();
-    expect(poItem.label).toBe('Booking & Order Masuk');
+    expect(poItem.label).toBe('Booking');
     expect(poItem.submenus).toHaveLength(6);
 
     render(
@@ -66,7 +66,7 @@ describe('Booking Sidebar Dropdown & Modal Verification', () => {
     );
 
     // Parent item is rendered
-    const parentBtn = screen.getByRole('button', { name: /Booking & Order Masuk/i });
+    const parentBtn = screen.getByRole('button', { name: /Booking/i });
     expect(parentBtn).toBeInTheDocument();
     expect(parentBtn).toHaveAttribute('aria-expanded', 'true');
 

@@ -13,6 +13,7 @@ describe('Dynamic LHPP Document Generation Engine', () => {
   let adminKantorToken;
   let inspectorToken;
   let createdTplId;
+  let testLhppId;
 
   beforeAll(async () => {
     await seedDatabase({ password: TEST_PW });
@@ -111,7 +112,7 @@ describe('Dynamic LHPP Document Generation Engine', () => {
       [inspectionId, fileId]
     );
 
-    await query(
+    const lhppInsert = await query(
       `INSERT INTO lhpp_documents (
          inspection_id, status, version,
          method_summary, technical_notes, recommendations, recommended_valid_until,
@@ -120,9 +121,10 @@ describe('Dynamic LHPP Document Generation Engine', () => {
          $1, 'SIAP_PREVIEW', 1,
          'Pemeriksaan visual, pengujian fungsi, dan NDT.', 'Semua komponen crane berfungsi normal.', 'Lakukan perawatan berkala setiap bulan.', CURRENT_DATE + INTERVAL '1 year',
          '{"capacity": "15 Ton"}'::jsonb
-       )`,
+       ) RETURNING id`,
       [inspectionId]
     );
+    testLhppId = lhppInsert.rows[0].id;
   });
 
   it('1. GET /api/v1/lhpp-templates: Daftar template LHPP tersedia dengan rincian domain, versi aktif, dan jenis unit', async () => {
@@ -257,32 +259,6 @@ describe('Dynamic LHPP Document Generation Engine', () => {
   });
 
   it('7. Workflow Pengesahan AK3: Menghasilkan PDF, DOCX, SHA-256 Hash, Snapshot Immutability, dan BAP Otomatis', async () => {
-    // Siapkan inspeksi yang sudah disubmit oleh Inspector
-    const inspRes = await query(
-      `SELECT i.id, l.id AS lhpp_id
-       FROM inspections i
-       JOIN lhpp_documents l ON l.inspection_id = i.id
-       WHERE i.status = 'TERKIRIM' AND l.status = 'SIAP_PREVIEW'
-       LIMIT 1`
-    );
-
-    let testLhppId;
-    if (inspRes.rows[0]) {
-      testLhppId = inspRes.rows[0].lhpp_id;
-    } else {
-      // Set status draf pertama menjadi SIAP_PREVIEW dan inspeksinya TERKIRIM
-      const anyLhpp = await query('SELECT id, inspection_id FROM lhpp_documents LIMIT 1');
-      testLhppId = anyLhpp.rows[0].id;
-      await query(
-        "UPDATE inspections SET status = 'TERKIRIM', conclusion = 'MEMENUHI_SYARAT' WHERE id = $1",
-        [anyLhpp.rows[0].inspection_id]
-      );
-      await query(
-        "UPDATE lhpp_documents SET status = 'SIAP_PREVIEW', method_summary = 'Pemeriksaan visual, pengujian fungsi, dan NDT.' WHERE id = $1",
-        [testLhppId]
-      );
-    }
-
     // Verifikasi berkas DOCX dapat diunduh
     const docxRes = await request
       .get(`/api/v1/lhpp/${testLhppId}/docx`)

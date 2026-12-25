@@ -98,7 +98,7 @@ export function OrdersPage() {
     setPage,
     limit,
     total
-  } = useOrderManagement();
+  } = useOrderManagement(user?.role);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const paramOrderNo = searchParams.get('orderNo') || searchParams.get('orderId') || searchParams.get('q');
@@ -124,7 +124,7 @@ export function OrdersPage() {
     if (userClosedRef.current) return;
     if (openedParamRef.current === paramOrderNo && detailOpen) return;
 
-    setQ(paramOrderNo);
+
 
     // Cek apakah parameter berupa UUID orderId
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paramOrderNo);
@@ -134,6 +134,7 @@ export function OrdersPage() {
       return;
     }
 
+    setQ(paramOrderNo);
     // Cari dari list lokal
     const matched = orders.find(
       (o) =>
@@ -239,7 +240,7 @@ export function OrdersPage() {
         title={isPimpinan ? 'Monitoring Booking & Pemeriksaan' : 'Booking & Pemeriksaan'}
         subtitle={
           total > 0
-            ? `${total} Booking terdaftar · Pengelolaan dan pemantauan progres riksa uji K3.`
+            ? `${total} Booking terdaftar`
             : 'Kelola Booking dan pantau progres riksa uji K3.'
         }
         actions={
@@ -276,14 +277,14 @@ export function OrdersPage() {
 
       <OrderFilterBar
         q={q}
-        setQ={setQ}
+        setQ={value => { setPage(1); setQ(value); }}
         statusFilter={statusFilter}
         setStatusFilter={setStatusFilter}
       />
 
       {loading ? (
         <LoadingState label="Memuat daftar Booking dan pemeriksaan..." />
-      ) : error ? (
+      ) : error && !createOpen && !detailOpen ? (
         <ErrorBanner message={error} onRetry={loadOrders} />
       ) : orders.length === 0 ? (
         <EmptyState
@@ -311,7 +312,12 @@ export function OrdersPage() {
       {/* Modal pembuatan Booking multi-unit */}
       <CreatePoWizardModal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => {
+          if (!submitting) {
+            setError('');
+            setCreateOpen(false);
+          }
+        }}
         poWizardStep={poWizardStep}
         setPoWizardStep={setPoWizardStep}
         createForm={createForm}

@@ -7,6 +7,7 @@ import {
   UsersThree
 } from '@phosphor-icons/react';
 import { EmptyState } from '../../../components/feedback/StateViews.jsx';
+import { ACTIVITY_STATUS_LABELS } from '../../orders/orderConstants.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import {
@@ -37,6 +38,7 @@ function formatScheduleTime(schedule) {
 
 export function ScheduleAgendaSection({
   schedules,
+  personal = false,
   canManageSchedule = false,
   onOpenAssignInspectors,
   initialViewMode = 'list',
@@ -44,7 +46,7 @@ export function ScheduleAgendaSection({
   onSelectSchedule
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const urlStatus = (searchParams.get('status') || 'ALL').toUpperCase();
+  const urlStatus = personal ? 'ALL' : (searchParams.get('status') || 'ALL').toUpperCase();
   const [filterStatus, setFilterStatus] = useState(urlStatus);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState(initialViewMode);
@@ -93,7 +95,7 @@ export function ScheduleAgendaSection({
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchesOrder = sch.order_no?.toLowerCase().includes(q);
+        const matchesOrder = [sch.order_no, sch.po_number, sch.object_name, sch.serial_number].some(value => value?.toLowerCase().includes(q));
         const matchesClient = sch.client_name?.toLowerCase().includes(q);
         const matchesCity = sch.location_city?.toLowerCase().includes(q);
         const matchesLocation = sch.location_name?.toLowerCase().includes(q);
@@ -119,7 +121,7 @@ export function ScheduleAgendaSection({
       {/* Filter Pills & Pencarian */}
       <div className="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-          {filterPills.map((pill) => {
+          {personal ? <span className="text-sm font-semibold">Penugasan saya ({stats.total})</span> : filterPills.map((pill) => {
             const active =
               filterStatus === pill.key ||
               (pill.key === 'ASSIGNED' && filterStatus === 'CONFIRMED');
@@ -149,15 +151,15 @@ export function ScheduleAgendaSection({
           })}
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:w-64">
             <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]" />
             <input
               type="search"
-              aria-label="Cari Booking, Klien, atau Inspector"
+              aria-label="Cari Booking, unit, klien, atau Inspector"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari Booking, Klien, atau Inspector..."
+              placeholder="Cari unit, PO, klien, Inspector"
               className="w-full h-9 pl-8 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
             />
           </div>
@@ -165,7 +167,7 @@ export function ScheduleAgendaSection({
           <div
             role="group"
             aria-label="Mode tampilan jadwal"
-            className="inline-flex rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/70 dark:bg-white/[0.04] p-0.5 shrink-0"
+            className="inline-flex self-start sm:self-auto rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/70 dark:bg-white/[0.04] p-0.5 shrink-0"
           >
             <button
               type="button"
@@ -209,7 +211,7 @@ export function ScheduleAgendaSection({
         <div className="p-6">
           <EmptyState
             title="Belum ada jadwal pemeriksaan"
-            description="Atur jadwal pemeriksaan melalui menu Booking & Order Masuk untuk menampilkannya di agenda ini."
+            description={personal ? "Jadwal akan tampil setelah Anda ditugaskan." : "Jadwal per unit dibuat dari detail Booking."}
           />
         </div>
       ) : filteredSchedules.length === 0 ? (
@@ -240,7 +242,11 @@ export function ScheduleAgendaSection({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-mono font-bold text-xs text-[#C81E1E] dark:text-rose-400">
-                        {sch.order_no}
+                        {onSelectSchedule ? (
+                          <button type="button" className="underline underline-offset-2 py-2" onClick={() => onSelectSchedule(sch)}>
+                            {sch.order_no}
+                          </button>
+                        ) : sch.order_no}
                       </span>
                       {needsAssignment && (
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C81E1E] dark:text-rose-400">
@@ -250,7 +256,9 @@ export function ScheduleAgendaSection({
                       )}
                     </div>
                     <Badge tone="info">
-                      {ORDER_STATUS_LABELS[sch.order_status] || sch.order_status}
+                      {sch.activity_status
+                        ? ACTIVITY_STATUS_LABELS[sch.activity_status] || sch.activity_status
+                        : ORDER_STATUS_LABELS[sch.order_status] || sch.order_status}
                     </Badge>
                   </div>
 
@@ -269,6 +277,7 @@ export function ScheduleAgendaSection({
                       {formatScheduleTime(sch)}
                     </div>
                     <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                      {sch.object_name && <strong className="block break-words">{[sch.object_name, sch.serial_number].filter(Boolean).join(' · ')}</strong>}
                       {SERVICE_TYPE_LABELS[sch.service_type] || sch.service_type}
                     </div>
                   </div>
@@ -278,7 +287,7 @@ export function ScheduleAgendaSection({
                       <span className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
                         Tim Inspector ({activeAsgs.length})
                       </span>
-                      {canManageSchedule && onOpenAssignInspectors && (
+                      {canManageSchedule && !sch.activityId && onOpenAssignInspectors && (
                         <Button
                           type="button"
                           variant="secondary"
@@ -316,7 +325,7 @@ export function ScheduleAgendaSection({
               <TableHead>
                 <tr>
                   <TableCell isHeader className="w-[180px]">Waktu Pelaksanaan</TableCell>
-                  <TableCell isHeader className="min-w-[160px]">Order &amp; Layanan</TableCell>
+                  <TableCell isHeader className="min-w-[160px]">Booking &amp; Unit</TableCell>
                   <TableCell isHeader className="min-w-[190px]">Klien &amp; Lokasi</TableCell>
                   <TableCell isHeader className="min-w-[200px]">Tim Inspector</TableCell>
                   <TableCell isHeader align="right" className="w-[160px]">Status &amp; Aksi</TableCell>
@@ -348,10 +357,15 @@ export function ScheduleAgendaSection({
                       </TableCell>
                       <TableCell className="text-xs">
                         <div className="font-mono font-bold text-[#C81E1E] dark:text-red-400">
-                          {sch.order_no}
+                          {onSelectSchedule ? (
+                          <button type="button" className="underline underline-offset-2 py-2" onClick={() => onSelectSchedule(sch)}>
+                            {sch.order_no}
+                          </button>
+                        ) : sch.order_no}
                         </div>
                         <div className="text-[#6E6E73] dark:text-[#98989D]">
-                          {SERVICE_TYPE_LABELS[sch.service_type] || sch.service_type}
+                          {sch.object_name && <strong className="block break-words">{[sch.object_name, sch.serial_number].filter(Boolean).join(' · ')}</strong>}
+                      {SERVICE_TYPE_LABELS[sch.service_type] || sch.service_type}
                         </div>
                       </TableCell>
                       <TableCell className="text-xs">
@@ -382,9 +396,11 @@ export function ScheduleAgendaSection({
                       <TableCell align="right">
                         <div className="inline-flex flex-col items-end gap-1.5">
                           <Badge tone="info">
-                            {ORDER_STATUS_LABELS[sch.order_status] || sch.order_status}
+                            {sch.activity_status
+                        ? ACTIVITY_STATUS_LABELS[sch.activity_status] || sch.activity_status
+                        : ORDER_STATUS_LABELS[sch.order_status] || sch.order_status}
                           </Badge>
-                          {canManageSchedule && onOpenAssignInspectors && (
+                          {canManageSchedule && !sch.activityId && onOpenAssignInspectors && (
                             <Button
                               type="button"
                               variant="secondary"

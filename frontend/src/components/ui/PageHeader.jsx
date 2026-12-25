@@ -15,7 +15,7 @@ export function PageHeader({ title, subtitle, actions, children }) {
         {children && <div className="pt-1.5">{children}</div>}
       </div>
       {actions && (
-        <div className="urd-page-actions flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center sm:pt-0.5">
+        <div className="urd-page-actions min-w-0 max-w-full w-full sm:w-auto flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center sm:pt-0.5">
           {actions}
         </div>
       )}

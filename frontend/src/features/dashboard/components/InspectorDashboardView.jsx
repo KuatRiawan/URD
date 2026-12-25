@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
-  ArrowRight,
-  CheckCircle,
   ClipboardText,
   MagnifyingGlass,
-  Plus,
   SquaresFour,
   Table,
   X
@@ -140,6 +137,7 @@ export function InspectorDashboardView({
   }, []);
 
   const handleOpenInspection = async (u) => {
+    if (openingInspection) return;
     if (u.inspection_submitted_by_another) {
       setActionError('Pemeriksaan ini sudah dikirim oleh Inspector lain. Hubungi Admin Kantor untuk laporan yang sudah dikirim atau Marketing untuk aktivitas baru.');
       return;
@@ -232,9 +230,6 @@ export function InspectorDashboardView({
     }
   };
 
-  const activeTodayUnit =
-    categorizedUnits.today.find((u) => u.unit_status !== 'SELESAI') ||
-    categorizedUnits.today[0];
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -263,8 +258,11 @@ export function InspectorDashboardView({
             type="search"
             aria-label="Cari alat, nomor seri, klien, atau nomor dokumen PO/SPK"
             value={fieldSearch}
-            onChange={(e) => setFieldSearch(e.target.value)}
-            placeholder="Cari alat, nomor seri, klien, nomor PO/SPK..."
+            onChange={(e) => {
+              if (!fieldSearch && e.target.value) setFieldTab('ALL');
+              setFieldSearch(e.target.value);
+            }}
+            placeholder="Cari alat, seri, klien, atau PO"
             className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E] shadow-2xs"
           />
           {fieldSearch ? (
@@ -283,139 +281,23 @@ export function InspectorDashboardView({
           )}
         </div>
 
-        {/* 3. Horizontal Pill Categories (Scrollable) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none -mx-3.5 px-3.5">
-          <button
-            type="button"
-            onClick={() => {
-              setFieldTab('ALL');
-              setDisplayMode('TABBED');
-            }}
-            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
-              fieldTab === 'ALL'
-                ? 'bg-[#C81E1E] text-white shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
-            }`}
-          >
-            Semua ({assignedUnits.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setFieldTab('TODAY');
-              setDisplayMode('TABBED');
-            }}
-            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
-              fieldTab === 'TODAY'
-                ? 'bg-[#C81E1E] text-white shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
-            }`}
-          >
-            Hari Ini ({categorizedUnits.today.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setFieldTab('PENDING');
-              setDisplayMode('TABBED');
-            }}
-            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
-              fieldTab === 'PENDING'
-                ? 'bg-[#C81E1E] text-white shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
-            }`}
-          >
-            Belum Selesai ({categorizedUnits.pending.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setFieldTab('UPCOMING');
-              setDisplayMode('TABBED');
-            }}
-            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
-              fieldTab === 'UPCOMING'
-                ? 'bg-[#C81E1E] text-white shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
-            }`}
-          >
-            Mendatang ({categorizedUnits.upcoming.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setFieldTab('COMPLETED');
-              setDisplayMode('TABBED');
-            }}
-            className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer select-none active:scale-95 ${
-              fieldTab === 'COMPLETED'
-                ? 'bg-[#C81E1E] text-white shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
-            }`}
-          >
-            Selesai ({categorizedUnits.completed.length})
-          </button>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter tugas">
+          {[
+            ['TODAY', 'Hari ini', categorizedUnits.today.length],
+            ['PENDING', 'Belum selesai', categorizedUnits.pending.length],
+            ['UPCOMING', 'Mendatang', categorizedUnits.upcoming.length],
+            ['COMPLETED', 'Selesai', categorizedUnits.completed.length],
+            ['ALL', 'Semua', assignedUnits.length]
+          ].map(([key, label, count]) => (
+            <button key={key} type="button" aria-pressed={fieldTab === key}
+              onClick={() => { setFieldTab(key); setDisplayMode('TABBED'); }}
+              className={`min-h-11 flex-auto rounded-lg px-2 text-xs font-semibold ${fieldTab === key
+                ? 'bg-[#C81E1E] text-white'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800'}`}>
+              {label} ({count})
+            </button>
+          ))}
         </div>
-
-        {/* 4. Priority Hero Card (Hari Ini) - Apple-Inspired Light Surface with URD Red Accent */}
-        {activeTodayUnit && (fieldTab === 'ALL' || fieldTab === 'TODAY') && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between px-0.5">
-              <h2 className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-                Prioritas Lapangan Hari Ini
-              </h2>
-              <span className="text-[10px] font-bold text-[#C81E1E] bg-[#C81E1E]/10 dark:bg-rose-950/60 px-2.5 py-0.5 rounded-full">
-                Jadwal Aktif
-              </span>
-            </div>
-            <div className="rounded-2xl bg-white dark:bg-[#151821] p-4 text-[#1D1D1F] dark:text-[#F5F5F7] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-6px_rgba(0,0,0,0.06)] border border-black/[0.07] dark:border-white/[0.08]">
-              <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#C81E1E]/10 flex items-center justify-center shrink-0 border border-[#C81E1E]/15">
-                  <ClipboardText size={22} className="text-[#C81E1E] dark:text-rose-400" weight="duotone" aria-hidden="true" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="inline-block px-2 py-0.5 rounded-md bg-[#F5F5F7] dark:bg-white/[0.06] text-[#C81E1E] dark:text-rose-300 text-[10px] font-semibold">
-                    {activeTodayUnit.category_code} &bull; {activeTodayUnit.category_name}
-                  </div>
-                  <h3 className="text-base font-bold text-[#1D1D1F] dark:text-[#F5F5F7] mt-1 leading-snug truncate tracking-[-0.015em]">
-                    {activeTodayUnit.object_name}
-                  </h3>
-                  <p className="text-xs text-[#6E6E73] dark:text-[#98989D] truncate mt-0.5">
-                    {activeTodayUnit.client_name}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono text-[#6E6E73] dark:text-[#98989D] truncate">
-                  SN: {activeTodayUnit.serial_number || '-'}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDetailUnit(activeTodayUnit)}
-                    className="px-3.5 min-h-[44px] rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-[#F5F5F7] dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#F5F5F7] text-xs font-semibold hover:bg-black/[0.06] transition-all cursor-pointer"
-                  >
-                    Detail
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenInspection(activeTodayUnit)}
-                    disabled={openingInspection}
-                    className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-[10px] bg-[#C81E1E] text-white text-xs font-semibold shadow-[0_1px_2px_rgba(200,30,30,0.25)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
-                  >
-                    <span>{openingInspection ? 'Membuka...' : 'Mulai Uji'}</span>
-                    <ArrowRight size={14} weight="bold" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* 5. Daftar Unit Alat Mobile */}
         <div className="space-y-3 pt-1">
@@ -539,7 +421,10 @@ export function InspectorDashboardView({
                   aria-label="Cari nama objek alat, nomor seri, nama klien, atau nomor dokumen PO/SPK"
                   placeholder="Cari nama objek alat, nomor seri, nama klien, atau nomor PO/SPK..."
                   value={fieldSearch}
-                  onChange={(e) => setFieldSearch(e.target.value)}
+                  onChange={(e) => {
+              if (!fieldSearch && e.target.value) setFieldTab('ALL');
+              setFieldSearch(e.target.value);
+            }}
                   className="w-full pl-9 pr-9 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E]"
                 />
                 {fieldSearch && (

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CaretLeft, CaretRight, Clock, MapPin, UsersThree } from '@phosphor-icons/react';
+import { ACTIVITY_STATUS_LABELS } from '../../orders/orderConstants.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import {
@@ -35,7 +36,7 @@ function toDateKey(date) {
 function getScheduleDates(sch) {
   const dateValue = sch?.planned_date || sch?.planned_start_at || sch?.start_at;
   if (!dateValue) return [];
-  const start = new Date(dateValue);
+  const start = new Date(/^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? `${dateValue}T00:00:00` : dateValue);
   if (Number.isNaN(start.getTime())) return [];
   const end = sch.end_at ? new Date(sch.end_at) : start;
   const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
@@ -241,7 +242,7 @@ export function ScheduleCalendarView({
                         title={`${sch.object_name || sch.client_name}${sch.planned_start_time ? ` · ${String(sch.planned_start_time).slice(0, 5)}` : ''} (${sch.order_no})`}
                         aria-label={`Detail jadwal ${sch.object_name || sch.client_name} ${sch.order_no}`}
                         onClick={() => onSelectSchedule?.(sch)}
-                        className={`truncate text-left rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer hover:ring-1 hover:ring-inset hover:ring-current ${
+                        className={`min-h-7 truncate text-left rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer hover:ring-1 hover:ring-inset hover:ring-current ${
                           unassigned
                             ? 'bg-rose-100 text-[#C81E1E] dark:bg-rose-950/60 dark:text-rose-300'
                             : 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
@@ -304,6 +305,8 @@ export function ScheduleCalendarView({
                     <Badge tone={unassigned ? 'danger' : 'info'}>
                       {unassigned
                         ? 'Belum Ditugaskan'
+                        : sch.activity_status
+                        ? ACTIVITY_STATUS_LABELS[sch.activity_status] || sch.activity_status
                         : ORDER_STATUS_LABELS[sch.order_status] || sch.order_status}
                     </Badge>
                   </div>
@@ -340,7 +343,7 @@ export function ScheduleCalendarView({
                         ))
                       )}
                     </div>
-                    {canManageSchedule && onOpenAssignInspectors && (
+                    {canManageSchedule && !sch.activityId && onOpenAssignInspectors && (
                       <Button
                         type="button"
                         variant={unassigned ? 'primary' : 'secondary'}

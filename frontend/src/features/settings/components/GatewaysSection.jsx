@@ -65,8 +65,7 @@ export function GatewaysSection({
   const [smtpTestRecipient, setSmtpTestRecipient] = useState('');
   const smtpRecipientInput = useRef(null);
 
-  const rawProvider = String(waForm.provider || 'OPENWA').trim().toUpperCase();
-  const provider = rawProvider === 'WABA' ? 'WABA' : 'OPENWA';
+  const provider = String(waForm.provider || 'OPENWA').trim().toUpperCase();
   const isOpenWa = provider === 'OPENWA';
   const isWaba = provider === 'WABA';
   const fieldClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800';
@@ -138,9 +137,12 @@ export function GatewaysSection({
                   setWaForm({
                     ...waForm,
                     provider: next,
+                    api_key: '',
+                    has_secret: false,
                     graph_version: waForm.graph_version || 'v22.0'
                   });
                 }}>
+                  {!isOpenWa && !isWaba && <option value={provider}>{provider} (tersimpan)</option>}
                   <option value="OPENWA">OpenWA (Perangkat Tertaut / QR)</option>
                   <option value="WABA">WABA Resmi (Meta Cloud API)</option>
                 </select>
@@ -169,11 +171,11 @@ export function GatewaysSection({
 
               {isWaba && (
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="waform-api_key" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Token Akses Meta
                 </label>
                 <div className="relative">
-                  <input
+                  <input id="waform-api_key"
                     type={showWaKey ? 'text' : 'password'}
                     value={waForm.api_key}
                     onChange={(e) => setWaForm({ ...waForm, api_key: e.target.value })}
@@ -184,7 +186,7 @@ export function GatewaysSection({
                     type="button"
                     onClick={() => setShowWaKey(!showWaKey)}
                     aria-label={showWaKey ? 'Sembunyikan API Key' : 'Tampilkan API Key'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 grid size-11 sm:size-9 place-items-center text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                   >
                     {showWaKey ? <EyeSlash size={16} /> : <Eye size={16} />}
                   </button>
@@ -196,10 +198,10 @@ export function GatewaysSection({
 
               )}
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="waform-sender_number" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Nomor WhatsApp penerima pesan uji
                 </label>
-                <input
+                <input id="waform-sender_number"
                   type="text"
                   value={waForm.sender_number}
                   onChange={(e) => setWaForm({ ...waForm, sender_number: e.target.value })}
@@ -262,10 +264,10 @@ export function GatewaysSection({
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="smtpform-host" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Host Server SMTP *
                   </label>
-                  <input
+                  <input id="smtpform-host"
                     type="text"
                     required
                     value={smtpForm.host}
@@ -275,10 +277,10 @@ export function GatewaysSection({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="smtpform-port" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Port *
                   </label>
-                  <input
+                  <input id="smtpform-port"
                     type="number"
                     required
                     value={smtpForm.port}
@@ -290,10 +292,10 @@ export function GatewaysSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="smtpform-user" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Username / Email Autentikasi *
                 </label>
-                <input
+                <input id="smtpform-user"
                   type="text"
                   required
                   value={smtpForm.user}
@@ -304,11 +306,11 @@ export function GatewaysSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="smtpform-pass" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Password / App Password SMTP
                 </label>
                 <div className="relative">
-                  <input
+                  <input id="smtpform-pass"
                     type={showSmtpPass ? 'text' : 'password'}
                     value={smtpForm.pass}
                     onChange={(e) => setSmtpForm({ ...smtpForm, pass: e.target.value })}
@@ -319,7 +321,7 @@ export function GatewaysSection({
                     type="button"
                     onClick={() => setShowSmtpPass(!showSmtpPass)}
                     aria-label={showSmtpPass ? 'Sembunyikan sandi SMTP' : 'Tampilkan sandi SMTP'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 grid size-11 sm:size-9 place-items-center text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                   >
                     {showSmtpPass ? <EyeSlash size={16} /> : <Eye size={16} />}
                   </button>
@@ -330,10 +332,10 @@ export function GatewaysSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="smtpform-from" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Nama & Email Pengirim (From Header) *
                 </label>
-                <input
+                <input id="smtpform-from"
                   type="text"
                   required
                   value={smtpForm.from}
@@ -398,14 +400,14 @@ export function GatewaysSection({
                 </p>
               </div>
 
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none font-bold text-slate-800 dark:text-slate-200">
+              <label className="inline-flex min-h-11 items-center gap-2 cursor-pointer select-none font-bold text-slate-800 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={Boolean(waNotifForm.enabled)}
                   onChange={(e) => setWaNotifForm({ ...waNotifForm, enabled: e.target.checked })}
                   className="h-4 w-4 rounded border-slate-300 text-[#C81E1E] focus:ring-[#C81E1E] cursor-pointer"
                 />
-                <span>{waNotifForm.enabled ? 'Aktifkan (ON)' : 'Matikan (OFF)'}</span>
+                <span>{waNotifForm.enabled ? 'Aktif' : 'Nonaktif'}</span>
               </label>
             </div>
 

@@ -108,3 +108,33 @@ it('uploads and sends the selected file in order, keeping the uploaded file avai
   expect(api.post).toHaveBeenLastCalledWith('/lhpp/report/submit-to-admin', { inspectionDate: '2026-12-18' });
   await waitFor(() => expect(dialog.getByRole('button', { name: 'Kirim ke Admin' })).toBeEnabled());
 });
+
+it('uses server totals and resets pagination when the LHPP search changes', async () => {
+  api.get.mockResolvedValue({ data: { items: [incoming], total: 53 } });
+  render(<MemoryRouter><LhppPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Berikutnya' }));
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/lhpp', {
+    params: expect.objectContaining({ page: 2, limit: 20 })
+  }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Cari LHPP' }), { target: { value: 'Forklift' } });
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/lhpp', {
+    params: expect.objectContaining({ page: 1, q: 'Forklift' })
+  }));
+});
+
+it('shows the latest revision before upload with one preview for the inspector', async () => {
+  auth.user = { id: 'inspector', role: 'INSPECTOR' };
+  api.get.mockImplementation(async url => ({
+    data: url === '/lhpp/report' ? { lhpp: {
+      ...incoming, inspector_id: 'inspector', status: 'REVISI_INSPECTOR',
+      review_notes: 'Sesuaikan nomor seri pada foto.'
+    } } : { items: [] }
+  }));
+  render(<MemoryRouter initialEntries={['/app/lhpp?lhppId=report']}><LhppPage /></MemoryRouter>);
+  const dialog = within(await screen.findByRole('dialog'));
+  const note = dialog.getByText('Sesuaikan nomor seri pada foto.');
+  const file = dialog.getByLabelText('Pilih file dokumen LHPP Word atau PDF');
+  expect(note.compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(dialog.getByRole('button', { name: 'Lihat berkas terunggah' })).toBeVisible();
+  expect(dialog.queryByText('Tinjau berkas Inspector')).toBeNull();
+});

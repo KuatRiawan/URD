@@ -16,7 +16,7 @@ export function CompanyProfileSection({
           <CardTitle>Profil Resmi & Identitas Lembaga PJK3</CardTitle>
         </div>
         <CardDescription>
-          Data ini digunakan secara dinamis pada kop surat resmi, footer laporan teknis, dan lembar pengesahan seluruh dokumen resmi (Surat Tugas, BAP, LHPP, Lembar Temuan, dan BAST).
+          Data ini tampil pada kop, bagian bawah laporan, dan lembar pengesahan dokumen resmi.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -30,10 +30,10 @@ export function CompanyProfileSection({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="companyprofile-company_name" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Nama Badan Hukum Resmi (Kop Dokumen) *
                 </label>
-                <input
+                <input id="companyprofile-company_name"
                   type="text"
                   required
                   value={companyForm.company_name}
@@ -44,10 +44,10 @@ export function CompanyProfileSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="companyprofile-pjk3_license_no" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Nomor SKP PJK3 Kemnaker RI *
                 </label>
-                <input
+                <input id="companyprofile-pjk3_license_no"
                   type="text"
                   required
                   value={companyForm.pjk3_license_no}
@@ -58,10 +58,10 @@ export function CompanyProfileSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="companyprofile-tagline" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Klasifikasi Layanan PJK3
                 </label>
-                <input
+                <input id="companyprofile-tagline"
                   type="text"
                   value={companyForm.tagline || 'Perusahaan Jasa Keselamatan dan Kesehatan Kerja (PJK3)'}
                   onChange={(e) => setCompanyForm({ ...companyForm, tagline: e.target.value })}
@@ -70,10 +70,10 @@ export function CompanyProfileSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="companyprofile-director_name" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Nama Direktur / Penanggung Jawab PJK3 *
                 </label>
-                <input
+                <input id="companyprofile-director_name"
                   type="text"
                   required
                   value={companyForm.director_name}
@@ -93,10 +93,10 @@ export function CompanyProfileSection({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="companyprofile-address" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Alamat Lengkap Kantor Pusat / Operasional *
                 </label>
-                <input
+                <input id="companyprofile-address"
                   type="text"
                   required
                   value={companyForm.address}
@@ -107,10 +107,10 @@ export function CompanyProfileSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="companyprofile-phone" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Nomor Telepon Kantor *
                 </label>
-                <input
+                <input id="companyprofile-phone"
                   type="text"
                   required
                   value={companyForm.phone}
@@ -121,10 +121,10 @@ export function CompanyProfileSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="companyprofile-email" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Alamat Email Resmi Perusahaan *
                 </label>
-                <input
+                <input id="companyprofile-email"
                   type="email"
                   required
                   value={companyForm.email}
@@ -135,10 +135,10 @@ export function CompanyProfileSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="companyprofile-website" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Website Resmi Lembaga
                 </label>
-                <input
+                <input id="companyprofile-website"
                   type="text"
                   value={companyForm.website}
                   onChange={(e) => setCompanyForm({ ...companyForm, website: e.target.value })}

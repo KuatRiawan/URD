@@ -1,4 +1,4 @@
-const CACHE_NAME = 'urd-shell-v4';
+const CACHE_NAME = 'urd-shell-v5';
 const APP_SHELL_URLS = ['/index.html', '/manifest.webmanifest', '/icons/icon-192.png'];
 const OFFLINE_ENTRIES = [
   'index.html',

@@ -643,3 +643,39 @@ html.dark .urd-skeleton {
   padding-left: 14px;
   padding-right: 14px;
 }
+/* Jaga bidang input tetap terbaca tanpa pembesaran otomatis di ponsel. */
+@media (max-width: 639px) {
+  .urd-button {
+    min-height: 44px;
+    height: auto;
+    padding-block: 0.5rem;
+  }
+
+  :is(main, [role="dialog"]) :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="range"]), select, textarea) {
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .urd-sidebar-transition {
+    transition-property: background-color;
+  }
+}
+
+/* Teks sekunder harus tetap terbaca di permukaan putih dan abu terang. */
+@layer utilities {
+  :where(html:not(.dark)) :is(.text-slate-400, .text-slate-500, .text-\[\#86868B\], .text-\[\#6E6E73\]) {
+    color: #526075;
+  }
+  :where(html:not(.dark)) .text-emerald-600 { color: #04734f; }
+  :where(html:not(.dark)) .text-amber-600 { color: #994b06; }
+  :where(html:not(.dark)) .text-rose-600 { color: #c41440; }
+}
+
+@media (max-width: 639px) {
+  :is(header, nav, main, footer, [role="dialog"]) :is(button, a[href]):not(.sr-only) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

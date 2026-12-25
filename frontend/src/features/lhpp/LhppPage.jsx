@@ -1,9 +1,8 @@
 import { responseFilename } from '../../lib/utils/document-filename.js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { CheckCircle, Clock, FileText, WarningCircle } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
-import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
+import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { api } from '../../lib/api/axios.js';
@@ -13,6 +12,8 @@ import { LhppDetailModal } from './components/LhppDetailModal.jsx';
 import { LhppMonitoringView } from './components/LhppMonitoringView.jsx';
 import { PdfPreviewModal } from '../inspections/components/PdfPreviewModal.jsx';
 import { DocxPreviewModal } from '../inspections/components/DocxPreviewModal.jsx';
+
+const PAGE_SIZE = 20;
 
 export function LhppPage({ defaultView = 'list' }) {
   const confirm = useConfirm();
@@ -48,14 +49,34 @@ export function LhppPage({ defaultView = 'list' }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
-  const [statusFilter, setStatusFilter] = useState(urlStatus);
+  const statusFilter = urlStatus;
+  const searchParam = searchParams.get('search') || '';
+  const [search, setSearch] = useState(searchParam);
+  const [query, setQuery] = useState(searchParam);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const listRequest = useRef(0);
 
   useEffect(() => {
-    setStatusFilter(urlStatus);
-  }, [urlStatus]);
+    setSearch(searchParam);
+    setQuery(searchParam);
+  }, [searchParam]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchParam, urlStatus, activeView]);
+
+  useEffect(() => {
+    if (query === search.trim()) return;
+    const timer = setTimeout(() => {
+      setPage(1);
+      setQuery(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search, query]);
 
   const handleStatusChange = (nextStatus) => {
-    setStatusFilter(nextStatus);
+    setPage(1);
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -120,6 +141,7 @@ export function LhppPage({ defaultView = 'list' }) {
   });
 
   const loadData = useCallback(async () => {
+    const request = ++listRequest.current;
     if (isMarketing || activeView === 'monitoring') {
       setLoading(false);
       return;
@@ -128,22 +150,26 @@ export function LhppPage({ defaultView = 'list' }) {
     setError('');
     try {
       const res = await api.get('/lhpp', {
-        params: { status: statusFilter || undefined, limit: 50 }
+        params: { status: statusFilter || undefined, q: query || undefined, page, limit: PAGE_SIZE }
       });
+      if (request !== listRequest.current) return;
+      const count = Number(res.data?.total ?? res.data?.items?.length ?? 0);
+      setTotal(count);
+      const last = Math.max(1, Math.ceil(count / PAGE_SIZE));
+      if (page > last) setPage(last);
       setItems(res.data?.items || []);
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat daftar dokumen LHPP.');
+      if (request === listRequest.current) setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat daftar dokumen LHPP.');
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
-  }, [statusFilter, isMarketing, activeView]);
+  }, [statusFilter, isMarketing, activeView, page, query]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   const targetLhppId = searchParams.get('lhppId') || searchParams.get('id');
-  const searchParam = searchParams.get('search');
   const openedLhppRef = useRef(null);
 
   useEffect(() => {
@@ -155,7 +181,7 @@ export function LhppPage({ defaultView = 'list' }) {
 
   useEffect(() => {
     if (targetLhppId || !searchParam || !items.length) return;
-    if (openedLhppRef.current === searchParam && detailOpen) return;
+    if (openedLhppRef.current === searchParam) return;
 
     const matched = items.find(
       (item) =>
@@ -168,7 +194,7 @@ export function LhppPage({ defaultView = 'list' }) {
       openedLhppRef.current = searchParam;
       openDetail(matched.id);
     }
-  }, [targetLhppId, searchParam, items, detailOpen]);
+  }, [targetLhppId, searchParam, items]);
 
   const openDetail = async (id, { preserveError = false } = {}) => {
     if (!preserveError) setError('');
@@ -683,20 +709,6 @@ export function LhppPage({ defaultView = 'list' }) {
     }
   };
 
-  const stats = useMemo(() => {
-    const total = items.length;
-    const waitingReview = items.filter((i) =>
-      ['MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'].includes(i.status)
-    ).length;
-    const returned = items.filter((i) =>
-      ['DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'].includes(i.status)
-    ).length;
-    const published = items.filter((i) =>
-      ['FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'].includes(i.status)
-    ).length;
-    return { total, waitingReview, returned, published };
-  }, [items]);
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -708,13 +720,11 @@ export function LhppPage({ defaultView = 'list' }) {
               : 'Dokumen LHPP & BAP'
         }
         subtitle={
-          activeView === 'monitoring'
-            ? 'Pantau progres menyeluruh LHPP mulai pemeriksaan Inspector, review Admin, pengesahan Ahli K3, hingga distribusi ke Klien dan Dinas.'
-            : isPimpinan
-              ? 'Pengawasan draf dokumen teknis, antrean kendali mutu (QC), revisi, dan pengesahan LHPP.'
-              : isInspector
-                ? 'Unduh draf Word (.docx) 8 bab untuk dilengkapi di kantor, unggah kembali, dan kirim ke Admin untuk review.'
-                : 'Kendali mutu (QC), penunjukan Ahli K3 Spesialis, pengesahan, dan distribusi dokumen LHPP.'
+          activeView === 'monitoring' || isPimpinan
+            ? 'Pantau pemeriksaan, pengesahan, dan distribusi per unit.'
+            : isInspector
+              ? 'Kirim laporan Anda atau periksa LHPP yang ditugaskan untuk pengesahan.'
+              : 'Periksa laporan, teruskan ke Ahli K3, lalu pantau distribusi.'
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -753,21 +763,7 @@ export function LhppPage({ defaultView = 'list' }) {
                 LHPP Perlu Review
               </button>
             )}
-            {activeView === 'list' && !isMarketing && (
-              <select
-                aria-label="Filter Status LHPP"
-                value={statusFilter}
-                onChange={(e) => handleStatusChange(e.target.value)}
-                className="h-9 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E] transition-colors"
-              >
-                <option value="">Semua Status LHPP</option>
-                {Object.entries(LHPP_STATUS_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            )}
+
           </div>
         }
       />
@@ -783,62 +779,37 @@ export function LhppPage({ defaultView = 'list' }) {
       ) : (
         <>
 
-      {/* Ringkasan Status Dokumen LHPP */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-[#1D1D1F] dark:text-[#F5F5F7]">
-            <FileText size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Total Berkas LHPP</div>
-            <div className="text-lg font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">{stats.total} Dokumen</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-blue-100/80 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
-            <Clock size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Antrean Kendali Mutu</div>
-            <div className="text-lg font-bold tracking-tight text-blue-700 dark:text-blue-400">{stats.waitingReview} Menunggu</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-rose-100/80 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
-            <WarningCircle size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">Dalam Revisi Teknis</div>
-            <div className="text-lg font-bold tracking-tight text-rose-700 dark:text-rose-400">{stats.returned} Revisi</div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex items-center gap-3.5">
-          <div className="p-2.5 rounded-xl bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle size={18} weight="bold" />
-          </div>
-          <div>
-            <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">LHPP Telah Terbit</div>
-            <div className="text-lg font-bold tracking-tight text-emerald-700 dark:text-emerald-400">{stats.published} Terbit</div>
-          </div>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <input type="search" aria-label="Cari LHPP" placeholder="Cari LHPP, PO, klien, unit, atau Inspector"
+          value={search} onChange={(event) => setSearch(event.target.value)}
+          className="min-h-11 sm:min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm bg-white dark:bg-slate-900 dark:border-slate-700" />
+              <select
+                aria-label="Filter Status LHPP"
+                value={statusFilter}
+                onChange={(e) => handleStatusChange(e.target.value)}
+                className="min-w-0 max-w-full min-h-11 sm:min-h-10 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E] transition-colors"
+              >
+                <option value="">Semua Status LHPP</option>
+                {Object.entries(LHPP_STATUS_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
       </div>
-
       {loading ? (
         <LoadingState label="Memuat dokumen LHPP..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadData} />
       ) : items.length === 0 ? (
         <EmptyState
-          title="Belum ada dokumen LHPP"
-          description="Draf LHPP dibuat otomatis setelah Inspector menyelesaikan Data Umum & Dokumentasi pada Form Lapangan."
+          title={query || statusFilter ? 'Tidak ada LHPP yang sesuai' : 'Belum ada dokumen LHPP'}
+          description={query || statusFilter ? 'Ubah pencarian atau status.' : 'Draf tersedia setelah Inspector menyelesaikan formulir lapangan.'}
         />
       ) : (
         <LhppTable
           items={items}
-          canUpload={isInspector}
+          inspectorId={isInspector ? user.id : null}
           isAdmin={canManage}
           openDetail={(id) => {
             setFocusUpload(false);
@@ -853,6 +824,9 @@ export function LhppPage({ defaultView = 'list' }) {
           handlePreviewUploadedDoc={handlePreviewUploadedDoc}
         />
       )}
+      {!loading && !error && total > 0 && (
+        <PaginationBar page={page} total={total} limit={PAGE_SIZE} itemLabel="dokumen" onPageChange={setPage} />
+      )}
         </>
       )}
 
@@ -862,11 +836,12 @@ export function LhppPage({ defaultView = 'list' }) {
         onClose={() => {
           setDetailOpen(false);
           setFocusUpload(false);
-          if (targetLhppId) {
+          if (targetLhppId || searchParam) {
             openedLhppRef.current = null;
             setSearchParams((prev) => {
               const next = new URLSearchParams(prev);
               next.delete('lhppId');
+              next.delete('search');
               next.delete('id');
               next.delete('action');
               return next;

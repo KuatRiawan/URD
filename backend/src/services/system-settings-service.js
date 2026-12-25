@@ -125,7 +125,7 @@ export async function getSmtpConfig() {
 export function resolveWhatsAppProvider(config) {
   const provider = String(config.provider || 'FONNTE').trim().toUpperCase();
   if (provider === 'OPENWA') return {
-    ...config, provider, apiUrl: 'http://urd-openwa-bridge:8080/send', token: env.whatsapp.openWaToken
+    ...config, provider, apiUrl: `${env.whatsapp.openWaBridge}/send`, token: env.whatsapp.openWaToken
   };
   if (provider === 'WABA') {
     const { phoneNumberId, graphVersion } = config;

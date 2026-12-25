@@ -9,10 +9,38 @@ export function readInspectorSchedule(userId) {
   }
 }
 
+// Aktivitas per unit bersifat mandiri. Gunakan jadwal Booking lama bila belum ada aktivitas.
+export function mergeSchedules(bookings, activities) {
+  const activeOrders = new Set(activities.map(item => item.order_id));
+  const units = activities.map(activity => ({
+    ...activity,
+    activityId: activity.id,
+    activity_status: activity.status,
+    start_at: activity.planned_start_at || (activity.planned_date
+      ? `${activity.planned_date}T${activity.planned_start_time || '00:00:00'}+07:00`
+      : null),
+    end_at: activity.planned_end_at || null,
+    service_type: activity.inspection_type_name || activity.service_type,
+    assignments: activity.inspector_id
+      ? [{ id: activity.inspector_id, inspectorId: activity.inspector_id, fullName: activity.inspector_name, status: 'DITERIMA' }]
+      : []
+  }));
+  return [...units, ...bookings.filter(item => !activeOrders.has(item.order_id))]
+    .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
+}
+
+export async function loadAgenda(api) {
+  const [bookings, activities] = await Promise.all([
+    api.get('/schedules', { timeout: 8000 }),
+    api.get('/schedules/activities', { timeout: 8000 })
+  ]);
+  return mergeSchedules(bookings.data?.items || [], activities.data?.items || []);
+}
+
 export function refreshInspectorSchedule(api, userId) {
   if (inFlight.has(userId)) return inFlight.get(userId);
-  const request = api.get('/schedules', { timeout: 8000 }).then(({ data }) => {
-    const snapshot = { items: data?.items || [], cachedAt: Date.now() };
+  const request = loadAgenda(api).then(items => {
+    const snapshot = { items, cachedAt: Date.now() };
     try {
       localStorage.setItem(scheduleKey(userId), JSON.stringify(snapshot));
     } catch {

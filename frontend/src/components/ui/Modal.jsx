@@ -78,9 +78,9 @@ export function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`relative w-full ${widthClass} my-auto text-left bg-white dark:bg-[#161922] border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.03)] dark:shadow-[0_25px_65px_-15px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)] flex flex-col ${
+        className={`relative min-w-0 w-full ${widthClass} ${isMobileFull ? 'sm:my-auto' : 'my-auto'} text-left bg-white dark:bg-[#161922] border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.03)] dark:shadow-[0_25px_65px_-15px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)] flex flex-col ${
           isMobileFull
-            ? 'h-[94dvh] sm:h-auto sm:max-h-[88vh] rounded-t-2xl sm:rounded-2xl animate-sheet-up sm:animate-pop-in'
+            ? 'h-[100dvh] sm:h-auto sm:max-h-[88vh] rounded-t-2xl sm:rounded-2xl animate-sheet-up sm:animate-pop-in'
             : 'max-h-[90dvh] sm:max-h-[86vh] rounded-2xl animate-pop-in'
         } overflow-hidden z-10 focus:outline-none`}
       >
@@ -109,7 +109,7 @@ export function Modal({
           className={
             noBodyScroll
               ? 'p-2 sm:p-4 overflow-hidden flex-1 flex flex-col min-h-0 bg-white dark:bg-[#161922]'
-              : 'px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto flex-1 overscroll-contain touch-pan-y min-h-0 bg-white dark:bg-[#161922]'
+              : 'px-4 py-4 sm:px-6 sm:py-5 overflow-y-auto flex-1 overscroll-contain min-h-0 bg-white dark:bg-[#161922]'
           }
         >
           {children}
@@ -117,7 +117,7 @@ export function Modal({
 
         {/* Footer Modal (Sticky di bawah, tidak menutupi konten) */}
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/75 dark:bg-[#12151D]/80 px-4 py-3.5 sm:px-6 sm:py-4 rounded-b-2xl shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/75 dark:bg-[#12151D]/80 px-4 py-3.5 sm:px-6 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] rounded-b-2xl shrink-0">
             {footer}
           </div>
         )}

@@ -101,10 +101,10 @@ export function ReminderTemplatesSection({
           {activeStage === 'h30' && (
             <div className="space-y-3">
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="remindertemplates-h30_subject" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Subjek Email Notifikasi (H-30) *
                 </label>
-                <input
+                <input id="remindertemplates-h30_subject"
                   type="text"
                   required
                   value={reminderForm.h30_subject || ''}
@@ -114,10 +114,10 @@ export function ReminderTemplatesSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="remindertemplates-h30_message" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Isi Pesan WhatsApp & Email (H-30) *
                 </label>
-                <textarea
+                <textarea id="remindertemplates-h30_message"
                   rows={6}
                   required
                   value={reminderForm.h30_message || ''}
@@ -131,10 +131,10 @@ export function ReminderTemplatesSection({
           {activeStage === 'h14' && (
             <div className="space-y-3">
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="remindertemplates-h14_subject" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Subjek Email Notifikasi (H-14) *
                 </label>
-                <input
+                <input id="remindertemplates-h14_subject"
                   type="text"
                   required
                   value={reminderForm.h14_subject || ''}
@@ -144,10 +144,10 @@ export function ReminderTemplatesSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="remindertemplates-h14_message" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Isi Pesan WhatsApp & Email (H-14) *
                 </label>
-                <textarea
+                <textarea id="remindertemplates-h14_message"
                   rows={6}
                   required
                   value={reminderForm.h14_message || ''}
@@ -161,10 +161,10 @@ export function ReminderTemplatesSection({
           {activeStage === 'h7' && (
             <div className="space-y-3">
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="remindertemplates-h7_subject" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Subjek Email Notifikasi (H-7) *
                 </label>
-                <input
+                <input id="remindertemplates-h7_subject"
                   type="text"
                   required
                   value={reminderForm.h7_subject || ''}
@@ -174,10 +174,10 @@ export function ReminderTemplatesSection({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="remindertemplates-h7_message" className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Isi Pesan WhatsApp & Email (H-7) *
                 </label>
-                <textarea
+                <textarea id="remindertemplates-h7_message"
                   rows={6}
                   required
                   value={reminderForm.h7_message || ''}

@@ -13,7 +13,7 @@ export function UserFilterBar({ q, setQ, roleFilter, setRoleFilter }) {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Cari nama lengkap atau alamat email personel..."
+          aria-label="Cari pengguna" placeholder="Cari nama atau email"
           className="w-full h-9 pl-9 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] focus:outline-none"
         />
       </div>
@@ -23,7 +23,7 @@ export function UserFilterBar({ q, setQ, roleFilter, setRoleFilter }) {
         onChange={(e) => setRoleFilter(e.target.value)}
         className="h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] focus:border-[#C81E1E] focus:outline-none cursor-pointer"
       >
-        <option value="">Semua Peran RBAC</option>
+        <option value="">Semua peran</option>
         {ROLE_OPTIONS.map(({ value, label }) => (
           <option key={value} value={value}>
             {label}

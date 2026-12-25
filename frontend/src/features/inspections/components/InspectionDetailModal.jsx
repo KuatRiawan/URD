@@ -3,8 +3,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   ArrowLeft,
-  ArrowRight,
-  CheckCircle,
   Eye,
   FloppyDisk,
   PaperPlaneTilt,
@@ -184,7 +182,7 @@ export function InspectionDetailModal({
     : 'Selesaikan Dokumentasi Lapangan';
 
   const modalFooter = (
-    <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 w-full">
+    <div className={`flex ${currentStep === 2 ? 'flex-col-reverse sm:flex-row' : 'flex-row'} items-center justify-between gap-2 w-full`}>
       <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
         {currentStep === 2 && (
           <Button
@@ -194,7 +192,7 @@ export function InspectionDetailModal({
             icon={ArrowLeft}
             onClick={() => setFormStep(1)}
           >
-            Sebelumnya: DATA UMUM
+            Data umum
           </Button>
         )}
         {isInspector && isDraftStatus && (
@@ -217,17 +215,16 @@ export function InspectionDetailModal({
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+      <div className="flex flex-wrap items-center gap-2 sm:w-auto justify-end">
         {currentStep === 1 && (
           <Button
             type="button"
             variant="primary"
             size="md"
-            icon={ArrowRight}
             className="w-full sm:w-auto"
             onClick={() => setFormStep(2)}
           >
-            Selanjutnya: DOKUMENTASI
+            Dokumentasi
           </Button>
         )}
         {currentStep === 2 && (
@@ -280,7 +277,7 @@ export function InspectionDetailModal({
     <Modal
       open={Boolean(inspectionId)}
       onClose={onClose}
-      title={`Form Lapangan: ${inspection.object_name} (${inspection.order_no})`}
+      title={`Form lapangan · ${inspection.order_no}`}
       size="xl"
       closeOnBackdrop={false}
       closeOnEscape={false}
@@ -301,18 +298,15 @@ export function InspectionDetailModal({
           </div>
         )}
 
-        {isInspector && (
-          <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs sm:text-sm text-amber-950 dark:text-amber-100">
-              Ada kendala di lapangan yang menghambat pemeriksaan?
-            </p>
+        <InspectionHeaderSection
+          actions={isInspector && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               icon={WarningCircle}
               onClick={() => {
-                const issueUrl = `/app/issues?orderId=${encodeURIComponent(
+                const issueUrl = `/app/issues?action=create&orderId=${encodeURIComponent(
                   inspection.order_id
                 )}&objectId=${encodeURIComponent(inspection.object_id)}&inspectionId=${encodeURIComponent(
                   inspection.id
@@ -323,12 +317,8 @@ export function InspectionDetailModal({
             >
               Laporkan Kendala
             </Button>
-          </div>
-        )}
-
-        <InspectionHeaderSection
+          )}
           activeDetail={activeDetail}
-          lastSavedAt={lastSavedAt}
           user={user}
           onDownloadDocx={handlePreviewLhppDocx}
           downloadingDocx={lhppPreview.loading || downloadingDocx}
@@ -336,12 +326,12 @@ export function InspectionDetailModal({
         />
 
         {/* Peringatan hanya tampil jika Inspector belum menyimpan tanda tangan di Profil */}
-        {isInspector && !hasSavedSignature && (
+        {isInspector && isDraftStatus && !hasSavedSignature && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 px-3.5 py-2.5 text-xs">
             <div className="flex items-center gap-2">
               <Signature size={16} weight="bold" className="text-amber-600 shrink-0" />
               <span>
-                Anda belum menyimpan tanda tangan di Profil. Lengkapi tanda tangan sebelum menyelesaikan dokumentasi lapangan.
+                Lengkapi tanda tangan sebelum menyelesaikan dokumentasi.
               </span>
             </div>
             <Button

@@ -34,7 +34,7 @@ function getLhppAttention(item) {
 
 export function LhppTable({
   items,
-  canUpload = false,
+  inspectorId,
   isAdmin = false,
   openDetail,
   onOpenUpload,
@@ -48,6 +48,7 @@ export function LhppTable({
       <div className="sm:hidden space-y-3">
         {items.map((item) => {
           const attention = getLhppAttention(item);
+          const canUpload = Boolean(inspectorId && inspectorId === item.inspector_id);
           return (
           <div
             key={item.id}
@@ -202,6 +203,7 @@ export function LhppTable({
           <TableBody>
             {items.map((item) => {
               const attention = getLhppAttention(item);
+          const canUpload = Boolean(inspectorId && inspectorId === item.inspector_id);
               return (
               <TableRow
                 key={item.id}

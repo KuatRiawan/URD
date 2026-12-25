@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { Plus, UploadSimple } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import {
@@ -22,6 +22,7 @@ import { ObjectQrModal } from './components/ObjectQrModal.jsx';
 
 export function ObjectsPage() {
   const navigate = useNavigate();
+  const { objectId } = useParams();
   const toast = useToast();
   const { user } = useAuth();
   const canEdit = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
@@ -150,14 +151,24 @@ export function ObjectsPage() {
     }
   };
 
-  const openDetail = async (id) => {
+  const openDetail = useCallback(async (id, signal) => {
     try {
-      const { data } = await api.get(`/objects/${id}`);
-      setDetailData(data);
+      const { data } = await api.get(`/objects/${id}`, { signal });
+      if (!signal?.aborted) setDetailData(data);
     } catch (err) {
-      setError(extractErrorMessage(err));
+      if (!signal?.aborted) setError(extractErrorMessage(err));
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!objectId) return;
+    const controller = new AbortController();
+    openDetail(objectId, controller.signal);
+    return () => {
+      controller.abort();
+      setDetailData(null);
+    };
+  }, [objectId, openDetail]);
 
   const openQr = async (id) => {
     try {
@@ -315,7 +326,10 @@ export function ObjectsPage() {
 
       <ObjectDetailModal
         detailData={detailData}
-        onClose={() => setDetailData(null)}
+        onClose={() => {
+          setDetailData(null);
+          if (objectId) navigate('/app/objects', { replace: true });
+        }}
         canEdit={canEdit}
         uploadingFile={uploadingFile}
         handleUploadAttachment={handleUploadAttachment}

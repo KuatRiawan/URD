@@ -1,0 +1,2122 @@
+{
+  "tanggal": "23 dan 25 Desember 2026 WIB",
+  "browser": "Chrome 159.0.8154.113",
+  "axe": "4.10.3",
+  "lebarAxe": [
+    375,
+    1280
+  ],
+  "aturan": [
+    "color-contrast",
+    "target-size",
+    "label",
+    "select-name",
+    "link-name",
+    "button-name"
+  ],
+  "hasil": [
+    {
+      "akun": "admin.kantor",
+      "halaman": "bap",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "certificate-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "clients",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "dashboard",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6,
+      "geser1280": 0.031992
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "distributions",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "distributions?status=DITERIMA",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "history",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "issues",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "issues?tab=HIGH_PRIORITY",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "lhpp",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.000364
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "lhpp-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "lhpp?status=MENUNGGU_REVIEW_ADMIN",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "lhpp?view=monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "notifications",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "objects",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0.008036,
+      "kolomMaks": 4
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "orders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "reminders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "reminders?tab=log",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "reminders?tab=missing",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "reminders?tab=skp",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "schedule",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.012533
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "settings",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "suket",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "suket?status=EXPIRING_SOON",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.kantor",
+      "halaman": "suket?view=register",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "audit-logs",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "bap",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "certificate-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "clients",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "dashboard",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.022274
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "distributions",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "history",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "issues",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "lhpp",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.000342
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "lhpp-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "lhpp?view=monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "notifications",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "objects",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 4
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "orders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "reminders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "schedule",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.019743
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "schedule?tab=skp",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "settings",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "settings?tab=role_specific&subtab=backups",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "settings?tab=role_specific&subtab=company_profile",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "settings?tab=role_specific&subtab=equipment_master",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "settings?tab=role_specific&subtab=gateways",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "settings?tab=role_specific&subtab=lhpp_templates",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "settings?tab=role_specific&subtab=numbering",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "settings?tab=role_specific&subtab=reminders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "settings?tab=role_specific&subtab=system_info",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "suket",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "users",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "users?tab=competencies",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "admin.sistem",
+      "halaman": "users?tab=rbac_matrix",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "bap",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "certificate-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "clients",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "dashboard",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0,
+      "geser1280": 0.001186
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "history",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "issues",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "issues?tab=RESOLVED",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "lhpp",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.000336
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "lhpp-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "lhpp?status=MENUNGGU_PENGESAHAN_AK3",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "lhpp?view=monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "notifications",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "objects",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "orders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "schedule",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0,
+      "geser1280": 0.000336
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "settings",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "settings?tab=role_specific",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.listrik",
+      "halaman": "suket",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "bap",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "bap?status=DRAF",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "certificate-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "clients",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "dashboard",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0,
+      "geser1280": 0.008898
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "history",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "issues",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "issues?tab=ACTION_NEEDED",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "lhpp",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.00034
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "lhpp-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "lhpp?status=REVISI_INSPECTOR",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "lhpp?view=monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "notifications",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "objects",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 4
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "orders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "schedule",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.00034
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "settings",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "settings?tab=id_card",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "settings?tab=signature",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "ahlik3.paa",
+      "halaman": "suket",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "marketing",
+      "halaman": "certificate-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "marketing",
+      "halaman": "clients",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "marketing",
+      "halaman": "dashboard",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6,
+      "geser1280": 0.040891
+    },
+    {
+      "akun": "marketing",
+      "halaman": "history",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "marketing",
+      "halaman": "issues",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "marketing",
+      "halaman": "lhpp",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.003133
+    },
+    {
+      "akun": "marketing",
+      "halaman": "lhpp-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "marketing",
+      "halaman": "lhpp?view=monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "marketing",
+      "halaman": "notifications",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "marketing",
+      "halaman": "objects",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 4
+    },
+    {
+      "akun": "marketing",
+      "halaman": "orders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "marketing",
+      "halaman": "orders?status=ORDER_BARU",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "marketing",
+      "halaman": "orders?status=TERJADWAL",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "marketing",
+      "halaman": "reminders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "marketing",
+      "halaman": "reminders?tab=all",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "marketing",
+      "halaman": "schedule",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0,
+      "geser1280": 0.018506
+    },
+    {
+      "akun": "marketing",
+      "halaman": "schedule?status=ASSIGNED",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "marketing",
+      "halaman": "settings",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "marketing",
+      "halaman": "settings?tab=role_specific",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "marketing",
+      "halaman": "settings?tab=security",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "marketing",
+      "halaman": "suket",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "audit-logs",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "audit-logs?category=ORDER",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "bap",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "certificate-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "clients",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "dashboard",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6,
+      "geser1280": 0.074361
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "dashboard?tab=activities",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "dashboard?tab=documents",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "dashboard?tab=orders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "dashboard?tab=overview",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "dashboard?tab=workload",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "distributions",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "history",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "issues",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "lhpp",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.000336
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "lhpp-monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "lhpp?view=monitoring",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "notifications",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "objects",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 4
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "orders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 6
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "reminders",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "schedule",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 5,
+      "geser1280": 0.012772
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "settings",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "settings?tab=role_specific",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 0
+    },
+    {
+      "akun": "pimpinan",
+      "halaman": "suket",
+      "lebarLulus": [
+        375,
+        390,
+        430,
+        768,
+        1280,
+        1440
+      ],
+      "temuanAxe": 0,
+      "geser375": 0,
+      "kolomMaks": 7
+    }
+  ]
+}

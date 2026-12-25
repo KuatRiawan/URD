@@ -14,7 +14,7 @@ export function LoadingState({ message, label, compact = false }) {
       role="status"
       aria-live="polite"
       className={`flex flex-col items-center justify-center rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] ${
-        compact ? 'p-6 sm:p-8' : 'p-8 sm:p-10'
+        compact ? 'p-5 sm:p-8' : 'p-6 sm:p-10'
       } text-center shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] animate-fade-in`}
     >
       <div className="relative flex items-center justify-center">
@@ -43,7 +43,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center rounded-2xl border border-[#C81E1E]/20 bg-rose-50/70 dark:bg-rose-950/25 p-8 sm:p-10 text-center animate-fade-in"
+      className="flex flex-col items-center justify-center rounded-2xl border border-[#C81E1E]/20 bg-rose-50/70 dark:bg-rose-950/25 p-5 sm:p-8 text-center animate-fade-in"
     >
       <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#C81E1E]/10 text-[#C81E1E] dark:text-rose-400">
         <WarningCircle size={24} weight="fill" aria-hidden="true" />
@@ -78,7 +78,7 @@ export function EmptyState({
 }) {
   const CustomIcon = icon || FolderOpen;
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-10 sm:p-12 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)] animate-fade-in">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-6 sm:p-10 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)] animate-fade-in">
       <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F5F5F7] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] border border-black/[0.05] dark:border-white/[0.06]">
         <CustomIcon size={22} weight="duotone" aria-hidden="true" />
       </div>

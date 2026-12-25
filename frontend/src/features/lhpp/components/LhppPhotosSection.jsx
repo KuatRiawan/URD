@@ -9,6 +9,7 @@ import {
   Trash,
   X
 } from '@phosphor-icons/react';
+import { Modal } from '../../../components/ui/Modal.jsx';
 import { formatDateTime } from '../../../lib/utils/format.js';
 
 const LHPP_SECTION_TAGS = [
@@ -72,14 +73,15 @@ export function LhppPhotosSection({
               key={ph.id}
               className="group relative border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-900 flex flex-col shadow-xs"
             >
-              <div
+              <button
+                type="button"
                 onClick={() =>
                   setEnlargedPhoto({
                     url: `/api/v1/dashboard/files/${ph.id}`,
                     caption: ph.caption || ph.originalName || `Foto Dokumentasi ${idx + 1}`
                   })
                 }
-                className="relative aspect-video bg-slate-100 dark:bg-slate-800 flex items-center justify-center overflow-hidden cursor-pointer"
+                className="relative w-full aspect-video bg-slate-100 dark:bg-slate-800 flex items-center justify-center overflow-hidden cursor-pointer"
               >
                 <img
                   src={`/api/v1/dashboard/files/${ph.id}`}
@@ -89,10 +91,10 @@ export function LhppPhotosSection({
                     e.currentTarget.style.display = 'none';
                   }}
                 />
-                <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white pointer-events-none">
+                <span className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white pointer-events-none">
                   <MagnifyingGlassPlus size={22} weight="bold" />
-                </div>
-              </div>
+                </span>
+              </button>
               <div className="p-2 flex-1 flex flex-col justify-between gap-1.5">
                 {editingPhotoId === ph.id ? (
                   <div className="flex items-center gap-1">
@@ -172,36 +174,10 @@ export function LhppPhotosSection({
 
       {/* Modal Zoom Foto Resolusi Penuh */}
       {enlargedPhoto && (
-        <div
-          onClick={() => setEnlargedPhoto(null)}
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-w-3xl w-full bg-slate-900 rounded-2xl overflow-hidden border border-slate-700 shadow-2xl flex flex-col"
-          >
-            <div className="flex items-center justify-between px-4 py-3 bg-slate-800/90 border-b border-slate-700 text-white">
-              <div className="min-w-0 pr-3">
-                <h4 className="font-bold text-xs truncate text-white">{enlargedPhoto.caption}</h4>
-                <p className="text-[10px] text-slate-400">Verifikasi Detail Foto Bab VIII</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEnlargedPhoto(null)}
-                className="p-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white cursor-pointer"
-              >
-                <X size={16} weight="bold" />
-              </button>
-            </div>
-            <div className="p-3 bg-black flex items-center justify-center max-h-[75vh] overflow-hidden">
-              <img
-                src={enlargedPhoto.url}
-                alt={enlargedPhoto.caption}
-                className="max-h-[70vh] w-auto object-contain mx-auto rounded-lg"
-              />
-            </div>
-          </div>
-        </div>
+        <Modal open title="Pratinjau foto" size="xl" onClose={() => setEnlargedPhoto(null)}>
+          <img src={enlargedPhoto.url} alt={enlargedPhoto.caption} className="mx-auto max-h-[65dvh] max-w-full object-contain" />
+          <p className="mt-3 break-words text-sm">{enlargedPhoto.caption}</p>
+        </Modal>
       )}
 
       {/* Form Unggah Foto Tambahan */}

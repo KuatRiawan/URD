@@ -571,10 +571,10 @@ export function EquipmentMasterSection({
             <div>
               <div className="flex items-center gap-2">
                 <Cube size={22} className="text-[#C81E1E]" weight="bold" />
-                <CardTitle>Master 7 Kategori Objek Uji K3 &amp; Skema Atribut Teknis</CardTitle>
+                <CardTitle>Master alat dan pemeriksaan</CardTitle>
               </div>
               <CardDescription>
-                Pusat konfigurasi klasifikasi unit 7 bidang K3, katalog jenis unit, subjenis, jenis pemeriksaan, dan parameter teknis riksa uji URD.
+                Kelola alat dan parameter pemeriksaan menurut bidang K3.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -686,7 +686,7 @@ export function EquipmentMasterSection({
               }`}
             >
               <span>Semua Bidang</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.1] dark:bg-white/[0.15]">
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
                 {equipmentGroups.length}
               </span>
             </button>
@@ -707,7 +707,7 @@ export function EquipmentMasterSection({
                 >
                   <span className="font-mono font-bold">{dom.code}</span>
                   <span>· {dom.name}</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.1] dark:bg-white/[0.15]">
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
                     {grpCount}
                   </span>
                 </button>
@@ -732,6 +732,7 @@ export function EquipmentMasterSection({
               {searchQuery && (
                 <button
                   type="button"
+                  aria-label="Kosongkan pencarian"
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#86868B] hover:text-[#1D1D1F] cursor-pointer"
                 >
@@ -742,6 +743,7 @@ export function EquipmentMasterSection({
 
             <div className="flex items-center gap-2">
               <select
+                aria-label="Status jenis alat"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="h-9 px-3 text-xs bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] rounded-xl text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer"
@@ -901,7 +903,7 @@ export function EquipmentMasterSection({
               }`}
             >
               <span>Semua Bidang</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.1] dark:bg-white/[0.15]">
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
                 {equipmentTypes.length}
               </span>
             </button>
@@ -921,7 +923,7 @@ export function EquipmentMasterSection({
                 >
                   <span className="font-mono font-bold">{dom.code}</span>
                   <span>· {dom.name}</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.1] dark:bg-white/[0.15]">
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
                     {dom.active_types_count ?? dom.total_types_count ?? 0}
                   </span>
                 </button>
@@ -946,6 +948,7 @@ export function EquipmentMasterSection({
               {searchQuery && (
                 <button
                   type="button"
+                  aria-label="Kosongkan pencarian"
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#86868B] hover:text-[#1D1D1F] cursor-pointer"
                 >
@@ -956,6 +959,7 @@ export function EquipmentMasterSection({
 
             <div className="flex items-center gap-2">
               <select
+                aria-label="Status alat"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="h-9 px-3 text-xs bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] rounded-xl text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer"
@@ -1364,10 +1368,10 @@ export function EquipmentMasterSection({
           <form id="unit-master-form" onSubmit={handleSaveUnit} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                <label htmlFor="unit-master-domainCode" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   Bidang Riksa Uji (Domain) *
                 </label>
-                <select
+                <select id="unit-master-domainCode"
                   required
                   value={unitForm.domainCode}
                   onChange={(e) => {
@@ -1391,10 +1395,10 @@ export function EquipmentMasterSection({
               </div>
 
               <div>
-                <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                <label htmlFor="unit-master-groupId" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   Jenis Alat (Equipment Type) *
                 </label>
-                <select
+                <select id="unit-master-groupId"
                   required
                   value={unitForm.groupId}
                   onChange={(e) => setUnitForm({ ...unitForm, groupId: e.target.value })}
@@ -1414,10 +1418,10 @@ export function EquipmentMasterSection({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                <label htmlFor="unit-master-code" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   Kode Nama Alat * (Uppercase Snake Case)
                 </label>
-                <input
+                <input id="unit-master-code"
                   type="text"
                   required
                   value={unitForm.code}
@@ -1433,10 +1437,10 @@ export function EquipmentMasterSection({
               </div>
 
               <div>
-                <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+                <label htmlFor="unit-master-name" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                   Nama Resmi Alat *
                 </label>
-                <input
+                <input id="unit-master-name"
                   type="text"
                   required
                   value={unitForm.name}
@@ -1448,10 +1452,10 @@ export function EquipmentMasterSection({
             </div>
 
             <div>
-              <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
+              <label htmlFor="unit-master-description" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
                 Deskripsi &amp; Cakupan Teknis
               </label>
-              <textarea
+              <textarea id="unit-master-description"
                 rows={2}
                 value={unitForm.description}
                 onChange={(e) => setUnitForm({ ...unitForm, description: e.target.value })}

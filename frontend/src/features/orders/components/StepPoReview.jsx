@@ -4,6 +4,7 @@ export function StepPoReview({
   createForm,
   setCreateForm,
   clientMode,
+  clientObjects = [],
   clients
 }) {
   const inspectionTypeLabel =
@@ -51,14 +52,15 @@ export function StepPoReview({
 
         <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs text-xs space-y-1.5">
           <div className="text-slate-400 text-[11px] font-semibold uppercase">
-            Daftar Unit Alat K3 yang Didaftarkan ({createForm.objectIds.length + createForm.units.length} Unit)
+            Unit pemeriksaan ({createForm.objectIds.length + createForm.units.reduce((count, u) => count + Number(u.quantity || 1), 0)})
           </div>
           <div className="space-y-1">
-            {createForm.objectIds.length > 0 && (
-              <div className="text-slate-700 dark:text-slate-300">
-                • {createForm.objectIds.length} Unit dipilih dari unit terdaftar klien
-              </div>
-            )}
+            {createForm.objectIds.map((id, index) => {
+              const unit = clientObjects.find(obj => obj.id === id);
+              return <div key={id} className="break-words text-slate-700 dark:text-slate-300">
+                {unit?.name || `Unit terdaftar ${index + 1}`}{unit?.serial_number && ` · ${unit.serial_number}`}
+              </div>;
+            })}
             {createForm.units.map((u, i) => (
               <div key={i} className="text-slate-700 dark:text-slate-300">
                 • <strong>{u.name}</strong> (SN: {u.serialNumber || '-'}) · Kapasitas: {u.capacity || '-'} · Jumlah: {u.quantity} unit

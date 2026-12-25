@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MagnifyingGlass, ArrowClockwise } from '@phosphor-icons/react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
-import { LoadingState, ErrorState, EmptyState } from '../../components/feedback/StateViews.jsx';
+import { LoadingState, ErrorState, EmptyState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -25,13 +25,18 @@ export function BapPage() {
 
   const [bapList, setBapList] = useState([]);
   const [scopeCatalog, setScopeCatalog] = useState([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [statusFilter, setStatusFilter] = useState(urlStatus);
   const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const listRequest = useRef(0);
 
   useEffect(() => {
     setStatusFilter(urlStatus);
+    setPage(1);
   }, [urlStatus]);
 
   const [selectedBap, setSelectedBap] = useState(null);
@@ -70,27 +75,30 @@ export function BapPage() {
   const scopesLoadedRef = useRef(false);
 
   const fetchBapList = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setError(null);
     try {
-      const params = { limit: 200 };
-      if (search.trim()) params.q = search.trim();
+      const params = { page, limit: 20, q: query || undefined, status: statusFilter || undefined };
       const requests = [api.get('/bap', { params })];
       if (!scopesLoadedRef.current) {
         requests.push(api.get('/bap/scopes'));
       }
       const [listRes, scopesRes] = await Promise.all(requests);
+      if (request !== listRequest.current) return;
+      setTotal(Number(listRes.data.total || 0));
+      if (page > 1 && !listRes.data.items?.length) setPage(page - 1);
       setBapList(listRes.data.items || []);
       if (scopesRes) {
         setScopeCatalog(scopesRes.data.scopes || []);
         scopesLoadedRef.current = true;
       }
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'Gagal memuat daftar Berita Acara Riksa Uji.');
+      if (request === listRequest.current) setError(err.response?.data?.error?.message || 'Gagal memuat daftar Berita Acara Riksa Uji.');
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
-  }, [search]);
+  }, [query, page, statusFilter]);
 
   useEffect(() => {
     fetchBapList();
@@ -414,33 +422,16 @@ export function BapPage() {
     return bapList.find((b) => b.id === previewingBapId) || selectedBap;
   }, [previewingBapId, bapList, selectedBap]);
 
-  const isBapPicSigned = (b) => Boolean(b?.client_signed_at || b?.client_signature_file_id);
-
-  const stats = useMemo(() => {
-    const total = bapList.length;
-    const draft = bapList.filter((b) => b.status === 'DRAF').length;
-    const final = bapList.filter((b) => b.status === 'FINAL').length;
-    const unsignedPic = bapList.filter((b) => !isBapPicSigned(b)).length;
-    const signedPic = bapList.filter((b) => isBapPicSigned(b)).length;
-    return { total, draft, final, unsignedPic, signedPic };
-  }, [bapList]);
-
-  const filteredBapList = useMemo(() => {
-    if (!statusFilter) return bapList;
-    if (statusFilter === 'BELUM_TTD_PIC') return bapList.filter((b) => !isBapPicSigned(b));
-    if (statusFilter === 'SUDAH_TTD_PIC') return bapList.filter((b) => isBapPicSigned(b));
-    return bapList.filter((b) => b.status === statusFilter);
-  }, [bapList, statusFilter]);
-
   const FILTER_TABS = [
-    { key: '', label: 'Semua BAP', count: stats.total },
-    { key: 'BELUM_TTD_PIC', label: 'Belum TTD PIC', count: stats.unsignedPic, tone: 'amber' },
-    { key: 'SUDAH_TTD_PIC', label: 'Sudah TTD PIC', count: stats.signedPic, tone: 'emerald' },
-    { key: 'FINAL', label: 'BAP Final', count: stats.final, tone: 'emerald' },
-    { key: 'DRAF', label: 'Draf BAP', count: stats.draft, tone: 'blue' }
+    { key: '', label: 'Semua BAP' },
+    { key: 'BELUM_TTD_PIC', label: 'Belum TTD PIC', tone: 'amber' },
+    { key: 'SUDAH_TTD_PIC', label: 'Sudah TTD PIC', tone: 'emerald' },
+    { key: 'FINAL', label: 'BAP Final', tone: 'emerald' },
+    { key: 'DRAF', label: 'Draf BAP', tone: 'blue' }
   ];
 
   const handleSelectFilterTab = (key) => {
+    setPage(1);
     setStatusFilter(key);
     if (key) {
       setSearchParams({ status: key });
@@ -453,11 +444,7 @@ export function BapPage() {
     <div className="space-y-6">
       <PageHeader
         title={isPimpinan ? 'Monitoring Berita Acara (BAP)' : 'Berita Acara Riksa Uji (BAP)'}
-        subtitle={
-          isPimpinan
-            ? 'Pengawasan Berita Acara riksa uji, penandatanganan pihak terkait, dan status pengesahan dokumen per unit alat.'
-            : 'Berita Acara Riksa Uji per unit alat untuk penandatanganan digital klien & Inspector, pratinjau, dan penerbitan resmi.'
-        }
+        subtitle="Periksa tanda tangan PIC dan Inspector untuk setiap unit."
       />
 
       {/* Filter Tabs & Search Bar */}
@@ -469,23 +456,16 @@ export function BapPage() {
               <button
                 key={tab.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => handleSelectFilterTab(tab.key)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[40px] rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   active
                     ? 'bg-[#C81E1E] text-white shadow-[0_2px_8px_-2px_rgba(200,30,30,0.4)]'
                     : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.08] dark:hover:bg-white/[0.10]'
                 }`}
               >
                 <span>{tab.label}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                    active
-                      ? 'bg-white/20 text-white'
-                      : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7]'
-                  }`}
-                >
-                  {tab.count}
-                </span>
+                {active && !loading && !error && <span>{total}</span>}
               </button>
             );
           })}
@@ -494,11 +474,12 @@ export function BapPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            fetchBapList();
+            setPage(1);
+            setQuery(search.trim());
           }}
           className="flex items-center gap-2"
         >
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <MagnifyingGlass
               size={16}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#86868B]"
@@ -508,7 +489,7 @@ export function BapPage() {
               aria-label="Cari Nomor BAP, Booking, Klien, Objek Alat, atau Nomor Seri"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari No. BAP, Booking, Klien, Objek Alat, No. Seri..."
+              placeholder="Cari BAP atau unit"
               className="w-full h-11 sm:h-10 pl-10 pr-3.5 text-xs border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] rounded-xl focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
             />
           </div>
@@ -524,6 +505,7 @@ export function BapPage() {
               type="button"
               onClick={() => {
                 setSearch('');
+                setQuery('');
                 handleSelectFilterTab('');
               }}
               className="h-10 px-3 text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1"
@@ -539,18 +521,18 @@ export function BapPage() {
         <LoadingState message="Memuat dokumen Berita Acara Riksa Uji..." />
       ) : error ? (
         <ErrorState message={error} onRetry={fetchBapList} />
-      ) : filteredBapList.length === 0 ? (
+      ) : bapList.length === 0 ? (
         <EmptyState
-          title={statusFilter ? 'Tidak Ada BAP Pada Kategori Ini' : 'Belum Ada Berita Acara Riksa Uji'}
+          title={statusFilter || query ? 'Tidak ada BAP yang sesuai' : 'Belum Ada Berita Acara Riksa Uji'}
           description={
-            statusFilter
-              ? 'Semua Berita Acara pada kategori filter ini sudah selesai atau belum tersedia.'
-              : 'BAP dibuat otomatis untuk setiap unit alat pada Booking aktif (1 Unit = 1 BAP). Pastikan unit alat sudah ditambahkan pada menu Booking & Order Masuk.'
+            statusFilter || query
+              ? 'Ubah pencarian atau status.'
+              : 'BAP akan muncul di sini setelah tersedia untuk unit pemeriksaan.'
           }
         />
       ) : (
         <BapTable
-          bapList={filteredBapList}
+          bapList={bapList}
           onPreviewPdf={handlePreviewPdf}
           onDownloadPdf={handleDownloadPdf}
           onDownloadDocx={handleDownloadDocx}
@@ -559,10 +541,24 @@ export function BapPage() {
         />
       )}
 
+      {!loading && !error && total > 20 && (
+        <PaginationBar page={page} total={total} onPageChange={setPage} itemLabel="BAP" />
+      )}
+
       <BapDetailModal
         user={user}
         selectedBap={selectedBap}
-        onClose={() => setSelectedBap(null)}
+        onClose={() => {
+          setSelectedBap(null);
+          if (targetBapId || searchParam) {
+            openedBapRef.current = null;
+            setSearchParams(prev => {
+              const next = new URLSearchParams(prev);
+              ['search', 'bapId', 'id'].forEach(key => next.delete(key));
+              return next;
+            }, { replace: true });
+          }
+        }}
         detailLoading={detailLoading}
         feedback={feedback}
         canDistribute={['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role)}

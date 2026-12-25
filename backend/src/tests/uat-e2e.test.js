@@ -316,6 +316,8 @@ describe('URD Phase 1: End-to-End Operational UAT Test Suite', () => {
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${tokens.MARKETING}`)
         .send({
+          bookingDocumentType: 'PO_SP',
+          inspectionTypeCode: 'PERTAMA',
           clientId,
           serviceType: 'PEMERIKSAAN_PERTAMA',
           source: 'DOKUMEN_PO',

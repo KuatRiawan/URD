@@ -28,6 +28,8 @@ import { IndonesianRegionFields } from './IndonesianRegionFields.jsx';
 export function ClientDetailModal({
   detailData,
   portalTokens = [],
+  canViewPortal = false,
+  canManagePortal = false,
   onClose,
   canEdit,
   onOpenEdit,
@@ -176,7 +178,7 @@ export function ClientDetailModal({
             }`}
           >
             <Buildings size={15} />
-            <span>Profil &amp; Portal</span>
+            <span>{canViewPortal ? 'Profil & Portal' : 'Profil'}</span>
           </button>
           <button
             type="button"
@@ -297,7 +299,7 @@ export function ClientDetailModal({
               </p>
             </div>
 
-            {/* Portal Klien Berproteksi Token */}
+            {canViewPortal && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3 shadow-2xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -309,14 +311,14 @@ export function ClientDetailModal({
                     Tautan terproteksi token agar klien dapat memantau status pemeriksaan unit alat dan mengunduh berkas BAP/LHPP/Suket resmi.
                   </p>
                 </div>
-                {canEdit && (
+                {canManagePortal && (
                   <button
                     type="button"
                     onClick={onGeneratePortalToken}
                     disabled={portalLoading}
                     className="shrink-0 h-9 px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 cursor-pointer shadow-2xs transition-colors"
                   >
-                    {portalLoading ? 'Memproses...' : 'Generate Tautan Akses'}
+                    {portalLoading ? 'Memproses...' : 'Buat Tautan Akses'}
                   </button>
                 )}
               </div>
@@ -361,6 +363,7 @@ export function ClientDetailModal({
                 </div>
               )}
             </div>
+            )}
           </div>
         )}
 

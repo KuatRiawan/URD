@@ -87,6 +87,8 @@ describe('Security Hardening & Penetration Defense Test Suite', () => {
       .post('/api/v1/orders')
       .set('Authorization', `Bearer ${tokens.MARKETING}`)
       .send({
+        bookingDocumentType: 'PO_SP',
+        inspectionTypeCode: 'BERKALA',
         clientId: client1Id,
         serviceType: 'PEMERIKSAAN_BERKALA',
         source: 'DOKUMEN_PO',

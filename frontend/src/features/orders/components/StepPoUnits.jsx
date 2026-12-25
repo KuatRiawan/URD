@@ -20,7 +20,7 @@ export function StepPoUnits({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="font-bold text-slate-800 dark:text-slate-200">
-              A. Ambil dari Riwayat Alat Klien Terdaftar ({createForm.objectIds.length} dipilih)
+              Unit terdaftar ({createForm.objectIds.length} dipilih)
             </label>
             {clientObjects.length > 0 && (
               <button
@@ -50,7 +50,7 @@ export function StepPoUnits({
             </p>
           ) : clientObjects.length === 0 ? (
             <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5">
-              Klien ini belum memiliki unit terdaftar sebelumnya. Silakan tambahkan unit baru pada bagian B di bawah.
+              Belum ada unit terdaftar. Tambahkan unit di bawah.
             </p>
           ) : (
             <div className="max-h-52 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
@@ -116,29 +116,30 @@ export function StepPoUnits({
       <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="font-bold text-slate-900 dark:text-white">
-            B. Tambah Unit Alat Baru Langsung ke Booking
+            Unit baru
           </label>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => handleOpenCsvImport(null)}
-              className="h-8.5 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shadow-2xs"
             >
               <FileCsv size={15} weight="bold" />
               <span>Impor CSV Unit</span>
             </button>
-            <span className="text-xs font-bold text-[#C81E1E]">
-              {createForm.units.length} unit baru ditambahkan
-            </span>
+            {createForm.units.length > 0 && <span className="text-xs font-semibold">
+              {createForm.units.reduce((sum, unit) => sum + Number(unit.quantity || 1), 0)} unit baru
+            </span>}
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="booking-unit-categoryId" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Kategori K3
             </label>
             <select
+              id="booking-unit-categoryId"
               value={newUnitRow.categoryId}
               onChange={(e) => setNewUnitRow({ ...newUnitRow, categoryId: Number(e.target.value) })}
               className="w-full h-10 px-3 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-slate-400"
@@ -152,11 +153,12 @@ export function StepPoUnits({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Nama Objek Alat
+            <label htmlFor="booking-unit-name" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Nama alat
             </label>
             <input
               type="text"
+              id="booking-unit-name"
               value={newUnitRow.name}
               onChange={(e) => setNewUnitRow({ ...newUnitRow, name: e.target.value })}
               placeholder="Contoh: Overhead Crane 10 Ton"
@@ -165,11 +167,12 @@ export function StepPoUnits({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="booking-unit-serialNumber" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Nomor Seri / Tag Unit (Opsional)
             </label>
             <input
               type="text"
+              id="booking-unit-serialNumber"
               value={newUnitRow.serialNumber}
               onChange={(e) => setNewUnitRow({ ...newUnitRow, serialNumber: e.target.value })}
               placeholder="Contoh: CR-2024-001"
@@ -178,11 +181,12 @@ export function StepPoUnits({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="booking-unit-capacity" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Kapasitas / Beban Maksimal
             </label>
             <input
               type="text"
+              id="booking-unit-capacity"
               value={newUnitRow.capacity}
               onChange={(e) => setNewUnitRow({ ...newUnitRow, capacity: e.target.value })}
               placeholder="Contoh: 10 Ton / 10.000 kg"
@@ -191,11 +195,12 @@ export function StepPoUnits({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="booking-unit-installLocation" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Lokasi Area Kerja / Pabrik
             </label>
             <input
               type="text"
+              id="booking-unit-installLocation"
               value={newUnitRow.installLocation}
               onChange={(e) => setNewUnitRow({ ...newUnitRow, installLocation: e.target.value })}
               placeholder="Contoh: Workshop Bay 2"
@@ -204,15 +209,16 @@ export function StepPoUnits({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Jumlah &amp; Tambahkan
+            <label htmlFor="booking-unit-quantity" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Jumlah unit
             </label>
             <div className="flex gap-2">
               <input
                 type="number"
                 min={1}
                 max={20}
-                value={newUnitRow.quantity}
+                id="booking-unit-quantity"
+              value={newUnitRow.quantity}
                 onChange={(e) => setNewUnitRow({ ...newUnitRow, quantity: Number(e.target.value) })}
                 title="Jumlah Unit"
                 className="w-20 h-10 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-center font-bold focus:outline-hidden focus:ring-1 focus:ring-slate-400"

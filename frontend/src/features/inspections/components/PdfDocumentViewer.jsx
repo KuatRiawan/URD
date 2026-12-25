@@ -155,10 +155,10 @@ export function PdfDocumentViewer({
   const calculateAutoFitScale = useCallback((firstPageWidth = 595.28) => {
     if (!containerRef.current) return 1;
     const clientWidth = containerRef.current.clientWidth || window.innerWidth;
-    // Beri margin horizontal (20px di ponsel, 36px di desktop)
-    const availableWidth = clientWidth < 640 ? clientWidth - 20 : clientWidth - 36;
+    // Sisakan ruang untuk padding kontainer, bingkai dan padding kanvas.
+    const availableWidth = clientWidth - (window.innerWidth < 640 ? 26 : 50);
     const fittedScale = availableWidth / firstPageWidth;
-    return Math.max(0.4, Math.min(1.5, Number(fittedScale.toFixed(2))));
+    return Math.max(0.1, Math.min(1.5, Math.floor(fittedScale * 100) / 100));
   }, []);
 
   // Muat dokumen PDF
@@ -229,7 +229,7 @@ export function PdfDocumentViewer({
   };
 
   const handleZoomOut = () => {
-    setScale((prev) => Math.max(0.4, Number((prev - 0.15).toFixed(2))));
+    setScale((prev) => Math.max(0.1, Number((prev - 0.15).toFixed(2))));
   };
 
   const handleFitWidth = async () => {

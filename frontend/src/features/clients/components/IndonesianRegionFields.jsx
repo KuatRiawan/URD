@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { api } from '../../../lib/api/axios.js';
 
 export function IndonesianRegionFields({ provinceId, regencyId, onChange, required = true }) {
+  const fieldId = useId();
   const [provinces, setProvinces] = useState([]);
   const [regencies, setRegencies] = useState([]);
   const [error, setError] = useState('');
@@ -49,10 +50,10 @@ export function IndonesianRegionFields({ provinceId, regencyId, onChange, requir
   return (
     <>
       <div>
-        <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+        <label htmlFor={fieldId + "-province"} className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
           Provinsi{required ? ' *' : ''}
         </label>
-        <select
+        <select id={fieldId + "-province"}
           required={required}
           value={provinceId || ''}
           onChange={(e) => onChange(e.target.value, '')}
@@ -65,10 +66,10 @@ export function IndonesianRegionFields({ provinceId, regencyId, onChange, requir
         </select>
       </div>
       <div>
-        <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+        <label htmlFor={fieldId + "-regency"} className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
           Kota/Kabupaten{required ? ' *' : ''}
         </label>
-        <select
+        <select id={fieldId + "-regency"}
           required={required}
           disabled={!provinceId}
           value={regencyId || ''}

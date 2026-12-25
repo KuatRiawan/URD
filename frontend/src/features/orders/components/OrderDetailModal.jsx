@@ -686,6 +686,7 @@ export function OrderDetailModal({
                   {showScheduleInline && (
                     <InspectionActivitiesSection
                       order={activeOrder}
+                      startAdding={!initialActivityId && !detailData?.activities?.length && !['SELESAI', 'DIBATALKAN'].includes(activeOrder.status)}
                       units={detailData?.objects || []}
                       activities={detailData?.activities || []}
                       inspectors={inspectors}

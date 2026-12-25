@@ -66,6 +66,9 @@ export function LhppDetailModal({
   const published = ['FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'].includes(detailLhpp?.status);
   const bapPending = Boolean(detailLhpp?.bap_id && detailLhpp.bap_status !== 'FINAL');
   const distributionComplete = detailLhpp?.distributionPhase?.isComplete === true || detailLhpp?.status === 'SELESAI_DISTRIBUSI';
+  const needsRevision = ['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI'].includes(detailLhpp?.status);
+  const canUpload = (needsRevision || ['DRAF', 'SIAP_PREVIEW'].includes(detailLhpp?.status)) &&
+    isInspector && currentUserId === detailLhpp?.inspector_id && !isMarketing;
   const [returnMode, setReturnMode] = useState(false);
   const [returnNote, setReturnNote] = useState('');
   const [returnError, setReturnError] = useState('');
@@ -164,13 +167,13 @@ export function LhppDetailModal({
   }, [open, canManage, detailLhpp?.id, detailLhpp?.status, ak3Retry]);
 
   useEffect(() => {
-    if (open && focusUpload && uploadSectionRef.current) {
+    if (open && focusUpload && !needsRevision && uploadSectionRef.current) {
       const timer = setTimeout(() => {
         uploadSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 150);
       return () => clearTimeout(timer);
     }
-  }, [open, focusUpload, detailLhpp?.id]);
+  }, [open, focusUpload, needsRevision, detailLhpp?.id]);
 
   const handleUpdatePhotoCaption = async (photoId, caption) => {
     if (!detailLhpp?.id || !photoId) return;
@@ -289,8 +292,15 @@ export function LhppDetailModal({
             </section>
           )}
 
+          {needsRevision && detailLhpp.review_notes && (
+            <section className="rounded-lg border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+              <h3 className="font-semibold">Catatan revisi</h3>
+              <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{detailLhpp.review_notes}</p>
+            </section>
+          )}
+
           {/* Panel Khusus Inspector: Unggah Dokumen LHPP Word (.docx) Hasil Penyuntingan */}
-          {['DRAF', 'REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI', 'SIAP_PREVIEW'].includes(detailLhpp.status) && isInspector && currentUserId === detailLhpp.inspector_id && !isMarketing && (
+          {canUpload && (
             <section
               ref={uploadSectionRef}
               className={`rounded-2xl border p-4 space-y-3 transition-colors ${
@@ -313,7 +323,9 @@ export function LhppDetailModal({
                     )}
                   </div>
                   <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                    Lengkapi draf Word, lalu unggah berkas untuk dikirim ke Admin.
+                    {needsRevision
+                      ? 'Pilih berkas revisi Word atau PDF. Tanpa berkas baru, dokumen sebelumnya akan dikirim lagi.'
+                      : 'Pilih dokumen Word atau PDF untuk dikirim ke Admin.'}
                   </p>
                 </div>
                 {detailLhpp.source_file_id && (
@@ -325,7 +337,7 @@ export function LhppDetailModal({
                     icon={Eye}
                     onClick={() => handlePreviewUploadedDoc?.(detailLhpp)}
                   >
-                    Pratinjau File Terunggah
+                    Lihat berkas terunggah
                   </Button>
                 )}
               </div>
@@ -355,7 +367,7 @@ export function LhppDetailModal({
                   accept=".docx,.pdf"
                   aria-label="Pilih file dokumen LHPP Word atau PDF"
                   onChange={(e) => setSourceDocFile(e.target.files?.[0] || null)}
-                  className="block w-full sm:flex-1 text-xs text-slate-700 dark:text-slate-300 file:mr-3 file:min-h-[40px] sm:file:min-h-[36px] file:rounded-lg file:border file:border-slate-200 dark:file:border-slate-700 file:bg-slate-50 dark:file:bg-slate-800 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-100 hover:file:bg-slate-100 dark:hover:file:bg-slate-700 cursor-pointer"
+                  className="block w-full sm:flex-1 text-xs text-slate-700 dark:text-slate-300 file:mr-3 file:min-h-[44px] sm:file:min-h-[36px] file:rounded-lg file:border file:border-slate-200 dark:file:border-slate-700 file:bg-slate-50 dark:file:bg-slate-800 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-100 hover:file:bg-slate-100 dark:hover:file:bg-slate-700 cursor-pointer"
                 />
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <Button
@@ -500,18 +512,21 @@ export function LhppDetailModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Catatan Review / Alasan Pengembalian
+                  <label htmlFor="lhpp-admin-note" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Catatan QC atau alasan revisi
                   </label>
-                  <input
-                    type="text"
+                  <textarea
+                    rows={3}
+                    id="lhpp-admin-note"
+                    aria-invalid={Boolean(adminError)}
+                    aria-describedby={adminError ? 'lhpp-admin-note-error' : undefined}
                     value={adminNote}
                     onChange={(e) => {
                       setAdminNote(e.target.value);
                       setAdminError('');
                     }}
-                    placeholder="Opsional untuk lolos review; wajib minimal 5 karakter jika dikembalikan"
-                    className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
+                    placeholder="Minimal 5 karakter untuk revisi"
+                    className="w-full py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -526,7 +541,7 @@ export function LhppDetailModal({
               {!detailLhpp.source_file_name && (
                 <p role="alert" className="text-xs text-rose-700">Berkas belum tersedia. Kembalikan ke Inspector dengan catatan agar berkas diunggah.</p>
               )}
-              {adminError && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{adminError}</p>}
+              {adminError && <p id="lhpp-admin-note-error" role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">{adminError}</p>}
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button
                   type="button"
@@ -536,7 +551,7 @@ export function LhppDetailModal({
                   disabled={submitting}
                   onClick={async () => {
                     if (adminNote.trim().length < 5) {
-                      setAdminError('Alasan pengembalian minimal 5 karakter agar Inspector mengetahui revisi yang dibutuhkan.');
+                      setAdminError('Alasan pengembalian minimal 5 karakter.');
                       return;
                     }
                     setAdminError('');
@@ -592,19 +607,23 @@ export function LhppDetailModal({
                   <Badge tone="warning">Kewenangan Anda</Badge>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Periksa kesesuaian isi dokumen LHPP sebelum memberikan pengesahan resmi atau mengembalikan dokumen untuk perbaikan.
+                  Periksa berkas sebelum mengesahkan LHPP.
                 </p>
-                <input
-                  type="text"
+                <label htmlFor="lhpp-ak3-note" className="block text-xs font-semibold">Catatan pengesahan atau alasan revisi</label>
+                <textarea
+                  id="lhpp-ak3-note"
+                  aria-invalid={Boolean(ak3Error)}
+                  aria-describedby={ak3Error ? 'lhpp-ak3-note-error' : undefined}
+                  rows={3}
                   value={ak3Note}
                   onChange={(e) => {
                     setAk3Note(e.target.value);
                     setAk3Error('');
                   }}
-                  placeholder="Catatan pengesahan atau alasan perbaikan (wajib minimal 5 karakter jika dikembalikan)..."
-                  className="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-900 dark:text-slate-100"
+                  placeholder="Minimal 5 karakter untuk revisi"
+                  className="w-full py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-sm text-slate-900 dark:text-slate-100"
                 />
-                {ak3Error && <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">{ak3Error}</p>}
+                {ak3Error && <p id="lhpp-ak3-note-error" role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">{ak3Error}</p>}
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <Button
                     type="button"
@@ -679,10 +698,8 @@ export function LhppDetailModal({
                   </span>
                 )}
               </div>
-              {detailLhpp.review_notes && (
-                <p className="mt-1 text-xs text-red-700 dark:text-red-400 font-semibold">
-                  Catatan Review Terakhir: {detailLhpp.review_notes}
-                </p>
+              {detailLhpp.review_notes && !needsRevision && (
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm">Catatan terakhir · {detailLhpp.review_notes}</p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -693,7 +710,7 @@ export function LhppDetailModal({
               )}
               {(() => {
                 // Admin hanya melihat & mengunduh via panel khusus "Dokumen LHPP Unggahan Inspector" (1 tombol saja)
-                if (canManage && !isInspector) {
+                if ((canManage && !isInspector) || (canUpload && detailLhpp.source_file_id)) {
                   return null;
                 }
 
@@ -1141,10 +1158,10 @@ export function LhppDetailModal({
           )}
 
           {/* Bab VIII: Lampiran Dokumentasi Foto Riksa Uji (khusus Inspector) */}
-          {isInspector && !isMarketing && (
+          {isInspector && !isMarketing && (detailLhpp.inspector_id === currentUserId || detailLhpp.photos?.length > 0) && (
             <LhppPhotosSection
               detailLhpp={detailLhpp}
-              isInspector={isInspector}
+              isInspector={detailLhpp.inspector_id === currentUserId}
               photoFile={photoFile}
               setPhotoFile={setPhotoFile}
               photoCaption={photoCaption}

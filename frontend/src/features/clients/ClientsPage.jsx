@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { Plus } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
@@ -21,6 +21,9 @@ export function ClientsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const toast = useToast();
+  const { clientId: targetClient } = useParams();
+  const canManagePortal = ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+  const canViewPortal = canManagePortal || ['PIMPINAN', 'MANAGER'].includes(user?.role);
   const canEdit = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
 
   const [items, setItems] = useState([]);
@@ -140,21 +143,33 @@ export function ClientsPage() {
     }
   };
 
-  const openDetail = async (clientId) => {
+  const openDetail = useCallback(async (clientId, signal) => {
     try {
       setSubFeedback('');
       setPortalUrl('');
       setPortalCopied(false);
       const [{ data }, tokenRes] = await Promise.all([
-        api.get(`/clients/${clientId}`),
-        api.get(`/portal/tokens/client/${clientId}`).catch(() => ({ data: { items: [] } }))
+        api.get(`/clients/${clientId}`, { signal }),
+        canViewPortal ? api.get(`/portal/tokens/client/${clientId}`, { signal }).catch(() => null) : null
       ]);
+      if (signal?.aborted) return;
       setDetailData(data);
-      setPortalTokens(tokenRes.data?.items || []);
+      setPortalTokens(tokenRes?.data?.items || []);
+      if (canViewPortal && !tokenRes) setSubFeedback('Tautan portal belum dapat dimuat.');
     } catch (err) {
-      setError(extractErrorMessage(err));
+      if (!signal?.aborted) setError(extractErrorMessage(err));
     }
-  };
+  }, [canViewPortal]);
+
+  useEffect(() => {
+    if (!targetClient) return;
+    const controller = new AbortController();
+    openDetail(targetClient, controller.signal);
+    return () => {
+      controller.abort();
+      setDetailData(null);
+    };
+  }, [targetClient, openDetail]);
 
   const handleGeneratePortalToken = async () => {
     if (!detailData?.client?.id) return;
@@ -339,7 +354,12 @@ export function ClientsPage() {
       <ClientDetailModal
         detailData={detailData}
         portalTokens={portalTokens}
-        onClose={() => setDetailData(null)}
+        canViewPortal={canViewPortal}
+        canManagePortal={canManagePortal}
+        onClose={() => {
+          setDetailData(null);
+          if (targetClient) navigate('/app/clients', { replace: true });
+        }}
         canEdit={canEdit}
         onOpenEdit={openEdit}
         subFeedback={subFeedback}

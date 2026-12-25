@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   Article,
@@ -10,7 +10,7 @@ import {
   WarningCircle,
   X
 } from '@phosphor-icons/react';
-import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
+import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
@@ -39,7 +39,7 @@ export function getRoleLabel(value) {
 }
 
 export function AuditLogPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const urlCategory = (searchParams.get('category') || 'ALL').toUpperCase();
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -47,26 +47,28 @@ export function AuditLogPage() {
   const [error, setError] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const [entityFilter, setEntityFilter] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState(urlCategory);
+  const [page, setPage] = useState(1);
+  const lastRequest = useRef(0);
   const [selectedLog, setSelectedLog] = useState(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    setCategoryFilter(urlCategory);
+    setPage(1);
   }, [urlCategory]);
 
   const categories = [
     { id: 'ALL', label: 'Semua Aktivitas' },
-    { id: 'AUTH', label: 'Autentikasi & Akun', prefixes: ['USER_', 'LOGIN_'] },
-    { id: 'COMP', label: 'Kompetensi & SKP', prefixes: ['INSPECTOR_'] },
-    { id: 'ORDER', label: 'Booking & Order Riksa', prefixes: ['ORDER_'] },
-    { id: 'INSP', label: 'Inspeksi & QC', prefixes: ['INSPECTION_', 'CHECKLIST_'] },
-    { id: 'LHPP', label: 'LHPP & Suket K3', prefixes: ['LHPP_', 'SUKET_'] },
-    { id: 'SYSTEM', label: 'Konfigurasi & Master Data', prefixes: ['SYSTEM_', 'MASTER_', 'CALIBRATION_'] },
-    { id: 'BACKUP', label: 'Cadangan Database', prefixes: ['DATABASE_'] }
+    { id: 'AUTH', label: 'Autentikasi & Akun' },
+    { id: 'COMP', label: 'Kompetensi & SKP' },
+    { id: 'ORDER', label: 'Booking & Order Riksa' },
+    { id: 'INSP', label: 'Inspeksi & QC' },
+    { id: 'LHPP', label: 'LHPP & Suket K3' },
+    { id: 'SYSTEM', label: 'Konfigurasi & Master Data' },
+    { id: 'BACKUP', label: 'Cadangan Database' }
   ];
 
   const loadLogs = useCallback(async () => {
+    const request = ++lastRequest.current;
     setLoading(true);
     setError('');
     try {
@@ -74,31 +76,27 @@ export function AuditLogPage() {
 
       const res = await api.get('/audit-logs', {
         params: {
-          limit: 100,
+          limit: 20,
+          page,
+          category: urlCategory,
           q: searchQ,
           entity: entityFilter || undefined
         }
       });
+      if (request !== lastRequest.current) return;
       setItems(res.data?.items || []);
       setTotal(res.data?.total || 0);
     } catch (err) {
+      if (request !== lastRequest.current) return;
       setError(err.response?.data?.message || 'Gagal memuat rekam jejak audit sistem.');
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
-  }, [actionFilter, entityFilter]);
+  }, [actionFilter, entityFilter, page, urlCategory]);
 
   useEffect(() => {
     loadLogs();
   }, [loadLogs]);
-
-  const filteredItems = items.filter((log) => {
-    if (categoryFilter === 'ALL') return true;
-    const cat = categories.find((c) => c.id === categoryFilter);
-    if (!cat?.prefixes) return true;
-    const act = String(log.action || '');
-    return cat.prefixes.some((p) => act.startsWith(p));
-  });
 
   const getActionBadgeTone = (action) => {
     const act = String(action || '').toUpperCase();
@@ -140,7 +138,7 @@ export function AuditLogPage() {
 
       {/* Filter Bar & Quick Category Chips */}
       <div className="space-y-3 bg-white dark:bg-[#151821] p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col xl:flex-row gap-3">
           <div className="relative flex-1">
             <MagnifyingGlass
               size={16}
@@ -149,17 +147,32 @@ export function AuditLogPage() {
             <input
               type="search"
               value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
+              aria-label="Cari aktivitas"
+              onChange={(e) => { setPage(1); setActionFilter(e.target.value); }}
               placeholder="Cari aktivitas, pengguna, atau kode aksi..."
-              className="w-full h-9 pl-9 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] focus:outline-none transition-colors"
+              className="w-full min-h-11 pl-9 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] focus:outline-none transition-colors"
             />
           </div>
 
           <select
-            aria-label="Filter Entitas Audit"
+            aria-label="Kategori aktivitas"
+            value={urlCategory}
+            onChange={event => {
+              const next = new URLSearchParams(searchParams);
+              if (event.target.value === 'ALL') next.delete('category');
+              else next.set('category', event.target.value);
+              setPage(1);
+              setSearchParams(next, { replace: true });
+            }}
+            className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-transparent px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+          >
+            {categories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
+          </select>
+          <select
             value={entityFilter}
-            onChange={(e) => setEntityFilter(e.target.value)}
-            className="h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] font-medium focus:border-[#C81E1E] focus:outline-none transition-colors cursor-pointer"
+            aria-label="Modul"
+            onChange={(e) => { setPage(1); setEntityFilter(e.target.value); }}
+            className="min-h-11 min-w-0 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] font-medium focus:border-[#C81E1E] focus:outline-none transition-colors cursor-pointer"
           >
             <option value="">Semua Modul</option>
             <option value="users">Pengguna</option>
@@ -169,14 +182,14 @@ export function AuditLogPage() {
             <option value="calibration_tools">Alat Kalibrasi</option>
             <option value="inspection_template_versions">Template Pemeriksaan</option>
             <option value="inspection_template_items">Item Template</option>
-            <option value="clients">Klien (clients)</option>
-            <option value="inspection_objects">Objek Uji K3 (inspection_objects)</option>
+            <option value="clients">Klien</option>
+            <option value="inspection_objects">Objek Uji K3</option>
             <option value="orders">Booking (data order)</option>
-            <option value="inspections">Form Inspeksi Lapangan (inspections)</option>
-            <option value="lhpp">Laporan LHPP (lhpp)</option>
-            <option value="suket">Registri Suket K3 (suket)</option>
-            <option value="system_settings">Konfigurasi Sistem (system_settings)</option>
-            <option value="database_backups">Cadangan Database (database_backups)</option>
+            <option value="inspections">Form Inspeksi Lapangan</option>
+            <option value="lhpp">Laporan LHPP</option>
+            <option value="suket">Registri Suket K3</option>
+            <option value="system_settings">Konfigurasi Sistem</option>
+            <option value="database_backups">Cadangan Database</option>
           </select>
         </div>
       </div>
@@ -185,7 +198,7 @@ export function AuditLogPage() {
         <LoadingState label="Memuat catatan log audit..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadLogs} />
-      ) : filteredItems.length === 0 ? (
+      ) : items.length === 0 ? (
         <EmptyState
           title="Belum ada entri log audit"
           description="Aktivitas operasional yang tercatat akan ditampilkan secara kronologis di halaman ini."
@@ -194,7 +207,7 @@ export function AuditLogPage() {
         <div className="space-y-4">
           {/* Tampilan Mobile: Kartu Riwayat Jejak Audit */}
           <div className="sm:hidden space-y-3">
-            {filteredItems.map((log) => (
+            {items.map((log) => (
               <div
                 key={log.id}
                 onClick={() => setSelectedLog(log)}
@@ -239,7 +252,7 @@ export function AuditLogPage() {
                 </tr>
               </TableHead>
               <TableBody>
-                {filteredItems.map((log) => (
+                {items.map((log) => (
                   <TableRow
                     key={log.id}
                     isClickable
@@ -288,6 +301,10 @@ export function AuditLogPage() {
             </TableWrapper>
           </div>
         </div>
+      )}
+
+      {!loading && !error && total > 20 && (
+        <PaginationBar page={page} total={total} limit={20} itemLabel="aktivitas" onPageChange={setPage} />
       )}
 
       {/* Modal Detail Inspeksi Audit Log */}

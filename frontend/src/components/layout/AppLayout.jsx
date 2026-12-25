@@ -260,6 +260,12 @@ function LayoutShell() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#F5F5F7] dark:bg-[#0B0D11] text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors">
+      <a
+        href="#main-content"
+        className="fixed left-3 top-3 z-[70] -translate-y-20 rounded-lg bg-[#1D1D1F] px-4 py-3 text-sm font-semibold text-white shadow-lg focus:translate-y-0 focus:outline-none focus:ring-2 focus:ring-[#C81E1E] focus:ring-offset-2"
+      >
+        Lewati ke konten
+      </a>
       {/* Sidebar Desktop Bergaya macOS Tahoe / System Settings */}
       <aside
         aria-label="Navigasi utama"
@@ -291,7 +297,7 @@ function LayoutShell() {
         />
 
         {/* Konten Halaman Utama */}
-        <main className="flex-1 min-w-0 overflow-x-clip p-3.5 sm:p-6 lg:p-7 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-[92rem] w-full mx-auto">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 overflow-x-clip p-3.5 sm:p-6 lg:p-7 pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-[92rem] w-full mx-auto focus:outline-none">
           <PushOptInBanner />
           <ErrorBoundary resetKey={location.pathname}>
             <div key={location.pathname} className="urd-page-enter">

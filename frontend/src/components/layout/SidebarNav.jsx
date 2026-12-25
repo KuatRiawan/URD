@@ -217,7 +217,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                               : 'text-[#6E6E73] dark:text-[#98989D] group-hover:text-[#1D1D1F] dark:group-hover:text-white shrink-0 transition-colors'
                           }
                         />
-                        <span className="truncate">{item.label}</span>
+                        <span className="whitespace-normal break-words text-left leading-snug">{item.label}</span>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -294,7 +294,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                                     role="menuitem"
                                     data-submenu-active={isSubActive ? 'true' : undefined}
                                     aria-current={isSubActive && !activeNestedTo ? 'page' : undefined}
-                                    className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] tracking-[-0.01em] truncate cursor-pointer"
+                                    className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] tracking-[-0.01em] whitespace-normal break-words text-left leading-snug cursor-pointer"
                                   >
                                     {sub.label}
                                   </Link>
@@ -305,7 +305,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                                     }
                                     aria-expanded={isNestedExpanded}
                                     aria-label={`Tampilkan sub-bab ${sub.label}`}
-                                    className={`shrink-0 mr-1 p-1 rounded-[6px] transition-colors cursor-pointer ${
+                                    className={`shrink-0 mr-1 grid size-7 place-items-center rounded-[6px] transition-colors cursor-pointer ${
                                       isSubActive && !hasActiveNestedChild
                                         ? 'text-white/90 hover:bg-white/15'
                                         : isSubActive && hasActiveNestedChild
@@ -346,7 +346,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                                               : 'text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[#1D1D1F] dark:hover:text-white font-medium'
                                           }`}
                                         >
-                                          <span className="truncate">{nested.label}</span>
+                                          <span className="whitespace-normal break-words text-left leading-snug">{nested.label}</span>
                                           {hasNestedPending && (
                                             <span
                                               title="Ada pekerjaan menunggu ditindaklanjuti"
@@ -380,7 +380,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                                   : 'text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[#1D1D1F] dark:hover:text-white font-medium'
                               }`}
                             >
-                              <span className="truncate">{sub.label}</span>
+                              <span className="whitespace-normal break-words text-left leading-snug">{sub.label}</span>
                               {hasSubPending && (
                                 <span
                                   title="Ada pekerjaan menunggu ditindaklanjuti"
@@ -433,7 +433,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                               : 'text-[#6E6E73] dark:text-[#98989D] group-hover:text-[#1D1D1F] dark:group-hover:text-white shrink-0 transition-colors'
                           }
                         />
-                        {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                        {!collapsed && <span className="whitespace-normal break-words text-left leading-snug flex-1">{item.label}</span>}
                         {hasPendingWork && (
                           <span
                             title="Ada pekerjaan menunggu ditindaklanjuti"

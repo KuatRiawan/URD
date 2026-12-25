@@ -36,8 +36,8 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
 
   // Sembunyikan navigasi bawah ketika lembar inspeksi lapangan sedang aktif agar tidak menghalangi form atau disentuh tidak sengaja
   const isInspectionOpen = useMemo(() => {
-    return new URLSearchParams(location.search).has('inspectionId');
-  }, [location.search]);
+    return location.pathname === '/app/dashboard' && new URLSearchParams(location.search).has('inspectionId');
+  }, [location.pathname, location.search]);
 
   // Periksa apakah rute saat ini berada dalam salah satu item menu di dalam drawer "Lainnya"
   const isMoreActive = useMemo(() => {
@@ -70,7 +70,7 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
                   `flex flex-col items-center justify-center py-1 px-1 rounded-2xl transition-all min-h-[48px] select-none cursor-pointer ${
                     isActive
                       ? 'text-[#C81E1E] dark:text-rose-400 font-semibold'
-                      : 'text-[#86868B] dark:text-[#8E8E93] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] font-medium'
+                      : 'text-slate-600 dark:text-[#8E8E93] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] font-medium'
                   }`
                 }
               >
@@ -89,7 +89,7 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
                         aria-hidden="true"
                       />
                     </div>
-                    <span className="text-[10px] tracking-[-0.01em] mt-0.5 truncate max-w-full">
+                    <span className="text-[11px] leading-tight tracking-[-0.01em] mt-0.5 truncate max-w-full">
                       {item.label}
                     </span>
                   </>
@@ -107,7 +107,7 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
             className={`flex flex-col items-center justify-center w-full py-1 px-1 rounded-2xl transition-all min-h-[48px] select-none cursor-pointer ${
               isMoreActive || moreDrawerOpen
                 ? 'text-[#C81E1E] dark:text-rose-400 font-semibold'
-                : 'text-[#86868B] dark:text-[#8E8E93] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] font-medium'
+                : 'text-slate-600 dark:text-[#8E8E93] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] font-medium'
             }`}
           >
             <div
@@ -123,7 +123,7 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
                 aria-hidden="true"
               />
             </div>
-            <span className="text-[10px] tracking-[-0.01em] mt-0.5 truncate max-w-full">
+            <span className="text-[11px] leading-tight tracking-[-0.01em] mt-0.5 truncate max-w-full">
               Lainnya
             </span>
           </button>

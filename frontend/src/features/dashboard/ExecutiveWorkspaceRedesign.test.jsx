@@ -7,6 +7,10 @@ import { ScheduleAgendaSection } from '../scheduling/components/ScheduleAgendaSe
 import { InspectorCompetencySection } from '../scheduling/components/InspectorCompetencySection.jsx';
 import { getVisibleNav, getMobileNavConfig } from '../../components/layout/navConfig.js';
 
+vi.mock('../../lib/api/axios.js', () => ({
+  api: { get: vi.fn().mockResolvedValue({ data: { items: [] } }) }
+}));
+
 describe('Executive Management Workspace Redesign Tests', () => {
   const mockSummary = {
     activeClients: 12,
@@ -81,7 +85,7 @@ describe('Executive Management Workspace Redesign Tests', () => {
     ]
   };
 
-  it('ExecutiveDashboardView: renders executive summary KPIs and health badge without in-page tabs', () => {
+  it('ExecutiveDashboardView: renders executive summary KPIs and health badge without in-page tabs', async () => {
     render(
       <BrowserRouter>
         <ExecutiveDashboardView
@@ -91,6 +95,8 @@ describe('Executive Management Workspace Redesign Tests', () => {
         />
       </BrowserRouter>
     );
+
+    expect(await screen.findByText('Seluruh Pekerjaan Terkendali')).toBeDefined();
 
     // Health Badge (shows Perhatian Diperlukan because openIssues = 3)
     expect(screen.getByText(/Perhatian Diperlukan/i)).toBeDefined();

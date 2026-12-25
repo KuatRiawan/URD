@@ -93,6 +93,8 @@ describe('Marketing Order Management & Multi-Unit Workflow', () => {
       .post('/api/v1/orders')
       .set('Authorization', `Bearer ${marketingToken}`)
       .send({
+        bookingDocumentType: 'PO_SP',
+        inspectionTypeCode: 'BERKALA',
         clientId,
         contactId: contact2Id,
         poNumber,
@@ -136,6 +138,8 @@ describe('Marketing Order Management & Multi-Unit Workflow', () => {
       .post('/api/v1/orders')
       .set('Authorization', `Bearer ${marketingToken}`)
       .send({
+        bookingDocumentType: 'PO_SP',
+        inspectionTypeCode: 'PERTAMA',
         clientId,
         poNumber: dupPoNumber,
         serviceType: 'PEMERIKSAAN_PERTAMA',

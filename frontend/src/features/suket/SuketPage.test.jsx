@@ -67,7 +67,7 @@ describe('SuketPage registration queue', () => {
     expect(task.closest('[data-highlighted="true"]')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Catat Suket' }));
 
-    expect(await screen.findByRole('dialog', { name: 'Catat Pengajuan Suket K3' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Catat Pengajuan ke Disnaker' })).toBeInTheDocument();
     expect(screen.getByLabelText('Objek Uji K3 *')).toHaveValue('object-1');
     expect(screen.getByLabelText('Referensi Dokumen LHPP')).toHaveValue('lhpp-1');
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/dashboard/work-queue'));

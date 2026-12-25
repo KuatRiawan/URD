@@ -47,6 +47,8 @@ const updateSchema = Joi.object({
   actionNote: Joi.string().min(3).max(1000).required()
 }).min(1);
 const listSchema = Joi.object({
+  issueId: Joi.string().uuid(),
+  tab: Joi.string().valid('ACTION_NEEDED', 'HIGH_PRIORITY', 'RESOLVED'),
   page: Joi.number().integer().min(1),
   limit: Joi.number().integer().min(1).max(100),
   q: Joi.string().max(160).allow(''),
@@ -86,6 +88,13 @@ router.get('/', async (req, res, next) => {
           AND ax.status IN ('MENUNGGU','DITERIMA')
       ))`);
     }
+    if (filters.issueId) {
+      params.push(filters.issueId);
+      conditions.push(`oi.id = $${params.length}`);
+    }
+    if (filters.tab === 'ACTION_NEEDED') conditions.push("oi.status IN ('DILAPORKAN','MENUNGGU_TINDAK_LANJUT','SEDANG_DITANGANI','MENUNGGU_INFORMASI')");
+    if (filters.tab === 'HIGH_PRIORITY') conditions.push("oi.priority = 'TINGGI'");
+    if (filters.tab === 'RESOLVED') conditions.push("oi.status = 'SELESAI'");
     if (filters.status) {
       params.push(filters.status);
       conditions.push(`oi.status = $${params.length}`);
@@ -97,6 +106,7 @@ router.get('/', async (req, res, next) => {
     if (filters.q?.trim()) {
       params.push(`%${filters.q.trim().toLowerCase()}%`);
       conditions.push(`(lower(oi.issue_no) LIKE $${params.length} OR lower(oi.title) LIKE $${params.length}
+        OR lower(o.order_no) LIKE $${params.length} OR lower(t.name) LIKE $${params.length}
         OR lower(o.po_number) LIKE $${params.length} OR lower(c.name) LIKE $${params.length}
         OR lower(coalesce(t.serial_number, '')) LIKE $${params.length})`);
     }
@@ -118,7 +128,7 @@ router.get('/', async (req, res, next) => {
        JOIN users reporter ON reporter.id = oi.reported_by
        LEFT JOIN users assignee ON assignee.id = oi.assigned_to
        ${whereSql}
-       ORDER BY CASE oi.priority WHEN 'TINGGI' THEN 0 ELSE 1 END, oi.updated_at DESC
+       ORDER BY CASE oi.priority WHEN 'TINGGI' THEN 0 ELSE 1 END, oi.updated_at DESC, oi.id
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
@@ -280,7 +290,7 @@ router.post('/:id/evidence', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'INSPECTO
       await db.query(
         `INSERT INTO operational_issue_events (issue_id, event_type, from_status, to_status, note, actor_id)
          VALUES ($1,'BUKTI_DITAMBAHKAN',$2,$2,$3,$4)`,
-        [issue.id, issue.status, `Bukti ditambahkan: ${file.original_name}`, req.user.id]
+        [issue.id, issue.status, `Bukti ditambahkan: ${file.originalName}`, req.user.id]
       );
       await recordAudit({ userId: req.user.id, action: 'OPERATIONAL_ISSUE_EVIDENCE', entity: 'operational_issues', entityId: issue.id, summary: { issueNo: issue.issue_no }, ip: req.ip }, db);
       return file;
