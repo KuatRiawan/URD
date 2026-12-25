@@ -62,15 +62,35 @@ describe('1. Unit Tests: Duration SLA Calculator & Distribution Phase (Asia/Jaka
   });
 
   it.each([[1,'green'],[10,'green'],[11,'yellow'],[20,'yellow'],[21,'red']])(
-    'Inspector day %i is %s and stays frozen during revision', (days, color) => {
+    'Inspector day %i is %s when submitted and not in open revision', (days, color) => {
       const firstSubmittedAt = new Date(Date.UTC(2026,0,1 + days));
       const duration = computeInspectorDuration({
-        inspectedAt: '2026-01-01', firstSubmittedAt, status: 'REVISI_INSPECTOR', now: '2026-08-01'
+        inspectedAt: '2026-01-01', firstSubmittedAt, status: 'MENUNGGU_REVIEW_ADMIN', now: '2026-08-01'
       });
-      expect(duration).toMatchObject({days, color, stopped:true});
+      expect(duration).toMatchObject({days, color, stopped:true, hasOpenRevision:false});
       expect(computeInspectorDuration({inspectedAt:'2026-01-01',now:'2026-01-01'}).days).toBe(1);
     }
   );
+
+  it('keeps Inspector clock running during open revision and flags >20 days RED', () => {
+    const duration = computeInspectorDuration({
+      inspectedAt: '2026-01-01',
+      firstSubmittedAt: '2026-01-05',
+      status: 'REVISI_INSPECTOR',
+      revisions: [
+        { action: 'ADMIN_RETURNED_FOR_REVISION', created_at: '2026-01-06T02:00:00Z', note: 'Perbaiki lampiran' }
+      ],
+      now: '2026-02-01'
+    });
+    expect(duration.stopped).toBe(false);
+    expect(duration.hasOpenRevision).toBe(true);
+    expect(duration.color).toBe('red');
+    expect(duration.status).toBe('TERLAMBAT');
+    expect(duration.openRevisionDays).toBeGreaterThan(20);
+    expect(duration.initialDays).toBe(4);
+    expect(duration.totalRevisionDays).toBe(duration.openRevisionDays);
+    expect(duration.totalProcessDays).toBe(31);
+  });
 
   it.each([[1,'green'],[30,'green'],[31,'yellow'],[60,'yellow'],[61,'red']])(
     'Dinas day %i is %s from the actual dispatch date', (days, color) => {
@@ -99,8 +119,11 @@ describe('1. Unit Tests: Duration SLA Calculator & Distribution Phase (Asia/Jaka
       now: '2027-01-15'
     });
     expect(res.stopped).toBe(true);
-    expect(res.days).toBe(5);
+    expect(res.days).toBe(7);
     expect(res.initialDays).toBe(5);
+    expect(res.totalRevisionDays).toBe(2);
+    expect(res.openRevisionDays).toBe(0);
+    expect(res.totalProcessDays).toBe(8);
     expect(res.firstSubmittedAt).toBe('2026-12-06');
     expect(res.revisionPeriods).toHaveLength(1);
     expect(res.revisionPeriods[0].reason).toBe('Lengkapi data uji');
@@ -1213,13 +1236,13 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       .send({ decision: 'APPROVE', specialistAk3Id: mgrWithSkp.id })
       .expect(403);
 
-    // eligible-ak3 lists mgrWithSkp, NOT mgrNoSkp
+    // eligible-ak3 lists mgrWithSkp (active matching SKP), NOT mgrNoSkp
     const eligMgr = await request(app)
       .get(`/api/v1/lhpp/eligible-ak3?lhppId=${mgrDraft.lhppId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     const eligIds = eligMgr.body.items.map((x) => x.id);
-    expect(eligIds).not.toContain(mgrWithSkp.id);
+    expect(eligIds).toContain(mgrWithSkp.id);
     expect(eligIds).not.toContain(mgrNoSkp.id);
 
     // Admin cannot assign mgrNoSkp
@@ -1230,18 +1253,41 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     expect(badAssign.status).toBe(400);
     expect(badAssign.body.error?.code).toBe('AK3_COMPETENCY_INVALID');
 
-    await request(app)
+    // Admin CAN assign mgrWithSkp (active matching PAA competency)
+    const goodAssign = await request(app)
       .post(`/api/v1/lhpp/${mgrDraft.lhppId}/admin-review`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ decision: 'APPROVE', specialistAk3Id: mgrWithSkp.id })
-      .expect(400);
-    for (const token of [mgrWithSkpToken, mgrNoSkpToken]) {
-      for (const action of ['ak3-return','ak3-approve']) {
-        await request(app).post(`/api/v1/lhpp/${mgrDraft.lhppId}/${action}`)
-          .set('Authorization', `Bearer ${token}`).send({note:'Uji batas kewenangan'}).expect(403);
-      }
+      .send({ decision: 'APPROVE', specialistAk3Id: mgrWithSkp.id });
+    expect(goodAssign.status).toBe(200);
+    expect(goodAssign.body.lhpp.status).toBe('MENUNGGU_PENGESAHAN_AK3');
+    expect(goodAssign.body.lhpp.specialist_ak3_id).toBe(mgrWithSkp.id);
+
+    // Unassigned mgrNoSkp is STILL blocked from approve/return
+    for (const action of ['ak3-return', 'ak3-approve']) {
+      await request(app)
+        .post(`/api/v1/lhpp/${mgrDraft.lhppId}/${action}`)
+        .set('Authorization', `Bearer ${mgrNoSkpToken}`)
+        .send({ note: 'Uji batas kewenangan tanpa SKP' })
+        .expect(403);
     }
-    const unchanged = await query('SELECT status FROM lhpp_documents WHERE id=$1',[mgrDraft.lhppId]);
-    expect(unchanged.rows[0].status).toBe('MENUNGGU_REVIEW_ADMIN');
+
+    // Assigned competent mgrWithSkp CAN approve LHPP and snapshot is persisted
+    const mgrApprove = await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/ak3-approve`)
+      .set('Authorization', `Bearer ${mgrWithSkpToken}`)
+      .send({ note: 'Disahkan oleh Manager pemegang SKP PAA aktif' });
+    expect(mgrApprove.status).toBe(200);
+    expect(mgrApprove.body.lhpp.status).toBe('MENUNGGU_DISTRIBUSI_ADMIN');
+    expect(mgrApprove.body.lhpp.ak3_approver_role).toBe('PIMPINAN');
+    expect(mgrApprove.body.lhpp.ak3_certificate_no).toBe(`SKP-MGR-PAA-${sfx}`);
+    expect(mgrApprove.body.lhpp.ak3_competency_category_code).toBe('PAA');
+    expect(mgrApprove.body.lhpp.ak3_approved_version).toBe(1);
+
+    // Double approval is rejected
+    await request(app)
+      .post(`/api/v1/lhpp/${mgrDraft.lhppId}/ak3-approve`)
+      .set('Authorization', `Bearer ${mgrWithSkpToken}`)
+      .send({ note: 'Coba sahkan ulang' })
+      .expect(409);
   });
 });

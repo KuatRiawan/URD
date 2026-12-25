@@ -273,6 +273,17 @@ export function buildLhppDataSnapshot(fullContext, templateVersion, companyProfi
       caption: p.caption,
       mimeType: p.mimeType || p.mime_type,
       storageKey: p.storageKey || p.storage_key
-    })) : []
+    })) : [],
+    approval: fullContext.ak3_approver_id || fullContext.ak3_approved_by ? {
+      approver_id: fullContext.ak3_approver_id || fullContext.ak3_approved_by || null,
+      approver_name: fullContext.ak3_approver_name || fullContext.approver_name || null,
+      approver_role: fullContext.ak3_approver_role || null,
+      competency_id: fullContext.ak3_competency_id || null,
+      competency_category_id: fullContext.ak3_competency_category_id || null,
+      competency_category_code: fullContext.ak3_competency_category_code || null,
+      certificate_no: fullContext.ak3_certificate_no || null,
+      approved_at: fullContext.ak3_approved_at || null,
+      approved_version: fullContext.ak3_approved_version ?? fullContext.version ?? null
+    } : null
   };
 }

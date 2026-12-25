@@ -267,6 +267,7 @@ export function DashboardPage() {
           loadSummary={loadSummary}
           categorizedUnits={categorizedUnits}
           assignedUnits={assignedUnits}
+          pendingAk3Approvals={data?.pendingAk3Approvals || []}
           fieldTab={fieldTab}
           setFieldTab={setFieldTab}
           displayMode={displayMode}

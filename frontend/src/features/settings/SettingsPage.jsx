@@ -170,7 +170,10 @@ export function SettingsPage() {
       setMeData((prev) => (prev ? { ...prev, ...data.user } : data.user));
       toast('Profil berhasil diperbarui.', 'success');
     } catch (err) {
-      const msg = err?.response?.data?.message || 'Gagal memperbarui profil. Silakan coba kembali.';
+      const msg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        'Gagal memperbarui profil. Silakan coba kembali.';
       setProfileError(msg);
       toast(msg, 'error');
     } finally {
@@ -242,7 +245,7 @@ export function SettingsPage() {
       }
       toast('Tanda tangan digital tersimpan berhasil dihapus.', 'success');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Gagal menghapus tanda tangan.';
+      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menghapus tanda tangan.';
       toast(msg, 'error');
     } finally {
       setSignatureLoading(false);
@@ -284,7 +287,7 @@ export function SettingsPage() {
         confirmPassword: ''
       });
     } catch (err) {
-      const msg = err?.response?.data?.message || 'Gagal mengubah kata sandi. Periksa kata sandi saat ini.';
+      const msg = err?.response?.data?.error?.message || err?.response?.data?.message || 'Gagal mengubah kata sandi. Periksa kata sandi saat ini.';
       setPasswordError(msg);
       toast(msg, 'error');
     } finally {

@@ -18,6 +18,7 @@ import { Button } from '../../../components/ui/Button.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { api } from '../../../lib/api/axios.js';
 import { formatDateTime, ROLE_LABELS } from '../../../lib/utils/format.js';
+import { formatAuditSummary } from '../../../lib/utils/audit.js';
 
 export function UserDetailDrawer({
   user,
@@ -283,9 +284,7 @@ export function UserDetailDrawer({
                     </span>
                   </div>
                   <p className="text-[11px] text-[#1D1D1F] dark:text-[#E5E5EA] truncate">
-                    {typeof act.summary === 'object'
-                      ? JSON.stringify(act.summary)
-                      : act.summary || `Entitas: ${act.entity}`}
+                    {formatAuditSummary(act) || `Entitas: ${act.entity}`}
                   </p>
                 </div>
               ))}

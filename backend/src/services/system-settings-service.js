@@ -97,16 +97,23 @@ export async function formatDocumentNumber(docType, { counter, categoryCode = 'K
     else template = `${docType.toUpperCase()}-URD/{YEAR}/{COUNTER}`;
   }
 
-  if (!template.includes('{COUNTER}')) {
-    template = `${template}/{YEAR}/{ROMAN_MONTH}/{COUNTER}`;
-  }
+  const normalizedTemplate = template.replace(/\{SEQ\}/g, '{COUNTER}');
+  const finalTemplate = normalizedTemplate.includes('{COUNTER}')
+    ? normalizedTemplate
+    : `${normalizedTemplate}/{YEAR}/{ROMAN_MONTH}/{COUNTER}`;
 
-  return template
+  return finalTemplate
     .replace(/\{COUNTER\}/g, paddedCounter)
     .replace(/\{YEAR\}/g, year)
     .replace(/\{MONTH\}/g, month)
     .replace(/\{ROMAN_MONTH\}/g, romanMonth)
     .replace(/\{BIDANG_CODE\}/g, String(categoryCode || 'K3').toUpperCase());
+}
+
+export async function getReminderTemplates() {
+  const settings = await getAllSystemSettings();
+  const stored = settings.reminder_templates;
+  return stored && typeof stored === 'object' ? stored : {};
 }
 
 export async function getSmtpConfig() {

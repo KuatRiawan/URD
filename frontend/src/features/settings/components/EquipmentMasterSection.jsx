@@ -252,13 +252,14 @@ export function EquipmentMasterSection({
       } else {
         setLocalTools((prev) => prev.filter((t) => t.code.toUpperCase() !== tool.code.toUpperCase()));
       }
-      toast(res.data?.message || `Alat ukur ${tool.name} berhasil dihapus dari registri.`, 'success');
-      if (onFeedback) onFeedback(res.data?.message || `Alat ukur ${tool.name} berhasil dihapus dari registri.`);
+      const msg = res.data?.message || `Alat ukur ${tool.name} berhasil dihapus dari registri.`;
+      if (onFeedback) onFeedback(msg);
+      else toast(msg, 'success');
       if (onRefreshData) await onRefreshData();
     } catch (err) {
-      const errMsg = err.response?.data?.message || 'Gagal menghapus alat ukur dari registri.';
-      toast(errMsg, 'error');
+      const errMsg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menghapus alat ukur dari registri.';
       if (onError) onError(errMsg);
+      else toast(errMsg, 'error');
     }
   };
 
@@ -864,7 +865,7 @@ export function EquipmentMasterSection({
                           {
                             label: 'Hapus Kelompok',
                             icon: Trash,
-                            danger: true,
+                            variant: 'danger',
                             onClick: () => setDeleteGroupModal({ item: group })
                           }
                         ]}
@@ -1095,7 +1096,7 @@ export function EquipmentMasterSection({
                             {
                               label: isReferenced ? 'Hapus / Kelola Proteksi' : 'Hapus Permanen',
                               icon: Trash,
-                              tone: 'danger',
+                              variant: 'danger',
                               onClick: () => handleOpenDelete(item)
                             }
                           ]}
@@ -1886,20 +1887,22 @@ export function EquipmentMasterSection({
                     toolForm
                   );
                   if (res.data?.items) setLocalTools(res.data.items);
-                  toast(res.data?.message || 'Data alat ukur berhasil diperbarui.', 'success');
-                  if (onFeedback) onFeedback(res.data?.message || 'Data alat ukur berhasil diperbarui.');
+                  const msg = res.data?.message || 'Data alat ukur berhasil diperbarui.';
+                  if (onFeedback) onFeedback(msg);
+                  else toast(msg, 'success');
                 } else {
                   const res = await api.post('/system-settings/calibration-tools', toolForm);
                   if (res.data?.items) setLocalTools(res.data.items);
-                  toast(res.data?.message || 'Alat ukur baru berhasil ditambahkan.', 'success');
-                  if (onFeedback) onFeedback(res.data?.message || 'Alat ukur baru berhasil ditambahkan.');
+                  const msg = res.data?.message || 'Alat ukur baru berhasil ditambahkan.';
+                  if (onFeedback) onFeedback(msg);
+                  else toast(msg, 'success');
                 }
                 setToolModal(null);
                 if (onRefreshData) await onRefreshData();
               } catch (err) {
-                const errMsg = err.response?.data?.message || 'Gagal menyimpan alat ukur.';
-                toast(errMsg, 'error');
+                const errMsg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menyimpan alat ukur.';
                 if (onError) onError(errMsg);
+                else toast(errMsg, 'error');
               } finally {
                 setSavingTool(false);
               }

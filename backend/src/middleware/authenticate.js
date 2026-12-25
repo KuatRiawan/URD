@@ -25,7 +25,7 @@ export async function authenticate(req, _res, next) {
     }
 
     const { rows } = await query(
-      'SELECT id, email, full_name, role, phone, is_active FROM users WHERE id = $1',
+      'SELECT id, email, full_name, role, phone, is_active FROM users WHERE id = $1 AND archived_at IS NULL',
       [payload.sub]
     );
     const user = rows[0];

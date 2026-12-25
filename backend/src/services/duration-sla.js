@@ -37,15 +37,28 @@ export function diffJakartaDays(startVal, endVal) {
 /**
  * Calculates Inspector LHPP processing duration from ACTUAL inspection date (`inspectedAt`)
  * until submission to Admin Kantor (`submittedToAdminAt`).
+ * If LHPP is returned for revision, the Inspector clock continues running (does NOT stay frozen
+ * at first submission).
+ *
+ * Separated metrics returned:
+ * - totalProcessDays  : total elapsed calendar days from inspection to latest completion (or now)
+ * - initialDays       : days from inspection to first submission (or now)
+ * - totalRevisionDays : sum of days spent across all revision periods
+ * - openRevisionDays  : days elapsed in the currently open revision period (0 if none)
+ *
  * Thresholds (Asia/Jakarta):
  * - 1-10 days  => NORMAL (green)
  * - 11-20 days => PERLU_PERHATIAN (yellow)
  * - > 20 days  => TERLAMBAT (red)
  */
+const REVISION_STATUS_SET = new Set(['REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI']);
+
 export function computeInspectorDuration({
   inspectedAt,
   submittedToAdminAt,
   firstSubmittedAt = null,
+  status = null,
+  lastReturnedAt = null,
   revisions = [],
   now = new Date()
 } = {}) {
@@ -55,28 +68,24 @@ export function computeInspectorDuration({
       label: 'Belum Dimulai',
       color: 'neutral',
       days: null,
+      totalProcessDays: null,
+      initialDays: null,
+      totalRevisionDays: 0,
+      openRevisionDays: 0,
+      hasOpenRevision: false,
       stopped: false,
       startedAt: null,
       stoppedAt: null,
-      firstSubmittedAt: firstSubmittedAt || null,
-      initialDays: null,
+      firstSubmittedAt: firstSubmittedAt ? toJakartaDateKey(firstSubmittedAt) : null,
+      lastReturnedAt: lastReturnedAt ? toJakartaDateKey(lastReturnedAt) : null,
+      resubmittedAt: null,
       revisionPeriods: []
     };
   }
 
   const effectiveFirstSubmit = firstSubmittedAt || submittedToAdminAt || null;
-  // Initial delivery and revision intervals are independent clocks.
-  const isStopped = Boolean(effectiveFirstSubmit);
-  const endPoint = effectiveFirstSubmit || now;
-
-  const rawDiff = diffJakartaDays(inspectedAt, endPoint);
-  const days = rawDiff === null ? null : rawDiff <= 0 ? 1 : rawDiff;
-
-  let initialDays = null;
-  if (effectiveFirstSubmit) {
-    const rawInit = diffJakartaDays(inspectedAt, effectiveFirstSubmit);
-    initialDays = rawInit === null ? null : rawInit <= 0 ? 1 : rawInit;
-  }
+  const rawInit = diffJakartaDays(inspectedAt, effectiveFirstSubmit || now);
+  const initialDays = rawInit === null ? null : rawInit <= 0 ? 1 : rawInit;
 
   // Extract separate revision periods without erasing initial submission duration
   const revisionPeriods = [];
@@ -84,32 +93,79 @@ export function computeInspectorDuration({
     (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
   );
   let openRevision = null;
+  let latestReturnedAt = lastReturnedAt || null;
+  let latestResubmittedAt = null;
   for (const rev of sortedRevs) {
     const act = String(rev.action || '');
     if (['ADMIN_RETURNED_FOR_REVISION', 'AK3_RETURNED', 'RETURNED'].includes(act)) {
-      if (openRevision) revisionPeriods.push(openRevision);
+      if (openRevision) {
+        const revDiff = diffJakartaDays(openRevision.returnedAt, rev.created_at);
+        openRevision.resubmittedAt = rev.created_at;
+        openRevision.days = revDiff === null ? null : revDiff <= 0 ? 1 : revDiff;
+        openRevision.isOpen = false;
+        revisionPeriods.push(openRevision);
+      }
+      latestReturnedAt = rev.created_at;
       openRevision = {
         returnedAt: rev.created_at,
         resubmittedAt: null,
         reason: rev.note || null,
-        days: null
+        days: null,
+        isOpen: true
       };
     } else if (
       openRevision &&
       ['SUBMITTED_TO_ADMIN', 'SUBMIT_FINALIZATION', 'RESUBMITTED_TO_ADMIN'].includes(act)
     ) {
       openRevision.resubmittedAt = rev.created_at;
+      latestResubmittedAt = rev.created_at;
       const revDiff = diffJakartaDays(openRevision.returnedAt, rev.created_at);
       openRevision.days = revDiff === null ? null : revDiff <= 0 ? 1 : revDiff;
+      openRevision.isOpen = false;
       revisionPeriods.push(openRevision);
       openRevision = null;
+    } else if (['RESUBMITTED_TO_ADMIN'].includes(act)) {
+      latestResubmittedAt = rev.created_at;
     }
   }
+
+  const statusSaysRevision = REVISION_STATUS_SET.has(status);
   if (openRevision) {
     const revDiff = diffJakartaDays(openRevision.returnedAt, now);
     openRevision.days = revDiff === null ? null : revDiff <= 0 ? 1 : revDiff;
+    openRevision.isOpen = true;
     revisionPeriods.push(openRevision);
+  } else if (statusSaysRevision) {
+    const fallbackStart = latestReturnedAt || submittedToAdminAt || effectiveFirstSubmit || inspectedAt;
+    const revDiff = diffJakartaDays(fallbackStart, now);
+    revisionPeriods.push({
+      returnedAt: fallbackStart,
+      resubmittedAt: null,
+      reason: null,
+      days: revDiff === null ? null : revDiff <= 0 ? 1 : revDiff,
+      isOpen: true
+    });
+    latestReturnedAt = fallbackStart;
   }
+
+  const openPeriod = revisionPeriods.find((p) => p.isOpen) || null;
+  const hasOpenRevision = Boolean(openPeriod) || statusSaysRevision;
+  const openRevisionDays = openPeriod?.days || 0;
+  const totalRevisionDays = revisionPeriods.reduce((sum, p) => sum + (Number(p.days) || 0), 0);
+  const processEndPoint = hasOpenRevision || !effectiveFirstSubmit
+    ? now
+    : (latestResubmittedAt || submittedToAdminAt || effectiveFirstSubmit);
+  const rawTotalProcess = diffJakartaDays(inspectedAt, processEndPoint);
+  const totalProcessDays = rawTotalProcess === null ? null : rawTotalProcess <= 0 ? 1 : rawTotalProcess;
+
+  // Clock only stops when submitted and NOT currently open for revision.
+  const isStopped = Boolean(effectiveFirstSubmit) && !hasOpenRevision;
+  const effectiveInspectorDays = effectiveFirstSubmit
+    ? (initialDays || 0) + totalRevisionDays
+    : initialDays;
+  const days = hasOpenRevision
+    ? Math.max(effectiveInspectorDays || 0, openRevisionDays)
+    : effectiveInspectorDays;
 
   // Day 1-10: green; Day 11-20: yellow; Day > 20: red
   let slaStatus = 'NORMAL';
@@ -130,11 +186,17 @@ export function computeInspectorDuration({
     label,
     color,
     days,
+    totalProcessDays,
+    initialDays,
+    totalRevisionDays,
+    openRevisionDays,
+    hasOpenRevision,
     stopped: isStopped,
     startedAt: toJakartaDateKey(inspectedAt),
-    stoppedAt: isStopped ? toJakartaDateKey(effectiveFirstSubmit) : null,
+    stoppedAt: isStopped ? toJakartaDateKey(latestResubmittedAt || submittedToAdminAt || effectiveFirstSubmit) : null,
     firstSubmittedAt: effectiveFirstSubmit ? toJakartaDateKey(effectiveFirstSubmit) : null,
-    initialDays,
+    lastReturnedAt: latestReturnedAt ? toJakartaDateKey(latestReturnedAt) : null,
+    resubmittedAt: latestResubmittedAt ? toJakartaDateKey(latestResubmittedAt) : null,
     revisionPeriods
   };
 }

@@ -1,8 +1,8 @@
 # URD — Master Debugging Tracker
 
 - **Strategi:** Debugging bertahap **satu role per tahap** (selesai + regression test + laporan sebelum berpindah role).
-- **Terakhir diperbarui:** 25 Desember 2026
-- **Branch aktif:** `debug/admin-kantor-remediation`
+- **Terakhir diperbarui:** 26 Desember 2026
+- **Branch aktif:** `develop` (branch pengembangan tunggal; `main` utuh di `c2e23c8`)
 
 ## Status Progres Seluruh Role
 
@@ -10,9 +10,9 @@
 |---:|---|---|---:|---:|---|---|
 | 1 | **Marketing** | **COMPLETED** | 18 (+2 pre-flight) | 20 | PASS (BE/FE/Lint/Build, Live E2E 8/8 pre-flight, Responsive) | [MARKETING_DEBUG_REPORT.md](MARKETING_DEBUG_REPORT.md) · [MARKETING_REGRESSION_REPORT.md](MARKETING_REGRESSION_REPORT.md) |
 | 2 | **Inspector & Ahli K3** | **COMPLETED lokal** | 28 | 28 | Laporan tahap 2 mencatat 326 BE, 102 FE, 15/15 E2E lokal | [INSPECTOR_DEBUG_REPORT.md](INSPECTOR_DEBUG_REPORT.md) |
-| 3 | **Admin Kantor** | **IN REVIEW** | 12 | 12 perubahan lokal | 335 BE, 104 FE, lint, build, alur API dan Chrome. Risiko penugasan lama masih terbuka | [ADMIN_DEBUG_REPORT.md](ADMIN_DEBUG_REPORT.md) |
+| 3 | **Admin Kantor** | **COMPLETED lokal** *(A01/A06 diperbarui di Stage 5)* | 12 | 12 perubahan lokal | 335 BE, 104 FE, lint, build, alur API dan Chrome. Keputusan A01/A06 diselaraskan pada Stage 5 | [ADMIN_DEBUG_REPORT.md](ADMIN_DEBUG_REPORT.md) |
 | 4 | **Manager (`PIMPINAN`/`MANAGER`)** | **COMPLETED lokal** | 16 | 16 | PASS (341/341 BE, 110/110 FE, Lint/Build, Live E2E 10/10, 6-Viewport 42/42; HP fisik `NOT TESTED`) | [MANAGER_DEBUG_REPORT.md](MANAGER_DEBUG_REPORT.md) |
-| 5 | **Super Admin / Admin Sistem** | `NOT STARTED` | - | - | Menunggu konfirmasi pengguna | `SUPER_ADMIN_DEBUG_REPORT.md` (belum dibuat) |
+| 5 | **Super Admin / Admin Sistem + AK3 Competency** | **COMPLETED lokal** | 12 | 12 | PASS lokal (34/34 BE [349/349], 30/30 FE [115/115], ESLint 0/0, Vite build PASS, Live E2E 13/13, 6-Viewport 36/36 + 12/12; HP fisik, produksi, WA/SMTP nyata `NOT TESTED`) | [SUPER_ADMIN_DEBUG_REPORT.md](SUPER_ADMIN_DEBUG_REPORT.md) |
 
 ## Ringkasan Tahap 1 — Marketing
 
@@ -33,11 +33,29 @@
 - **Stage 4 — Manager ([MANAGER_DEBUG_REPORT.md](MANAGER_DEBUG_REPORT.md)):**
   - 16 temuan (`BUG-MGR-01` s.d. `BUG-MGR-16`) dituntaskan: penghapusan `'PIMPINAN'` dari 4 endpoint mutasi `inspections`, `authorize` di `lhpp-templates/:id/preview`, penghentian timer SLA distribusi saat status `DITERIMA`, perbaikan agregasi dashboard (`fieldOpsRes`, `unitStatusRes`, `overdueUnits`, `suketExpiring`, `unassignedSchedules`, `work-queue`), ekspansi alias `PIMPINAN` ↔ `MANAGER` di `notifyRoles()`, penyembunyian `systemInfo`/backup dari Manager, validasi tanggal `/audit-logs`, penyembunyian `Bagikan BAP` & `Minta Revisi` untuk Manager, perbaikan `WorkQueueWidget` (`SUKET_EXPIRING` & `LHPP_AK3_APPROVAL`), `ExecutiveDashboardView` (`Proses BAP` → `bapDraft`, `LHPP Terbit`, responsive `flex-wrap`, sinkronisasi hitungan aktivitas), dan penghapusan tombol pratinjau LHPP ganda di `LhppDetailModal`.
   - **Verifikasi:** `33/33` file BE (`341/341` test), `29/29` file FE (`110/110` test), ESLint `0` error/warning, `vite build` PASS, Live E2E `10/10` PASS, 6-viewport responsive `42/42` zero overflow.
-  - **Tahap 5 (Super Admin / Admin Sistem)** belum dimulai.
+  - **Tahap 5 (Super Admin / Admin Sistem)** dilanjutkan dan diselesaikan lokal pada branch `develop`.
+
+## Ringkasan Tahap 5 — Super Admin, AK3 Competency, SLA Revisi, CSV Security & Konsolidasi Branch
+
+- **Konsolidasi Branch:** Branch aktif tunggal **`develop`** dibuat dari `34f5b71` (4 commit linear di atas `main` `c2e23c8`). Branch `main` tidak disentuh dan seluruh branch lama dipertahankan untuk ditinjau pemilik sebelum dihapus.
+- **Perubahan DB:** Migrasi aditif `backend/migrations/056_ak3_competency_and_approval_snapshot.sql` (`is_active`, `scope`, `updated_at` + index pada `inspector_competencies`, serta 7 kolom snapshot pengesahan AK3 pada `lhpp_documents`) diterapkan ke `urd_dev` dan `urd_test` setelah backup `.local/backups/pre_056_stage5_ak3_superadmin.sql` (1.207.171 bytes). `055_lhpp_receipt_recipient.sql` dicatat di `urd_dev`.
+- **Perubahan Utama (`BUG-SA-01` s.d. `BUG-SA-12`):**
+  - **AK3 Spesialis sebagai kompetensi** (menggantikan Stage 3 `A01`): pengguna `INSPECTOR`/`AHLI_K3` maupun `MANAGER`/`PIMPINAN` sah mengesahkan/mengembalikan LHPP bila akun aktif & tidak terarsip, SKP aktif & belum kedaluwarsa sesuai `category_id`, LHPP lolos QC Admin, dan ditugaskan (`specialist_ak3_id`). Satu pengesah AK3 cukup (tanpa tahap Manager kedua wajib). Dead helper `authorizeScheduleApproval` dihapus.
+  - **SLA Revisi Inspector** (menggantikan Stage 3 `A06`): jam dimulai dari `tanggal_pemeriksaan` dan tetap berjalan selama revisi terbuka; revisi terbuka >20 hari atau kumulatif >20 hari wajib **MERAH**. Metrik dipisah: `totalProcessDays`, `initialDays`, `totalRevisionDays`, `openRevisionDays`.
+  - **CSV Export & Keamanan:** Korelasi `inspection_activities` + `LATERAL` joins menghilangkan duplikat Cartesian di `GET /api/v1/dashboard/export-recap.csv`; sanitasi CWE-1236 via `backend/src/utils/csv.js`.
+  - **Hardening Super Admin & Security:** Guard SSRF (`backend/src/utils/network-safety.js` + `redirect: 'error'`), `archived_at IS NULL`, revoke `refresh_sessions` saat ubah/reset password, allowlist `avatarUrl` & `ALLOWED_SETTING_KEYS`, penghapusan kebocoran `audit_logs` global ke `ADMIN_KANTOR`, pembatasan `MARKETING` pada `GET /inspectors`, kejujuran verifikasi SHA-256 backup, pemisahan rate limiter (`/auth/refresh` 200, `/auth/password` 20, `POST /backups` 20, gateway test 20), perbaikan `/app/audit-logs`, `InspectorCompetencyTab` (`scope`/`isActive`, live categories, mobile pill `shrink-0`), `LhppTemplatesSection`, `EquipmentMasterSection`, `DatabaseBackupsSection`, `SystemInfoSection` (`audit_logs_no_update`), dan pembersihan dead code `SuperAdminConsole`.
+- **Verifikasi Lokal:**
+  - `npm run test:backend`: **34/34 file, 349/349 test PASS** (`68.88s`, plus re-run `stage5-superadmin-ak3-sla-csv.test.js` 7/7).
+  - `npm run test:frontend`: **30/30 file, 115/115 test PASS** (`27.70s`).
+  - `npm run lint && npm run build`: **0 error / 0 warning**, Vite build **PASS** (`8.01s`).
+  - Live Chrome E2E & DB: **13/13 PASS, 0 FAIL, 0 page error**, snapshot PostgreSQL terverifikasi (`MENUNGGU_DISTRIBUSI_ADMIN`, `PIMPINAN`, `PAA`, versi `1`, `auditTriggerActive: true`).
+  - Responsive 6 viewport: **36/36** (`task-1753`) + **12/12** (`task-1771`) zero horizontal overflow.
+  - **`NOT TESTED`:** Perangkat HP fisik, environment produksi/PostgreSQL 16 parity, pengiriman WA/SMTP eksternal nyata, load testing, dan re-run Chrome pasca-edit 1 baris `POST`-only backup limiter.
+  - Catatan lokal: `task-1780` mendeteksi 7 akun QA sintetis masih aktif di `urd_dev` (perlu dinonaktifkan sebelum demo lokal).
 
 ## Evaluasi Tahap 3
 
-Regresi akhir mencakup tahap sebelumnya. Jumlah tes tiap tahap tidak dijumlahkan. QR dihapus dari generator LHPP sesuai keputusan pemilik. Pemeriksaan sebelum rilis menemukan nol LHPP produksi. Arti identitas serta waktu penerima masih perlu evaluasi. Tahap 4 dan 5 belum dimulai.
+Regresi akhir mencakup tahap sebelumnya. Jumlah tes tiap tahap tidak dijumlahkan. QR dihapus dari generator LHPP sesuai keputusan pemilik. Pemeriksaan sebelum rilis menemukan nol LHPP produksi. Arti identitas serta waktu penerima masih perlu evaluasi. Seluruh Tahap 1–5 kini selesai diuji **lokal** pada branch `develop` (lihat [SUPER_ADMIN_DEBUG_REPORT.md](SUPER_ADMIN_DEBUG_REPORT.md) untuk catatan risiko & item `NOT TESTED` sebelum staging/produksi).
 
 ## Catatan historis dari Tahap 1
 

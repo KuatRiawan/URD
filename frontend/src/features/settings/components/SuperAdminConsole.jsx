@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { FloppyDisk } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
-import { Modal } from '../../../components/ui/Modal.jsx';
-import { Button } from '../../../components/ui/Button.jsx';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
 import { CompanyProfileSection } from './CompanyProfileSection.jsx';
 import { ChecklistBuilderSection } from './ChecklistBuilderSection.jsx';
@@ -39,7 +36,7 @@ export function SuperAdminConsole() {
 
   const [systemOverview, setSystemOverview] = useState(null);
   const [checklistsData, setChecklistsData] = useState(null);
-  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [_selectedCategory, setSelectedCategory] = useState(null);
   const [backups, setBackups] = useState([]);
   const [calibrationTools, setCalibrationTools] = useState([]);
   const [_loading, setLoading] = useState(true);
@@ -160,18 +157,6 @@ export function SuperAdminConsole() {
     h7_message: 'MENDESAK: Yth. Bagian K3 {COMPANY_NAME},\n\nMasa berlaku Suket K3 unit {OBJECT_NAME} (No. Seri: {SERIAL_NUMBER}) akan berakhir dalam 7 HARI ({VALID_UNTIL}).\n\nHubungi tim marketing kami segera untuk penerbitan SPK/PO perpanjangan.\n\nPT Upaya Riksa Daya'
   });
 
-  // Modal State untuk Tambah / Edit Butir Checklist
-  const [checklistItemModal, setChecklistItemModal] = useState(null); // { mode: 'create' | 'edit', item: {...} }
-  const [itemForm, setItemForm] = useState({
-    section: 'Pemeriksaan Visual & Fisik',
-    label: '',
-    input_type: 'CHOICE',
-    unit: '',
-    min_value: '',
-    max_value: '',
-    is_required: true
-  });
-  const [savingItem, setSavingItem] = useState(false);
   const [creatingBackup, setCreatingBackup] = useState(false);
 
   const fetchOverview = async () => {
@@ -253,7 +238,7 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Gagal menyimpan profil perusahaan.'
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menyimpan profil perusahaan.'
       });
     } finally {
       setSavingKey(null);
@@ -270,7 +255,7 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Gagal menyimpan format penomoran.'
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menyimpan format penomoran.'
       });
     } finally {
       setSavingKey(null);
@@ -290,7 +275,7 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Gagal menyimpan standar template dokumen.'
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menyimpan standar template dokumen.'
       });
     } finally {
       setSavingKey(null);
@@ -314,7 +299,7 @@ export function SuperAdminConsole() {
     } catch (error) {
       setFeedback({
         type: 'error',
-        message: error.response?.data?.message || `Gagal menyimpan konfigurasi ${label}.`
+        message: error.response?.data?.error?.message || error.response?.data?.message || `Gagal menyimpan konfigurasi ${label}.`
       });
     } finally {
       setSavingKey(null);
@@ -336,7 +321,7 @@ export function SuperAdminConsole() {
     } catch (error) {
       setFeedback({
         type: 'error',
-        message: error.response?.data?.message || 'Gagal menyimpan pengaturan notifikasi WhatsApp.'
+        message: error.response?.data?.error?.message || error.response?.data?.message || 'Gagal menyimpan pengaturan notifikasi WhatsApp.'
       });
     } finally {
       setSavingKey(null);
@@ -356,7 +341,7 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Gagal menyimpan template pengingat.'
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menyimpan template pengingat.'
       });
     } finally {
       setSavingKey(null);
@@ -377,7 +362,7 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || (recipient ? 'Gagal mengirim email uji.' : 'Uji koneksi SMTP gagal terhubung.')
+        message: err.response?.data?.error?.message || err.response?.data?.message || (recipient ? 'Gagal mengirim email uji.' : 'Uji koneksi SMTP gagal terhubung.')
       });
     } finally {
       setTestingConnection(null);
@@ -395,65 +380,10 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Uji koneksi WhatsApp gateway gagal.'
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Uji koneksi WhatsApp gateway gagal.'
       });
     } finally {
       setTestingConnection(null);
-    }
-  };
-
-  const refreshChecklists = async () => {
-    const ckRes = await api.get('/system-settings/checklists');
-    setChecklistsData(ckRes.data);
-    if (ckRes.data?.categories?.length > 0) {
-      setSelectedCategory((prev) => {
-        if (!prev) return ckRes.data.categories[0];
-        return ckRes.data.categories.find((c) => c.id === prev.id) || ckRes.data.categories[0];
-      });
-    }
-  };
-
-  const handleSaveChecklistItem = async (e) => {
-    e.preventDefault();
-    if (!checklistItemModal) return;
-    try {
-      setSavingItem(true);
-      let res;
-      if (checklistItemModal.mode === 'create') {
-        res = await api.post('/system-settings/checklists/items', {
-          version_id: selectedCategory?.active_version_id,
-          section: itemForm.section,
-          label: itemForm.label,
-          input_type: itemForm.input_type,
-          unit: itemForm.unit || null,
-          min_value: itemForm.min_value !== '' ? Number(itemForm.min_value) : null,
-          max_value: itemForm.max_value !== '' ? Number(itemForm.max_value) : null,
-          is_required: Boolean(itemForm.is_required)
-        });
-      } else {
-        res = await api.put(`/system-settings/checklists/items/${checklistItemModal.item.id}`, {
-          section: itemForm.section,
-          label: itemForm.label,
-          input_type: itemForm.input_type,
-          unit: itemForm.unit || null,
-          min_value: itemForm.min_value !== '' ? Number(itemForm.min_value) : null,
-          max_value: itemForm.max_value !== '' ? Number(itemForm.max_value) : null,
-          is_required: Boolean(itemForm.is_required)
-        });
-      }
-      setFeedback({
-        type: 'success',
-        message: res.data?.message || 'Butir pertanyaan ceklis berhasil disimpan.'
-      });
-      setChecklistItemModal(null);
-      await refreshChecklists();
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        message: err.response?.data?.message || 'Gagal menyimpan butir checklist.'
-      });
-    } finally {
-      setSavingItem(false);
     }
   };
 
@@ -470,7 +400,7 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Gagal membuat snapshot backup database.'
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Gagal membuat snapshot backup database.'
       });
     } finally {
       setCreatingBackup(false);
@@ -481,14 +411,19 @@ export function SuperAdminConsole() {
     try {
       setVerifyingBackupId(backup.id);
       const res = await api.post(`/system-settings/backups/${backup.id}/verify`);
+      const isOk = Boolean(res.data?.verified);
       setFeedback({
-        type: 'success',
-        message: res.data?.message || `Integritas arsip ${backup.filename} terverifikasi valid.`
+        type: isOk ? 'success' : 'error',
+        message:
+          res.data?.message ||
+          (isOk
+            ? `Integritas arsip ${backup.filename} terverifikasi valid.`
+            : `Integritas arsip ${backup.filename} gagal diverifikasi.`)
       });
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.message || 'Gagal memverifikasi integritas file backup.'
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memverifikasi integritas file backup.'
       });
     } finally {
       setVerifyingBackupId(null);
@@ -507,8 +442,11 @@ export function SuperAdminConsole() {
       document.body.appendChild(link);
       link.click();
       link.remove();
-    } catch {
-      setFeedback({ type: 'error', message: 'Gagal mengunduh file arsip snapshot database.' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err.response?.data?.error?.message || 'Gagal mengunduh file arsip snapshot database.'
+      });
     }
   };
 
@@ -603,142 +541,6 @@ export function SuperAdminConsole() {
       {/* 8. Informasi Integritas Sistem & Lingkungan */}
       {activeSubTab === 'system_info' && (
         <SystemInfoSection systemOverview={systemOverview} />
-      )}
-
-      {/* Modal Tambah / Edit Checklist Item */}
-      {checklistItemModal && (
-        <Modal
-          open={Boolean(checklistItemModal)}
-          onClose={() => setChecklistItemModal(null)}
-          title={
-            checklistItemModal.mode === 'create'
-              ? `Tambah Butir Ceklis: ${selectedCategory?.name}`
-              : `Edit Butir Ceklis: ${checklistItemModal.item?.label}`
-          }
-          size="md"
-        >
-          <form onSubmit={handleSaveChecklistItem} className="space-y-4 text-xs">
-            <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Kelompok / Bagian (Section) *
-              </label>
-              <input
-                type="text"
-                required
-                value={itemForm.section}
-                onChange={(e) => setItemForm({ ...itemForm, section: e.target.value })}
-                placeholder="Contoh: Pemeriksaan Visual, Uji Beban, Sistem Pengaman"
-                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 focus:border-[#C81E1E] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Teks Pertanyaan / Item Pemeriksaan *
-              </label>
-              <textarea
-                rows={2}
-                required
-                value={itemForm.label}
-                onChange={(e) => setItemForm({ ...itemForm, label: e.target.value })}
-                placeholder="Deskripsi spesifik item yang harus diperiksa Inspector..."
-                className="w-full p-2.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 focus:border-[#C81E1E] focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Tipe Jawaban (Input Type) *
-                </label>
-                <select
-                  value={itemForm.input_type}
-                  onChange={(e) => setItemForm({ ...itemForm, input_type: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-semibold focus:border-[#C81E1E] focus:outline-none"
-                >
-                  <option value="CHOICE">Pilihan (Baik / Buruk / Ada / Tidak Ada)</option>
-                  <option value="NUMBER">Nilai Angka / Hasil Ukur</option>
-                  <option value="TEXT">Teks Bebas / Keterangan</option>
-                  <option value="DATE">Tanggal Kalibrasi / Uji</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Satuan (Unit - Opsional)
-                </label>
-                <input
-                  type="text"
-                  value={itemForm.unit}
-                  onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })}
-                  placeholder="Contoh: bar, kg, mm, Ohm, V"
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono focus:border-[#C81E1E] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {itemForm.input_type === 'NUMBER' && (
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
-                <div>
-                  <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
-                    Batas Minimum Standar
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={itemForm.min_value}
-                    onChange={(e) => setItemForm({ ...itemForm, min_value: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono focus:border-[#C81E1E] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
-                    Batas Maksimum Standar
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={itemForm.max_value}
-                    onChange={(e) => setItemForm({ ...itemForm, max_value: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono focus:border-[#C81E1E] focus:outline-none"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 pt-1">
-              <input
-                type="checkbox"
-                id="is_required_chk"
-                checked={itemForm.is_required}
-                onChange={(e) => setItemForm({ ...itemForm, is_required: e.target.checked })}
-                className="h-4 w-4 rounded text-[#C81E1E]"
-              />
-              <label htmlFor="is_required_chk" className="font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
-                Wajib diisi oleh Inspector di lapangan sebelum formulir disubmit
-              </label>
-            </div>
-
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setChecklistItemModal(null)}
-              >
-                Batal
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                loading={savingItem}
-                icon={FloppyDisk}
-              >
-                Simpan Butir Ceklis
-              </Button>
-            </div>
-          </form>
-        </Modal>
       )}
     </div>
   );

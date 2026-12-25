@@ -17,8 +17,10 @@ const router = Router();
 router.use(authenticate);
 
 const competencySchema = Joi.object({
-  categoryId: Joi.number().integer().min(1).max(7).required(),
+  categoryId: Joi.number().integer().min(1).required(),
   certificateNo: Joi.string().min(2).max(120).required(),
+  scope: Joi.string().trim().max(255).allow('', null),
+  isActive: Joi.boolean().default(true),
   validFrom: Joi.date().iso().allow(null, ''),
   validUntil: Joi.date().iso().required()
 }).custom((value, helpers) => {
@@ -31,8 +33,10 @@ const competencySchema = Joi.object({
 });
 
 const updateCompetencySchema = Joi.object({
-  categoryId: Joi.number().integer().min(1).max(7),
+  categoryId: Joi.number().integer().min(1),
   certificateNo: Joi.string().min(2).max(120),
+  scope: Joi.string().trim().max(255).allow('', null),
+  isActive: Joi.boolean(),
   validFrom: Joi.date().iso().allow(null, ''),
   validUntil: Joi.date().iso()
 })
@@ -67,7 +71,9 @@ function maybeMultipartCompetency(req, res, next) {
 router.get('/', async (req, res, next) => {
   try {
     const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(req.user?.role);
-    const includeManagers = !isInspector && ['1', 'true'].includes(String(req.query.includeManagers || '').toLowerCase());
+    const isMarketing = req.user?.role === 'MARKETING';
+    const canIncludeManagers = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'].includes(req.user?.role);
+    const includeManagers = canIncludeManagers && ['1', 'true'].includes(String(req.query.includeManagers || '').toLowerCase());
     const allowedRoles = includeManagers
       ? ['AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER']
       : ['AHLI_K3', 'INSPECTOR'];
@@ -93,24 +99,28 @@ router.get('/', async (req, res, next) => {
     const { rows: competencies } = await query(
       `SELECT ic.id, ic.inspector_id AS "inspectorId", ic.category_id AS "categoryId",
               oc.code AS "categoryCode", oc.name AS "categoryName",
-              ic.certificate_no AS "certificateNo", ic.valid_from AS "validFrom", ic.valid_until AS "validUntil",
+              ic.certificate_no AS "certificateNo", ic.scope, ic.is_active AS "isActive",
+              ic.valid_from AS "validFrom", ic.valid_until AS "validUntil",
               ic.skp_file_id AS "skpFileId",
               sf.original_name AS "skpFileName",
               sf.mime_type AS "skpMimeType",
               ic.license_file_id AS "licenseFileId",
               lf.original_name AS "licenseFileName",
               lf.mime_type AS "licenseMimeType",
-              (ic.valid_until >= CURRENT_DATE) AS "isValid",
-              (ic.valid_until - CURRENT_DATE)::int AS "daysRemaining",
+              (ic.is_active = true
+               AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+               AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)) AS "isValid",
+              (ic.valid_until - (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)::int AS "daysRemaining",
               CASE
-                WHEN ic.valid_until < CURRENT_DATE THEN 'KEDALUWARSA'
-                WHEN (ic.valid_until - CURRENT_DATE) <= 30 THEN 'AKAN_HABIS'
+                WHEN ic.is_active = false THEN 'NONAKTIF'
+                WHEN ic.valid_until < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date THEN 'KEDALUWARSA'
+                WHEN (ic.valid_until - (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date) <= 30 THEN 'AKAN_HABIS'
                 ELSE 'AKTIF'
               END AS "validityStatus"
        FROM inspector_competencies ic
        JOIN object_categories oc ON oc.id = ic.category_id
-       LEFT JOIN file_attachments sf ON sf.id = ic.skp_file_id
-       LEFT JOIN file_attachments lf ON lf.id = ic.license_file_id
+       LEFT JOIN file_attachments sf ON sf.id = ic.skp_file_id AND sf.deleted_at IS NULL
+       LEFT JOIN file_attachments lf ON lf.id = ic.license_file_id AND lf.deleted_at IS NULL
        ${isInspector ? 'WHERE ic.inspector_id = $1' : ''}
        ORDER BY ic.valid_until ASC`,
       isInspector ? [req.user.id] : []
@@ -119,13 +129,43 @@ router.get('/', async (req, res, next) => {
     const byInspector = {};
     for (const c of competencies) {
       if (!byInspector[c.inspectorId]) byInspector[c.inspectorId] = [];
-      byInspector[c.inspectorId].push(c);
+      if (isMarketing) {
+        // Redaksi berkas dan nomor SKP sensitif untuk peran Marketing, tetap sertakan status kelayakan penjadwalan.
+        byInspector[c.inspectorId].push({
+          id: c.id,
+          inspectorId: c.inspectorId,
+          categoryId: c.categoryId,
+          categoryCode: c.categoryCode,
+          categoryName: c.categoryName,
+          scope: c.scope,
+          isActive: c.isActive,
+          validFrom: c.validFrom,
+          validUntil: c.validUntil,
+          isValid: c.isValid,
+          daysRemaining: c.daysRemaining,
+          validityStatus: c.validityStatus
+        });
+      } else {
+        byInspector[c.inspectorId].push(c);
+      }
     }
 
-    const items = inspectors.map((ins) => ({
-      ...ins,
-      competencies: byInspector[ins.id] || []
-    }));
+    const items = inspectors.map((ins) => {
+      if (isMarketing) {
+        return {
+          id: ins.id,
+          fullName: ins.fullName,
+          role: ins.role,
+          isActive: ins.isActive,
+          employeeNo: ins.employeeNo,
+          competencies: byInspector[ins.id] || []
+        };
+      }
+      return {
+        ...ins,
+        competencies: byInspector[ins.id] || []
+      };
+    });
 
     return res.json({ items });
   } catch (err) {
@@ -202,6 +242,8 @@ router.post(
       const rawBody = {
         categoryId: req.body?.categoryId !== undefined ? Number(req.body.categoryId) : undefined,
         certificateNo: req.body?.certificateNo,
+        scope: req.body?.scope !== undefined ? req.body.scope : null,
+        isActive: req.body?.isActive !== undefined ? String(req.body.isActive) !== 'false' && req.body.isActive !== false : true,
         validFrom: req.body?.validFrom || null,
         validUntil: req.body?.validUntil
       };
@@ -211,16 +253,24 @@ router.post(
       }
 
       const { inspectorId } = req.params;
-      const { categoryId, certificateNo, validFrom, validUntil } = value;
+      const { categoryId, certificateNo, scope, isActive, validFrom, validUntil } = value;
       const skpUploaded = req.files?.skpFile?.[0] || null;
       const licenseUploaded = req.files?.licenseFile?.[0] || null;
 
       const created = await withTransaction(async (db) => {
         const { rows: u } = await db.query(
-          "SELECT id, full_name FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')",
+          "SELECT id, full_name FROM users WHERE id = $1 AND archived_at IS NULL AND role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')",
           [inspectorId]
         );
         if (!u[0]) throw new AppError(404, 'INSPECTOR_NOT_FOUND', 'Personel Ahli K3 / Manager tidak ditemukan.');
+
+        const { rows: catRows } = await db.query(
+          'SELECT id FROM object_categories WHERE id = $1',
+          [categoryId]
+        );
+        if (!catRows[0]) {
+          throw new AppError(400, 'INVALID_CATEGORY', 'Kategori bidang K3 tidak ditemukan.');
+        }
 
         await db.query(
           'INSERT INTO inspectors (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING',
@@ -228,10 +278,10 @@ router.post(
         );
 
         const { rows } = await db.query(
-          `INSERT INTO inspector_competencies (inspector_id, category_id, certificate_no, valid_from, valid_until)
-           VALUES ($1, $2, $3, $4, $5)
+          `INSERT INTO inspector_competencies (inspector_id, category_id, certificate_no, scope, is_active, valid_from, valid_until)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
            RETURNING *`,
-          [inspectorId, categoryId, certificateNo.trim(), validFrom || null, validUntil]
+          [inspectorId, categoryId, certificateNo.trim(), scope ? scope.trim() : null, Boolean(isActive), validFrom || null, validUntil]
         );
 
         let comp = rows[0];
@@ -322,6 +372,10 @@ router.patch(
         rawBody.categoryId = Number(req.body.categoryId);
       }
       if (req.body?.certificateNo !== undefined) rawBody.certificateNo = req.body.certificateNo;
+      if (req.body?.scope !== undefined) rawBody.scope = req.body.scope;
+      if (req.body?.isActive !== undefined) {
+        rawBody.isActive = String(req.body.isActive) !== 'false' && req.body.isActive !== false;
+      }
       if (req.body?.validFrom !== undefined) rawBody.validFrom = req.body.validFrom;
       if (req.body?.validUntil !== undefined) rawBody.validUntil = req.body.validUntil;
 
@@ -340,7 +394,7 @@ router.patch(
       }
 
       const { inspectorId, compId } = req.params;
-      const { categoryId, certificateNo, validFrom, validUntil } = validated;
+      const { categoryId, certificateNo, scope, isActive, validFrom, validUntil } = validated;
 
       const updated = await withTransaction(async (db) => {
         const { rows: existing } = await db.query(
@@ -351,6 +405,15 @@ router.patch(
           throw new AppError(404, 'NOT_FOUND', 'Data kompetensi SKP tidak ditemukan.');
         }
         const cur = existing[0];
+        if (categoryId !== undefined) {
+          const { rows: catRows } = await db.query(
+            'SELECT id FROM object_categories WHERE id = $1',
+            [categoryId]
+          );
+          if (!catRows[0]) {
+            throw new AppError(400, 'INVALID_CATEGORY', 'Kategori bidang K3 tidak ditemukan.');
+          }
+        }
         const nextValidFrom = validFrom !== undefined ? (validFrom || null) : cur.valid_from;
         const nextValidUntil = validUntil !== undefined ? validUntil : cur.valid_until;
 
@@ -360,6 +423,7 @@ router.patch(
 
         let skpFileId = cur.skp_file_id;
         let licenseFileId = cur.license_file_id;
+        const supersededFileIds = [];
 
         if (skpUploaded) {
           const saved = await saveUploadedFile(
@@ -374,6 +438,7 @@ router.patch(
             },
             db
           );
+          if (cur.skp_file_id) supersededFileIds.push(cur.skp_file_id);
           skpFileId = saved.id;
         }
 
@@ -390,18 +455,22 @@ router.patch(
             },
             db
           );
+          if (cur.license_file_id) supersededFileIds.push(cur.license_file_id);
           licenseFileId = saved.id;
         }
 
         const { rows } = await db.query(
           `UPDATE inspector_competencies
-           SET category_id = $1, certificate_no = $2, valid_from = $3, valid_until = $4,
-               skp_file_id = $5, license_file_id = $6
-           WHERE id = $7 AND inspector_id = $8
+           SET category_id = $1, certificate_no = $2, scope = $3, is_active = $4,
+               valid_from = $5, valid_until = $6,
+               skp_file_id = $7, license_file_id = $8, updated_at = now()
+           WHERE id = $9 AND inspector_id = $10
            RETURNING *`,
           [
             categoryId ?? cur.category_id,
             certificateNo !== undefined ? certificateNo.trim() : cur.certificate_no,
+            scope !== undefined ? (scope ? scope.trim() : null) : cur.scope,
+            isActive !== undefined ? Boolean(isActive) : cur.is_active,
             nextValidFrom,
             nextValidUntil,
             skpFileId,
@@ -410,6 +479,13 @@ router.patch(
             inspectorId
           ]
         );
+
+        if (supersededFileIds.length > 0) {
+          await db.query(
+            'UPDATE file_attachments SET deleted_at = now() WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL',
+            [supersededFileIds]
+          );
+        }
 
         await recordAudit(
           {
@@ -421,6 +497,8 @@ router.patch(
               inspectorId,
               categoryId: rows[0].category_id,
               certificateNo: rows[0].certificate_no,
+              scope: rows[0].scope,
+              isActive: rows[0].is_active,
               validUntil: rows[0].valid_until,
               hasSkpFile: Boolean(skpFileId),
               hasLicenseFile: Boolean(licenseFileId)
@@ -463,7 +541,7 @@ router.get('/:inspectorId/competencies/:compId/files/:fileType', async (req, res
     const { rows } = await query(
       `SELECT fa.original_name, fa.mime_type, fa.storage_key
        FROM inspector_competencies ic
-       JOIN file_attachments fa ON fa.id = ic.${col}
+       JOIN file_attachments fa ON fa.id = ic.${col} AND fa.deleted_at IS NULL
        WHERE ic.id = $1 AND ic.inspector_id = $2`,
       [compId, inspectorId]
     );
@@ -477,6 +555,7 @@ router.get('/:inspectorId/competencies/:compId/files/:fileType', async (req, res
     }
 
     const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', rows[0].mime_type || 'application/octet-stream');
     res.setHeader(
       'Content-Disposition',

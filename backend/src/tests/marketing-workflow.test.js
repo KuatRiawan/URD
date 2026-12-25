@@ -108,7 +108,7 @@ describe('Marketing Workflow & Features Verification', () => {
 
   describe('3. Profil Pengguna & Avatar URL', () => {
     it('mengembalikan avatarUrl pada GET /auth/me dan mendukung pembaruan via PUT /auth/profile', async () => {
-      const testAvatarUrl = 'https://example.com/avatar.jpg';
+      const testAvatarUrl = '/api/v1/dashboard/files/11111111-1111-4111-8111-111111111111';
       const updateRes = await request(app)
         .put('/api/v1/auth/profile')
         .set('Authorization', `Bearer ${marketingToken}`)

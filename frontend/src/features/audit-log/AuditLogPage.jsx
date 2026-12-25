@@ -24,6 +24,7 @@ import {
 } from '../../components/ui/TableWrapper.jsx';
 import { api } from '../../lib/api/axios.js';
 import { formatDateTime, ROLE_LABELS } from '../../lib/utils/format.js';
+import { formatAuditSummary } from '../../lib/utils/audit.js';
 
 export function displayValue(value, fallback = '-') {
   if (typeof value === 'string' || typeof value === 'number') return String(value);
@@ -47,6 +48,8 @@ export function AuditLogPage() {
   const [error, setError] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const [entityFilter, setEntityFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
   const lastRequest = useRef(0);
   const [selectedLog, setSelectedLog] = useState(null);
@@ -80,7 +83,9 @@ export function AuditLogPage() {
           page,
           category: urlCategory,
           q: searchQ,
-          entity: entityFilter || undefined
+          entity: entityFilter || undefined,
+          from: fromDate || undefined,
+          to: toDate || undefined
         }
       });
       if (request !== lastRequest.current) return;
@@ -88,11 +93,11 @@ export function AuditLogPage() {
       setTotal(res.data?.total || 0);
     } catch (err) {
       if (request !== lastRequest.current) return;
-      setError(err.response?.data?.message || 'Gagal memuat rekam jejak audit sistem.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat rekam jejak audit sistem.');
     } finally {
       if (request === lastRequest.current) setLoading(false);
     }
-  }, [actionFilter, entityFilter, page, urlCategory]);
+  }, [actionFilter, entityFilter, fromDate, toDate, page, urlCategory]);
 
   useEffect(() => {
     loadLogs();
@@ -106,11 +111,15 @@ export function AuditLogPage() {
     return 'info';
   };
 
-  const handleCopyJson = () => {
+  const handleCopyJson = async () => {
     if (!selectedLog) return;
-    navigator.clipboard.writeText(JSON.stringify(selectedLog, null, 2));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(selectedLog, null, 2));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
   };
 
   return (
@@ -178,19 +187,37 @@ export function AuditLogPage() {
             <option value="users">Pengguna</option>
             <option value="inspectors">Profil Ahli K3</option>
             <option value="inspector_competencies">SKP &amp; Kompetensi K3</option>
-            <option value="master_categories">Kategori Alat K3</option>
-            <option value="calibration_tools">Alat Kalibrasi</option>
+            <option value="object_categories">Kategori Alat K3</option>
+            <option value="inspection_domains">Bidang Riksa Uji</option>
+            <option value="equipment_types">Jenis &amp; Subtipe Alat</option>
             <option value="inspection_template_versions">Template Pemeriksaan</option>
             <option value="inspection_template_items">Item Template</option>
             <option value="clients">Klien</option>
-            <option value="inspection_objects">Objek Uji K3</option>
+            <option value="test_objects">Objek Uji K3</option>
             <option value="orders">Booking (data order)</option>
             <option value="inspections">Form Inspeksi Lapangan</option>
-            <option value="lhpp">Laporan LHPP</option>
-            <option value="suket">Registri Suket K3</option>
-            <option value="system_settings">Konfigurasi Sistem</option>
+            <option value="bap_documents">Berita Acara (BAP)</option>
+            <option value="lhpp_documents">Laporan LHPP</option>
+            <option value="lhpp_templates">Template LHPP</option>
+            <option value="suket_documents">Registri Suket K3</option>
+            <option value="document_distributions">Distribusi Dokumen</option>
+            <option value="system_settings">Konfigurasi &amp; Kalibrasi</option>
             <option value="database_backups">Cadangan Database</option>
           </select>
+          <input
+            type="date"
+            aria-label="Tanggal awal audit"
+            value={fromDate}
+            onChange={(e) => { setPage(1); setFromDate(e.target.value); }}
+            className="min-h-11 min-w-0 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7]"
+          />
+          <input
+            type="date"
+            aria-label="Tanggal akhir audit"
+            value={toDate}
+            onChange={(e) => { setPage(1); setToDate(e.target.value); }}
+            className="min-h-11 min-w-0 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7]"
+          />
         </div>
       </div>
 
@@ -275,7 +302,7 @@ export function AuditLogPage() {
                       </span>
                     </TableCell>
                     <TableCell className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                      {displayValue(log.summary)}
+                      {formatAuditSummary(log) || displayValue(log.summary)}
                     </TableCell>
                     <TableCell align="center">
                       <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-black/[0.03] dark:bg-white/[0.04] text-[#6E6E73] dark:text-[#98989D] border border-black/[0.05] dark:border-white/[0.06]">

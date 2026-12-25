@@ -179,7 +179,7 @@ export function ExecutiveDashboardView({
       const inspectedAt = u.inspectedAt || u.inspected_at;
       const submittedAt = u.submittedToAdminAt || u.submitted_to_admin_at;
       if (fieldUnitFilter === 'DELAYED') return sla?.color === 'red';
-      if (fieldUnitFilter === 'ACTIVE') return Boolean(inspectedAt) && !submittedAt;
+      if (fieldUnitFilter === 'ACTIVE') return Boolean(sla?.hasOpenRevision) || (Boolean(inspectedAt) && !submittedAt);
       if (fieldUnitFilter === 'NOT_STARTED') return !inspectedAt && !submittedAt;
       return true;
     });
@@ -791,6 +791,43 @@ export function ExecutiveDashboardView({
                   </div>
                 </div>
               </div>
+
+              {(data?.myPendingAk3Approvals || []).length > 0 && (
+                <section className={`${SURFACE_CARD} border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 p-4 space-y-3`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-amber-950 dark:text-amber-100">
+                        Antrean Pengesahan LHPP (AK3 Spesialis)
+                      </h2>
+                      <p className="text-xs text-amber-800 dark:text-amber-300">
+                        LHPP lolos QC Admin yang ditugaskan kepada Anda sesuai kompetensi aktif.
+                      </p>
+                    </div>
+                    <Badge tone="warning">{data.myPendingAk3Approvals.length} Menunggu</Badge>
+                  </div>
+                  <div className="space-y-2">
+                    {data.myPendingAk3Approvals.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-xl bg-white dark:bg-[#151821] border border-amber-200/80 dark:border-amber-800/60 p-3 flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">{item.object_name}</div>
+                          <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate">
+                            {item.client_name} · Bidang {item.category_name || item.category_code} · Inspector: {item.inspector_name}
+                          </div>
+                        </div>
+                        <Link
+                          to={`/app/lhpp?lhppId=${encodeURIComponent(item.id)}`}
+                          className="shrink-0 inline-flex items-center min-h-[36px] px-3 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
+                        >
+                          Tinjau &amp; Sahkan
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               <WorkQueueWidget summary={data} />
             </div>

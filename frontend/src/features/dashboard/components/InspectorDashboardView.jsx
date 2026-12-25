@@ -33,6 +33,7 @@ export function InspectorDashboardView({
   loadSummary,
   categorizedUnits,
   assignedUnits,
+  pendingAk3Approvals = [],
   fieldTab,
   setFieldTab,
   _displayMode,
@@ -258,7 +259,42 @@ export function InspectorDashboardView({
           )}
         </div>
 
-        {/* 2. Floating Search Bar */}
+        {/* 2. Antrean Pengesahan LHPP (AK3 Spesialis) bila ditugaskan */}
+        {pendingAk3Approvals.length > 0 && (
+          <section className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                Antrean Pengesahan LHPP (AK3 Spesialis)
+              </h2>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-900 text-amber-900 dark:text-amber-100">
+                {pendingAk3Approvals.length}
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {pendingAk3Approvals.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-lg bg-white dark:bg-slate-900 border border-amber-200/70 dark:border-amber-800/60 p-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{item.object_name}</div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                      {item.client_name} · {item.category_code || item.category_name}
+                    </div>
+                  </div>
+                  <Link
+                    to={`/app/lhpp?lhppId=${encodeURIComponent(item.id)}`}
+                    className="shrink-0 inline-flex items-center min-h-[36px] px-2.5 rounded-lg bg-amber-600 text-white text-[11px] font-bold hover:bg-amber-700"
+                  >
+                    Tinjau
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 3. Floating Search Bar */}
         <div className="relative">
           <input
             type="search"
@@ -364,6 +400,48 @@ export function InspectorDashboardView({
             </div>
           }
         />
+
+        {pendingAk3Approvals.length > 0 && (
+          <section className="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/25 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-amber-950 dark:text-amber-100">
+                  Antrean Pengesahan LHPP (AK3 Spesialis)
+                </h2>
+                <p className="text-xs text-amber-800 dark:text-amber-300">
+                  Dokumen LHPP yang telah lolos QC Admin dan ditugaskan kepada Anda sesuai kompetensi aktif.
+                </p>
+              </div>
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-200/80 dark:bg-amber-900 text-amber-950 dark:text-amber-100">
+                {pendingAk3Approvals.length} Menunggu Pengesahan
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {pendingAk3Approvals.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800/60 p-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{item.object_name}</div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                      {item.client_name} · {item.po_number || item.order_no}
+                    </div>
+                    <div className="text-[11px] text-amber-800 dark:text-amber-300">
+                      Bidang: {item.category_name || item.category_code} · Inspector: {item.inspector_name}
+                    </div>
+                  </div>
+                  <Link
+                    to={`/app/lhpp?lhppId=${encodeURIComponent(item.id)}`}
+                    className="shrink-0 inline-flex items-center min-h-[36px] px-3 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700"
+                  >
+                    Tinjau &amp; Sahkan
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* 4 Kartu Status Lapangan Ringkas Desktop */}
         <InspectorMetricCards

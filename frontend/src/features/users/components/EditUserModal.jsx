@@ -10,6 +10,7 @@ import { ROLE_LABELS, ROLE_OPTIONS } from '../../../lib/utils/format.js';
 
 export function EditUserModal({
   editUser,
+  isCurrentUser = false,
   onClose,
   editForm,
   setEditForm,
@@ -167,8 +168,9 @@ export function EditUserModal({
               </label>
               <select
                 value={editForm.role}
+                disabled={isCurrentUser}
                 onChange={(e) => setEditForm((prev) => ({ ...prev, role: e.target.value }))}
-                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-semibold focus:border-[#C81E1E] focus:outline-none"
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-semibold focus:border-[#C81E1E] focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {roleOptions.map(({ value, label }) => (
                   <option key={value} value={value}>
@@ -184,8 +186,9 @@ export function EditUserModal({
               </label>
               <select
                 value={editForm.isActive ? 'true' : 'false'}
+                disabled={isCurrentUser}
                 onChange={(e) => setEditForm((prev) => ({ ...prev, isActive: e.target.value === 'true' }))}
-                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-semibold focus:border-[#C81E1E] focus:outline-none"
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 font-semibold focus:border-[#C81E1E] focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <option value="true">Aktif (Dapat Masuk Sistem)</option>
                 <option value="false">Nonaktif (Akses Masuk Diblokir)</option>

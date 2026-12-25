@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import {
   ArrowRight,
@@ -30,8 +29,6 @@ export function SuperAdminDashboardView({
   refreshing: _refreshing
 }) {
   const m = data?.metrics || {};
-  const [_filterPeriod, _setFilterPeriod] = useState('ALL');
-
   const recentAudits =
     Array.isArray(data?.recentAudits) && data.recentAudits.length > 0
       ? data.recentAudits
@@ -78,14 +75,23 @@ export function SuperAdminDashboardView({
 
             <div className="flex items-center gap-1.5 text-[#6E6E73] dark:text-[#98989D]">
               <HardDrives size={15} className="text-[#6E6E73]" />
-              <span>Basis Data: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{data?.systemInfo?.databaseEngine || 'PostgreSQL'}</strong></span>
+              <span>Basis Data: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{data?.systemInfo?.databaseVersion || data?.systemInfo?.databaseEngine || 'PostgreSQL'}</strong></span>
             </div>
 
             <span className="text-black/20 dark:text-white/20">·</span>
 
             <div className="flex items-center gap-1.5 text-[#6E6E73] dark:text-[#98989D]">
-              <ShieldCheck size={15} className="text-emerald-600 dark:text-emerald-400" weight="bold" />
-              <span>Jejak Audit: <strong className="text-emerald-700 dark:text-emerald-400">Log Audit Terkunci</strong></span>
+              <ShieldCheck
+                size={15}
+                className={data?.systemInfo?.auditTriggerActive === false ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}
+                weight="bold"
+              />
+              <span>
+                Jejak Audit:{' '}
+                <strong className={data?.systemInfo?.auditTriggerActive === false ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}>
+                  {data?.systemInfo?.auditTriggerActive === false ? 'Perlu Verifikasi' : 'Log Audit Terkunci'}
+                </strong>
+              </span>
             </div>
 
             <span className="text-black/20 dark:text-white/20">·</span>
@@ -101,7 +107,7 @@ export function SuperAdminDashboardView({
               to="/app/settings?tab=role_specific&subtab=backups"
               className="inline-flex items-center gap-1 min-h-9 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] bg-[#F5F5F7] dark:bg-white/[0.06] hover:bg-black/[0.06] transition-colors"
             >
-              <span>Cadangan Basis Data: <strong>{m.totalBackups ? `${m.totalBackups} Arsip` : 'Tersedia'}</strong></span>
+              <span>Cadangan Basis Data: <strong>{Number(m.totalBackups || 0) > 0 ? `${m.totalBackups} Arsip` : 'Belum Ada Backup'}</strong></span>
               <ArrowRight size={11} weight="bold" />
             </Link>
           </div>
@@ -127,7 +133,7 @@ export function SuperAdminDashboardView({
                 {m.totalUsers ?? 0} Akun
               </div>
               <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-1.5">
-                <span>5 Peran Terkonfigurasi</span>
+                <span>{data?.systemInfo?.configuredRolesCount ?? 5} Peran Terkonfigurasi</span>
                 <ArrowRight size={12} weight="bold" className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
               </div>
             </div>
@@ -184,7 +190,7 @@ export function SuperAdminDashboardView({
                 Master Bidang & Ceklis
               </p>
               <div className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
-                7 Bidang K3
+                {m.totalDomains ?? data?.systemInfo?.totalDomains ?? '-'} Bidang K3
               </div>
               <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 mt-1.5">
                 <span>Template Riksa Uji Terstruktur</span>

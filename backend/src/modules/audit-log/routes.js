@@ -8,9 +8,9 @@ const categoryPrefixes = new Map([
   ['AUTH', ['AUTH_', 'USER_', 'LOGIN_']],
   ['COMP', ['INSPECTOR_']],
   ['ORDER', ['ORDER_']],
-  ['INSP', ['INSPECTION_', 'CHECKLIST_']],
-  ['LHPP', ['LHPP_', 'SUKET_']],
-  ['SYSTEM', ['SYSTEM_', 'MASTER_', 'CALIBRATION_']],
+  ['INSP', ['INSPECTION_CREATE', 'INSPECTION_UPDATE', 'INSPECTION_SUBMIT', 'INSPECTION_REOPEN', 'INSPECTION_PHOTO', 'INSPECTION_SIGNATURE', 'INSPECTION_TEMPLATE', 'CHECKLIST_']],
+  ['LHPP', ['LHPP_', 'BAP_', 'SUKET_', 'CREATE_LHPP_TEMPLATE', 'UPDATE_LHPP_TEMPLATE', 'TOGGLE_LHPP_TEMPLATE_STATUS']],
+  ['SYSTEM', ['SYSTEM_', 'MASTER_', 'CALIBRATION_', 'EQUIPMENT_', 'INSPECTION_DOMAIN_', 'DATABASE_BACKUP_']],
   ['BACKUP', ['DATABASE_']]
 ]);
 
@@ -66,7 +66,7 @@ router.get('/', async (req, res, next) => {
         return res.status(400).json({ error: { code: 'INVALID_DATE', message: 'Format tanggal akhir (to) tidak valid.' } });
       }
       params.push(toDate);
-      conds.push(`a.created_at <= ($${params.length}::date + interval '1 day')`);
+      conds.push(`a.created_at < ($${params.length}::date + interval '1 day')`);
     }
 
     const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';

@@ -13,12 +13,34 @@ import { isMaskedSecret, testSmtpConnection, testWhatsAppConnection } from '../.
 import { invalidateSettingsCache, resolveWhatsAppProvider } from '../../services/system-settings-service.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/http.js';
+import { assertSafeExternalUrl, assertSafeSmtpHost } from '../../utils/network-safety.js';
 
 const router = Router();
 router.use(authenticate);
 
 const MASKED_SECRET = '••••••••';
-const BACKUP_DIR = path.resolve(process.cwd(), 'storage', 'backups');
+const BACKUP_DIR = path.resolve(env.storageDir, 'backups');
+const LEGACY_BACKUP_DIR = path.resolve(process.cwd(), 'storage', 'backups');
+const ALLOWED_SETTING_KEYS = new Set([
+  'company_profile',
+  'auto_numbering',
+  'whatsapp_gateway',
+  'whatsapp_notifications',
+  'smtp_configuration',
+  'reminder_templates',
+  'document_templates',
+  'calibration_tools',
+  'reminder_schedule',
+  'security_policy'
+]);
+
+function resolveExistingBackupPath(safeFilename) {
+  const primary = path.join(BACKUP_DIR, safeFilename);
+  if (fs.existsSync(primary)) return primary;
+  const legacy = path.join(LEGACY_BACKUP_DIR, safeFilename);
+  if (fs.existsSync(legacy)) return legacy;
+  return null;
+}
 
 const DEFAULT_CALIBRATION_TOOLS = [
   {
@@ -183,32 +205,15 @@ function sqlLiteral(val) {
 }
 
 async function generateGenuineSqlDump(backupMeta) {
-  const dumpTables = [
-    'object_categories',
-    'system_settings',
-    'users',
-    'inspectors',
-    'inspector_competencies',
-    'inspection_templates',
-    'inspection_template_versions',
-    'inspection_template_items',
-    'clients',
-    'client_locations',
-    'client_contacts',
-    'test_objects',
-    'orders',
-    'order_objects',
-    'schedules',
-    'assignments',
-    'inspections',
-    'inspection_results',
-    'inspection_findings',
-    'bap_documents',
-    'lhpp_documents',
-    'suket_documents',
-    'document_distributions',
-    'audit_logs'
-  ];
+  const { rows: tableRows } = await query(
+    `SELECT tablename
+     FROM pg_tables
+     WHERE schemaname = 'public'
+     ORDER BY tablename ASC`
+  );
+  const dumpTables = tableRows
+    .map((r) => String(r.tablename))
+    .filter((name) => /^[a-z_][a-z0-9_]*$/i.test(name));
 
   const lines = [
     `-- ============================================================================`,
@@ -373,7 +378,9 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
       query(`
         SELECT version() AS pg_version,
                pg_size_pretty(pg_database_size(current_database())) AS db_size,
-               (SELECT count(*)::int FROM information_schema.tables WHERE table_schema = 'public') AS total_tables
+               (SELECT count(*)::int FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE') AS total_tables,
+               (SELECT count(*)::int FROM inspection_domains WHERE is_active = true) AS total_domains,
+               (SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'audit_logs_no_update' AND NOT tgisinternal)) AS audit_trigger_active
       `),
       query('SELECT count(*)::int AS total FROM database_backups')
     ]);
@@ -417,9 +424,12 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
       ...(isSuperAdmin
         ? {
             systemInfo: {
-              databaseVersion: dbInfoRes.rows[0]?.pg_version?.split(' ')?.slice(0, 2)?.join(' ') || 'PostgreSQL 16',
-              databaseSize: dbInfoRes.rows[0]?.db_size || '0 MB',
-              totalTables: dbInfoRes.rows[0]?.total_tables || 45,
+              databaseVersion: dbInfoRes.rows[0]?.pg_version?.split(' ')?.slice(0, 2)?.join(' ') || null,
+              databaseSize: dbInfoRes.rows[0]?.db_size || null,
+              totalTables: dbInfoRes.rows[0]?.total_tables ?? null,
+              totalDomains: dbInfoRes.rows[0]?.total_domains ?? null,
+              auditTriggerName: 'audit_logs_no_update',
+              auditTriggerActive: Boolean(dbInfoRes.rows[0]?.audit_trigger_active),
               totalBackups: backupCountRes.rows[0]?.total || 0,
               serverTime: new Date().toISOString()
             }
@@ -463,6 +473,9 @@ router.put(
   async (req, res, next) => {
     try {
       const { key } = req.params;
+      if (!ALLOWED_SETTING_KEYS.has(key)) {
+        throw new AppError(400, 'INVALID_SETTING_KEY', `Kunci pengaturan "${key}" tidak dikenali atau tidak diizinkan.`);
+      }
       let nextValue = { ...req.body.value };
 
       // Validasi khusus untuk auto_numbering agar tidak merusak penomoran dokumen
@@ -516,11 +529,16 @@ router.put(
             }
             if (!nextValue.api_key) throw new AppError(400, 'INVALID_WABA_CONFIG', 'Isi token akses Meta.');
             delete nextValue.api_url;
+          } else if (provider !== 'OPENWA' && nextValue.api_url) {
+            nextValue.api_url = assertSafeExternalUrl(nextValue.api_url, 'URL API WhatsApp Gateway');
           }
           delete nextValue.has_secret;
         } else if (key === 'smtp_configuration') {
           if (isMaskedSecret(nextValue.pass)) {
             nextValue.pass = prev.pass || '';
+          }
+          if (nextValue.host) {
+            nextValue.host = assertSafeSmtpHost(nextValue.host);
           }
           delete nextValue.has_secret;
         }
@@ -866,7 +884,7 @@ router.get('/checklists', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'), async (_req
 
 // 4b. POST /checklists/versions - Terbitkan versi template baru secara eksplisit (Snapshot Versioning)
 const createVersionSchema = Joi.object({
-  category_id: Joi.number().integer().min(1).max(7).required()
+  category_id: Joi.number().integer().min(1).required()
 });
 
 router.post(
@@ -1171,12 +1189,24 @@ router.delete('/checklists/items/:id', authorize('ADMIN_SISTEM'), async (req, re
 router.post('/test-email', authorize('ADMIN_SISTEM'), validate(Joi.object({
   config: Joi.object().unknown(true).allow(null),
   recipient: Joi.string().trim().max(254).email({ tlds: { allow: false } })
-})), async (req, res, _next) => {
+})), async (req, res, next) => {
   try {
     const config = req.body?.config || null;
+    if (config?.host) {
+      assertSafeSmtpHost(config.host);
+    }
     const result = await testSmtpConnection(config, req.body.recipient);
+    await recordAudit({
+      userId: req.user.id,
+      action: 'SYSTEM_TEST_EMAIL',
+      entity: 'system_settings',
+      entityId: 'smtp_configuration',
+      summary: { recipient: req.body.recipient || null, mode: result.mode || 'LIVE', success: true },
+      ip: req.ip
+    });
     return res.json(result);
   } catch (err) {
+    if (err instanceof AppError) return next(err);
     return res.status(400).json({
       success: false,
       message: err.message || 'Gagal terhubung ke server SMTP.'
@@ -1212,12 +1242,28 @@ router.get('/openwa/session', authorize('ADMIN_SISTEM'), async (_req, res) => {
 });
 
 // 9. POST /test-whatsapp - Uji koneksi gateway WhatsApp
-router.post('/test-whatsapp', authorize('ADMIN_SISTEM'), async (req, res, _next) => {
+router.post('/test-whatsapp', authorize('ADMIN_SISTEM'), validate(Joi.object({
+  config: Joi.object().unknown(true).allow(null)
+})), async (req, res, next) => {
   try {
     const config = req.body?.config || null;
+    const provider = String(config?.provider || '').trim().toUpperCase();
+    const candidateUrl = config?.apiUrl || config?.api_url;
+    if (provider !== 'OPENWA' && provider !== 'WABA' && candidateUrl) {
+      assertSafeExternalUrl(candidateUrl, 'Endpoint URL API WhatsApp Gateway');
+    }
     const result = await testWhatsAppConnection(config);
+    await recordAudit({
+      userId: req.user.id,
+      action: 'SYSTEM_TEST_WHATSAPP',
+      entity: 'system_settings',
+      entityId: 'whatsapp_gateway',
+      summary: { provider: provider || 'DEFAULT', mode: result.mode || 'LIVE', success: true },
+      ip: req.ip
+    });
     return res.json(result);
   } catch (err) {
+    if (err instanceof AppError) return next(err);
     return res.status(400).json({
       success: false,
       message: err.message || 'Gagal terhubung ke WhatsApp Gateway.'
@@ -1296,7 +1342,7 @@ router.post('/backups', authorize('ADMIN_SISTEM'), async (req, res, next) => {
   }
 });
 
-// 11b. POST /backups/:id/verify - Verifikasi integritas checksum SHA-256 & ketersediaan file SQL dump
+// 11b. POST /backups/:id/verify - Verifikasi integritas checksum SHA-256 & ketersediaan file SQL dump (tanpa regenerasi palsu)
 router.post('/backups/:id/verify', authorize('ADMIN_SISTEM'), async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -1305,24 +1351,36 @@ router.post('/backups/:id/verify', authorize('ADMIN_SISTEM'), async (req, res, n
 
     const backup = rows[0];
     const safeFilename = path.basename(backup.filename);
-    const filePath = path.join(BACKUP_DIR, safeFilename);
-    let content = null;
+    const filePath = resolveExistingBackupPath(safeFilename);
 
-    if (fs.existsSync(filePath)) {
-      content = await fs.promises.readFile(filePath, 'utf8');
-    } else {
-      const regenerated = await generateGenuineSqlDump({
+    if (!filePath) {
+      return res.json({
+        verified: false,
+        reason: 'FILE_MISSING',
         filename: safeFilename,
-        createdByName: req.user.fullName
+        expectedSha256: backup.summary?._meta?.sha256 || null,
+        message: 'Berkas arsip SQL tidak ditemukan di penyimpanan server. Integritas tidak dapat diverifikasi.'
       });
-      await fs.promises.mkdir(BACKUP_DIR, { recursive: true });
-      await fs.promises.writeFile(filePath, regenerated.content, 'utf8');
-      content = regenerated.content;
     }
 
+    const content = await fs.promises.readFile(filePath, 'utf8');
     const computedSha256 = crypto.createHash('sha256').update(content, 'utf8').digest('hex');
+    const expectedSha256 = backup.summary?._meta?.sha256 || null;
     const byteSize = Buffer.byteLength(content, 'utf8');
     const statementCount = (content.match(/^INSERT INTO /gm) || []).length;
+
+    if (expectedSha256 && computedSha256 !== expectedSha256) {
+      return res.json({
+        verified: false,
+        reason: 'CHECKSUM_MISMATCH',
+        filename: safeFilename,
+        byteSize,
+        statementCount,
+        sha256: computedSha256,
+        expectedSha256,
+        message: `PERINGATAN: Checksum SHA-256 berkas berubah! (diharapkan ${expectedSha256.slice(0, 12)}..., aktual ${computedSha256.slice(0, 12)}...).`
+      });
+    }
 
     return res.json({
       verified: true,
@@ -1330,14 +1388,17 @@ router.post('/backups/:id/verify', authorize('ADMIN_SISTEM'), async (req, res, n
       byteSize,
       statementCount,
       sha256: computedSha256,
-      message: `Arsip SQL terverifikasi utuh (${statementCount} statement INSERT, SHA-256: ${computedSha256.slice(0, 12)}...).`
+      expectedSha256,
+      message: expectedSha256
+        ? `Arsip SQL terverifikasi cocok dengan checksum SHA-256 (${statementCount} statement INSERT, ${computedSha256.slice(0, 12)}...).`
+        : `Arsip SQL tersedia (${statementCount} statement INSERT, SHA-256: ${computedSha256.slice(0, 12)}...). Catatan lama tidak menyimpan checksum pembanding.`
     });
   } catch (err) {
     return next(err);
   }
 });
 
-// 12. GET /backups/:id/download - Unduh file SQL dump database lengkap
+// 12. GET /backups/:id/download - Unduh file SQL dump database yang tersimpan (tidak meregenerasi palsu)
 router.get('/backups/:id/download', authorize('ADMIN_SISTEM'), async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -1346,20 +1407,13 @@ router.get('/backups/:id/download', authorize('ADMIN_SISTEM'), async (req, res, 
 
     const backup = rows[0];
     const safeFilename = path.basename(backup.filename);
-    const filePath = path.join(BACKUP_DIR, safeFilename);
-    let exportContent = null;
+    const filePath = resolveExistingBackupPath(safeFilename);
 
-    if (fs.existsSync(filePath)) {
-      exportContent = await fs.promises.readFile(filePath, 'utf8');
-    } else {
-      const dump = await generateGenuineSqlDump({
-        filename: safeFilename,
-        createdByName: req.user.fullName || 'Super Admin'
-      });
-      await fs.promises.mkdir(BACKUP_DIR, { recursive: true });
-      await fs.promises.writeFile(filePath, dump.content, 'utf8');
-      exportContent = dump.content;
+    if (!filePath) {
+      throw new AppError(404, 'BACKUP_FILE_MISSING', 'Berkas arsip SQL tidak ditemukan di penyimpanan server.');
     }
+
+    const exportContent = await fs.promises.readFile(filePath, 'utf8');
 
     await recordAudit({
       userId: req.user.id,

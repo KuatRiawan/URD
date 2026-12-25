@@ -238,7 +238,7 @@ export function resolveActiveSubmenu(submenus = [], location) {
   const rawSubtab = (current.get('subtab') || '').toLowerCase();
   const rawStatus = (current.get('status') || '').toLowerCase();
   const isPersonalSettingsTab =
-    location.pathname === '/app/settings' && ['profile', 'signature', 'security', 'appearance'].includes(rawTab);
+    location.pathname === '/app/settings' && ['profile', 'signature', 'security', 'appearance', 'id_card'].includes(rawTab);
 
   let bestTo = null;
   let bestScore = -1;

@@ -226,9 +226,22 @@ export function InspectorUnitCard({
 
       {/* Bagian Bawah: Tanggal Jadwal & Tombol Aksi Lapangan */}
       <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
           <Clock size={14} className="text-slate-400 shrink-0" />
           <span>{u.planned_date || u.start_at ? formatDate(u.planned_date || u.start_at) : 'Sesuai agenda operasional'}</span>
+          {u.inspectorDuration?.days != null && (
+            <span
+              className={`ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+                u.inspectorDuration.color === 'red'
+                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                  : u.inspectorDuration.color === 'yellow'
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+              }`}
+            >
+              SLA {u.inspectorDuration.days} hr{u.inspectorDuration.hasOpenRevision ? ' (revisi)' : ''}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">

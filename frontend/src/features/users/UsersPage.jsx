@@ -41,6 +41,7 @@ export function UsersPage() {
   };
 
   const [users, setUsers] = useState([]);
+  const [focusSkpUserId, setFocusSkpUserId] = useState(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -86,7 +87,7 @@ export function UsersPage() {
       setTotal(Number(res.data?.total || 0));
       if (!res.data?.items?.length && page > 1) setPage(page - 1);
     } catch (err) {
-      setLoadError(err.response?.data?.message || 'Gagal memuat daftar akun pengguna internal.');
+      setLoadError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat daftar akun pengguna internal.');
     } finally {
       setLoading(false);
     }
@@ -317,7 +318,12 @@ export function UsersPage() {
       {activeTab === 'rbac_matrix' && <RbacMatrixTab />}
 
       {/* Tab 3: Rekam Kompetensi & SKP */}
-      {activeTab === 'competencies' && <InspectorCompetencyTab />}
+      {activeTab === 'competencies' && (
+        <InspectorCompetencyTab
+          focusUserId={focusSkpUserId}
+          onClearFocus={() => setFocusSkpUserId(null)}
+        />
+      )}
 
       {/* Modals & Drawers */}
       <CreateUserModal
@@ -331,6 +337,7 @@ export function UsersPage() {
 
       <EditUserModal
         editUser={editUser}
+        isCurrentUser={editUser?.id === currentUser?.id}
         onClose={() => setEditUser(null)}
         editForm={editForm}
         setEditForm={setEditForm}
@@ -349,6 +356,7 @@ export function UsersPage() {
         onManageSkp={(u) => {
           if (['INSPECTOR', 'AHLI_K3', 'PIMPINAN', 'MANAGER'].includes(u?.role)) {
             setViewUser(null);
+            setFocusSkpUserId(u.id);
             setActiveTab('competencies');
           }
         }}

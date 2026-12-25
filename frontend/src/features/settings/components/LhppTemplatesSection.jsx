@@ -171,15 +171,25 @@ export function LhppTemplatesSection() {
     }
     setSubmitting(true);
     try {
+      const candidateTitle = (form.title || form.name || '').trim();
+      const initialTitle = candidateTitle.length >= 5 ? candidateTitle : `${form.name.trim()} - Standar URD`;
       await api.post('/lhpp-templates', {
-        ...form,
-        equipment_type_id: form.equipment_type_id ? Number(form.equipment_type_id) : null
+        code: form.code.trim().toUpperCase(),
+        name: form.name.trim(),
+        description: form.description?.trim() || null,
+        domainCode: String(form.inspection_domain || 'PAPA').trim().toUpperCase(),
+        equipmentTypeId: form.equipment_type_id ? String(form.equipment_type_id) : null,
+        equipmentSubtypeId: null,
+        inspectionTypeCode: form.inspection_type && form.inspection_type !== 'SEMUA' ? form.inspection_type : null,
+        outputFormat: form.output_format || 'BOTH',
+        initialTitle,
+        regulationReference: form.regulation_reference?.trim() || null
       });
       toast(`Template LHPP ${form.code} berhasil didaftarkan.`, 'success');
       setCreateModalOpen(false);
       loadData();
     } catch (err) {
-      toast(err.response?.data?.error?.message || 'Gagal mendaftarkan template LHPP.', 'error');
+      toast(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mendaftarkan template LHPP.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -191,11 +201,11 @@ export function LhppTemplatesSection() {
     setForm({
       code: template.code,
       name: template.name,
-      inspection_domain: template.inspection_domain,
+      inspection_domain: template.domain_code || template.inspection_domain || 'PAPA',
       equipment_type_id: template.equipment_type_id || '',
-      equipment_subtype: template.equipment_subtype || '',
-      inspection_type: template.inspection_type || 'SEMUA',
-      output_format: template.output_format || 'PDF',
+      equipment_subtype: template.equipment_subtype_name || template.equipment_subtype || '',
+      inspection_type: template.inspection_type_code || template.inspection_type || 'SEMUA',
+      output_format: template.output_format || 'BOTH',
       layout_engine: template.layout_engine || 'HTML_TO_PDF',
       description: template.description || '',
       is_active: template.is_active
@@ -209,14 +219,19 @@ export function LhppTemplatesSection() {
     setSubmitting(true);
     try {
       await api.put(`/lhpp-templates/${selectedTemplate.id}`, {
-        ...form,
-        equipment_type_id: form.equipment_type_id ? Number(form.equipment_type_id) : null
+        name: form.name.trim(),
+        description: form.description?.trim() || null,
+        domainCode: String(form.inspection_domain || 'PAPA').trim().toUpperCase(),
+        equipmentTypeId: form.equipment_type_id ? String(form.equipment_type_id) : null,
+        equipmentSubtypeId: null,
+        inspectionTypeCode: form.inspection_type && form.inspection_type !== 'SEMUA' ? form.inspection_type : null,
+        outputFormat: form.output_format || 'BOTH'
       });
       toast(`Konfigurasi template ${form.code} berhasil diperbarui.`, 'success');
       setEditModalOpen(false);
       loadData();
     } catch (err) {
-      toast(err.response?.data?.error?.message || 'Gagal memperbarui template.', 'error');
+      toast(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memperbarui template.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -227,9 +242,10 @@ export function LhppTemplatesSection() {
     setSelectedTemplate(template);
     try {
       const res = await api.get(`/lhpp-templates/${template.id}`);
-      setSelectedTemplate(res.data?.data || template);
-      const activeVer = res.data?.data?.active_version?.version_code || 'v1.0.0';
-      const parts = activeVer.replace('v', '').split('.').map(Number);
+      const detail = res.data?.template || res.data?.data || template;
+      setSelectedTemplate(detail);
+      const activeVer = detail?.active_version?.version_code || (detail?.versions?.[0]?.version_code) || 'v1.0.0';
+      const parts = String(activeVer).replace(/^v/i, '').split('.').map(Number);
       const nextPatch = `v${parts[0] || 1}.${parts[1] || 0}.${(parts[2] || 0) + 1}`;
       setVersionForm({
         version_code: nextPatch,
@@ -251,16 +267,20 @@ export function LhppTemplatesSection() {
     }
     setSubmitting(true);
     try {
+      const latestVer = selectedTemplate?.active_version || selectedTemplate?.versions?.[0] || null;
+      const titleCandidate = `${selectedTemplate?.name || 'Template LHPP'} ${versionForm.version_code.trim()}`.trim();
       await api.post(`/lhpp-templates/${selectedTemplate.id}/versions`, {
-        version_code: versionForm.version_code.trim(),
-        change_notes: versionForm.change_notes.trim(),
-        publish_now: versionForm.publish_now
+        title: titleCandidate.length >= 5 ? titleCandidate : `Versi ${versionForm.version_code.trim()}`,
+        regulationReference: latestVer?.regulation_reference || null,
+        sections: Array.isArray(latestVer?.sections) ? latestVer.sections : [],
+        fieldMappings: Array.isArray(latestVer?.field_mappings) ? latestVer.field_mappings : [],
+        changelog: versionForm.change_notes.trim() || `Rilis versi ${versionForm.version_code.trim()}`
       });
       toast(`Versi baru ${versionForm.version_code} berhasil dipublikasikan.`, 'success');
       setVersionModalOpen(false);
       loadData();
     } catch (err) {
-      toast(err.response?.data?.error?.message || 'Gagal merilis versi template baru.', 'error');
+      toast(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal merilis versi template baru.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -319,9 +339,11 @@ export function LhppTemplatesSection() {
           <p className="text-[11px] text-slate-500 mt-0.5">Semua Bidang Riksa Uji</p>
         </div>
         <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <p className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">Bidang URD</p>
-          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 font-mono">7 / 7</p>
-          <p className="text-[11px] text-slate-500 mt-0.5">PAPA, PUBT, PTP, dkk</p>
+          <p className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">Bidang Tercakup</p>
+          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 font-mono">
+            {new Set(templates.map((t) => t.domain_code || t.inspection_domain).filter(Boolean)).size} Bidang
+          </p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Berdasarkan template terdaftar</p>
         </div>
         <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <p className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">Format Dokumen</p>
@@ -802,7 +824,8 @@ export function LhppTemplatesSection() {
             <h4 className="font-bold text-slate-900 dark:text-white mb-2">Daftar Versi Snapshot Tersimpan</h4>
             <div className="space-y-2">
               {(selectedTemplate?.versions || []).map((ver) => {
-                const isActive = ver.id === selectedTemplate?.active_version_id;
+                const isActive = Boolean(ver.is_active || ver.id === selectedTemplate?.active_version_id);
+                const verDate = ver.effective_date || ver.published_at || ver.created_at;
                 return (
                   <div
                     key={ver.id}
@@ -815,11 +838,10 @@ export function LhppTemplatesSection() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-xs">{ver.version_code}</span>
-                        {isActive && <Badge tone="success">Aktif Saat Ini</Badge>}
-                        {ver.status === 'PUBLISHED' && !isActive && <Badge tone="neutral">Arsip Rilis</Badge>}
+                        {isActive ? <Badge tone="success">Aktif Saat Ini</Badge> : <Badge tone="neutral">Arsip Rilis</Badge>}
                       </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-                        {ver.change_notes || 'Rilis awal template.'}
+                        {ver.changelog || ver.change_notes || ver.title || 'Rilis awal template.'}
                       </div>
                       {ver.regulation_reference && (
                         <div className="text-[10px] text-slate-500 mt-0.5">
@@ -828,7 +850,7 @@ export function LhppTemplatesSection() {
                       )}
                     </div>
                     <div className="text-right text-[11px] text-slate-400 font-mono">
-                      {ver.published_at ? new Date(ver.published_at).toLocaleDateString('id-ID') : '-'}
+                      {verDate ? new Date(verDate).toLocaleDateString('id-ID') : '-'}
                     </div>
                   </div>
                 );

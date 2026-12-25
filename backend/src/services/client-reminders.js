@@ -1,6 +1,7 @@
 import { env } from '../config/env.js';
 import { query } from '../database/pool.js';
 import { isValidEmail, normalizePhone, sendEmail, sendWhatsApp } from './notifier.js';
+import { getCompanyProfile, getReminderTemplates } from './system-settings-service.js';
 
 const STAGES = [
   { code: 'H7', maxDays: 7 },
@@ -25,7 +26,7 @@ function formatDateId(value) {
   return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
-export function buildReminderMessage(group) {
+export function buildReminderMessage(group, { templates = null, companyProfile = null } = {}) {
   const firstUnit = group.units[0];
   const pic = firstUnit.contact_name ? `Bapak/Ibu ${firstUnit.contact_name}` : 'Bapak/Ibu PIC K3';
   const timing = `akan jatuh tempo dalam ${firstUnit.days_remaining} hari`;
@@ -36,17 +37,42 @@ export function buildReminderMessage(group) {
     )
     .join('\n');
 
+  const companyName = companyProfile?.legal_name || companyProfile?.company_name || 'PT Upaya Riksa Daya';
+  const companyPhone = companyProfile?.phone || '(021) 489 1409';
+  const companyEmail = companyProfile?.email || 'urd@upayariksadaya.com';
+
+  const stageKey = String(group.stage || '').toLowerCase();
+  const stageTpl =
+    templates?.[stageKey]?.whatsapp_body ||
+    templates?.[stageKey]?.body ||
+    templates?.[group.stage]?.whatsapp_body ||
+    templates?.[group.stage]?.body ||
+    null;
+
+  if (stageTpl && typeof stageTpl === 'string' && stageTpl.trim()) {
+    return stageTpl
+      .replace(/\{pic_name\}|\{CONTACT_NAME\}/g, firstUnit.contact_name || 'PIC K3')
+      .replace(/\{client_name\}|\{CLIENT_NAME\}/g, firstUnit.client_name || '')
+      .replace(/\{days_remaining\}|\{DAYS_REMAINING\}/g, String(firstUnit.days_remaining ?? ''))
+      .replace(/\{units\}|\{UNIT_LIST\}/g, units)
+      .replace(/\{object_name\}|\{OBJECT_NAME\}/g, firstUnit.object_name || '')
+      .replace(/\{valid_until\}|\{VALID_UNTIL\}/g, formatDateId(firstUnit.valid_until))
+      .replace(/\{company_name\}|\{COMPANY_NAME\}/g, companyName)
+      .replace(/\{company_phone\}/g, companyPhone)
+      .replace(/\{company_email\}/g, companyEmail);
+  }
+
   return [
     `Yth. ${pic} (${firstUnit.client_name}),`,
     '',
-    `Kami dari PT Upaya Riksa Daya menginformasikan bahwa masa berlaku riksa uji berkala peralatan berikut ${timing}:`,
+    `Kami dari ${companyName} menginformasikan bahwa masa berlaku riksa uji berkala peralatan berikut ${timing}:`,
     units,
     '',
     'Agar operasional tetap memenuhi ketentuan K3, silakan hubungi kami untuk penjadwalan pemeriksaan perpanjangan.',
     '',
     'Terima kasih.',
-    'PT Upaya Riksa Daya',
-    'Telp. (021) 489 1409 | urd@upayariksadaya.com'
+    companyName,
+    `Telp. ${companyPhone} | ${companyEmail}`
   ].join('\n');
 }
 
@@ -117,7 +143,11 @@ export async function dispatchClientReminders() {
   const summary = { evaluated: 0, sent: 0, simulated: 0, failed: 0, skipped: 0 };
   if (!env.clientRemindersEnabled) return summary;
 
-  const units = await loadCandidates();
+  const [units, reminderTemplates, companyProfile] = await Promise.all([
+    loadCandidates(),
+    getReminderTemplates().catch(() => ({})),
+    getCompanyProfile().catch(() => null)
+  ]);
   const groups = new Map();
   for (const unit of units) {
     const stage = resolveClientStage(unit.days_remaining);
@@ -143,7 +173,7 @@ export async function dispatchClientReminders() {
     const doneChannels = new Set(
       done.filter((row) => row.completed === group.units.length).map((row) => row.channel)
     );
-    const message = buildReminderMessage(group);
+    const message = buildReminderMessage(group, { templates: reminderTemplates, companyProfile });
     const subject = `Pengingat Perpanjangan Riksa Uji K3: ${firstUnit.client_name}`;
 
     const idempPrefix = `${firstUnit.client_name}:${firstUnit.valid_until}:${group.stage}`;

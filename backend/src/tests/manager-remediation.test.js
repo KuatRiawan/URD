@@ -97,8 +97,6 @@ describe('Stage 4 — Manager (PIMPINAN / MANAGER) RBAC, Monitoring & SLA Suite'
       ['patch', `/api/v1/inspections/templates/versions/${fakeId}/validate`],
       ['post', `/api/v1/inspections/${fakeId}/reopen`],
       ['post', `/api/v1/lhpp/${fakeId}/admin-review`],
-      ['post', `/api/v1/lhpp/${fakeId}/ak3-approve`],
-      ['post', `/api/v1/lhpp/${fakeId}/ak3-return`],
       ['post', `/api/v1/lhpp-templates/${fakeId}/preview`],
       ['post', `/api/v1/bap/${fakeId}/share-log`],
       ['post', `/api/v1/bap/${fakeId}/finalize`],

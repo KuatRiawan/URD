@@ -157,16 +157,62 @@ if (!env.isTest) {
     })
   );
   app.use(
-    ['/api/v1/auth/refresh', '/api/v1/auth/change-password'],
+    '/api/v1/auth/refresh',
     rateLimit({
       windowMs: 15 * 60 * 1000,
-      max: 40,
+      max: 200,
       standardHeaders: true,
       legacyHeaders: false,
       message: {
         error: {
           code: 'RATE_LIMITED',
-          message: 'Terlalu banyak permintaan sesi atau kata sandi. Coba beberapa saat lagi.'
+          message: 'Terlalu banyak permintaan pembaruan sesi. Coba beberapa saat lagi.'
+        }
+      }
+    })
+  );
+  app.use(
+    '/api/v1/auth/password',
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 20,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Terlalu banyak percobaan ubah kata sandi. Coba beberapa saat lagi.'
+        }
+      }
+    })
+  );
+  app.use(
+    '/api/v1/system-settings/backups',
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 20,
+      skip: (req) => req.method !== 'POST',
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Terlalu banyak permintaan pembuatan backup. Silakan coba beberapa saat lagi.'
+        }
+      }
+    })
+  );
+  app.use(
+    ['/api/v1/system-settings/test-whatsapp', '/api/v1/system-settings/test-email'],
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 20,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Terlalu banyak permintaan uji gateway. Silakan coba beberapa saat lagi.'
         }
       }
     })

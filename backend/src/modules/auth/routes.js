@@ -74,7 +74,7 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
       `SELECT id, email, username, employee_id, full_name, role, phone, password_hash, is_active,
               avatar_url, signature_url, signer_title
        FROM users
-       WHERE lower(username) = lower($1) OR lower(email::text) = lower($1)
+       WHERE archived_at IS NULL AND (lower(username) = lower($1) OR lower(email::text) = lower($1))
        LIMIT 1`,
       [identifier]
     );
@@ -145,7 +145,7 @@ router.post('/refresh', async (req, res, next) => {
     const tokenHash = hashToken(rawRefresh);
     const rotated = await withTransaction(async (client) => {
       const { rows } = await client.query(
-        `SELECT rs.*, u.email, u.username, u.employee_id, u.full_name, u.role, u.phone, u.is_active,
+        `SELECT rs.*, u.email, u.username, u.employee_id, u.full_name, u.role, u.phone, u.is_active, u.archived_at,
                 u.avatar_url, u.signature_url, u.signer_title
          FROM refresh_sessions rs
          JOIN users u ON u.id = rs.user_id
@@ -168,7 +168,7 @@ router.post('/refresh', async (req, res, next) => {
         };
       }
 
-      if (new Date(session.expires_at) <= new Date() || !session.is_active) {
+      if (new Date(session.expires_at) <= new Date() || !session.is_active || session.archived_at) {
         return {
           error: new AppError(401, 'SESSION_EXPIRED', 'Sesi telah berakhir. Silakan masuk kembali.')
         };
@@ -271,7 +271,22 @@ const updateProfileSchema = Joi.object({
     'string.email': 'Format alamat email tidak valid.'
   }),
   phone: Joi.string().allow('', null),
-  avatarUrl: Joi.string().max(2000000).allow('', null),
+  avatarUrl: Joi.string()
+    .max(2000000)
+    .allow('', null)
+    .custom((value, helpers) => {
+      if (!value) return value;
+      const v = String(value).trim();
+      const isInternalFile = /^\/api\/v1\/dashboard\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+      const isSafeDataImg = /^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(v);
+      if (!isInternalFile && !isSafeDataImg) {
+        return helpers.error('avatar.invalid');
+      }
+      return v;
+    })
+    .messages({
+      'avatar.invalid': 'URL foto profil harus berupa file internal sistem atau gambar PNG/JPEG/WEBP.'
+    }),
   signerTitle: Joi.string().max(160).allow('', null).optional()
 });
 
@@ -311,9 +326,11 @@ router.get('/me', authenticate, async (req, res, next) => {
                       'categoryCode', oc.code,
                       'categoryName', oc.name,
                       'certificateNo', ic.certificate_no,
+                      'scope', ic.scope,
+                      'isActive', ic.is_active,
                       'validFrom', ic.valid_from,
                       'validUntil', ic.valid_until,
-                      'isValid', (ic.valid_until >= CURRENT_DATE),
+                      'isValid', (ic.is_active = true AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)),
                       'skpFileId', ic.skp_file_id,
                       'skpFileName', sf.original_name,
                       'licenseFileId', ic.license_file_id,
@@ -593,15 +610,23 @@ router.put('/password', authenticate, validate(changePasswordSchema), async (req
     }
 
     const newHash = await bcrypt.hash(newPassword, 10);
-    await query('UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2', [newHash, req.user.id]);
-
-    await recordAudit({
-      userId: req.user.id,
-      action: 'USER_CHANGE_PASSWORD',
-      entity: 'users',
-      entityId: req.user.id,
-      summary: { message: 'Kata sandi akun diubah oleh pengguna' },
-      ip: req.ip
+    await withTransaction(async (client) => {
+      await client.query('UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2', [newHash, req.user.id]);
+      await client.query(
+        'UPDATE refresh_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL',
+        [req.user.id]
+      );
+      await recordAudit(
+        {
+          userId: req.user.id,
+          action: 'USER_CHANGE_PASSWORD',
+          entity: 'users',
+          entityId: req.user.id,
+          summary: { message: 'Kata sandi akun diubah oleh pengguna dan seluruh sesi lama dicabut' },
+          ip: req.ip
+        },
+        client
+      );
     });
 
     return res.json({

@@ -30,7 +30,7 @@ const createUserSchema = Joi.object({
   }),
   fullName: Joi.string().min(2).max(120).required(),
   role: Joi.string()
-    .valid('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'INSPECTOR', 'AHLI_K3', 'PIMPINAN')
+    .valid('ADMIN_SISTEM', 'MARKETING', 'ADMIN_KANTOR', 'INSPECTOR', 'AHLI_K3', 'PIMPINAN', 'MANAGER')
     .required(),
   phone: Joi.string().allow('', null),
   password: Joi.string().pattern(STRONG_PASSWORD_REGEX).required().messages({
@@ -46,7 +46,7 @@ const updateUserSchema = Joi.object({
     'string.pattern.base': 'Username 3–60 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).'
   }),
   email: Joi.string().trim().email(),
-  role: Joi.string().valid('ADMIN_SISTEM', 'MARKETING', 'INSPECTOR', 'PIMPINAN', 'ADMIN_KANTOR', 'AHLI_K3'),
+  role: Joi.string().valid('ADMIN_SISTEM', 'MARKETING', 'INSPECTOR', 'PIMPINAN', 'MANAGER', 'ADMIN_KANTOR', 'AHLI_K3'),
   phone: Joi.string().allow('', null),
   employeeId: Joi.string().max(60).allow('', null),
   employeeNo: Joi.string().max(100).allow('', null),
@@ -72,6 +72,8 @@ router.get('/', async (req, res, next) => {
     if (role) {
       if (role === 'AHLI_K3' || role === 'INSPECTOR') {
         conds.push(`u.role IN ('AHLI_K3', 'INSPECTOR')`);
+      } else if (role === 'MANAGER' || role === 'PIMPINAN') {
+        conds.push(`u.role IN ('PIMPINAN', 'MANAGER')`);
       } else {
         params.push(role);
         conds.push(`u.role = $${params.length}`);
@@ -137,7 +139,8 @@ router.get('/:id/activity', async (req, res, next) => {
 
 router.post('/', validate(createUserSchema), async (req, res, next) => {
   try {
-    const { email, username, fullName, role, phone, password, employeeId, employeeNo } = req.body;
+    const { email, username, fullName, role: rawRole, phone, password, employeeId, employeeNo } = req.body;
+    const role = rawRole === 'MANAGER' ? 'PIMPINAN' : rawRole;
     const cleanEmail = email.trim().toLowerCase();
     const cleanUsername = username && username.trim() ? username.trim().toLowerCase() : deriveUsernameFromEmail(cleanEmail);
     const cleanEmployeeId = (employeeId ?? employeeNo ?? '').trim() || null;
@@ -205,7 +208,8 @@ router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
       }
       const cur = existingRows[0];
       const nextHash = password && password.trim() ? await bcrypt.hash(password, 10) : cur.password_hash;
-      const nextRole = role ?? cur.role;
+      const normalizedRoleInput = role === 'MANAGER' ? 'PIMPINAN' : role;
+      const nextRole = normalizedRoleInput ?? cur.role;
       const nextActive = isActive ?? cur.is_active;
       const nextUsername = username !== undefined ? username.trim().toLowerCase() : cur.username;
       const nextEmail = email !== undefined ? email.trim().toLowerCase() : cur.email;
@@ -235,7 +239,7 @@ router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
       );
 
       let savedEmployeeNo = nextEmployeeId || null;
-      if (['AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'].includes(nextRole) || effectiveEmployeeIdInput !== undefined) {
+      if (['AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER'].includes(nextRole)) {
         const { rows: insRows } = await client.query(
           `INSERT INTO inspectors (user_id, employee_no)
            VALUES ($1, $2)
@@ -247,7 +251,7 @@ router.patch('/:id', validate(updateUserSchema), async (req, res, next) => {
         );
         savedEmployeeNo = insRows[0]?.employee_no || nextEmployeeId || null;
       }
-      if (!nextActive) {
+      if (!nextActive || (password && password.trim())) {
         await client.query(
           'UPDATE refresh_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL',
           [id]
@@ -314,10 +318,17 @@ router.delete('/:id', async (req, res, next) => {
       const depCheck = await client.query(
         `SELECT
            (SELECT count(*)::int FROM orders WHERE created_by = $1) AS orders_count,
+           (SELECT count(*)::int FROM order_objects WHERE inspector_id = $1) AS order_objects_count,
+           (SELECT count(*)::int FROM inspection_activities WHERE inspector_id = $1 OR created_by = $1 OR approved_by = $1 OR proposed_by = $1) AS activities_count,
            (SELECT count(*)::int FROM inspections WHERE inspector_id = $1) AS inspections_count,
            (SELECT count(*)::int FROM assignments WHERE inspector_id = $1 OR assigned_by = $1) AS assignments_count,
            (SELECT count(*)::int FROM lhpp_documents WHERE prepared_by = $1 OR reviewed_by = $1 OR approved_by = $1 OR specialist_ak3_id = $1 OR ak3_approved_by = $1) AS lhpp_count,
+           (SELECT count(*)::int FROM lhpp_template_versions WHERE created_by = $1) AS lhpp_tpl_ver_count,
            (SELECT count(*)::int FROM bap_documents WHERE created_by = $1 OR finalized_by = $1) AS bap_count,
+           (SELECT count(*)::int FROM suket_documents WHERE created_by = $1) AS suket_count,
+           (SELECT count(*)::int FROM document_distributions WHERE dispatched_by = $1) AS dist_count,
+           (SELECT count(*)::int FROM renewal_followups WHERE recorded_by = $1) AS followup_count,
+           (SELECT count(*)::int FROM database_backups WHERE created_by = $1) AS backup_count,
            (SELECT count(*)::int FROM clients WHERE created_by = $1) AS clients_count,
            (SELECT count(*)::int FROM test_objects WHERE created_by = $1) AS objects_count,
            (SELECT count(*)::int FROM operational_issues WHERE reported_by = $1 OR assigned_to = $1) AS issues_count,
@@ -327,10 +338,17 @@ router.delete('/:id', async (req, res, next) => {
       const deps = depCheck.rows[0];
       const totalDeps =
         (deps.orders_count || 0) +
+        (deps.order_objects_count || 0) +
+        (deps.activities_count || 0) +
         (deps.inspections_count || 0) +
         (deps.assignments_count || 0) +
         (deps.lhpp_count || 0) +
+        (deps.lhpp_tpl_ver_count || 0) +
         (deps.bap_count || 0) +
+        (deps.suket_count || 0) +
+        (deps.dist_count || 0) +
+        (deps.followup_count || 0) +
+        (deps.backup_count || 0) +
         (deps.clients_count || 0) +
         (deps.objects_count || 0) +
         (deps.issues_count || 0) +

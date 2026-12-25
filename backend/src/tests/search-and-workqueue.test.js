@@ -366,8 +366,21 @@ describe('Search and Work Queue API Modules', () => {
   });
 
   it('mengembalikan summary dashboard lengkap dengan recentActivities untuk admin', async () => {
-    const querySpy = vi.spyOn(poolModule, 'query').mockImplementation(async (sql) => {
+    const querySpy = vi.spyOn(poolModule, 'query').mockImplementation(async (sql, params) => {
       if (sql.includes('FROM users WHERE id = $1')) {
+        if (params?.[0] === managerId) {
+          return {
+            rows: [
+              {
+                id: managerId,
+                email: 'pimpinan@upayariksadaya.com',
+                full_name: 'Pimpinan URD',
+                role: 'PIMPINAN',
+                is_active: true
+              }
+            ]
+          };
+        }
         return {
           rows: [
             {
@@ -490,8 +503,16 @@ describe('Search and Work Queue API Modules', () => {
     expect(res.body.metrics).toBeDefined();
     expect(res.body.metrics.activeOrders).toBe(3);
     expect(res.body.recentActivities).toBeDefined();
-    expect(res.body.recentActivities.length).toBe(1);
-    expect(res.body.recentActivities[0].action).toBe('LOGIN');
+    // ADMIN_KANTOR tidak menerima global audit_logs (hanya ADMIN_SISTEM & PIMPINAN).
+    expect(res.body.recentActivities.length).toBe(0);
+    expect(res.body.recentAudits).toBeUndefined();
+
+    const mgrRes = await request(app)
+      .get('/api/v1/dashboard/summary')
+      .set('Authorization', `Bearer ${managerToken}`);
+    expect(mgrRes.status).toBe(200);
+    expect(mgrRes.body.recentActivities.length).toBe(1);
+    expect(mgrRes.body.recentActivities[0].action).toBe('LOGIN');
 
     querySpy.mockRestore();
   });

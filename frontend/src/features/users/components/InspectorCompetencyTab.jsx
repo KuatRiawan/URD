@@ -16,15 +16,16 @@ import { Modal } from '../../../components/ui/Modal.jsx';
 import { useConfirm, useToast } from '../../../components/ui/FeedbackProvider.jsx';
 import { formatDate } from '../../../lib/utils/format.js';
 
-export function InspectorCompetencyTab() {
+export function InspectorCompetencyTab({ focusUserId = null, onClearFocus = null }) {
   const confirm = useConfirm();
   const toast = useToast();
   const [inspectors, setInspectors] = useState([]);
+  const [k3Categories, setK3Categories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [search, setSearch] = useState('');
-  const [validityFilter, setValidityFilter] = useState('ALL'); // ALL | AKTIF | AKAN_HABIS | KEDALUWARSA
+  const [validityFilter, setValidityFilter] = useState('ALL'); // ALL | AKTIF | AKAN_HABIS | KEDALUWARSA | NONAKTIF
 
   useEffect(() => {
     if (feedback) {
@@ -45,6 +46,8 @@ export function InspectorCompetencyTab() {
   const [compForm, setCompForm] = useState({
     categoryId: 1,
     certificateNo: '',
+    scope: '',
+    isActive: true,
     validFrom: '',
     validUntil: '',
     skpFile: null,
@@ -56,24 +59,21 @@ export function InspectorCompetencyTab() {
   const [profileModal, setProfileModal] = useState(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  const k3Categories = [
-    { id: 1, code: 'PAA', name: 'Pesawat Angkat & Angkut' },
-    { id: 2, code: 'PTP', name: 'Pesawat Tenaga & Produksi' },
-    { id: 3, code: 'PUBT', name: 'Pesawat Uap, Bejana Tekan & Tangki Timbun' },
-    { id: 4, code: 'EES', name: 'Elevator & Eskalator' },
-    { id: 5, code: 'IPK', name: 'Instalasi Proteksi Kebakaran' },
-    { id: 6, code: 'ILP', name: 'Instalasi Listrik & Penyalur Petir' },
-    { id: 7, code: 'LTK', name: 'Lingkungan Kerja & Bahan Berbahaya' }
-  ];
-
   const loadInspectors = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await api.get('/inspectors', { params: { includeManagers: 1 } });
-      setInspectors(res.data?.items || []);
+      const [insRes, catRes] = await Promise.all([
+        api.get('/inspectors', { params: { includeManagers: 1 } }),
+        Promise.resolve(api.get('/objects/categories')).catch(() => ({ data: { items: [] } }))
+      ]);
+      setInspectors(insRes?.data?.items || []);
+      const cats = catRes?.data?.items || catRes?.data?.categories || [];
+      if (Array.isArray(cats) && cats.length > 0) {
+        setK3Categories(cats);
+      }
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat rekam kompetensi Ahli K3.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat rekam kompetensi Ahli K3.');
     } finally {
       setLoading(false);
     }
@@ -105,10 +105,11 @@ export function InspectorCompetencyTab() {
   const filteredInspectors = useMemo(() => {
     const q = search.trim().toLowerCase();
     return inspectors
+      .filter((ins) => !focusUserId || ins.id === focusUserId)
       .map((ins) => {
         const visibleCompetencies = (ins.competencies || []).filter((c) => {
           if (validityFilter === 'ALL') return true;
-          const st = c.validityStatus || (c.isValid === false ? 'KEDALUWARSA' : 'AKTIF');
+          const st = c.validityStatus || (c.isActive === false ? 'NONAKTIF' : c.isValid === false ? 'KEDALUWARSA' : 'AKTIF');
           return st === validityFilter;
         });
         return { ...ins, visibleCompetencies };
@@ -124,11 +125,12 @@ export function InspectorCompetencyTab() {
           (c) =>
             (c.categoryCode || c.category_code || '').toLowerCase().includes(q) ||
             (c.categoryName || c.category_name || '').toLowerCase().includes(q) ||
-            (c.certificateNo || '').toLowerCase().includes(q)
+            (c.certificateNo || '').toLowerCase().includes(q) ||
+            (c.scope || '').toLowerCase().includes(q)
         );
         return matchUser || matchComp;
       });
-  }, [inspectors, validityFilter, search]);
+  }, [inspectors, focusUserId, validityFilter, search]);
 
   const openAddCompetency = (ins) => {
     setCompetencyModal({
@@ -137,8 +139,10 @@ export function InspectorCompetencyTab() {
       inspectorName: ins.fullName
     });
     setCompForm({
-      categoryId: 1,
+      categoryId: k3Categories[0]?.id || 1,
       certificateNo: '',
+      scope: '',
+      isActive: true,
       validFrom: '',
       validUntil: '',
       skpFile: null,
@@ -154,8 +158,10 @@ export function InspectorCompetencyTab() {
       compId: comp.id
     });
     setCompForm({
-      categoryId: comp.categoryId || 1,
+      categoryId: comp.categoryId || k3Categories[0]?.id || 1,
       certificateNo: comp.certificateNo || '',
+      scope: comp.scope || '',
+      isActive: comp.isActive !== false,
       validFrom: comp.validFrom ? String(comp.validFrom).slice(0, 10) : '',
       validUntil: comp.validUntil ? String(comp.validUntil).slice(0, 10) : '',
       skpFile: null,
@@ -197,6 +203,8 @@ export function InspectorCompetencyTab() {
         const fd = new FormData();
         fd.append('categoryId', String(Number(compForm.categoryId)));
         fd.append('certificateNo', compForm.certificateNo.trim());
+        fd.append('scope', compForm.scope.trim());
+        fd.append('isActive', String(compForm.isActive !== false));
         if (compForm.validFrom) fd.append('validFrom', compForm.validFrom);
         fd.append('validUntil', compForm.validUntil);
         if (compForm.skpFile) fd.append('skpFile', compForm.skpFile);
@@ -207,6 +215,8 @@ export function InspectorCompetencyTab() {
         body = {
           categoryId: Number(compForm.categoryId),
           certificateNo: compForm.certificateNo.trim(),
+          scope: compForm.scope.trim() || null,
+          isActive: compForm.isActive !== false,
           validFrom: compForm.validFrom || null,
           validUntil: compForm.validUntil
         };
@@ -247,7 +257,7 @@ export function InspectorCompetencyTab() {
       setProfileModal(null);
       await loadInspectors();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memperbarui data kepegawaian Ahli K3.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memperbarui data kepegawaian Ahli K3.');
     } finally {
       setSavingProfile(false);
     }
@@ -291,7 +301,7 @@ export function InspectorCompetencyTab() {
                   key={pill.key}
                   type="button"
                   onClick={() => setValidityFilter(pill.key)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#C81E1E] text-white'
                       : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.08] dark:hover:bg-white/[0.10]'
@@ -313,6 +323,16 @@ export function InspectorCompetencyTab() {
           </div>
 
           <div className="relative w-full lg:w-72">
+            {focusUserId && onClearFocus && (
+              <button
+                type="button"
+                onClick={onClearFocus}
+                className="mb-2 lg:mb-0 lg:mr-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-900 dark:text-amber-200 cursor-pointer"
+              >
+                <span>Menampilkan 1 personel terpilih</span>
+                <span>×</span>
+              </button>
+            )}
             <MagnifyingGlass
               size={15}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]"
@@ -382,19 +402,23 @@ export function InspectorCompetencyTab() {
                     </span>
                   ) : (
                     ins.visibleCompetencies.map((c) => {
-                      const status = c.validityStatus || (c.isValid === false ? 'KEDALUWARSA' : 'AKTIF');
+                      const status = c.validityStatus || (c.isActive === false ? 'NONAKTIF' : c.isValid === false ? 'KEDALUWARSA' : 'AKTIF');
                       const tone =
-                        status === 'KEDALUWARSA'
-                          ? 'danger'
-                          : status === 'AKAN_HABIS'
-                            ? 'warning'
-                            : 'success';
+                        status === 'NONAKTIF'
+                          ? 'neutral'
+                          : status === 'KEDALUWARSA'
+                            ? 'danger'
+                            : status === 'AKAN_HABIS'
+                              ? 'warning'
+                              : 'success';
                       const label =
-                        status === 'KEDALUWARSA'
-                          ? 'Kedaluwarsa'
-                          : status === 'AKAN_HABIS'
-                            ? 'Akan Habis'
-                            : 'Aktif';
+                        status === 'NONAKTIF'
+                          ? 'Nonaktif'
+                          : status === 'KEDALUWARSA'
+                            ? 'Kedaluwarsa'
+                            : status === 'AKAN_HABIS'
+                              ? 'Akan Habis'
+                              : 'Aktif';
                       const code = c.categoryCode || c.category_code || '';
 
                       return (
@@ -425,6 +449,11 @@ export function InspectorCompetencyTab() {
                               <span>s/d {formatDate(c.validUntil)}</span>
                               <Badge tone={tone} size="xs">{label}</Badge>
                             </div>
+                            {c.scope && (
+                              <div className="text-[10px] text-[#6E6E73] dark:text-[#98989D] max-w-[240px] truncate" title={c.scope}>
+                                Ruang lingkup: {c.scope}
+                              </div>
+                            )}
                             {(c.skpFileId || c.licenseFileId) && (
                               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                 {c.skpFileId && (
@@ -552,6 +581,34 @@ export function InspectorCompetencyTab() {
                 placeholder="Contoh: KEP.P.5/345/AS.02.01/III/2024"
                 className="w-full h-10 px-3 border border-black/[0.10] dark:border-white/[0.12] rounded-xl bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] font-mono"
               />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-1.5">
+                  Ruang Lingkup Kompetensi (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={compForm.scope}
+                  onChange={(e) => setCompForm({ ...compForm, scope: e.target.value })}
+                  placeholder="Contoh: Pesawat Angkat / Overhead Crane"
+                  className="w-full h-10 px-3 border border-black/[0.10] dark:border-white/[0.12] rounded-xl bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-1.5">
+                  Status Kompetensi
+                </label>
+                <select
+                  value={compForm.isActive ? 'true' : 'false'}
+                  onChange={(e) => setCompForm({ ...compForm, isActive: e.target.value === 'true' })}
+                  className="w-full h-10 px-3 border border-black/[0.10] dark:border-white/[0.12] rounded-xl bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] font-medium"
+                >
+                  <option value="true">Aktif (Dapat Mengesahkan LHPP)</option>
+                  <option value="false">Nonaktif (Ditangguhkan)</option>
+                </select>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { logger, maskEmail, maskPhone, sendOperationalAlert } from './logger.js';
 import { recordNotificationMetric } from './metrics.js';
 import { getSmtpConfig, getWhatsAppConfig, resolveWhatsAppProvider } from './system-settings-service.js';
+import { assertSafeExternalUrl, assertSafeSmtpHost } from '../utils/network-safety.js';
 
 let cachedTransporterKey = null;
 let cachedTransporter = null;
@@ -287,6 +288,7 @@ export async function testSmtpConnection(customConfig = null, recipient = null) 
   if (!conf.host || !conf.user) {
     throw new Error('Konfigurasi SMTP belum lengkap: Host dan Username autentikasi wajib diisi.');
   }
+  assertSafeSmtpHost(conf.host);
   if (isMaskedSecret(conf.pass)) {
     throw new Error('Password / App Password SMTP belum dikonfigurasi. Silakan isi password SMTP terlebih dahulu sebelum menguji koneksi.');
   }
@@ -333,6 +335,9 @@ export async function testSmtpConnection(customConfig = null, recipient = null) 
 }
 
 function postWhatsApp(conf, target, message, { fetchImpl = fetch, timeout = 8000, test = false } = {}) {
+  if (conf.provider !== 'OPENWA') {
+    assertSafeExternalUrl(conf.apiUrl, 'Endpoint URL API WhatsApp Gateway');
+  }
   const token = conf.token || conf.apiKey;
   const waba = conf.provider === 'WABA';
   const payload = test
@@ -345,7 +350,7 @@ function postWhatsApp(conf, target, message, { fetchImpl = fetch, timeout = 8000
       ? JSON.stringify({ messaging_product: 'whatsapp', to: normalizePhone(target), ...payload })
       : new URLSearchParams({ target, message, countryCode: '62' }),
     signal: AbortSignal.timeout(timeout),
-    redirect: waba || conf.provider === 'OPENWA' ? 'error' : 'follow'
+    redirect: 'error'
   });
 }
 
@@ -364,6 +369,9 @@ export async function testWhatsAppConnection(customConfig = null) {
 
   if (!conf.apiUrl) {
     throw new Error('Endpoint URL API WhatsApp Gateway wajib diisi.');
+  }
+  if (conf.provider !== 'OPENWA') {
+    assertSafeExternalUrl(conf.apiUrl, 'Endpoint URL API WhatsApp Gateway');
   }
   if (isMaskedSecret(conf.token)) {
     throw new Error('Token / API Key WhatsApp Gateway belum dikonfigurasi. Silakan isi API Key yang valid sebelum menguji koneksi.');

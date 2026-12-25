@@ -14,7 +14,7 @@ const MATRIX_GROUPS = [
     group: 'Operasional & Lapangan',
     rows: [
       { name: 'Booking & Order Masuk', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'view', PIMPINAN: 'view', MARKETING: 'manage' } },
-      { name: 'Jadwal & Penugasan', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'view', PIMPINAN: 'view', MARKETING: 'view' } },
+      { name: 'Jadwal & Penugasan', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'view', PIMPINAN: 'view', MARKETING: 'manage' } },
       { name: 'Objek Uji K3', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'view', PIMPINAN: 'view', MARKETING: 'manage' } },
       { name: 'Inspeksi & Dokumentasi', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'view', AHLI_K3: 'manage', PIMPINAN: 'view', MARKETING: 'none' } }
     ]
@@ -22,17 +22,19 @@ const MATRIX_GROUPS = [
   {
     group: 'Dokumen & Sertifikasi',
     rows: [
-      { name: 'Dokumen LHPP', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'manage', PIMPINAN: 'view', MARKETING: 'view' } },
+      { name: 'Dokumen LHPP & QC Admin', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'manage', PIMPINAN: 'view', MARKETING: 'view' } },
+      { name: 'Pengesahan AK3 Spesialis*', perms: { ADMIN_SISTEM: 'none', ADMIN_KANTOR: 'none', AHLI_K3: 'manage', PIMPINAN: 'manage', MARKETING: 'none' } },
       { name: 'Berita Acara (BAP)', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'manage', PIMPINAN: 'view', MARKETING: 'none' } },
       { name: 'Distribusi & BAST', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'none', PIMPINAN: 'view', MARKETING: 'none' } },
-      { name: 'Registri Suket K3', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'none', PIMPINAN: 'view', MARKETING: 'view' } }
+      { name: 'Registri Suket K3', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'view', PIMPINAN: 'view', MARKETING: 'view' } }
     ]
   },
   {
     group: 'Administrasi Sistem',
     rows: [
-      { name: 'Pengguna & SKP AK3', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'view', AHLI_K3: 'none', PIMPINAN: 'none', MARKETING: 'none' } },
-      { name: 'Log Audit & Pengaturan', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'none', AHLI_K3: 'none', PIMPINAN: 'view', MARKETING: 'none' } }
+      { name: 'Pengguna & SKP AK3', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'view', AHLI_K3: 'none', PIMPINAN: 'view', MARKETING: 'none' } },
+      { name: 'Log Audit', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'none', AHLI_K3: 'none', PIMPINAN: 'view', MARKETING: 'none' } },
+      { name: 'Pengaturan & Backup', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'none', AHLI_K3: 'none', PIMPINAN: 'none', MARKETING: 'none' } }
     ]
   }
 ];
@@ -129,6 +131,9 @@ export function RbacMatrixTab() {
             ))}
           </tbody>
         </table>
+      </div>
+      <div className="px-5 py-2.5 border-t border-black/[0.06] dark:border-white/[0.07] text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+        * Pengesahan LHPP hanya diizinkan bagi pengguna (Inspector atau Manager) yang memiliki kompetensi AK3 Spesialis aktif sesuai bidang alat dan ditugaskan pada LHPP tersebut.
       </div>
     </div>
   );

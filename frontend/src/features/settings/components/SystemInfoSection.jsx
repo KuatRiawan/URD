@@ -27,30 +27,41 @@ export function SystemInfoSection({ systemOverview }) {
         <CardContent className="space-y-3">
           <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400">Trigger Audit Log Immutability:</span>
-            <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-              <CheckCircle size={15} weight="fill" />
-              trg_audit_logs_immutable (Aktif)
+            <span
+              className={`font-bold flex items-center gap-1 ${
+                info.auditTriggerActive === false
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              }`}
+            >
+              {info.auditTriggerActive === false ? (
+                <WarningCircle size={15} weight="fill" />
+              ) : (
+                <CheckCircle size={15} weight="fill" />
+              )}
+              {info.auditTriggerName || 'audit_logs_no_update'}{' '}
+              ({info.auditTriggerActive === false ? 'Tidak Terdeteksi' : 'Aktif'})
             </span>
           </div>
 
           <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400">Database Engine:</span>
             <span className="font-semibold text-slate-800 dark:text-slate-200">
-              {info.databaseVersion || 'PostgreSQL 16+'}
+              {info.databaseVersion || 'PostgreSQL'}
             </span>
           </div>
 
           <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400">Ukuran Database Relasional:</span>
             <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-              {info.databaseSize || '14 MB'}
+              {info.databaseSize || '-'}
             </span>
           </div>
 
           <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400">Total Tabel Database:</span>
             <span className="font-bold text-slate-800 dark:text-slate-200">
-              {info.totalTables || 45} Tabel Terstruktur
+              {info.totalTables != null ? `${info.totalTables} Tabel Terstruktur` : '-'}
             </span>
           </div>
 
@@ -114,11 +125,21 @@ export function SystemInfoSection({ systemOverview }) {
 
           <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50">
             <div className="flex items-center justify-between mb-0.5">
-              <span className="font-bold text-rose-700 dark:text-rose-300">PIMPINAN (Executive Monitoring)</span>
-              <span className="text-[10px] font-mono text-slate-400">Hak Akses: Read-Only Audit</span>
+              <span className="font-bold text-teal-700 dark:text-teal-300">MARKETING (Sales &amp; Penjadwalan)</span>
+              <span className="text-[10px] font-mono text-slate-400">Hak Akses: CRM &amp; Booking</span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-              Monitoring tren efisiensi SLA, beban kerja Ahli K3, dan audit trail operasional tanpa hak modifikasi teknis.
+              Mengelola data klien, Booking/PO, unit riksa uji, penjadwalan Inspector, dan tindak lanjut pengingat perpanjangan.
+            </p>
+          </div>
+
+          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50">
+            <div className="flex items-center justify-between mb-0.5">
+              <span className="font-bold text-rose-700 dark:text-rose-300">PIMPINAN / MANAGER (Monitoring &amp; Opsional AK3)</span>
+              <span className="text-[10px] font-mono text-slate-400">Read-Only + SKP Opsional</span>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+              Monitoring tren SLA, beban kerja Inspector, dan audit trail. Hanya dapat mengesahkan LHPP bila memiliki kompetensi AK3 Spesialis aktif sesuai bidang dan ditugaskan pada LHPP tersebut.
             </p>
           </div>
         </CardContent>

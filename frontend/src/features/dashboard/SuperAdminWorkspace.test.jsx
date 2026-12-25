@@ -188,6 +188,7 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       ];
 
       api.get.mockResolvedValueOnce({ data: { items: mockInspectors } });
+      api.get.mockResolvedValueOnce({ data: { items: [{ id: 1, code: 'PAA', name: 'Pesawat Angkat & Angkut' }] } });
 
       render(<InspectorCompetencyTab />);
 
@@ -533,7 +534,7 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
 
       expect(screen.getByText(/Keandalan Database & Integritas Data/i)).toBeDefined();
       expect(screen.getByText(/PostgreSQL 16.2 on x86_64/i)).toBeDefined();
-      expect(screen.getByText(/trg_audit_logs_immutable \(Aktif\)/i)).toBeDefined();
+      expect(screen.getByText(/audit_logs_no_update \(Aktif\)/i)).toBeDefined();
       expect(screen.getByText(/Arsitektur Peran Sistem \(Separation of Duties\)/i)).toBeDefined();
       expect(screen.getByText(/ADMIN_SISTEM \(Super Admin\)/i)).toBeDefined();
     });

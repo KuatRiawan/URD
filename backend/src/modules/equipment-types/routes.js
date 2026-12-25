@@ -244,13 +244,39 @@ router.delete(
   async (req, res, next) => {
     try {
       const { code } = req.params;
-      const { rows: egCount } = await query('SELECT count(*)::int AS count FROM equipment_groups WHERE domain_code = $1', [code]);
-      const { rows: etCount } = await query('SELECT count(*)::int AS count FROM equipment_types WHERE domain_code = $1', [code]);
-      if ((egCount[0]?.count || 0) > 0 || (etCount[0]?.count || 0) > 0) {
-        throw new AppError(409, 'DOMAIN_REFERENCED', `Bidang "${code}" masih menaungi jenis/nama alat aktif. Silakan nonaktifkan bidang.`);
+      const { rows: existing } = await query('SELECT code, name FROM inspection_domains WHERE code = $1', [code]);
+      if (!existing[0]) {
+        throw new AppError(404, 'DOMAIN_NOT_FOUND', `Bidang riksa uji "${code}" tidak ditemukan.`);
+      }
+      const { rows: refRows } = await query(
+        `SELECT
+           (SELECT count(*)::int FROM equipment_groups WHERE domain_code = $1) AS groups_count,
+           (SELECT count(*)::int FROM equipment_types WHERE domain_code = $1) AS types_count,
+           (SELECT count(*)::int FROM lhpp_templates WHERE domain_code = $1) AS lhpp_tpl_count,
+           (SELECT count(*)::int FROM inspection_templates it JOIN object_categories oc ON oc.id = it.category_id WHERE oc.code = $1) AS insp_tpl_count,
+           (SELECT count(*)::int FROM test_objects t JOIN object_categories oc ON oc.id = t.category_id WHERE oc.code = $1) AS obj_count`,
+        [code]
+      );
+      const refs = refRows[0] || {};
+      const totalRefs =
+        (refs.groups_count || 0) +
+        (refs.types_count || 0) +
+        (refs.lhpp_tpl_count || 0) +
+        (refs.insp_tpl_count || 0) +
+        (refs.obj_count || 0);
+      if (totalRefs > 0) {
+        throw new AppError(409, 'DOMAIN_REFERENCED', `Bidang "${code}" masih digunakan oleh jenis alat, template, atau objek riksa uji. Silakan nonaktifkan bidang.`);
       }
 
       await query('DELETE FROM inspection_domains WHERE code = $1', [code]);
+      await recordAudit({
+        userId: req.user.id,
+        action: 'INSPECTION_DOMAIN_DELETE',
+        entity: 'inspection_domains',
+        entityId: code,
+        summary: { code, name: existing[0].name },
+        ip: req.ip
+      });
       return res.json({ message: `Bidang riksa uji "${code}" berhasil dihapus permanen.` });
     } catch (err) {
       return next(err);

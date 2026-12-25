@@ -34,8 +34,9 @@ function buildAuthorizer(allowedRoles, { allowManagerMutation = false } = {}) {
     const userRole = req.user.role;
 
     // PIMPINAN / MANAGER secara default hanya memiliki hak akses MONITORING.
-    // Pengecualian eksplisit hanya untuk wewenang yang memang diberikan:
-    // persetujuan jadwal pemeriksaan (lihat authorizeScheduleApproval).
+    // Pengecualian eksplisit hanya untuk pengesahan/pengembalian LHPP sebagai
+    // Ahli K3 Spesialis (lihat authorizeAk3Approval), di mana handler wajib
+    // memvalidasi kompetensi aktif sesuai bidang & penugasan specialist_ak3_id.
     const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase());
     if (!allowManagerMutation && ['PIMPINAN', 'MANAGER'].includes(userRole) && isMutation) {
       return next(
@@ -60,8 +61,12 @@ export function authorize(...allowedRoles) {
   return buildAuthorizer(allowedRoles);
 }
 
-// Wewenang Manager yang diakui secara eksplisit: menyetujui/menolak jadwal
-// aktivitas pemeriksaan. Tidak membuka akses teknis atau finalisasi dokumen.
-export function authorizeScheduleApproval(...allowedRoles) {
-  return buildAuthorizer(allowedRoles, { allowManagerMutation: true });
+// Khusus endpoint pengesahan/pengembalian LHPP oleh pemegang kompetensi AK3 Spesialis.
+// Berlaku untuk akun INSPECTOR/AHLI_K3 maupun MANAGER/PIMPINAN; handler wajib
+// memvalidasi akun aktif, kompetensi AK3 aktif/belum kedaluwarsa sesuai kategori alat,
+// status lolos QC Admin, dan penugasan eksplisit (specialist_ak3_id === req.user.id).
+export function authorizeAk3Approval() {
+  return buildAuthorizer(['INSPECTOR', 'AHLI_K3', 'PIMPINAN', 'MANAGER'], {
+    allowManagerMutation: true
+  });
 }

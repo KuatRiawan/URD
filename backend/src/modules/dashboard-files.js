@@ -6,8 +6,9 @@ import { Router } from 'express';
 import { query } from '../database/pool.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
-import { computeInspectorDuration } from '../services/duration-sla.js';
+import { computeInspectorDuration, toJakartaDateKey } from '../services/duration-sla.js';
 import { resolveAttachmentPath } from '../storage/file-storage.js';
+import { escapeCsvCell } from '../utils/csv.js';
 import { AppError } from '../utils/http.js';
 
 const router = Router();
@@ -242,7 +243,7 @@ router.get('/summary', async (req, res, next) => {
     const role = req.user.role;
 
     if (['AHLI_K3', 'INSPECTOR'].includes(role)) {
-      const [myAssignments, myInspections, myLhpp, myBap, assignedUnits, recentActivitiesRes] = await Promise.all([
+      const [myAssignments, myInspections, myLhpp, myBap, assignedUnits, pendingAk3Res, recentActivitiesRes] = await Promise.all([
         query(
           `SELECT a.id, a.status AS assignment_status, a.created_at,
                   o.id AS order_id, o.order_no, o.po_number, o.status AS order_status, o.service_type,
@@ -267,7 +268,7 @@ router.get('/summary', async (req, res, next) => {
         ),
         query(
           `SELECT count(*) FILTER (WHERE l.status IN ('DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'))::int AS returned_count,
-                  count(*) FILTER (WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3')::int AS waiting_ak3_count,
+                  count(*) FILTER (WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3' AND l.specialist_ak3_id = $1)::int AS waiting_ak3_count,
                   count(*) FILTER (WHERE l.status IN (${publishedLhppSql}))::int AS published_count
            FROM lhpp_documents l
            JOIN inspections i ON i.id = l.inspection_id
@@ -296,6 +297,7 @@ router.get('/summary', async (req, res, next) => {
                   COALESCE(act.planned_end_at, CASE WHEN act.planned_date IS NULL THEN s.end_at END) AS end_at,
                   s.notes AS schedule_notes,
                   i.id AS inspection_id, i.status AS inspection_status,
+                  i.inspected_at, i.general_data AS inspection_general_data,
                   EXISTS (
                     SELECT 1 FROM inspections completed
                     WHERE completed.order_id = oo.order_id AND completed.object_id = oo.object_id
@@ -304,6 +306,7 @@ router.get('/summary', async (req, res, next) => {
                   ) AS inspection_submitted_by_another,
                   b.id AS bap_id, b.bap_no, b.status AS bap_status,
                   l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status, l.review_notes,
+                  l.submitted_to_admin_at, l.first_submitted_at, l.reviewed_at, l.updated_at AS lhpp_updated_at,
                   asg.id AS assignment_id, asg.status AS assignment_status, asg.reject_reason
            FROM order_objects oo
            JOIN orders o ON o.id = oo.order_id
@@ -335,6 +338,25 @@ router.get('/summary', async (req, res, next) => {
           [req.user.id]
         ),
         query(
+          `SELECT l.id, l.lhpp_no, l.version, l.forwarded_to_ak3_at,
+                  o.order_no, o.po_number,
+                  c.name AS client_name,
+                  t.name AS object_name, t.serial_number,
+                  oc.code AS category_code, oc.name AS category_name,
+                  u.full_name AS inspector_name
+           FROM lhpp_documents l
+           JOIN inspections i ON i.id = l.inspection_id
+           JOIN orders o ON o.id = i.order_id
+           JOIN clients c ON c.id = o.client_id
+           JOIN test_objects t ON t.id = i.object_id
+           JOIN object_categories oc ON oc.id = t.category_id
+           JOIN users u ON u.id = i.inspector_id
+           WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3' AND l.specialist_ak3_id = $1
+           ORDER BY COALESCE(l.forwarded_to_ak3_at, l.updated_at) ASC
+           LIMIT 20`,
+          [req.user.id]
+        ),
+        query(
           `SELECT a.id, a.action, a.entity, a.entity_id, a.summary, a.created_at,
                   u.full_name AS user_name, u.role AS user_role
            FROM audit_logs a
@@ -345,6 +367,39 @@ router.get('/summary', async (req, res, next) => {
           [req.user.id]
         )
       ]);
+
+      const inspLhppIds = assignedUnits.rows.map((r) => r.lhpp_id).filter(Boolean);
+      const inspRevMap = new Map();
+      if (inspLhppIds.length > 0) {
+        const { rows: revRows } = await query(
+          `SELECT lhpp_id, action, note, created_at
+           FROM lhpp_revisions
+           WHERE lhpp_id = ANY($1::uuid[])
+           ORDER BY created_at ASC`,
+          [inspLhppIds]
+        );
+        for (const rev of revRows) {
+          const list = inspRevMap.get(rev.lhpp_id) || [];
+          list.push(rev);
+          inspRevMap.set(rev.lhpp_id, list);
+        }
+      }
+      const now = new Date();
+      const enrichedUnits = assignedUnits.rows.map((row) => {
+        const gd = row.inspection_general_data && typeof row.inspection_general_data === 'object' ? row.inspection_general_data : {};
+        return {
+          ...row,
+          inspectorDuration: computeInspectorDuration({
+            inspectedAt: gd.inspection_date || row.inspected_at,
+            submittedToAdminAt: row.submitted_to_admin_at,
+            firstSubmittedAt: row.first_submitted_at,
+            status: row.lhpp_status || 'DRAF',
+            lastReturnedAt: row.reviewed_at || row.lhpp_updated_at,
+            revisions: row.lhpp_id ? (inspRevMap.get(row.lhpp_id) || []) : [],
+            now
+          })
+        };
+      });
 
       return res.json({
         role,
@@ -362,7 +417,8 @@ router.get('/summary', async (req, res, next) => {
           publishedLhpp: myLhpp.rows[0].published_count
         },
         myAssignments: myAssignments.rows,
-        assignedUnits: assignedUnits.rows,
+        assignedUnits: enrichedUnits,
+        pendingAk3Approvals: pendingAk3Res.rows,
         recentActivities: recentActivitiesRes.rows
       });
     }
@@ -540,6 +596,9 @@ router.get('/summary', async (req, res, next) => {
 
     const trendSql = getTrendSql(req.query.period);
 
+    const canViewGlobalAudit = ['ADMIN_SISTEM', 'PIMPINAN', 'MANAGER'].includes(role);
+    const isPimpinanRole = ['PIMPINAN', 'MANAGER'].includes(role);
+    const isSuperAdminRole = role === 'ADMIN_SISTEM';
     const [
       orderCounts,
       lhppCounts,
@@ -556,7 +615,8 @@ router.get('/summary', async (req, res, next) => {
       operationalIssuesRes,
       documentPipelineRes,
       adminStatsRes,
-      fieldOpsRes
+      fieldOpsRes,
+      myPendingAk3Res
     ] = await Promise.all([
       query(`
         SELECT count(*)::int AS total,
@@ -657,14 +717,16 @@ router.get('/summary', async (req, res, next) => {
         LIMIT 8
       `),
       query(trendSql),
-      query(`
-        SELECT a.id, a.action, a.entity, a.entity_id, a.summary, a.ip AS ip_address, a.created_at,
-               u.full_name AS user_name, u.role AS user_role
-        FROM audit_logs a
-        LEFT JOIN users u ON u.id = a.user_id
-        ORDER BY a.created_at DESC
-        LIMIT 8
-      `),
+      canViewGlobalAudit
+        ? query(`
+            SELECT a.id, a.action, a.entity, a.entity_id, a.summary, a.ip AS ip_address, a.created_at,
+                   u.full_name AS user_name, u.role AS user_role
+            FROM audit_logs a
+            LEFT JOIN users u ON u.id = a.user_id
+            ORDER BY a.created_at DESC
+            LIMIT 8
+          `)
+        : Promise.resolve({ rows: [] }),
       query(`
         SELECT
           count(*) FILTER (WHERE oo.unit_status != 'DIBATALKAN')::int AS total_units,
@@ -733,13 +795,17 @@ router.get('/summary', async (req, res, next) => {
       query(`
         SELECT
           (SELECT count(*)::int FROM users WHERE archived_at IS NULL) AS total_users,
-          (SELECT count(*)::int FROM users WHERE is_active = true) AS active_users,
-          (SELECT count(*)::int FROM users WHERE role IN ('AHLI_K3', 'INSPECTOR') AND is_active = true) AS total_inspectors,
-          (SELECT count(*)::int FROM inspector_competencies ic JOIN users u ON u.id = ic.inspector_id WHERE u.archived_at IS NULL AND ic.valid_until >= CURRENT_DATE) AS valid_skp_count,
-          (SELECT count(*)::int FROM inspector_competencies ic JOIN users u ON u.id = ic.inspector_id WHERE u.archived_at IS NULL AND ic.valid_until >= CURRENT_DATE AND (valid_until - CURRENT_DATE) <= 30) AS expiring_skp_count,
+          (SELECT count(*)::int FROM users WHERE is_active = true AND archived_at IS NULL) AS active_users,
+          (SELECT count(*)::int FROM users WHERE role IN ('AHLI_K3', 'INSPECTOR') AND is_active = true AND archived_at IS NULL) AS total_inspectors,
+          (SELECT count(*)::int FROM inspector_competencies ic JOIN users u ON u.id = ic.inspector_id WHERE u.archived_at IS NULL AND ic.is_active = true AND ic.valid_until >= CURRENT_DATE) AS valid_skp_count,
+          (SELECT count(*)::int FROM inspector_competencies ic JOIN users u ON u.id = ic.inspector_id WHERE u.archived_at IS NULL AND ic.is_active = true AND ic.valid_until >= CURRENT_DATE AND (valid_until - CURRENT_DATE) <= 30) AS expiring_skp_count,
           (SELECT count(*)::int FROM inspector_competencies ic JOIN users u ON u.id = ic.inspector_id WHERE u.archived_at IS NULL AND ic.valid_until < CURRENT_DATE) AS expired_skp_count,
           (SELECT count(*)::int FROM audit_logs) AS total_audit_logs,
           (SELECT count(*)::int FROM database_backups) AS total_backups,
+          (SELECT count(*)::int FROM inspection_domains WHERE is_active = true) AS total_domains,
+          (SELECT count(*)::int FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE') AS total_tables,
+          (SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'audit_logs_no_update' AND NOT tgisinternal)) AS audit_trigger_active,
+          version() AS pg_version,
           pg_size_pretty(pg_database_size(current_database())) AS db_size
       `).catch(() => ({ rows: [{}] })),
       query(`
@@ -752,7 +818,7 @@ router.get('/summary', async (req, res, next) => {
                COALESCE(u.full_name, '-') AS inspector_name,
                act.planned_start_at,
                i.id AS inspection_id, i.inspected_at, i.general_data AS inspection_general_data,
-               l.id AS lhpp_id, l.status AS lhpp_status, l.submitted_to_admin_at, l.first_submitted_at
+               l.id AS lhpp_id, l.status AS lhpp_status, l.submitted_to_admin_at, l.first_submitted_at, l.reviewed_at, l.updated_at AS lhpp_updated_at
         FROM order_objects oo
         JOIN orders o ON o.id = oo.order_id
         JOIN clients c ON c.id = o.client_id
@@ -765,8 +831,46 @@ router.get('/summary', async (req, res, next) => {
         WHERE oo.unit_status <> 'DIBATALKAN'
           AND o.status <> 'DIBATALKAN'
         ORDER BY COALESCE(act.planned_start_at, o.created_at) DESC
-      `).catch(() => ({ rows: [] }))
+      `).catch(() => ({ rows: [] })),
+      isPimpinanRole
+        ? query(
+            `SELECT l.id, l.lhpp_no, l.version, l.forwarded_to_ak3_at,
+                    o.order_no, o.po_number,
+                    c.name AS client_name,
+                    t.name AS object_name, t.serial_number,
+                    oc.code AS category_code, oc.name AS category_name,
+                    u.full_name AS inspector_name
+             FROM lhpp_documents l
+             JOIN inspections i ON i.id = l.inspection_id
+             JOIN orders o ON o.id = i.order_id
+             JOIN clients c ON c.id = o.client_id
+             JOIN test_objects t ON t.id = i.object_id
+             JOIN object_categories oc ON oc.id = t.category_id
+             JOIN users u ON u.id = i.inspector_id
+             WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3' AND l.specialist_ak3_id = $1
+             ORDER BY COALESCE(l.forwarded_to_ak3_at, l.updated_at) ASC
+             LIMIT 20`,
+            [req.user.id]
+          ).catch(() => ({ rows: [] }))
+        : Promise.resolve({ rows: [] })
     ]);
+
+    const fieldLhppIds = (fieldOpsRes?.rows || []).map((r) => r.lhpp_id).filter(Boolean);
+    const fieldRevMap = new Map();
+    if (fieldLhppIds.length > 0) {
+      const { rows: fieldRevs } = await query(
+        `SELECT lhpp_id, action, note, created_at
+         FROM lhpp_revisions
+         WHERE lhpp_id = ANY($1::uuid[])
+         ORDER BY created_at ASC`,
+        [fieldLhppIds]
+      ).catch(() => ({ rows: [] }));
+      for (const rev of fieldRevs) {
+        const list = fieldRevMap.get(rev.lhpp_id) || [];
+        list.push(rev);
+        fieldRevMap.set(rev.lhpp_id, list);
+      }
+    }
 
     const now = new Date();
     const fieldUnits = (fieldOpsRes?.rows || []).map((row) => {
@@ -776,6 +880,8 @@ router.get('/summary', async (req, res, next) => {
         submittedToAdminAt: row.submitted_to_admin_at,
         firstSubmittedAt: row.first_submitted_at,
         status: row.lhpp_status || 'DRAF',
+        lastReturnedAt: row.reviewed_at || row.lhpp_updated_at,
+        revisions: row.lhpp_id ? (fieldRevMap.get(row.lhpp_id) || []) : [],
         now
       });
       return {
@@ -859,18 +965,20 @@ router.get('/summary', async (req, res, next) => {
       }
     }));
 
-    const isSuperAdmin = role === 'ADMIN_SISTEM';
+    const isSuperAdmin = isSuperAdminRole;
     return res.json({
       role,
       metrics: {
         totalUsers: isSuperAdmin ? (adminStats.total_users ?? 0) : undefined,
         activeUsers: isSuperAdmin ? (adminStats.active_users ?? 0) : undefined,
         totalInspectors: adminStats.total_inspectors ?? 0,
+        totalDomains: isSuperAdmin ? (adminStats.total_domains ?? 0) : undefined,
         validSkpCount: adminStats.valid_skp_count ?? 0,
         expiringSkpCount: adminStats.expiring_skp_count ?? 0,
         expiredSkpCount: adminStats.expired_skp_count ?? 0,
-        totalAuditLogs: adminStats.total_audit_logs ?? 0,
+        totalAuditLogs: canViewGlobalAudit ? (adminStats.total_audit_logs ?? 0) : undefined,
         totalBackups: isSuperAdmin ? (adminStats.total_backups ?? 0) : undefined,
+        myPendingAk3Approvals: isPimpinanRole ? (myPendingAk3Res?.rows?.length || 0) : undefined,
         activeClients: clientObjCounts.rows[0].active_clients,
         activeObjects: clientObjCounts.rows[0].active_objects,
         totalOrders: orderCounts.rows[0].total,
@@ -916,10 +1024,18 @@ router.get('/summary', async (req, res, next) => {
       ...(isSuperAdmin
         ? {
             systemInfo: {
-              databaseSize: adminStats.db_size || '14 MB'
+              databaseEngine: 'PostgreSQL',
+              databaseVersion: adminStats.pg_version?.split(' ')?.slice(0, 2)?.join(' ') || null,
+              databaseSize: adminStats.db_size || null,
+              totalTables: adminStats.total_tables ?? null,
+              totalDomains: adminStats.total_domains ?? null,
+              auditTriggerName: 'audit_logs_no_update',
+              auditTriggerActive: Boolean(adminStats.audit_trigger_active),
+              configuredRolesCount: 5
             }
           }
         : {}),
+      ...(isPimpinanRole ? { myPendingAk3Approvals: myPendingAk3Res?.rows || [] } : {}),
       analytics: {
         categoryDistribution: categoryDistributionRes.rows,
         regionalMapping: regionalMappingRes.rows,
@@ -932,8 +1048,8 @@ router.get('/summary', async (req, res, next) => {
         units: fieldUnits.slice(0, 40)
       },
       recentOrders: enrichedRecentOrders,
-      recentActivities: recentActivitiesRes.rows,
-      recentAudits: recentActivitiesRes.rows
+      recentActivities: canViewGlobalAudit ? recentActivitiesRes.rows : [],
+      ...(canViewGlobalAudit ? { recentAudits: recentActivitiesRes.rows } : {})
     });
   } catch (err) {
     return next(err);
@@ -1068,46 +1184,53 @@ router.get('/work-queue', async (req, res, next) => {
       });
     }
 
-    // 4B. LHPP menunggu pengesahan Ahli K3 Spesialis
+    // 4B. LHPP menunggu pengesahan Ahli K3 Spesialis (INSPECTOR maupun MANAGER ber-SKP)
     if (isInspector || isOperationalAdmin) {
       const { rows: waitingAk3Lhpp } = await query(
         isInspector
-          ? `SELECT l.id, l.lhpp_no, l.status, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
+          ? `SELECT l.id, l.lhpp_no, l.status, l.specialist_ak3_id, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
                     t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
+                    oc.name AS category_name,
                     (count(*) OVER())::int AS row_total
              FROM lhpp_documents l
              JOIN inspections i ON i.id = l.inspection_id
              JOIN orders o ON o.id = i.order_id
              JOIN clients c ON c.id = o.client_id
              JOIN test_objects t ON t.id = i.object_id
+             JOIN object_categories oc ON oc.id = t.category_id
              JOIN users u ON u.id = i.inspector_id
              WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3' AND l.specialist_ak3_id = $1
              ORDER BY COALESCE(l.forwarded_to_ak3_at, l.updated_at) ASC
              LIMIT 10`
-          : `SELECT l.id, l.lhpp_no, l.status, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
+          : `SELECT l.id, l.lhpp_no, l.status, l.specialist_ak3_id, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
                     t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
+                    oc.name AS category_name,
                     (count(*) OVER())::int AS row_total
              FROM lhpp_documents l
              JOIN inspections i ON i.id = l.inspection_id
              JOIN orders o ON o.id = i.order_id
              JOIN clients c ON c.id = o.client_id
              JOIN test_objects t ON t.id = i.object_id
+             JOIN object_categories oc ON oc.id = t.category_id
              JOIN users u ON u.id = i.inspector_id
              WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3'
-             ORDER BY COALESCE(l.forwarded_to_ak3_at, l.updated_at) ASC
+             ORDER BY CASE WHEN l.specialist_ak3_id = $1 THEN 0 ELSE 1 END, COALESCE(l.forwarded_to_ak3_at, l.updated_at) ASC
              LIMIT 10`,
-        isInspector ? [userId] : []
+        [userId]
       );
       recordTotal(waitingAk3Lhpp);
       for (const r of waitingAk3Lhpp) {
+        const assignedToMe = r.specialist_ak3_id === userId;
         queue.push({
           id: `lhpp-ak3-${r.id}`,
           type: 'LHPP_AK3_APPROVAL',
           urgency: 'TINGGI',
+          assignedToMe,
+          competencyCategory: r.category_name,
           title: `Pengesahan LHPP Ahli K3: ${r.object_name}`,
-          description: `Klien: ${r.client_name} · Inspector: ${r.inspector_name}`,
+          description: `Klien: ${r.client_name} · Bidang: ${r.category_name} · Inspector: ${r.inspector_name}`,
           createdAt: r.created_at,
-          actionLabel: isInspector ? 'Tinjau & Sahkan LHPP' : 'Pantau Pengesahan',
+          actionLabel: assignedToMe ? 'Tinjau & Sahkan LHPP' : 'Pantau Pengesahan',
           link: `/app/lhpp?lhppId=${r.id}`
         });
       }
@@ -1382,7 +1505,7 @@ router.get(
                c.name AS client_name,
                oc.code AS category_code,
                t.name AS object_name, t.serial_number,
-               oo.unit_status,
+               COALESCE(act.status, oo.unit_status) AS unit_status,
                u.full_name AS inspector_name,
                i.conclusion,
                b.bap_no, b.status AS bap_status,
@@ -1393,18 +1516,44 @@ router.get(
         JOIN order_objects oo ON oo.order_id = o.id
         JOIN test_objects t ON t.id = oo.object_id
         JOIN object_categories oc ON oc.id = t.category_id
-        LEFT JOIN inspections i ON i.order_id = o.id AND i.object_id = t.id
-        LEFT JOIN users u ON u.id = COALESCE(i.inspector_id, oo.inspector_id)
-        LEFT JOIN bap_documents b ON b.order_id = o.id AND b.object_id = t.id
-        LEFT JOIN lhpp_documents l ON l.inspection_id = i.id
-        LEFT JOIN suket_documents s ON s.lhpp_id = l.id
+        LEFT JOIN inspection_activities act ON act.order_object_id = oo.id AND act.status <> 'DIBATALKAN'
+        LEFT JOIN LATERAL (
+          SELECT ins.*
+          FROM inspections ins
+          WHERE (act.id IS NOT NULL AND ins.activity_id = act.id)
+             OR (act.id IS NULL AND ins.order_id = o.id AND ins.object_id = t.id)
+          ORDER BY ins.created_at DESC, ins.id DESC
+          LIMIT 1
+        ) i ON true
+        LEFT JOIN users u ON u.id = COALESCE(i.inspector_id, act.inspector_id, oo.inspector_id)
+        LEFT JOIN LATERAL (
+          SELECT bd.bap_no, bd.status
+          FROM bap_documents bd
+          WHERE bd.order_id = o.id AND bd.object_id = t.id
+            AND (i.id IS NULL OR bd.inspection_id = i.id OR bd.inspection_id IS NULL)
+          ORDER BY CASE WHEN i.id IS NOT NULL AND bd.inspection_id = i.id THEN 0 ELSE 1 END, bd.created_at DESC
+          LIMIT 1
+        ) b ON true
+        LEFT JOIN LATERAL (
+          SELECT ld.id, ld.lhpp_no, ld.status
+          FROM lhpp_documents ld
+          WHERE i.id IS NOT NULL AND ld.inspection_id = i.id
+          ORDER BY ld.created_at DESC
+          LIMIT 1
+        ) l ON true
+        LEFT JOIN LATERAL (
+          SELECT sd.suket_no, sd.valid_until
+          FROM suket_documents sd
+          WHERE l.id IS NOT NULL AND sd.lhpp_id = l.id
+          ORDER BY sd.created_at DESC
+          LIMIT 1
+        ) s ON true
         ${whereSql}
-        ORDER BY o.created_at DESC
+        ORDER BY o.created_at DESC, oo.id, act.id NULLS LAST
       `,
         params
       );
 
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const header = [
         'Nomor Order',
         'Nomor Booking',
@@ -1443,9 +1592,9 @@ router.get(
           r.lhpp_no || '-',
           r.lhpp_status || '-',
           r.suket_no || '-',
-          r.suket_valid_until ? new Date(r.suket_valid_until).toISOString().slice(0, 10) : '-'
+          r.suket_valid_until ? (toJakartaDateKey(r.suket_valid_until) || '-') : '-'
         ]
-          .map(esc)
+          .map(escapeCsvCell)
           .join(',')
       );
 

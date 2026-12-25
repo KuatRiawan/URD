@@ -18,7 +18,7 @@ import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
-import { formatDate, formatDateTime, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
+import { formatDate, formatDateTime, LHPP_STATUS_LABELS, ROLE_LABELS } from '../../../lib/utils/format.js';
 import { SLA_TONE, STATUS_TONE } from '../lhppConstants.js';
 import { LHPP_DISTRIBUTION_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { LhppPhotosSection } from './LhppPhotosSection.jsx';
@@ -516,13 +516,31 @@ export function LhppDetailModal({
                     </option>
                     {eligibleAk3.map((ak3) => (
                       <option key={ak3.id} value={ak3.id}>
-                        {ak3.full_name}
-                        {' ('}
-                        {ak3.certificate_no || 'SKP Aktif'} · s/d{' '}
+                        {ak3.full_name} [{ROLE_LABELS[ak3.role] || ak3.role}] —{' '}
+                        {ak3.category_code || detailLhpp.category_code || 'AK3'} · SKP{' '}
+                        {ak3.certificate_no || 'Aktif'} (s/d{' '}
                         {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
                       </option>
                     ))}
                   </select>
+                  {(() => {
+                    const selectedAk3 = eligibleAk3.find((item) => item.id === selectedAk3Id);
+                    if (!selectedAk3) return null;
+                    return (
+                      <div className="mt-1.5 rounded-lg border border-blue-200/80 dark:border-blue-900/60 bg-white/80 dark:bg-slate-900/60 px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 space-y-0.5">
+                        <div className="font-semibold text-slate-900 dark:text-white">
+                          {selectedAk3.full_name} · {ROLE_LABELS[selectedAk3.role] || selectedAk3.role}
+                        </div>
+                        <div>
+                          Bidang: {selectedAk3.category_name || selectedAk3.category_code || detailLhpp.category_name || '-'} · SKP: {selectedAk3.certificate_no || '-'}
+                        </div>
+                        {selectedAk3.scope && <div>Ruang lingkup: {selectedAk3.scope}</div>}
+                        <div className="text-emerald-700 dark:text-emerald-400">
+                          Status: Aktif s/d {selectedAk3.valid_until ? formatDate(selectedAk3.valid_until) : '-'}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div>
                   <label htmlFor="lhpp-admin-note" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -606,8 +624,8 @@ export function LhppDetailModal({
             </section>
           )}
 
-          {/* Tahap 3: Pengesahan oleh Ahli K3 Spesialis yang ditunjuk */}
-          {isInspector &&
+          {/* Tahap 3: Pengesahan oleh pemegang kompetensi Ahli K3 Spesialis yang ditunjuk (INSPECTOR maupun MANAGER/PIMPINAN) */}
+          {(isInspector || isPimpinan) &&
             !isMarketing &&
             detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' &&
             detailLhpp.specialist_ak3_id === currentUserId && (
@@ -615,12 +633,12 @@ export function LhppDetailModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <ShieldCheck size={16} className="text-amber-600" weight="bold" />
-                    <span>Pengesahan LHPP</span>
+                    <span>Pengesahan LHPP (AK3 Spesialis)</span>
                   </h4>
-                  <Badge tone="warning">Kewenangan Anda</Badge>
+                  <Badge tone="warning">Kewenangan Kompetensi Anda</Badge>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Periksa berkas sebelum mengesahkan LHPP.
+                  Bidang kompetensi: <strong>{detailLhpp.category_name || detailLhpp.category_code || '-'}</strong>. Periksa berkas sebelum mengesahkan LHPP atau mengembalikan untuk revisi.
                 </p>
                 <label htmlFor="lhpp-ak3-note" className="block text-xs font-semibold">Catatan pengesahan atau alasan revisi</label>
                 <textarea
@@ -782,26 +800,49 @@ export function LhppDetailModal({
                     ? `${detailLhpp.inspectorDuration.label} · ${detailLhpp.inspectorDuration.days} hari`
                     : detailLhpp.inspectorDuration?.label || 'Belum Dimulai'}
                 </Badge>
-                {detailLhpp.inspectorDuration?.stopped && (
+                {detailLhpp.inspectorDuration?.stopped && !detailLhpp.inspectorDuration?.hasOpenRevision && (
                   <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
                     (Berhenti saat dikirim)
+                  </span>
+                )}
+                {detailLhpp.inspectorDuration?.hasOpenRevision && (
+                  <span className="text-[10px] text-rose-700 dark:text-rose-400 font-semibold">
+                    (Revisi terbuka berjalan)
                   </span>
                 )}
               </div>
               {detailLhpp.first_submitted_at && (
                 <span className="text-[10px] text-slate-500 block mt-0.5">
                   Kirim awal: {formatDate(detailLhpp.first_submitted_at)}
+                  {detailLhpp.inspectorDuration?.initialDays ? ` (${detailLhpp.inspectorDuration.initialDays} hr)` : ''}
+                </span>
+              )}
+              {(detailLhpp.inspectorDuration?.totalRevisionDays > 0 || detailLhpp.inspectorDuration?.hasOpenRevision) && (
+                <span className="text-[10px] text-slate-600 dark:text-slate-400 block mt-0.5">
+                  Total revisi: {detailLhpp.inspectorDuration?.totalRevisionDays || 0} hr
+                  {detailLhpp.inspectorDuration?.openRevisionDays > 0 ? ` (revisi aktif ${detailLhpp.inspectorDuration.openRevisionDays} hr)` : ''}
+                  {detailLhpp.inspectorDuration?.totalProcessDays ? ` · Total proses: ${detailLhpp.inspectorDuration.totalProcessDays} hr` : ''}
                 </span>
               )}
             </div>
             <div>
               <span className="text-[11px] text-slate-500 block">Progres Pengesahan Ahli K3</span>
               <div className="mt-1 font-semibold text-slate-900 dark:text-white">
-                {detailLhpp.specialist_ak3_name || 'Belum ditunjuk'}
+                {detailLhpp.ak3_approver_name || detailLhpp.specialist_ak3_name || 'Belum ditunjuk'}
               </div>
+              {(detailLhpp.ak3_approver_role || detailLhpp.specialist_ak3_role) && (
+                <span className="text-[10px] text-slate-500 block">
+                  Peran akun: {ROLE_LABELS[detailLhpp.ak3_approver_role || detailLhpp.specialist_ak3_role] || detailLhpp.ak3_approver_role || detailLhpp.specialist_ak3_role}
+                </span>
+              )}
+              {detailLhpp.ak3_certificate_no && (
+                <span className="text-[10px] text-slate-600 dark:text-slate-300 block">
+                  {detailLhpp.ak3_competency_category_code ? `${detailLhpp.ak3_competency_category_code} · ` : ''}SKP {detailLhpp.ak3_certificate_no}
+                </span>
+              )}
               <span className="text-[10px] text-slate-500 block">
                 {detailLhpp.ak3_approved_at
-                  ? `Disahkan: ${formatDate(detailLhpp.ak3_approved_at)}`
+                  ? `Disahkan: ${formatDate(detailLhpp.ak3_approved_at)} · v${detailLhpp.ak3_approved_version || detailLhpp.version || 1}`
                   : detailLhpp.ak3_approval_status || '-'}
               </span>
             </div>
@@ -1175,14 +1216,18 @@ export function LhppDetailModal({
             </div>
           )}
 
-          {isPimpinan && (
-            <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-500" />
-              <span>
-                <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dan mengunduh dokumen.
-              </span>
-            </div>
-          )}
+          {isPimpinan &&
+            !(
+              detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' &&
+              detailLhpp.specialist_ak3_id === currentUserId
+            ) && (
+              <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-blue-500" />
+                <span>
+                  <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dan mengunduh dokumen. Aksi pengesahan hanya tampil bila ditugaskan sebagai AK3 Spesialis sesuai kompetensi aktif.
+                </span>
+              </div>
+            )}
 
           {/* Bab VIII: Lampiran Dokumentasi Foto Riksa Uji (khusus Inspector) */}
           {isInspector && !isMarketing && (detailLhpp.inspector_id === currentUserId || detailLhpp.photos?.length > 0) && (

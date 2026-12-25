@@ -155,15 +155,15 @@ export function DatabaseBackupsSection({
       {/* 2. Prosedur & Runbook Pemulihan Bencana (Disaster Recovery Runbook) */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <TerminalWindow size={20} className="text-slate-700 dark:text-slate-300" weight="bold" />
+          <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+            <div className="flex items-center gap-2 min-w-0">
+              <TerminalWindow size={20} className="text-slate-700 dark:text-slate-300 shrink-0" weight="bold" />
               <CardTitle>Runbook Pemulihan Database (Disaster Recovery)</CardTitle>
             </div>
             <button
               type="button"
               onClick={() => setShowRunbook(!showRunbook)}
-              className="text-xs font-bold text-[#C81E1E] hover:underline cursor-pointer"
+              className="text-xs font-bold text-[#C81E1E] hover:underline cursor-pointer shrink-0"
             >
               {showRunbook ? 'Sembunyikan Panduan' : 'Buka Panduan Teknis CLI'}
             </button>

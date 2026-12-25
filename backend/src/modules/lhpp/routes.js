@@ -10,7 +10,7 @@ import { Router } from 'express';
 import Joi from 'joi';
 import { query, withTransaction } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
-import { authorize } from '../../middleware/authorize.js';
+import { authorize, authorizeAk3Approval } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
 import { notifyRoles, createNotification } from '../../services/notify.js';
@@ -165,7 +165,9 @@ export async function fetchFullLhppContext(db, id) {
             u_app.full_name AS approver_name,
             u_adm_rev.full_name AS admin_reviewer_name,
             u_spec_ak3.full_name AS specialist_ak3_name,
-            u_ak3_app.full_name AS ak3_approver_name,
+            u_spec_ak3.role AS specialist_ak3_role,
+            u_ak3_app.full_name AS ak3_approver_user_name,
+            u_ak3_app.role AS ak3_approver_user_role,
             u_c_sent.full_name AS client_sender_name,
             u_d_sent.full_name AS dinas_sender_name,
             src_fa.original_name AS source_file_name,
@@ -318,22 +320,39 @@ export async function fetchFullLhppContext(db, id) {
     }
   }
 
+  const clientReceivedEntry = distHistoryRes.rows.find(
+    (h) => h.destination === 'KLIEN' && h.new_status === 'DITERIMA'
+  );
+  const dinasReceivedEntry = distHistoryRes.rows.find(
+    (h) => h.destination === 'DINAS' && h.new_status === 'DITERIMA'
+  );
   const enrichedBase = {
     ...base,
+    ak3_approver_name: base.ak3_approver_name || base.ak3_approver_user_name || null,
+    ak3_approver_role: base.ak3_approver_role || base.ak3_approver_user_role || null,
     inspectorDuration: computeInspectorDuration({
       inspectedAt: gd.inspection_date || base.inspected_at,
       submittedToAdminAt: base.submitted_to_admin_at,
       firstSubmittedAt: base.first_submitted_at,
       status: base.status,
+      lastReturnedAt: base.reviewed_at || base.updated_at,
       revisions: revisions.rows
     }),
     clientDistributionDuration: computeDistributionDuration({
       sentAt: base.client_sent_at,
-      status: base.client_distribution_status
+      status: base.client_distribution_status,
+      completedAt:
+        base.client_distribution_status === 'DITERIMA'
+          ? clientReceivedEntry?.created_at || base.distribution_completed_at || base.updated_at
+          : null
     }),
     dinasDistributionDuration: computeDinasDistributionDuration({
       sentAt: base.dinas_sent_at,
-      status: base.dinas_distribution_status
+      status: base.dinas_distribution_status,
+      completedAt:
+        base.dinas_distribution_status === 'DITERIMA'
+          ? dinasReceivedEntry?.created_at || base.distribution_completed_at || base.updated_at
+          : null
     }),
     distributionPhase: computeDistributionPhase(base),
     timeline: buildLhppTimeline(base, revisions.rows, distHistoryRes.rows)
@@ -466,8 +485,10 @@ router.get('/', async (req, res, next) => {
               b.id AS bap_id_ref, b.bap_no, b.status AS bap_status,
               i.inspector_id, u.full_name AS inspector_name,
               u_spec.full_name AS specialist_ak3_name,
+              u_spec.role AS specialist_ak3_role,
               u_adm.full_name AS admin_reviewer_name,
-              u_ak3.full_name AS ak3_approver_name,
+              COALESCE(l.ak3_approver_name, u_ak3.full_name) AS ak3_approver_name,
+              COALESCE(l.ak3_approver_role, u_ak3.role) AS ak3_approver_role,
               i.inspected_at,
               i.general_data AS inspection_general_data,
               i.conclusion,
@@ -493,23 +514,77 @@ router.get('/', async (req, res, next) => {
       params
     );
 
+    const pageLhppIds = rows.map((r) => r.id);
+    const listRevMap = new Map();
+    const listDistMap = new Map();
+    if (pageLhppIds.length > 0) {
+      const [revsRes, distsRes] = await Promise.all([
+        query(
+          `SELECT lhpp_id, action, note, created_at
+           FROM lhpp_revisions
+           WHERE lhpp_id = ANY($1::uuid[])
+           ORDER BY created_at DESC`,
+          [pageLhppIds]
+        ),
+        query(
+          `SELECT lhpp_id, destination, new_status, created_at
+           FROM lhpp_distribution_history
+           WHERE lhpp_id = ANY($1::uuid[])
+           ORDER BY created_at DESC`,
+          [pageLhppIds]
+        )
+      ]);
+      for (const rev of revsRes.rows) {
+        const list = listRevMap.get(rev.lhpp_id) || [];
+        list.push(rev);
+        listRevMap.set(rev.lhpp_id, list);
+      }
+      for (const dist of distsRes.rows) {
+        const list = listDistMap.get(dist.lhpp_id) || [];
+        list.push(dist);
+        listDistMap.set(dist.lhpp_id, list);
+      }
+    }
+
+    const now = new Date();
     const enrichedItems = rows.map((row) => {
       const gd = row.inspection_general_data && typeof row.inspection_general_data === 'object' ? row.inspection_general_data : {};
+      const revisions = listRevMap.get(row.id) || [];
+      const distHistory = listDistMap.get(row.id) || [];
+      const clientReceivedEntry = distHistory.find(
+        (h) => h.destination === 'KLIEN' && h.new_status === 'DITERIMA'
+      );
+      const dinasReceivedEntry = distHistory.find(
+        (h) => h.destination === 'DINAS' && h.new_status === 'DITERIMA'
+      );
       return {
         ...row,
         inspectorDuration: computeInspectorDuration({
           inspectedAt: gd.inspection_date || row.inspected_at,
           submittedToAdminAt: row.submitted_to_admin_at,
           firstSubmittedAt: row.first_submitted_at,
-          status: row.status
+          status: row.status,
+          lastReturnedAt: row.reviewed_at || row.updated_at,
+          revisions,
+          now
         }),
         clientDistributionDuration: computeDistributionDuration({
           sentAt: row.client_sent_at,
-          status: row.client_distribution_status
+          status: row.client_distribution_status,
+          completedAt:
+            row.client_distribution_status === 'DITERIMA'
+              ? clientReceivedEntry?.created_at || row.distribution_completed_at || row.updated_at
+              : null,
+          now
         }),
         dinasDistributionDuration: computeDinasDistributionDuration({
           sentAt: row.dinas_sent_at,
-          status: row.dinas_distribution_status
+          status: row.dinas_distribution_status,
+          completedAt:
+            row.dinas_distribution_status === 'DITERIMA'
+              ? dinasReceivedEntry?.created_at || row.distribution_completed_at || row.updated_at
+              : null,
+          now
         }),
         distributionPhase: computeDistributionPhase(row)
       };
@@ -554,13 +629,16 @@ router.get(
       const { rows } = await query(
         `SELECT DISTINCT ON (u.id)
                 u.id, u.full_name, u.email, u.role, u.signer_title,
-                ic.certificate_no, ic.valid_until,
-                oc.code AS category_code, oc.name AS category_name
+                ic.id AS competency_id, ic.certificate_no, ic.scope, ic.is_active,
+                ic.valid_from, ic.valid_until,
+                oc.id AS category_id, oc.code AS category_code, oc.name AS category_name
          FROM users u
          JOIN inspector_competencies ic ON ic.inspector_id = u.id
          JOIN object_categories oc ON oc.id = ic.category_id
          WHERE u.is_active = true
-           AND u.role IN ('AHLI_K3', 'INSPECTOR')
+           AND u.archived_at IS NULL
+           AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
+           AND ic.is_active = true
            AND ic.category_id = $1
            AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
            AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
@@ -672,7 +750,9 @@ router.get(
                 u_insp.full_name AS inspector_name,
                 u_adm.full_name AS admin_reviewer_name,
                 u_spec.full_name AS specialist_ak3_name,
-                u_ak3.full_name AS ak3_approver_name
+                u_spec.role AS specialist_ak3_role,
+                COALESCE(l.ak3_approver_name, u_ak3.full_name) AS ak3_approver_name,
+                COALESCE(l.ak3_approver_role, u_ak3.role) AS ak3_approver_role
          FROM lhpp_documents l
          JOIN inspections i ON i.id = l.inspection_id
          JOIN orders o ON o.id = i.order_id
@@ -734,14 +814,15 @@ router.get(
           submittedToAdminAt: row.submitted_to_admin_at,
           firstSubmittedAt: row.first_submitted_at,
           status: row.status,
+          lastReturnedAt: row.reviewed_at || row.updated_at,
           revisions,
           now
         });
         const clientReceivedEntry = distHistory.find(
-          (h) => h.target === 'KLIEN' && h.status === 'DITERIMA'
+          (h) => h.destination === 'KLIEN' && h.new_status === 'DITERIMA'
         );
         const dinasReceivedEntry = distHistory.find(
-          (h) => h.target === 'DINAS' && h.status === 'DITERIMA'
+          (h) => h.destination === 'DINAS' && h.new_status === 'DITERIMA'
         );
         const clientDistributionDuration = computeDistributionDuration({
           sentAt: row.client_sent_at,
@@ -1341,13 +1422,18 @@ router.post(
 
 async function hasValidAk3Competency(db, userId, categoryId) {
   const { rows } = await db.query(
-    `SELECT ic.id, ic.certificate_no, ic.valid_until
+    `SELECT ic.id, ic.certificate_no, ic.scope, ic.is_active, ic.valid_from, ic.valid_until,
+            u.full_name, u.role,
+            oc.id AS category_id, oc.code AS category_code, oc.name AS category_name
      FROM inspector_competencies ic
      JOIN users u ON u.id = ic.inspector_id
+     JOIN object_categories oc ON oc.id = ic.category_id
      WHERE ic.inspector_id = $1
        AND ic.category_id = $2
+       AND ic.is_active = true
        AND u.is_active = true
-       AND u.role IN ('AHLI_K3', 'INSPECTOR')
+       AND u.archived_at IS NULL
+       AND u.role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')
        AND (ic.valid_from IS NULL OR ic.valid_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
        AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
      ORDER BY ic.valid_until DESC
@@ -1613,7 +1699,14 @@ router.post(
             id,
             cur.version,
             note || 'Admin Kantor menyetujui review dan meneruskan ke Ahli K3 Spesialis',
-            JSON.stringify({ status: 'MENUNGGU_PENGESAHAN_AK3', specialist_ak3_id: specialistAk3Id, certificate_no: comp.certificate_no }),
+            JSON.stringify({
+              status: 'MENUNGGU_PENGESAHAN_AK3',
+              specialist_ak3_id: specialistAk3Id,
+              specialist_ak3_role: comp.role,
+              competency_id: comp.id,
+              category_code: comp.category_code,
+              certificate_no: comp.certificate_no
+            }),
             req.user.id
           ]
         );
@@ -1653,7 +1746,14 @@ router.post(
             action: 'LHPP_ADMIN_APPROVE',
             entity: 'lhpp_documents',
             entityId: id,
-            summary: { specialistAk3Id, certificateNo: comp.certificate_no, version: cur.version },
+            summary: {
+              specialistAk3Id,
+              specialistAk3Role: comp.role,
+              competencyId: comp.id,
+              categoryCode: comp.category_code,
+              certificateNo: comp.certificate_no,
+              version: cur.version
+            },
             ip: req.ip
           },
           db
@@ -1670,10 +1770,10 @@ router.post(
   }
 );
 
-// Tahap 3A: Pengesahan resmi oleh Ahli K3 Spesialis
+// Tahap 3A: Pengesahan resmi oleh pemegang kompetensi Ahli K3 Spesialis (INSPECTOR maupun MANAGER/PIMPINAN)
 router.post(
   '/:id/ak3-approve',
-  authorize('AHLI_K3', 'INSPECTOR'),
+  authorizeAk3Approval(),
   validate(ak3ApproveSchema),
   async (req, res, next) => {
     try {
@@ -1737,8 +1837,25 @@ router.post(
         const verificationCode =
           cur.verification_code || `URD-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
 
+        const approvalSnapshot = {
+          ak3_approver_id: req.user.id,
+          ak3_approver_name: comp.full_name || req.user.fullName,
+          ak3_approver_role: comp.role || req.user.role,
+          ak3_competency_id: comp.id,
+          ak3_competency_category_id: comp.category_id,
+          ak3_competency_category_code: comp.category_code,
+          ak3_certificate_no: comp.certificate_no,
+          ak3_approved_at: new Date().toISOString(),
+          ak3_approved_version: Number(cur.version || 1)
+        };
         const snapshot = buildLhppDataSnapshot(
-          { ...cur, lhpp_no: lhppNo, verification_code: verificationCode, approver_name: req.user.fullName },
+          {
+            ...cur,
+            ...approvalSnapshot,
+            lhpp_no: lhppNo,
+            verification_code: verificationCode,
+            approver_name: approvalSnapshot.ak3_approver_name
+          },
           template, await getCompanyProfile()
         );
         const { rows } = await db.query(
@@ -1750,6 +1867,13 @@ router.post(
                document_hash = $6, data_snapshot = $7, template_version_id = $8,
                ak3_approved_by = $3,
                ak3_approved_at = now(),
+               ak3_approver_name = $9,
+               ak3_approver_role = $10,
+               ak3_competency_id = $11,
+               ak3_competency_category_id = $12,
+               ak3_competency_category_code = $13,
+               ak3_certificate_no = $14,
+               ak3_approved_version = $15,
                ak3_notes = $4,
                approved_by = $3,
                approved_at = now(),
@@ -1760,7 +1884,23 @@ router.post(
                updated_at = now()
            WHERE id = $5
            RETURNING *`,
-          [lhppNo, verificationCode, req.user.id, note || null, id, sourceHash, JSON.stringify(snapshot), template.version_id]
+          [
+            lhppNo,
+            verificationCode,
+            req.user.id,
+            note || null,
+            id,
+            sourceHash,
+            JSON.stringify(snapshot),
+            template.version_id,
+            approvalSnapshot.ak3_approver_name,
+            approvalSnapshot.ak3_approver_role,
+            approvalSnapshot.ak3_competency_id,
+            approvalSnapshot.ak3_competency_category_id,
+            approvalSnapshot.ak3_competency_category_code,
+            approvalSnapshot.ak3_certificate_no,
+            approvalSnapshot.ak3_approved_version
+          ]
         );
 
         await db.query(
@@ -1770,7 +1910,18 @@ router.post(
             id,
             cur.version,
             note || `Disahkan oleh Ahli K3 Spesialis (${comp.certificate_no})`,
-            JSON.stringify({ status: 'MENUNGGU_DISTRIBUSI_ADMIN', lhpp_no: lhppNo, certificate_no: comp.certificate_no }),
+            JSON.stringify({
+              status: 'MENUNGGU_DISTRIBUSI_ADMIN',
+              lhpp_no: lhppNo,
+              approver_id: req.user.id,
+              approver_name: approvalSnapshot.ak3_approver_name,
+              approver_role: approvalSnapshot.ak3_approver_role,
+              competency_id: comp.id,
+              category_code: comp.category_code,
+              certificate_no: comp.certificate_no,
+              approved_version: approvalSnapshot.ak3_approved_version,
+              source_file_id: cur.source_file_id
+            }),
             req.user.id
           ]
         );
@@ -1823,7 +1974,15 @@ router.post(
             action: 'LHPP_AK3_APPROVE',
             entity: 'lhpp_documents',
             entityId: id,
-            summary: { lhppNo, certificateNo: comp.certificate_no },
+            summary: {
+              lhppNo,
+              approverName: approvalSnapshot.ak3_approver_name,
+              approverRole: approvalSnapshot.ak3_approver_role,
+              competencyId: comp.id,
+              categoryCode: comp.category_code,
+              certificateNo: comp.certificate_no,
+              approvedVersion: approvalSnapshot.ak3_approved_version
+            },
             ip: req.ip
           },
           db
@@ -1840,10 +1999,10 @@ router.post(
   }
 );
 
-// Tahap 3B: Ahli K3 Spesialis mengembalikan dokumen untuk perbaikan disertai catatan
+// Tahap 3B: Ahli K3 Spesialis (INSPECTOR maupun MANAGER/PIMPINAN berwenang) mengembalikan dokumen untuk perbaikan
 router.post(
   '/:id/ak3-return',
-  authorize('AHLI_K3', 'INSPECTOR'),
+  authorizeAk3Approval(),
   validate(ak3ReturnSchema),
   async (req, res, next) => {
     try {
@@ -1885,7 +2044,15 @@ router.post(
             id,
             cur.version,
             cleanNote,
-            JSON.stringify({ status: 'REVISI_INSPECTOR', returned_by_role: 'AHLI_K3_SPESIALIS', source_file_id: cur.source_file_id }),
+            JSON.stringify({
+              status: 'REVISI_INSPECTOR',
+              returned_by_role: comp.role || req.user.role,
+              returned_by_name: comp.full_name || req.user.fullName,
+              competency_id: comp.id,
+              category_code: comp.category_code,
+              certificate_no: comp.certificate_no,
+              source_file_id: cur.source_file_id
+            }),
             req.user.id
           ]
         );
@@ -1925,7 +2092,14 @@ router.post(
             action: 'LHPP_AK3_RETURN',
             entity: 'lhpp_documents',
             entityId: id,
-            summary: { note: cleanNote, version: cur.version },
+            summary: {
+              note: cleanNote,
+              version: cur.version,
+              returnedByRole: comp.role || req.user.role,
+              competencyId: comp.id,
+              categoryCode: comp.category_code,
+              certificateNo: comp.certificate_no
+            },
             ip: req.ip
           },
           db

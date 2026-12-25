@@ -1107,8 +1107,19 @@ export function LhppMonitoringView({ onOpenDetail }) {
                   <div className="text-[11px] text-slate-500 tabular-nums">
                     Kirim: {timelineRow.submitted_to_admin_at ? formatDate(timelineRow.submitted_to_admin_at) : '-'}
                   </div>
-                  <div className="pt-1">
+                  <div className="pt-1 space-y-1">
                     <SlaPill sla={timelineRow.inspectorDuration} fallbackText="Belum Dimulai" />
+                    {(timelineRow.inspectorDuration?.initialDays !== null ||
+                      timelineRow.inspectorDuration?.totalRevisionDays > 0) && (
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400 tabular-nums leading-relaxed">
+                        Total proses: <strong>{timelineRow.inspectorDuration?.totalProcessDays ?? '-'} hr</strong> · Awal: <strong>{timelineRow.inspectorDuration?.initialDays ?? '-'} hr</strong>
+                        <br />
+                        Total revisi: <strong>{timelineRow.inspectorDuration?.totalRevisionDays ?? 0} hr</strong>
+                        {timelineRow.inspectorDuration?.openRevisionDays > 0
+                          ? ` · Revisi terbuka: ${timelineRow.inspectorDuration.openRevisionDays} hr`
+                          : ''}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1230,7 +1241,17 @@ export function LhppMonitoringView({ onOpenDetail }) {
                         )}
                       </div>
                       <div className="text-right">
-                        <Badge tone="warning">{rev.days ? `${rev.days} hari` : '-'}</Badge>
+                        <Badge
+                          tone={
+                            rev.days > 20
+                              ? 'danger'
+                              : rev.days >= 11
+                                ? 'warning'
+                                : 'success'
+                          }
+                        >
+                          {rev.days ? `${rev.days} hari` : '-'}
+                        </Badge>
                         <div className="text-[10px] text-slate-500 mt-0.5">
                           {rev.resubmittedAt ? `Kirim ulang ${formatDate(rev.resubmittedAt)}` : 'Masih berjalan'}
                         </div>

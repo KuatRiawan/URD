@@ -123,35 +123,39 @@ export function ProfileTab({
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="signerTitleProfile"
-              className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-1.5"
-            >
-              Jabatan (wajib untuk tanda tangan)
-            </label>
-            <input
-              id="signerTitleProfile"
-              type="text"
-              value={profileForm.signerTitle || ''}
-              onChange={(e) => setProfileForm({ ...profileForm, signerTitle: e.target.value })}
-              className="w-full h-10 px-3.5 text-sm rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/25 focus:border-[#C81E1E]"
-              placeholder="Contoh: Ahli K3 Spesialis PAA"
-            />
-          </div>
+          {canHoldSkp && (
+            <div>
+              <label
+                htmlFor="signerTitleProfile"
+                className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-1.5"
+              >
+                Jabatan (wajib untuk tanda tangan BAP/LHPP)
+              </label>
+              <input
+                id="signerTitleProfile"
+                type="text"
+                value={profileForm.signerTitle || ''}
+                onChange={(e) => setProfileForm({ ...profileForm, signerTitle: e.target.value })}
+                className="w-full h-10 px-3.5 text-sm rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/25 focus:border-[#C81E1E]"
+                placeholder="Contoh: Ahli K3 Spesialis PAA"
+              />
+            </div>
+          )}
         </form>
 
-        {/* Tanda Tangan Digital tepat di bawah Jabatan */}
-        <div id="signature-section" className="pt-1">
-          <SignatureTab
-            embedded
-            user={user}
-            profileForm={profileForm}
-            onSaveSignature={onSaveSignature}
-            onDeleteSignature={onDeleteSignature}
-            signatureLoading={signatureLoading}
-          />
-        </div>
+        {/* Tanda Tangan Digital hanya untuk peran yang menandatangani/mengesahkan BAP/LHPP */}
+        {canHoldSkp && (
+          <div id="signature-section" className="pt-1">
+            <SignatureTab
+              embedded
+              user={user}
+              profileForm={profileForm}
+              onSaveSignature={onSaveSignature}
+              onDeleteSignature={onDeleteSignature}
+              signatureLoading={signatureLoading}
+            />
+          </div>
+        )}
 
         {/* SKP & Sertifikat AK3 (Inspector / Ahli K3 & Manager pemegang SKP) */}
         {canHoldSkp && (
