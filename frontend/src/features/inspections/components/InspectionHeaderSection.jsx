@@ -20,7 +20,7 @@ export function InspectionHeaderSection({
 }) {
   const inspection = activeDetail?.inspection || {};
   const isFinal = inspection.status === 'TERKIRIM';
-  const isAdminKantor = ['ADMIN_KANTOR', 'ADMIN_SISTEM', 'PIMPINAN'].includes(user?.role);
+  const isAdminKantor = ['ADMIN_KANTOR', 'ADMIN_SISTEM'].includes(user?.role);
 
   const [revisionModalOpen, setRevisionModalOpen] = useState(false);
   const [revisionReasonInput, setRevisionReasonInput] = useState('');

@@ -525,7 +525,7 @@ router.patch(
  * POST /api/v1/lhpp-templates/:id/preview
  * Generate a test render preview of the template with sample data
  */
-router.post('/:id/preview', async (req, res, next) => {
+router.post('/:id/preview', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { rows } = await query(

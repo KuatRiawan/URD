@@ -103,14 +103,26 @@ export async function createNotification(
   return rows[0];
 }
 
+const NOTIFY_ROLE_ALIASES = {
+  PIMPINAN: ['PIMPINAN', 'MANAGER'],
+  MANAGER: ['PIMPINAN', 'MANAGER'],
+  INSPECTOR: ['INSPECTOR', 'AHLI_K3'],
+  AHLI_K3: ['INSPECTOR', 'AHLI_K3']
+};
+
 export async function notifyRoles(
   { roles, type, title, body = null, link = null },
   dbClient = null
 ) {
   const runner = dbClient || { query };
+  const expanded = new Set();
+  for (const r of roles || []) {
+    expanded.add(r);
+    for (const alias of NOTIFY_ROLE_ALIASES[r] || []) expanded.add(alias);
+  }
   const { rows: users } = await runner.query(
     `SELECT id FROM users WHERE role = ANY($1::text[]) AND is_active = true`,
-    [roles]
+    [[...expanded]]
   );
   for (const u of users) {
     await createNotification({ userId: u.id, type, title, body, link }, dbClient);

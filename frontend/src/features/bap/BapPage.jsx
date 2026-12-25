@@ -541,7 +541,7 @@ export function BapPage() {
           onDownloadPdf={handleDownloadPdf}
           onDownloadDocx={handleDownloadDocx}
           onOpenDetail={openBapDetail}
-          onShareBap={handleOpenShare}
+          onShareBap={canManage ? handleOpenShare : undefined}
         />
       )}
 
@@ -585,7 +585,7 @@ export function BapPage() {
         handleDownloadPdf={handleDownloadPdf}
         handleDownloadDocx={handleDownloadDocx}
         handleDownloadBatchPoPdf={handleDownloadBatchPoPdf}
-        onShareBap={handleOpenShare}
+        onShareBap={canManage ? handleOpenShare : undefined}
         submitting={submitting}
         navigate={navigate}
       />
@@ -596,7 +596,7 @@ export function BapPage() {
         pdfUrl={previewPdfUrl}
         title={previewPdfTitle}
         downloadFilename={previewFilename}
-        onShare={previewingBap ? () => handleOpenShare(previewingBap) : undefined}
+        onShare={canManage && previewingBap ? () => handleOpenShare(previewingBap) : undefined}
       />
 
       <ShareBapModal

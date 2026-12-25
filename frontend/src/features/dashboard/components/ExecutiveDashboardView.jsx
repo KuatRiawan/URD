@@ -491,10 +491,10 @@ export function ExecutiveDashboardView({
               {[
                 { label: 'Order Baru', count: m.newOrders || 0, link: '/app/orders?status=ORDER_BARU', accent: 'neutral' },
                 { label: 'Antrean', count: m.waitingInspectionUnits || 0, link: '/app/schedule', accent: 'neutral' },
-                { label: 'Proses BAP', count: m.inspectingUnits || 0, link: '/app/bap', accent: 'blue' },
+                { label: 'Proses BAP', count: m.bapDraft ?? m.documentPipeline?.bap_draft ?? 0, link: '/app/bap?status=DRAF', accent: 'blue' },
                 { label: 'Review', count: m.lhppWaitingReview || 0, link: '/app/lhpp?status=MENUNGGU_REVIEW_ADMIN', accent: 'amber' },
                 { label: 'Revisi', count: m.revisionUnits || 0, link: '/app/lhpp?status=REVISI_INSPECTOR', accent: Number(m.revisionUnits || 0) > 0 ? 'amber' : 'neutral' },
-                { label: 'LHPP Terbit', count: m.lhppPublished || 0, link: '/app/lhpp?status=SELESAI_DISTRIBUSI', accent: 'emerald' },
+                { label: 'LHPP Terbit', count: m.lhppPublished || 0, link: '/app/lhpp?view=monitoring', accent: 'emerald' },
                 { label: 'Suket K3', count: m.suketPublished || m.documentPipeline?.suket_published || 0, link: '/app/suket?status=TERBIT', accent: 'indigo' },
                 { label: 'Siap Kirim', count: m.documentPipeline?.dist_pending ?? m.docsPendingDelivery ?? 0, link: '/app/distributions?status=SIAP_DIKIRIM', accent: 'emerald' }
               ].map((step, idx) => {
@@ -568,7 +568,7 @@ export function ExecutiveDashboardView({
                     </div>
                   )}
 
-                  <div className="inline-flex self-start sm:self-auto rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-white/[0.04] p-0.5 text-xs font-medium">
+                  <div className="inline-flex flex-wrap self-start sm:self-auto rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-white/[0.04] p-0.5 text-xs font-medium">
                     {[
                       { key: 'ALL', label: 'Semua' },
                       { key: 'ACTIVE', label: 'Berjalan' },
@@ -877,7 +877,7 @@ export function ExecutiveDashboardView({
                     onClick={() => setActiveTab('ACTIVITIES')}
                     className="text-xs font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline cursor-pointer tabular-nums"
                   >
-                    Semua ({recentOps.length}) &rarr;
+                    Semua ({(data?.recentActivities || []).length}) &rarr;
                   </button>
                 </div>
 
@@ -946,12 +946,12 @@ export function ExecutiveDashboardView({
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label="Filter status order"
                 value={orderStatusFilter}
                 onChange={(e) => setOrderStatusFilter(e.target.value)}
-                className="h-9 px-3 text-xs rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer"
+                className="flex-1 sm:flex-initial min-w-0 h-9 px-3 text-xs rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer"
               >
                 <option value="">Semua Status Order</option>
                 {Object.entries(ORDER_STATUS_LABELS).map(([key, label]) => (
@@ -1330,7 +1330,7 @@ export function ExecutiveDashboardView({
       {/* ========================================================= */}
       {activeTab === 'ACTIVITIES' && (
         <div className={`${SURFACE_CARD} p-5 space-y-4`}>
-          <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.07] pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.07] pb-3">
             <h2 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center gap-2">
               <Clock size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
               <span>Kronologi Aktivitas Operasional Terkini</span>

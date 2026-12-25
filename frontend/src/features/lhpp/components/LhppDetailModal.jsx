@@ -717,8 +717,8 @@ export function LhppDetailModal({
                 </span>
               )}
               {(() => {
-                // Admin hanya melihat & mengunduh via panel khusus "Dokumen LHPP Unggahan Inspector" (1 tombol saja)
-                if ((canManage && !isInspector) || (canUpload && detailLhpp.source_file_id)) {
+                // Admin & Manager hanya melihat & mengunduh via panel khusus "Dokumen LHPP Unggahan Inspector" (1 tombol saja)
+                if (((canManage || isPimpinan) && !isInspector) || (canUpload && detailLhpp.source_file_id)) {
                   return null;
                 }
 

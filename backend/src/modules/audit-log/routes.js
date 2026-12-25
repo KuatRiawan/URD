@@ -53,11 +53,18 @@ router.get('/', async (req, res, next) => {
         `(lower(a.action) LIKE $${params.length} OR lower(a.entity) LIKE $${params.length} OR lower(COALESCE(a.entity_id, '')) LIKE $${params.length} OR lower(COALESCE(u.full_name, '')) LIKE $${params.length} OR lower(COALESCE(u.email::text, '')) LIKE $${params.length} OR lower(COALESCE(a.summary::text, '')) LIKE $${params.length})`
       );
     }
+    const isoDateRe = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
     if (fromDate) {
+      if (!isoDateRe.test(fromDate) || Number.isNaN(new Date(fromDate).getTime())) {
+        return res.status(400).json({ error: { code: 'INVALID_DATE', message: 'Format tanggal awal (from) tidak valid.' } });
+      }
       params.push(fromDate);
       conds.push(`a.created_at >= $${params.length}::timestamptz`);
     }
     if (toDate) {
+      if (!isoDateRe.test(toDate) || Number.isNaN(new Date(toDate).getTime())) {
+        return res.status(400).json({ error: { code: 'INVALID_DATE', message: 'Format tanggal akhir (to) tidak valid.' } });
+      }
       params.push(toDate);
       conds.push(`a.created_at <= ($${params.length}::date + interval '1 day')`);
     }

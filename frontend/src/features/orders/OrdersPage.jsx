@@ -63,8 +63,8 @@ export function OrdersPage() {
     handleCreateOrder,
     detailData,
     detailOpen,
-    setDetailOpen,
     openOrderDetail,
+    closeOrderDetail,
     scheduleConflicts,
     scheduleForm,
     setScheduleForm,
@@ -104,7 +104,7 @@ export function OrdersPage() {
   const paramOrderNo = searchParams.get('orderNo') || searchParams.get('orderId') || searchParams.get('q');
   const paramActivityId = searchParams.get('activityId') || '';
   const openedParamRef = useRef(null);
-  const userClosedRef = useRef(false);
+  const closedParamRef = useRef(null);
 
   useEffect(() => {
     if (feedback) {
@@ -113,18 +113,15 @@ export function OrdersPage() {
     }
   }, [feedback, toast, setFeedback]);
 
-  // Buka detail Booking dari tautan notifikasi.
+  // Buka detail Booking dari tautan kalender atau notifikasi.
   useEffect(() => {
     if (!paramOrderNo) {
-      userClosedRef.current = false;
+      closedParamRef.current = null;
       openedParamRef.current = null;
       return;
     }
-    // Jika pengguna sudah sengaja menutup modal, jangan buka kembali secara otomatis
-    if (userClosedRef.current) return;
-    if (openedParamRef.current === paramOrderNo && detailOpen) return;
-
-
+    // Jika pengguna sudah sengaja menutup modal untuk parameter ini atau parameter ini sudah diproses, jangan buka kembali otomatis
+    if (closedParamRef.current === paramOrderNo || openedParamRef.current === paramOrderNo) return;
 
     // Cek apakah parameter berupa UUID orderId
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paramOrderNo);
@@ -151,12 +148,12 @@ export function OrdersPage() {
 
     // Jika belum ditemukan di list lokal, lakukan fetch langsung ke endpoint
     let isCurrent = true;
+    openedParamRef.current = paramOrderNo;
     api
       .get('/orders', { params: { q: paramOrderNo, limit: 1 } })
       .then((res) => {
         const found = res.data?.items?.[0];
-        if (isCurrent && found && !userClosedRef.current) {
-          openedParamRef.current = paramOrderNo;
+        if (isCurrent && found && closedParamRef.current !== paramOrderNo) {
           openOrderDetail(found.id);
         }
       })
@@ -165,14 +162,14 @@ export function OrdersPage() {
     return () => {
       isCurrent = false;
     };
-  }, [paramOrderNo, orders, detailOpen, openOrderDetail, setQ]);
+  }, [paramOrderNo, orders, openOrderDetail, setQ]);
 
   // Listener event global untuk membuka Booking dari notifikasi.
   useEffect(() => {
     const handleCustomOpen = (e) => {
       const targetIdOrNo = e.detail?.identifier;
       if (!targetIdOrNo) return;
-      userClosedRef.current = false;
+      closedParamRef.current = null;
       openedParamRef.current = null;
       setQ(targetIdOrNo);
 
@@ -295,7 +292,8 @@ export function OrdersPage() {
         <OrderTable
           orders={orders}
           openOrderDetail={(id) => {
-            userClosedRef.current = false;
+            closedParamRef.current = null;
+            openedParamRef.current = null;
             openOrderDetail(id);
           }}
           handlePreviewAssignmentPdf={handlePreviewAssignmentPdf}
@@ -349,14 +347,19 @@ export function OrdersPage() {
       <OrderDetailModal
         open={detailOpen}
         onClose={() => {
-          userClosedRef.current = true;
-          setDetailOpen(false);
-          openedParamRef.current = null;
-          if (searchParams.has('orderNo') || searchParams.has('orderId') || searchParams.has('activityId')) {
+          closedParamRef.current = paramOrderNo || null;
+          closeOrderDetail();
+          if (
+            searchParams.has('orderNo') ||
+            searchParams.has('orderId') ||
+            searchParams.has('activityId') ||
+            searchParams.has('q')
+          ) {
             const nextParams = new URLSearchParams(searchParams);
             nextParams.delete('orderNo');
             nextParams.delete('orderId');
             nextParams.delete('activityId');
+            nextParams.delete('q');
             setSearchParams(nextParams, { replace: true });
           }
         }}

@@ -534,10 +534,10 @@ router.get('/templates', async (req, res, next) => {
   }
 });
 
-// M3-02: Admin Sistem atau Pimpinan mengelola template berversi tanpa pemrograman
+// M3-02: Admin Sistem mengelola template berversi tanpa pemrograman
 router.post(
   '/templates',
-  authorize('ADMIN_SISTEM', 'PIMPINAN'),
+  authorize('ADMIN_SISTEM'),
   validate(templateCreateSchema),
   async (req, res, next) => {
     try {
@@ -709,7 +709,7 @@ router.get(
 // POST /templates/:id/versions: Terbitkan versi baru template (Copy-on-Write)
 router.post(
   '/templates/:id/versions',
-  authorize('ADMIN_SISTEM', 'PIMPINAN'),
+  authorize('ADMIN_SISTEM'),
   async (req, res, next) => {
     try {
       const { id } = req.params;
@@ -789,7 +789,7 @@ router.post(
 
 router.patch(
   '/templates/versions/:versionId/validate',
-  authorize('ADMIN_SISTEM', 'PIMPINAN'),
+  authorize('ADMIN_SISTEM'),
   async (req, res, next) => {
     try {
       const { versionId } = req.params;
@@ -2791,7 +2791,7 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
 // M3-11: Pembukaan kunci form melalui revisi tercatat
 router.post(
   '/:id/reopen',
-  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'AHLI_K3', 'INSPECTOR'),
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR'),
   validate(reopenSchema),
   async (req, res, next) => {
     try {

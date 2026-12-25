@@ -161,7 +161,7 @@ router.get('/', async (req, res, next) => {
     const from = req.query.from ? new Date(req.query.from).toISOString() : null;
     const to = req.query.to ? new Date(req.query.to).toISOString() : null;
 
-    const conds = [];
+    const conds = [`o.status <> 'DIBATALKAN'`];
     const params = [];
 
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {

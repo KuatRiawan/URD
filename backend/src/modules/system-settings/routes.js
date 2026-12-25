@@ -414,13 +414,17 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
 
     return res.json({
       settings: settingsMap,
-      systemInfo: {
-        databaseVersion: dbInfoRes.rows[0]?.pg_version?.split(' ')?.slice(0, 2)?.join(' ') || 'PostgreSQL 16',
-        databaseSize: dbInfoRes.rows[0]?.db_size || '0 MB',
-        totalTables: dbInfoRes.rows[0]?.total_tables || 45,
-        totalBackups: backupCountRes.rows[0]?.total || 0,
-        serverTime: new Date().toISOString()
-      }
+      ...(isSuperAdmin
+        ? {
+            systemInfo: {
+              databaseVersion: dbInfoRes.rows[0]?.pg_version?.split(' ')?.slice(0, 2)?.join(' ') || 'PostgreSQL 16',
+              databaseSize: dbInfoRes.rows[0]?.db_size || '0 MB',
+              totalTables: dbInfoRes.rows[0]?.total_tables || 45,
+              totalBackups: backupCountRes.rows[0]?.total || 0,
+              serverTime: new Date().toISOString()
+            }
+          }
+        : {})
     });
   } catch (err) {
     return next(err);

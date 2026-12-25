@@ -8,11 +8,11 @@
 
 | Urutan | Role | Status | Temuan | Diperbaiki | Verified | Laporan |
 |---:|---|---|---:|---:|---|---|
-| 1 | **Marketing** | **COMPLETED** | 18 | 18 | PASS (31/31 BE, 27/27 FE, Lint/Build, Live E2E, Responsive) | [MARKETING_DEBUG_REPORT.md](MARKETING_DEBUG_REPORT.md) |
+| 1 | **Marketing** | **COMPLETED** | 18 (+2 pre-flight) | 20 | PASS (BE/FE/Lint/Build, Live E2E 8/8 pre-flight, Responsive) | [MARKETING_DEBUG_REPORT.md](MARKETING_DEBUG_REPORT.md) · [MARKETING_REGRESSION_REPORT.md](MARKETING_REGRESSION_REPORT.md) |
 | 2 | **Inspector & Ahli K3** | **COMPLETED lokal** | 28 | 28 | Laporan tahap 2 mencatat 326 BE, 102 FE, 15/15 E2E lokal | [INSPECTOR_DEBUG_REPORT.md](INSPECTOR_DEBUG_REPORT.md) |
 | 3 | **Admin Kantor** | **IN REVIEW** | 12 | 12 perubahan lokal | 335 BE, 104 FE, lint, build, alur API dan Chrome. Risiko penugasan lama masih terbuka | [ADMIN_DEBUG_REPORT.md](ADMIN_DEBUG_REPORT.md) |
-| 4 | **Manager** | `NOT STARTED` | - | - | - | `MANAGER_DEBUG_REPORT.md` (belum dibuat) |
-| 5 | **Super Admin / Admin Sistem** | `NOT STARTED` | - | - | - | `SUPER_ADMIN_DEBUG_REPORT.md` (belum dibuat) |
+| 4 | **Manager (`PIMPINAN`/`MANAGER`)** | **COMPLETED lokal** | 16 | 16 | PASS (341/341 BE, 110/110 FE, Lint/Build, Live E2E 10/10, 6-Viewport 42/42; HP fisik `NOT TESTED`) | [MANAGER_DEBUG_REPORT.md](MANAGER_DEBUG_REPORT.md) |
+| 5 | **Super Admin / Admin Sistem** | `NOT STARTED` | - | - | Menunggu konfirmasi pengguna | `SUPER_ADMIN_DEBUG_REPORT.md` (belum dibuat) |
 
 ## Ringkasan Tahap 1 — Marketing
 
@@ -24,6 +24,16 @@
   - `npm run test:frontend`: **27/27 file, 95/95 test PASS**
   - `npm run lint && npm run build`: **PASS (0 error)**
   - Live E2E & visual responsive (`1440×900`, `768×1024`, `390×844`): **PASS** (menggunakan headless Google Chrome via `puppeteer-core`; subagent `browser` DevTools `BLOCKED` karena `DevToolsActivePort` tidak aktif).
+
+## Ringkasan Tahap 4 — Manager & Pre-Flight Marketing
+
+- **Pre-Flight Marketing ([MARKETING_REGRESSION_REPORT.md](MARKETING_REGRESSION_REPORT.md)):**
+  - Bug 1: Memindahkan `ActionMenu` titik tiga (`Aksi Booking`) di `OrderDetailModal.jsx` ke header kanan kartu *Ringkasan Booking* sejajar dengan `<Badge>` status, serta menghilangkan baris pemisah kosong saat belum ada penugasan/BAST.
+  - Bug 2: Memoize `openOrderDetail` dengan `detailRequest` cancellation guard, menambah `closeOrderDetail`, memakai `closedParamRef` di `OrdersPage.jsx`, dan membersihkan query `orderNo`/`orderId`/`activityId`/`q` saat tutup modal — seluruh metode penutupan (`X`, `Escape`, `Tutup`, klik backdrop) lulus `8/8` live Chrome & `18/18` unit test.
+- **Stage 4 — Manager ([MANAGER_DEBUG_REPORT.md](MANAGER_DEBUG_REPORT.md)):**
+  - 16 temuan (`BUG-MGR-01` s.d. `BUG-MGR-16`) dituntaskan: penghapusan `'PIMPINAN'` dari 4 endpoint mutasi `inspections`, `authorize` di `lhpp-templates/:id/preview`, penghentian timer SLA distribusi saat status `DITERIMA`, perbaikan agregasi dashboard (`fieldOpsRes`, `unitStatusRes`, `overdueUnits`, `suketExpiring`, `unassignedSchedules`, `work-queue`), ekspansi alias `PIMPINAN` ↔ `MANAGER` di `notifyRoles()`, penyembunyian `systemInfo`/backup dari Manager, validasi tanggal `/audit-logs`, penyembunyian `Bagikan BAP` & `Minta Revisi` untuk Manager, perbaikan `WorkQueueWidget` (`SUKET_EXPIRING` & `LHPP_AK3_APPROVAL`), `ExecutiveDashboardView` (`Proses BAP` → `bapDraft`, `LHPP Terbit`, responsive `flex-wrap`, sinkronisasi hitungan aktivitas), dan penghapusan tombol pratinjau LHPP ganda di `LhppDetailModal`.
+  - **Verifikasi:** `33/33` file BE (`341/341` test), `29/29` file FE (`110/110` test), ESLint `0` error/warning, `vite build` PASS, Live E2E `10/10` PASS, 6-viewport responsive `42/42` zero overflow.
+  - **Tahap 5 (Super Admin / Admin Sistem)** belum dimulai.
 
 ## Evaluasi Tahap 3
 

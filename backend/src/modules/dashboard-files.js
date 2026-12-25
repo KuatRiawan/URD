@@ -560,7 +560,10 @@ router.get('/summary', async (req, res, next) => {
     ] = await Promise.all([
       query(`
         SELECT count(*)::int AS total,
+               count(*) FILTER (WHERE status = 'DIBATALKAN')::int AS cancelled_orders,
                count(*) FILTER (WHERE status IN ('ORDER_BARU','TERDAFTAR'))::int AS new_orders,
+               count(*) FILTER (WHERE status IN ('TERJADWAL','DITUGASKAN'))::int AS scheduled_orders,
+               count(*) FILTER (WHERE status = 'SEDANG_DIPERIKSA')::int AS inspecting_orders,
                count(*) FILTER (WHERE status IN ('TERJADWAL','DITUGASKAN','SEDANG_DIPERIKSA','MENUNGGU_LAPORAN','MENUNGGU_DOKUMEN'))::int AS active_orders,
                count(*) FILTER (WHERE status = 'SELESAI')::int AS completed_orders,
                round(avg(EXTRACT(EPOCH FROM (completed_at - created_at)) / 3600)::numeric, 1) AS avg_completion_hours
@@ -568,17 +571,20 @@ router.get('/summary', async (req, res, next) => {
       `),
       query(`
         SELECT count(*)::int AS total,
+               count(*) FILTER (WHERE (${reviewStatusSql}) IN ('DRAF', 'SIAP_PREVIEW'))::int AS draft_count,
                count(*) FILTER (WHERE (${reviewStatusSql}) IN ('MENUNGGU_REVIEW_ADMIN', 'MENUNGGU_PENGESAHAN_AK3'))::int AS ready_finalize,
                count(*) FILTER (WHERE (${reviewStatusSql}) = 'MENUNGGU_REVIEW_ADMIN')::int AS waiting_admin_review,
                count(*) FILTER (WHERE status = 'MENUNGGU_PENGESAHAN_AK3')::int AS waiting_ak3,
                count(*) FILTER (WHERE status = 'MENUNGGU_DISTRIBUSI_ADMIN')::int AS waiting_distribution,
+               count(*) FILTER (WHERE status = 'DISTRIBUSI_PROSES')::int AS dist_in_progress,
                count(*) FILTER (WHERE status IN ('FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'))::int AS published,
                count(*) FILTER (WHERE status IN ('DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'))::int AS returned
         FROM lhpp_documents l
       `),
       query(`
-        SELECT count(*) FILTER (WHERE (valid_until - CURRENT_DATE) <= 30)::int AS within_30_days,
-               count(*) FILTER (WHERE (valid_until - CURRENT_DATE) <= 90)::int AS within_90_days
+        SELECT count(*) FILTER (WHERE (valid_until - CURRENT_DATE) BETWEEN 0 AND 30)::int AS within_30_days,
+               count(*) FILTER (WHERE (valid_until - CURRENT_DATE) BETWEEN 0 AND 90)::int AS within_90_days,
+               count(*) FILTER (WHERE (valid_until - CURRENT_DATE) < 0)::int AS expired_count
         FROM suket_documents
         WHERE status = 'TERBIT' AND valid_until IS NOT NULL
       `),
@@ -618,12 +624,15 @@ router.get('/summary', async (req, res, next) => {
         LIMIT 10
       `),
       query(`
-        SELECT count(*)::int AS overdue_count
+        SELECT count(DISTINCT oo.id)::int AS overdue_count
         FROM order_objects oo
         JOIN orders o ON o.id = oo.order_id
+        LEFT JOIN inspection_activities act ON act.order_object_id = oo.id AND act.status NOT IN ('SELESAI', 'DIBATALKAN')
         LEFT JOIN schedules s ON s.order_id = o.id
-        WHERE oo.unit_status NOT IN ('SELESAI', 'DIBATALKAN')
-          AND s.end_at < now()
+        WHERE o.status <> 'DIBATALKAN'
+          AND oo.unit_status NOT IN ('SELESAI', 'DIBATALKAN')
+          AND ${incompleteDocumentsSql}
+          AND COALESCE(act.planned_end_at, (act.planned_date::timestamptz + interval '1 day'), s.end_at) < now()
       `),
       query(`
         SELECT oc.code, oc.name, count(oo.id)::int AS unit_count
@@ -658,16 +667,18 @@ router.get('/summary', async (req, res, next) => {
       `),
       query(`
         SELECT
-          count(*) FILTER (WHERE unit_status != 'DIBATALKAN')::int AS total_units,
-          count(*) FILTER (WHERE unit_status = 'DIBATALKAN')::int AS cancelled_units,
-          count(*) FILTER (WHERE unit_status IN ('BELUM_DIJADWALKAN', 'TERDAFTAR'))::int AS unscheduled_units,
-          count(*) FILTER (WHERE unit_status IN ('TERJADWAL', 'DITUGASKAN'))::int AS scheduled_units,
-          count(*) FILTER (WHERE unit_status IN ('BELUM_DIJADWALKAN', 'TERDAFTAR', 'TERJADWAL', 'DITUGASKAN'))::int AS waiting_inspection_units,
-          count(*) FILTER (WHERE unit_status IN ('SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP', 'MENUNGGU_TTD'))::int AS inspecting_units,
-          count(*) FILTER (WHERE unit_status IN ('FORM_TERKIRIM', 'PEMERIKSAAN_TERKIRIM', 'LHPP_DRAF', 'LHPP_DIPROSES', 'LHPP_SIAP_PREVIEW', 'LHPP_FINAL', 'BAP_DRAF', 'BAP_DIPROSES', 'BAP_SIAP_PREVIEW', 'MENUNGGU_REVIEW','LHPP_TERBIT','BAP_FINAL','SIAP_DISTRIBUSI','SEBAGIAN_DOKUMEN_DIKIRIM','SELESAI') AND ${incompleteDocumentsSql})::int AS waiting_doc_units,
-          count(*) FILTER (WHERE unit_status IN ('PERLU_REVISI', 'REVISI'))::int AS revision_units,
+          count(*) FILTER (WHERE oo.unit_status != 'DIBATALKAN')::int AS total_units,
+          count(*) FILTER (WHERE oo.unit_status = 'DIBATALKAN')::int AS cancelled_units,
+          count(*) FILTER (WHERE oo.unit_status IN ('BELUM_DIJADWALKAN', 'TERDAFTAR', 'MENUNGGU_PERSETUJUAN') AND ${incompleteDocumentsSql})::int AS unscheduled_units,
+          count(*) FILTER (WHERE oo.unit_status IN ('TERJADWAL', 'DITUGASKAN') AND ${incompleteDocumentsSql})::int AS scheduled_units,
+          count(*) FILTER (WHERE oo.unit_status IN ('BELUM_DIJADWALKAN', 'TERDAFTAR', 'MENUNGGU_PERSETUJUAN', 'TERJADWAL', 'DITUGASKAN') AND ${incompleteDocumentsSql})::int AS waiting_inspection_units,
+          count(*) FILTER (WHERE oo.unit_status IN ('SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP', 'MENUNGGU_TTD') AND ${incompleteDocumentsSql})::int AS inspecting_units,
+          count(*) FILTER (WHERE oo.unit_status IN ('FORM_TERKIRIM', 'PEMERIKSAAN_TERKIRIM', 'LHPP_DRAF', 'LHPP_DIPROSES', 'LHPP_SIAP_PREVIEW', 'LHPP_MENUNGGU_REVIEW_ADMIN', 'LHPP_MENUNGGU_PENGESAHAN_AK3', 'LHPP_MENUNGGU_DISTRIBUSI', 'LHPP_FINAL', 'BAP_DRAF', 'BAP_DIPROSES', 'BAP_SIAP_PREVIEW', 'MENUNGGU_REVIEW','LHPP_TERBIT','BAP_FINAL','SIAP_DISTRIBUSI','SEBAGIAN_DOKUMEN_DIKIRIM','SELESAI') AND ${incompleteDocumentsSql})::int AS waiting_doc_units,
+          count(*) FILTER (WHERE oo.unit_status IN ('PERLU_REVISI', 'REVISI') AND ${incompleteDocumentsSql})::int AS revision_units,
           count(*) FILTER (WHERE oo.unit_status <> 'DIBATALKAN' AND NOT ${incompleteDocumentsSql})::int AS completed_units
         FROM order_objects oo
+        JOIN orders o ON o.id = oo.order_id
+        WHERE o.status <> 'DIBATALKAN'
       `).catch(() => ({
         rows: [
           {
@@ -701,13 +712,12 @@ router.get('/summary', async (req, res, next) => {
           (SELECT count(*)::int FROM tracked_distributions WHERE status = 'DIKIRIM') AS dist_dispatched,
           (SELECT count(*)::int FROM tracked_distributions WHERE status = 'DITERIMA') AS dist_received,
           (SELECT count(*)::int
-           FROM schedules s
-           JOIN orders o ON o.id = s.order_id
+           FROM inspection_activities act
+           JOIN orders o ON o.id = act.order_id
            WHERE o.status NOT IN ('SELESAI', 'DIBATALKAN')
-             AND NOT EXISTS (
-               SELECT 1 FROM assignments a
-               WHERE a.order_id = s.order_id AND a.status NOT IN ('DIBATALKAN', 'DITOLAK')
-             )
+             AND act.schedule_status = 'DISETUJUI'
+             AND act.status NOT IN ('SELESAI', 'DIBATALKAN')
+             AND act.inspector_id IS NULL
           ) AS unassigned_schedules,
           (SELECT count(*)::int
            FROM tracked_distributions dd
@@ -733,7 +743,7 @@ router.get('/summary', async (req, res, next) => {
           pg_size_pretty(pg_database_size(current_database())) AS db_size
       `).catch(() => ({ rows: [{}] })),
       query(`
-        SELECT oo.id AS order_object_id, oo.unit_status, act.id AS activity_id,
+        SELECT oo.id AS order_object_id, COALESCE(act.status, oo.unit_status) AS unit_status, act.id AS activity_id,
                o.id AS order_id, o.order_no, o.po_number,
                c.name AS client_name,
                t.id AS object_id, t.name AS object_name, t.serial_number,
@@ -755,7 +765,6 @@ router.get('/summary', async (req, res, next) => {
         WHERE oo.unit_status <> 'DIBATALKAN'
           AND o.status <> 'DIBATALKAN'
         ORDER BY COALESCE(act.planned_start_at, o.created_at) DESC
-        LIMIT 80
       `).catch(() => ({ rows: [] }))
     ]);
 
@@ -796,7 +805,12 @@ router.get('/summary', async (req, res, next) => {
     const fieldSummary = {
       total: fieldUnits.length,
       notStarted: fieldUnits.filter((u) => !u.inspectedAt && ['BELUM_DIJADWALKAN', 'TERDAFTAR', 'MENUNGGU_PERSETUJUAN', 'TERJADWAL', 'DITUGASKAN'].includes(u.unitStatus)).length,
-      inProgress: fieldUnits.filter((u) => u.inspectedAt && !u.submittedToAdminAt && !['SELESAI', 'BAP_FINAL', 'LHPP_TERBIT'].includes(u.unitStatus)).length,
+      inProgress: fieldUnits.filter(
+        (u) =>
+          !u.submittedToAdminAt &&
+          !['SELESAI', 'BAP_FINAL', 'LHPP_TERBIT'].includes(u.unitStatus) &&
+          (Boolean(u.inspectedAt) || ['SEDANG_DIPERIKSA', 'CHECKLIST_BELUM_LENGKAP', 'MENUNGGU_TTD'].includes(u.unitStatus))
+      ).length,
       completed: fieldUnits.filter((u) => Boolean(u.submittedToAdminAt) || ['LHPP_TERBIT', 'BAP_FINAL', 'SIAP_DISTRIBUSI', 'SEBAGIAN_DOKUMEN_DIKIRIM', 'SELESAI'].includes(u.unitStatus)).length,
       delayed: fieldUnits.filter((u) => u.inspectorDuration.color === 'red').length
     };
@@ -845,30 +859,36 @@ router.get('/summary', async (req, res, next) => {
       }
     }));
 
+    const isSuperAdmin = role === 'ADMIN_SISTEM';
     return res.json({
       role,
       metrics: {
-        totalUsers: adminStats.total_users ?? 0,
-        activeUsers: adminStats.active_users ?? 0,
+        totalUsers: isSuperAdmin ? (adminStats.total_users ?? 0) : undefined,
+        activeUsers: isSuperAdmin ? (adminStats.active_users ?? 0) : undefined,
         totalInspectors: adminStats.total_inspectors ?? 0,
         validSkpCount: adminStats.valid_skp_count ?? 0,
         expiringSkpCount: adminStats.expiring_skp_count ?? 0,
         expiredSkpCount: adminStats.expired_skp_count ?? 0,
         totalAuditLogs: adminStats.total_audit_logs ?? 0,
-        totalBackups: adminStats.total_backups ?? 0,
+        totalBackups: isSuperAdmin ? (adminStats.total_backups ?? 0) : undefined,
         activeClients: clientObjCounts.rows[0].active_clients,
         activeObjects: clientObjCounts.rows[0].active_objects,
         totalOrders: orderCounts.rows[0].total,
+        cancelledOrders: orderCounts.rows[0].cancelled_orders || 0,
         newOrders: orderCounts.rows[0].new_orders,
+        scheduledOrders: orderCounts.rows[0].scheduled_orders || 0,
+        inspectingOrders: orderCounts.rows[0].inspecting_orders || 0,
         activeOrders: orderCounts.rows[0].active_orders,
         completedOrders: orderCounts.rows[0].completed_orders,
         avgCompletionHours: orderCounts.rows[0].avg_completion_hours
           ? Number(orderCounts.rows[0].avg_completion_hours)
           : null,
+        lhppDraft: lhppCounts.rows[0].draft_count || 0,
         lhppWaitingReview: lhppCounts.rows[0].ready_finalize,
         lhppWaitingAdminReview: lhppCounts.rows[0].waiting_admin_review || 0,
         lhppWaitingAk3: lhppCounts.rows[0].waiting_ak3 || 0,
         lhppWaitingDistribution: lhppCounts.rows[0].waiting_distribution || 0,
+        lhppDistInProgress: lhppCounts.rows[0].dist_in_progress || 0,
         lhppPublished: lhppCounts.rows[0].published,
         lhppReturned: lhppCounts.rows[0].returned,
         bapDraft: documentPipelineRes?.rows?.[0]?.bap_draft || 0,
@@ -878,6 +898,7 @@ router.get('/summary', async (req, res, next) => {
         unassignedSchedules: documentPipelineRes?.rows?.[0]?.unassigned_schedules || 0,
         suketExpiring30d: expiringCounts.rows[0].within_30_days,
         suketExpiring90d: expiringCounts.rows[0].within_90_days,
+        suketExpired: expiringCounts.rows[0].expired_count || 0,
         overdueUnits,
         totalUnits: unitStatusRes?.rows?.[0]?.total_units || 0,
         cancelledUnits: unitStatusRes?.rows?.[0]?.cancelled_units || 0,
@@ -892,9 +913,13 @@ router.get('/summary', async (req, res, next) => {
         highPriorityIssues: operationalIssuesRes?.rows?.[0]?.high_priority_issues || 0,
         documentPipeline: documentPipelineRes?.rows?.[0] || {}
       },
-      systemInfo: {
-        databaseSize: adminStats.db_size || '14 MB'
-      },
+      ...(isSuperAdmin
+        ? {
+            systemInfo: {
+              databaseSize: adminStats.db_size || '14 MB'
+            }
+          }
+        : {}),
       analytics: {
         categoryDistribution: categoryDistributionRes.rows,
         regionalMapping: regionalMappingRes.rows,
@@ -1044,21 +1069,34 @@ router.get('/work-queue', async (req, res, next) => {
     }
 
     // 4B. LHPP menunggu pengesahan Ahli K3 Spesialis
-    if (isInspector) {
+    if (isInspector || isOperationalAdmin) {
       const { rows: waitingAk3Lhpp } = await query(
-        `SELECT l.id, l.lhpp_no, l.status, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
-                t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
-                (count(*) OVER())::int AS row_total
-         FROM lhpp_documents l
-         JOIN inspections i ON i.id = l.inspection_id
-         JOIN orders o ON o.id = i.order_id
-         JOIN clients c ON c.id = o.client_id
-         JOIN test_objects t ON t.id = i.object_id
-         JOIN users u ON u.id = i.inspector_id
-         WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3' AND l.specialist_ak3_id = $1
-         ORDER BY COALESCE(l.forwarded_to_ak3_at, l.updated_at) ASC
-         LIMIT 10`,
-        [userId]
+        isInspector
+          ? `SELECT l.id, l.lhpp_no, l.status, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
+                    t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
+                    (count(*) OVER())::int AS row_total
+             FROM lhpp_documents l
+             JOIN inspections i ON i.id = l.inspection_id
+             JOIN orders o ON o.id = i.order_id
+             JOIN clients c ON c.id = o.client_id
+             JOIN test_objects t ON t.id = i.object_id
+             JOIN users u ON u.id = i.inspector_id
+             WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3' AND l.specialist_ak3_id = $1
+             ORDER BY COALESCE(l.forwarded_to_ak3_at, l.updated_at) ASC
+             LIMIT 10`
+          : `SELECT l.id, l.lhpp_no, l.status, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
+                    t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
+                    (count(*) OVER())::int AS row_total
+             FROM lhpp_documents l
+             JOIN inspections i ON i.id = l.inspection_id
+             JOIN orders o ON o.id = i.order_id
+             JOIN clients c ON c.id = o.client_id
+             JOIN test_objects t ON t.id = i.object_id
+             JOIN users u ON u.id = i.inspector_id
+             WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3'
+             ORDER BY COALESCE(l.forwarded_to_ak3_at, l.updated_at) ASC
+             LIMIT 10`,
+        isInspector ? [userId] : []
       );
       recordTotal(waitingAk3Lhpp);
       for (const r of waitingAk3Lhpp) {
@@ -1069,7 +1107,7 @@ router.get('/work-queue', async (req, res, next) => {
           title: `Pengesahan LHPP Ahli K3: ${r.object_name}`,
           description: `Klien: ${r.client_name} · Inspector: ${r.inspector_name}`,
           createdAt: r.created_at,
-          actionLabel: 'Tinjau & Sahkan LHPP',
+          actionLabel: isInspector ? 'Tinjau & Sahkan LHPP' : 'Pantau Pengesahan',
           link: `/app/lhpp?lhppId=${r.id}`
         });
       }
@@ -1211,7 +1249,9 @@ router.get('/work-queue', async (req, res, next) => {
           lhppId: r.lhpp_id,
           lhppNo: r.lhpp_no,
           actionLabel: isPimpinan ? 'Pantau Suket' : 'Catat Suket',
-          link: `/app/suket?view=register&lhppId=${encodeURIComponent(r.lhpp_id)}&objectId=${encodeURIComponent(r.object_id)}`
+          link: isPimpinan
+            ? `/app/suket?lhppId=${encodeURIComponent(r.lhpp_id)}`
+            : `/app/suket?view=register&lhppId=${encodeURIComponent(r.lhpp_id)}&objectId=${encodeURIComponent(r.object_id)}`
         });
       }
     }
@@ -1227,7 +1267,7 @@ router.get('/work-queue', async (req, res, next) => {
         JOIN orders o ON o.id = d.order_id
         JOIN clients c ON c.id = o.client_id
         JOIN test_objects t ON t.id = d.object_id
-        WHERE d.status IN ('BELUM_DIKIRIM', 'SIAP_DIKIRIM')
+        WHERE d.status IN ('BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG')
         ORDER BY d.created_at ASC
         LIMIT 10
       `).catch(() => ({ rows: [] }));
@@ -1256,7 +1296,7 @@ router.get('/work-queue', async (req, res, next) => {
         FROM operational_issues oi
         JOIN orders o ON o.id = oi.order_id
         JOIN clients c ON c.id = o.client_id
-        WHERE oi.status IN ('DILAPORKAN', 'MENUNGGU_TINDAK_LANJUT')
+        WHERE oi.status IN ('DILAPORKAN', 'MENUNGGU_TINDAK_LANJUT', 'SEDANG_DITANGANI', 'MENUNGGU_INFORMASI', 'SIAP_DILANJUTKAN')
         ORDER BY CASE WHEN oi.priority = 'TINGGI' THEN 0 WHEN oi.priority = 'NORMAL' THEN 1 ELSE 2 END ASC, oi.created_at ASC
         LIMIT 10
       `).catch(() => ({ rows: [] }));

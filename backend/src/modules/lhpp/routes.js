@@ -737,14 +737,28 @@ router.get(
           revisions,
           now
         });
+        const clientReceivedEntry = distHistory.find(
+          (h) => h.target === 'KLIEN' && h.status === 'DITERIMA'
+        );
+        const dinasReceivedEntry = distHistory.find(
+          (h) => h.target === 'DINAS' && h.status === 'DITERIMA'
+        );
         const clientDistributionDuration = computeDistributionDuration({
           sentAt: row.client_sent_at,
           status: row.client_distribution_status,
+          completedAt:
+            row.client_distribution_status === 'DITERIMA'
+              ? clientReceivedEntry?.created_at || row.distribution_completed_at || row.updated_at
+              : null,
           now
         });
         const dinasDistributionDuration = computeDinasDistributionDuration({
           sentAt: row.dinas_sent_at,
           status: row.dinas_distribution_status,
+          completedAt:
+            row.dinas_distribution_status === 'DITERIMA'
+              ? dinasReceivedEntry?.created_at || row.distribution_completed_at || row.updated_at
+              : null,
           now
         });
         const distributionPhase = computeDistributionPhase(row);

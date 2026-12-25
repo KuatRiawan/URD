@@ -118,6 +118,7 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
   const [scheduleConflicts, setScheduleConflicts] = useState([]);
 
   const orderRequest = useRef(0);
+  const detailRequest = useRef(0);
   const loadOrders = useCallback(async (isSilent = false) => {
     const request = ++orderRequest.current;
     if (!isSilent) {
@@ -447,12 +448,14 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
     }
   };
 
-  const openOrderDetail = async (orderId) => {
+  const openOrderDetail = useCallback(async (orderId) => {
+    const reqId = ++detailRequest.current;
     setError('');
     setFeedback('');
     setScheduleConflicts([]);
     try {
       const res = await api.get(`/orders/${orderId}`);
+      if (reqId !== detailRequest.current) return;
       setDetailData(res.data);
       const sched = res.data.schedule;
       setScheduleForm({
@@ -472,13 +475,22 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
       );
       setDetailOpen(true);
     } catch (err) {
+      if (reqId !== detailRequest.current) return;
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
           'Gagal memuat detail Booking.'
       );
     }
-  };
+  }, []);
+
+  const closeOrderDetail = useCallback(() => {
+    detailRequest.current += 1;
+    setDetailOpen(false);
+    setDetailData(null);
+    setError('');
+    setScheduleConflicts([]);
+  }, []);
 
   const checkConflicts = async (inspectorIds, startAt, endAt, orderId) => {
     if (!inspectorIds?.length || !startAt || !endAt) {
@@ -926,6 +938,7 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
     detailOpen,
     setDetailOpen,
     openOrderDetail,
+    closeOrderDetail,
     scheduleConflicts,
     scheduleForm,
     setScheduleForm,

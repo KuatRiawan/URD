@@ -421,8 +421,8 @@ export function OrderDetailModal({
             <div key="tab-units" className="space-y-4 animate-section-in">
               {/* Ringkasan Booking */}
               <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
                     <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400 block">
                       Order: {activeOrder.order_no}
                     </span>
@@ -435,9 +435,30 @@ export function OrderDetailModal({
                       </span>
                     )}
                   </div>
-                  <Badge tone={STATUS_TONE[activeOrder.status] || 'neutral'}>
-                    {ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}
-                  </Badge>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge tone={STATUS_TONE[activeOrder.status] || 'neutral'}>
+                      {ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}
+                    </Badge>
+                    {canManage && activeOrder.status !== 'SELESAI' && activeOrder.status !== 'DIBATALKAN' && (
+                      <ActionMenu
+                        label="Aksi Booking"
+                        align="right"
+                        size="sm"
+                        items={[
+                          {
+                            label: editingPo ? 'Tutup Edit Booking' : 'Ubah Data Booking',
+                            icon: Pencil,
+                            onClick: () => setEditingPo((current) => !current)
+                          },
+                          {
+                            label: 'Impor Unit CSV',
+                            icon: FileCsv,
+                            onClick: () => handleOpenCsvImport(activeOrder.id)
+                          }
+                        ]}
+                      />
+                    )}
+                  </div>
                 </div>
 
                 {/* Info Klien, Lokasi Site, & Kontak PIC */}
@@ -477,53 +498,37 @@ export function OrderDetailModal({
                 )}
 
                 {/* Tombol Aksi Dokumen PO Tingkat Atas */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
-                  {hasAssignments && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        (handlePreviewAssignmentPdf || handleDownloadAssignmentPdf)(
-                          activeOrder.id,
-                          activeOrder.order_no,
-                          activeOrder.po_number
-                        )
-                      }
-                      className="min-h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                    >
-                      <Eye size={14} className="text-[#C81E1E]" />
-                      <span>Pratinjau Surat Tugas</span>
-                    </button>
-                  )}
-
-                  {isCompleted && !isInspectorRole && handleDownloadBastPdf && (
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadBastPdf(activeOrder.id, activeOrder.po_number, activeOrder.order_no)}
-                      className="min-h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
-                    >
-                      <DownloadSimple size={14} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>Cetak BAST</span>
-                    </button>
-                  )}
-
-                  {canManage && activeOrder.status !== 'SELESAI' && activeOrder.status !== 'DIBATALKAN' && (
-                    <ActionMenu
-                      label="Aksi Booking"
-                      items={[
-                        {
-                          label: editingPo ? 'Tutup Edit Booking' : 'Ubah Data Booking',
-                          icon: Pencil,
-                          onClick: () => setEditingPo((current) => !current)
-                        },
-                        {
-                          label: 'Impor Unit CSV',
-                          icon: FileCsv,
-                          onClick: () => handleOpenCsvImport(activeOrder.id)
+                {(hasAssignments || (isCompleted && !isInspectorRole && handleDownloadBastPdf)) && (
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
+                    {hasAssignments && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          (handlePreviewAssignmentPdf || handleDownloadAssignmentPdf)(
+                            activeOrder.id,
+                            activeOrder.order_no,
+                            activeOrder.po_number
+                          )
                         }
-                      ]}
-                    />
-                  )}
-                </div>
+                        className="min-h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      >
+                        <Eye size={14} className="text-[#C81E1E]" />
+                        <span>Pratinjau Surat Tugas</span>
+                      </button>
+                    )}
+
+                    {isCompleted && !isInspectorRole && handleDownloadBastPdf && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadBastPdf(activeOrder.id, activeOrder.po_number, activeOrder.order_no)}
+                        className="min-h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
+                      >
+                        <DownloadSimple size={14} className="text-emerald-600 dark:text-emerald-400" />
+                        <span>Cetak BAST</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Form Ubah Rincian PO */}

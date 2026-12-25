@@ -41,6 +41,17 @@ function getItemBadge(type) {
         label: 'Revisi LHPP',
         className: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20'
       };
+    case 'LHPP_AK3_APPROVAL':
+      return {
+        label: 'Pengesahan AK3',
+        className: 'bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-500/20'
+      };
+    case 'SUKET_EXPIRING':
+    case 'SUKET_EXPIRATION':
+      return {
+        label: 'Suket Jatuh Tempo',
+        className: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border border-orange-500/20'
+      };
     default:
       return null;
   }
@@ -125,17 +136,17 @@ export function WorkQueueWidget({ summary }) {
 
   const highCount = queue.filter((i) => i.urgency === 'TINGGI').length;
   const lhppBapCount = queue.filter((i) =>
-    ['LHPP_REVIEW', 'LHPP_REVISION', 'BAP_PROCESSING'].includes(i.type)
+    ['LHPP_REVIEW', 'LHPP_AK3_APPROVAL', 'LHPP_REVISION', 'BAP_PROCESSING'].includes(i.type)
   ).length;
   const suketDistCount = queue.filter((i) =>
-    ['SUKET_RECORDING', 'SUKET_EXPIRATION', 'DOCUMENT_DISTRIBUTION'].includes(i.type)
+    ['SUKET_RECORDING', 'SUKET_EXPIRING', 'SUKET_EXPIRATION', 'DOCUMENT_DISTRIBUTION'].includes(i.type)
   ).length;
   const issueCount = queue.filter((i) => i.type === 'OPERATIONAL_ISSUE').length;
 
   const filteredQueue = queue.filter((item) => {
     if (filter === 'HIGH') return item.urgency === 'TINGGI';
-    if (filter === 'LHPP_BAP') return ['LHPP_REVIEW', 'LHPP_REVISION', 'BAP_PROCESSING'].includes(item.type);
-    if (filter === 'SUKET_DIST') return ['SUKET_RECORDING', 'SUKET_EXPIRATION', 'DOCUMENT_DISTRIBUTION'].includes(item.type);
+    if (filter === 'LHPP_BAP') return ['LHPP_REVIEW', 'LHPP_AK3_APPROVAL', 'LHPP_REVISION', 'BAP_PROCESSING'].includes(item.type);
+    if (filter === 'SUKET_DIST') return ['SUKET_RECORDING', 'SUKET_EXPIRING', 'SUKET_EXPIRATION', 'DOCUMENT_DISTRIBUTION'].includes(item.type);
     if (filter === 'ISSUES') return item.type === 'OPERATIONAL_ISSUE';
     return true;
   });

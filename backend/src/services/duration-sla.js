@@ -149,6 +149,7 @@ export function computeInspectorDuration({
 function computeDistributionDurationWithThresholds({
   sentAt,
   status = 'BELUM_DIKIRIM',
+  completedAt = null,
   now = new Date(),
   warningDays,
   lateDays
@@ -159,11 +160,15 @@ function computeDistributionDurationWithThresholds({
       label: 'Belum Dikirim',
       color: 'neutral',
       days: null,
-      sentAt: null
+      stopped: false,
+      sentAt: null,
+      stoppedAt: null
     };
   }
 
-  const rawDiff = diffJakartaDays(sentAt, now);
+  const isCompleted = status === 'DITERIMA';
+  const endRef = isCompleted && completedAt ? completedAt : now;
+  const rawDiff = diffJakartaDays(sentAt, endRef);
   const days = rawDiff === null ? null : rawDiff <= 0 ? 1 : rawDiff;
 
   let slaStatus = 'NORMAL';
@@ -184,7 +189,9 @@ function computeDistributionDurationWithThresholds({
     label,
     color,
     days,
-    sentAt: toJakartaDateKey(sentAt)
+    stopped: isCompleted,
+    sentAt: toJakartaDateKey(sentAt),
+    stoppedAt: isCompleted ? toJakartaDateKey(endRef) : null
   };
 }
 
