@@ -80,11 +80,13 @@ const adminReviewSchema = Joi.object({
 });
 
 const ak3ApproveSchema = Joi.object({
-  note: Joi.string().max(1500).allow('', null)
+  note: Joi.string().max(1500).allow('', null),
+  expectedVersion: Joi.number().integer().min(1)
 }).default({});
 
 const ak3ReturnSchema = Joi.object({
-  note: Joi.string().trim().min(5).max(1500).required()
+  note: Joi.string().trim().min(5).max(1500).required(),
+  expectedVersion: Joi.number().integer().min(1)
 });
 
 const distributionUpdateSchema = Joi.object({
@@ -289,7 +291,7 @@ export async function fetchFullLhppContext(db, id) {
   const compRes = await runner(
     `SELECT certificate_no
      FROM inspector_competencies
-     WHERE inspector_id = $1
+     WHERE inspector_id = $1 AND is_active = true
      ORDER BY (CASE WHEN category_id = (SELECT category_id FROM test_objects WHERE id = $2) THEN 0 ELSE 1 END), valid_until DESC
      LIMIT 1`,
     [base.inspector_id, base.object_id]
@@ -1778,12 +1780,20 @@ router.post(
   async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { note } = req.body || {};
+      const { note, expectedVersion } = req.body || {};
 
       const updated = await withTransaction(async (db) => {
         await db.query('SELECT id FROM lhpp_documents WHERE id = $1 FOR UPDATE', [id]);
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
+
+        if (expectedVersion !== undefined && Number(expectedVersion) !== Number(cur.version || 1)) {
+          throw new AppError(
+            409,
+            'VERSION_CONFLICT',
+            'Versi dokumen LHPP telah berubah. Muat ulang dokumen untuk meninjau versi terbaru sebelum memproses.'
+          );
+        }
 
         if (cur.status !== 'MENUNGGU_PENGESAHAN_AK3' || cur.admin_review_status !== 'DISETUJUI') {
           throw new AppError(
@@ -2008,11 +2018,20 @@ router.post(
     try {
       const { id } = req.params;
       const cleanNote = req.body.note.trim();
+      const { expectedVersion } = req.body || {};
 
       const updated = await withTransaction(async (db) => {
         await db.query('SELECT id FROM lhpp_documents WHERE id = $1 FOR UPDATE', [id]);
         const cur = await fetchFullLhppContext(db, id);
         if (!cur) throw new AppError(404, 'LHPP_NOT_FOUND', 'LHPP tidak ditemukan.');
+
+        if (expectedVersion !== undefined && Number(expectedVersion) !== Number(cur.version || 1)) {
+          throw new AppError(
+            409,
+            'VERSION_CONFLICT',
+            'Versi dokumen LHPP telah berubah. Muat ulang dokumen untuk meninjau versi terbaru sebelum memproses.'
+          );
+        }
 
         if (cur.status !== 'MENUNGGU_PENGESAHAN_AK3' || cur.admin_review_status !== 'DISETUJUI') {
           throw new AppError(409, 'ADMIN_REVIEW_REQUIRED', 'LHPP belum berada pada tahap pengesahan Ahli K3 Spesialis.');

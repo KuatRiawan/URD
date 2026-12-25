@@ -327,7 +327,8 @@ export function LhppPage({ defaultView = 'list' }) {
     setError('');
     try {
       await api.post(`/lhpp/${detailLhpp.id}/ak3-approve`, {
-        note: note || undefined
+        note: note || undefined,
+        expectedVersion: Number(detailLhpp.version || 1)
       });
       setFeedback('LHPP berhasil disahkan Ahli K3 Spesialis dan diteruskan ke Admin untuk distribusi.');
       await refreshAfterMutation(detailLhpp.id);
@@ -349,7 +350,10 @@ export function LhppPage({ defaultView = 'list' }) {
     setSubmitting(true);
     setError('');
     try {
-      await api.post(`/lhpp/${detailLhpp.id}/ak3-return`, { note });
+      await api.post(`/lhpp/${detailLhpp.id}/ak3-return`, {
+        note,
+        expectedVersion: Number(detailLhpp.version || 1)
+      });
       setFeedback('LHPP dikembalikan oleh Ahli K3 Spesialis untuk diperbaiki.');
       await refreshAfterMutation(detailLhpp.id);
       return true;

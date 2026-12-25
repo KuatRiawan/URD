@@ -660,7 +660,7 @@ router.get('/summary', async (req, res, next) => {
                (SELECT count(*)::int FROM inspections i WHERE i.inspector_id = u.id AND i.status = 'DRAF') AS draft_inspections,
                (SELECT count(*)::int FROM inspections i WHERE i.inspector_id = u.id AND i.status = 'TERKIRIM') AS completed_inspections,
                (SELECT count(*)::int FROM lhpp_documents l JOIN inspections i2 ON i2.id = l.inspection_id WHERE i2.inspector_id = u.id AND l.status IN ('DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI')) AS revision_count,
-               (SELECT count(*)::int FROM inspector_competencies ic WHERE ic.inspector_id = u.id AND ic.valid_until >= CURRENT_DATE) AS valid_skp_count
+               (SELECT count(*)::int FROM inspector_competencies ic WHERE ic.inspector_id = u.id AND ic.is_active = true AND ic.valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date) AS valid_skp_count
         FROM users u
         LEFT JOIN assignments a ON a.inspector_id = u.id
         LEFT JOIN orders o ON o.id = a.order_id

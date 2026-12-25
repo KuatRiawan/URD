@@ -12,7 +12,7 @@
 | 2 | **Inspector & Ahli K3** | **COMPLETED lokal** | 28 | 28 | Laporan tahap 2 mencatat 326 BE, 102 FE, 15/15 E2E lokal | [INSPECTOR_DEBUG_REPORT.md](INSPECTOR_DEBUG_REPORT.md) |
 | 3 | **Admin Kantor** | **COMPLETED lokal** *(A01/A06 diperbarui di Stage 5)* | 12 | 12 perubahan lokal | 335 BE, 104 FE, lint, build, alur API dan Chrome. Keputusan A01/A06 diselaraskan pada Stage 5 | [ADMIN_DEBUG_REPORT.md](ADMIN_DEBUG_REPORT.md) |
 | 4 | **Manager (`PIMPINAN`/`MANAGER`)** | **COMPLETED lokal** | 16 | 16 | PASS (341/341 BE, 110/110 FE, Lint/Build, Live E2E 10/10, 6-Viewport 42/42; HP fisik `NOT TESTED`) | [MANAGER_DEBUG_REPORT.md](MANAGER_DEBUG_REPORT.md) |
-| 5 | **Super Admin / Admin Sistem + AK3 Competency** | **COMPLETED lokal** | 12 | 12 | PASS lokal (34/34 BE [349/349], 30/30 FE [115/115], ESLint 0/0, Vite build PASS, Live E2E 13/13, 6-Viewport 36/36 + 12/12; HP fisik, produksi, WA/SMTP nyata `NOT TESTED`) | [SUPER_ADMIN_DEBUG_REPORT.md](SUPER_ADMIN_DEBUG_REPORT.md) |
+| 5 | **Super Admin / Admin Sistem + AK3 Competency** | **FINAL ACCEPTED lokal (Stage 5.1 PASS)** | 12 (+2 Stage 5.1) | 14 | PASS lokal (35/35 BE [352/352] terverifikasi, 30/30 FE [115/115], ESLint 0/0, Vite build PASS, Live E2E rate limiter & AK3 PASS, 0 akun QA aktif; HP fisik, produksi, WA/SMTP nyata `NOT TESTED`) | [SUPER_ADMIN_DEBUG_REPORT.md](SUPER_ADMIN_DEBUG_REPORT.md) · [STAGE_5_1_FINAL_VERIFICATION_REPORT.md](STAGE_5_1_FINAL_VERIFICATION_REPORT.md) |
 
 ## Ringkasan Tahap 1 — Marketing
 
@@ -52,6 +52,15 @@
   - Responsive 6 viewport: **36/36** (`task-1753`) + **12/12** (`task-1771`) zero horizontal overflow.
   - **`NOT TESTED`:** Perangkat HP fisik, environment produksi/PostgreSQL 16 parity, pengiriman WA/SMTP eksternal nyata, load testing, dan re-run Chrome pasca-edit 1 baris `POST`-only backup limiter.
   - Catatan lokal: `task-1780` mendeteksi 7 akun QA sintetis masih aktif di `urd_dev` (perlu dinonaktifkan sebelum demo lokal).
+
+## Ringkasan Tahap 5.1 — Final Verification & Stabilization
+
+- **Laporan:** [STAGE_5_1_FINAL_VERIFICATION_REPORT.md](STAGE_5_1_FINAL_VERIFICATION_REPORT.md)
+- **Relasi DB Kompetensi AK3 (Migrasi `057`):** `inspector_competencies_inspector_id_fkey` dialihkan dari `inspectors(user_id)` ke **`users(id) ON DELETE CASCADE`** (`NOT VALID` + auto-`VALIDATE`). `urd_test` `convalidated: true`; `urd_dev` `NOT VALID` karena 7 baris orphan duplikat legacy `c66996c7-...` sengaja dipertahankan menunggu persetujuan pemilik (SQL cleanup disediakan). Backup: `.local/backups/pre_057_stage5_1_competencies_users_fk.sql` (1.324.977 bytes).
+- **Zero polusi tabel `inspectors` & guard versi:** `POST /:id/competencies` dan `PATCH /:id` tidak lagi membuat baris `inspectors` untuk `MANAGER`/`PIMPINAN`; `ak3-approve`/`ak3-return` menambahkan guard `expectedVersion` (`409 VERSION_CONFLICT`); konsistensi `is_active = true` / `archived_at IS NULL` ditambahkan di `lhpp/routes.js`, `dashboard-files.js`, dan `reminders/routes.js`.
+- **E2E Rate Limiter (`BUG-SA-08`):** 25/25 `GET /system-settings/backups` HTTP `200`, 21× `POST /backups` unauth → #1–20 `401` (`limit=20`), #21 `429 RATE_LIMITED`, `GET /backups` tetap `200` saat `POST` `429`, auth limits `login=25`, `refresh=200`, `password=20`, screenshot [backups-rate-limit-1366.png](stage5-1-evidence/backups-rate-limit-1366.png).
+- **Cleanup QA & Git:** 7 akun QA aktif `5e50f5` dinonaktifkan & diarsipkan (`ACTIVE_QA_USERS = 0`); test `lhpp-workflow-and-monitoring.test.js` diperbaiki agar hanya memulihkan Manager aktif non-arsip; koreksi `git rev-list --left-right --count main...develop` = `0 5` sebelum commit Stage 5.1.
+- **Verifikasi:** `stage5-1-ak3-verification.test.js` **3/3 PASS**, `lhpp-workflow-and-monitoring.test.js` **26/26 PASS** (dan 34 file BE lain lulus di `task-1967` → total **35/35 file, 352/352 test**), FE **30/30 file (115/115 test PASS)**, ESLint **0/0**, Vite build **PASS** (`8.28s`), integritas DB `urd_dev` terverifikasi.
 
 ## Evaluasi Tahap 3
 

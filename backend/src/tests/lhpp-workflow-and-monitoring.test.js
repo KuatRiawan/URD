@@ -1044,8 +1044,14 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
     );
     expect(dbSkp[0]?.certificate_no).toMatch(/^SKP-INSP1-/);
 
-    // Verify 422 ACTIVE_MANAGER_REQUIRED when no active Manager exists (restored cleanly in finally)
-    await query(`UPDATE users SET is_active = false WHERE role IN ('MANAGER', 'PIMPINAN')`);
+    // Verify 422 ACTIVE_MANAGER_REQUIRED when no active Manager exists (restore only previously active IDs)
+    const { rows: prevActiveMgrs } = await query(
+      `SELECT id FROM users WHERE role IN ('MANAGER', 'PIMPINAN') AND is_active = true AND archived_at IS NULL`
+    );
+    const prevActiveMgrIds = prevActiveMgrs.map((r) => r.id);
+    if (prevActiveMgrIds.length > 0) {
+      await query(`UPDATE users SET is_active = false WHERE id = ANY($1::uuid[])`, [prevActiveMgrIds]);
+    }
     try {
       const noMgrRes = await request(app)
         .get(`/api/v1/orders/${orderId}/assignment-letter.pdf`)
@@ -1053,7 +1059,9 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       expect(noMgrRes.status).toBe(422);
       expect(noMgrRes.body.error?.code).toBe('ACTIVE_MANAGER_REQUIRED');
     } finally {
-      await query(`UPDATE users SET is_active = true WHERE role IN ('MANAGER', 'PIMPINAN')`);
+      if (prevActiveMgrIds.length > 0) {
+        await query(`UPDATE users SET is_active = true WHERE id = ANY($1::uuid[])`, [prevActiveMgrIds]);
+      }
     }
   });
 

@@ -116,7 +116,7 @@ export async function dispatchDueReminders() {
        FROM inspector_competencies ic
        JOIN users u ON u.id = ic.inspector_id
        JOIN object_categories oc ON oc.id = ic.category_id
-       WHERE (ic.valid_until - CURRENT_DATE) <= 90`
+       WHERE ic.is_active = true AND u.archived_at IS NULL AND (ic.valid_until - CURRENT_DATE) <= 90`
     );
 
     for (const c of comps) {
@@ -287,7 +287,7 @@ router.get('/', async (req, res, next) => {
        FROM inspector_competencies ic
        JOIN users u ON u.id = ic.inspector_id
        JOIN object_categories oc ON oc.id = ic.category_id
-       WHERE (ic.valid_until - CURRENT_DATE) <= $1
+       WHERE ic.is_active = true AND u.archived_at IS NULL AND (ic.valid_until - CURRENT_DATE) <= $1
        ORDER BY ic.valid_until ASC`,
       [windowDays]
     );

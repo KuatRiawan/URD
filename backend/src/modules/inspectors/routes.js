@@ -184,45 +184,74 @@ router.patch(
 
       const updated = await withTransaction(async (db) => {
         const { rows: u } = await db.query(
-          "SELECT id, full_name FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')",
+          "SELECT id, full_name, role, employee_id FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')",
           [inspectorId]
         );
         if (!u[0]) throw new AppError(404, 'INSPECTOR_NOT_FOUND', 'Personel Ahli K3 / Manager tidak ditemukan.');
 
-        const { rows } = await db.query(
-          `INSERT INTO inspectors (user_id, employee_no, notes)
-           VALUES ($1, $2, $3)
-           ON CONFLICT (user_id)
-           DO UPDATE SET
-             employee_no = CASE WHEN $4::boolean THEN $2 ELSE inspectors.employee_no END,
-             notes = CASE WHEN $5::boolean THEN $3 ELSE inspectors.notes END
-           RETURNING *`,
-          [
-            inspectorId,
-            employeeNo !== undefined ? (employeeNo ? employeeNo.trim() : null) : null,
-            notes !== undefined ? (notes ? notes.trim() : null) : null,
-            employeeNo !== undefined,
-            notes !== undefined
-          ]
-        );
+        const nextEmployeeNo = employeeNo !== undefined ? (employeeNo ? employeeNo.trim() : null) : null;
+        const nextNotes = notes !== undefined ? (notes ? notes.trim() : null) : null;
+        const isInspectorRole = ['AHLI_K3', 'INSPECTOR'].includes(u[0].role);
+
+        let resultRow;
+        if (isInspectorRole) {
+          const { rows } = await db.query(
+            `INSERT INTO inspectors (user_id, employee_no, notes)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (user_id)
+             DO UPDATE SET
+               employee_no = CASE WHEN $4::boolean THEN $2 ELSE inspectors.employee_no END,
+               notes = CASE WHEN $5::boolean THEN $3 ELSE inspectors.notes END
+             RETURNING *`,
+            [
+              inspectorId,
+              nextEmployeeNo,
+              nextNotes,
+              employeeNo !== undefined,
+              notes !== undefined
+            ]
+          );
+          resultRow = rows[0];
+        } else {
+          // Manager/Pimpinan tidak boleh dimasukkan sebagai baris baru pada tabel inspectors.
+          let currentEmployeeId = u[0].employee_id;
+          if (employeeNo !== undefined) {
+            const { rows: updatedUser } = await db.query(
+              'UPDATE users SET employee_id = $2, updated_at = now() WHERE id = $1 RETURNING employee_id',
+              [inspectorId, nextEmployeeNo]
+            );
+            currentEmployeeId = updatedUser[0]?.employee_id ?? null;
+          }
+          const { rows: existingInsp } = await db.query(
+            `UPDATE inspectors
+             SET employee_no = CASE WHEN $2::boolean THEN $3 ELSE employee_no END,
+                 notes = CASE WHEN $4::boolean THEN $5 ELSE notes END
+             WHERE user_id = $1
+             RETURNING *`,
+            [inspectorId, employeeNo !== undefined, nextEmployeeNo, notes !== undefined, nextNotes]
+          );
+          resultRow = existingInsp[0]
+            ? { ...existingInsp[0], employee_no: existingInsp[0].employee_no ?? currentEmployeeId }
+            : { user_id: inspectorId, employee_no: currentEmployeeId, notes: null };
+        }
 
         await recordAudit(
           {
             userId: req.user.id,
             action: 'INSPECTOR_PROFILE_UPDATE',
-            entity: 'inspectors',
+            entity: isInspectorRole ? 'inspectors' : 'users',
             entityId: inspectorId,
             summary: {
               inspectorName: u[0].full_name,
-              employeeNo: rows[0].employee_no,
-              notes: rows[0].notes
+              employeeNo: resultRow.employee_no,
+              notes: resultRow.notes
             },
             ip: req.ip
           },
           db
         );
 
-        return rows[0];
+        return resultRow;
       });
 
       return res.json({ inspector: updated });
@@ -259,7 +288,7 @@ router.post(
 
       const created = await withTransaction(async (db) => {
         const { rows: u } = await db.query(
-          "SELECT id, full_name FROM users WHERE id = $1 AND archived_at IS NULL AND role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')",
+          "SELECT id, full_name, role FROM users WHERE id = $1 AND archived_at IS NULL AND role IN ('AHLI_K3', 'INSPECTOR', 'PIMPINAN', 'MANAGER')",
           [inspectorId]
         );
         if (!u[0]) throw new AppError(404, 'INSPECTOR_NOT_FOUND', 'Personel Ahli K3 / Manager tidak ditemukan.');
@@ -272,10 +301,14 @@ router.post(
           throw new AppError(400, 'INVALID_CATEGORY', 'Kategori bidang K3 tidak ditemukan.');
         }
 
-        await db.query(
-          'INSERT INTO inspectors (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING',
-          [inspectorId]
-        );
+        // Hanya akun INSPECTOR/AHLI_K3 yang memerlukan baris profil di tabel inspectors.
+        // Akun MANAGER/PIMPINAN terhubung langsung ke users(id) melalui FK migrasi 057.
+        if (['AHLI_K3', 'INSPECTOR'].includes(u[0].role)) {
+          await db.query(
+            'INSERT INTO inspectors (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING',
+            [inspectorId]
+          );
+        }
 
         const { rows } = await db.query(
           `INSERT INTO inspector_competencies (inspector_id, category_id, certificate_no, scope, is_active, valid_from, valid_until)
