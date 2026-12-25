@@ -7,11 +7,12 @@ services:
         OPENWA_BASE: ${OPENWA_IMAGE:?Set the pinned OpenWA base image}
     init: true
     restart: unless-stopped
+    hostname: urd-wa
+    stop_grace_period: 30s
     shm_size: 512m
     mem_limit: 2g
     env_file: .env
     environment:
-
       WA_HOST: 0.0.0.0
       WA_PORT: "8080"
       WA_SESSION_ID: urd
@@ -20,8 +21,8 @@ services:
       WA_QR_LOG_SKIP: "true"
       WA_EXECUTABLE_PATH: /usr/bin/google-chrome
       WA_IN_DOCKER: "true"
-      WA_CHROMIUM_ARGS: '["--no-sandbox"]'
-      WA_USER_DATA_DIR: /sessions/browser
+      # OpenWA 5.15.2 ignores WA_USER_DATA_DIR. Pass the mounted profile directly to Chrome.
+      WA_CHROMIUM_ARGS: '["--no-sandbox","--user-data-dir=/sessions/browser"]'
     volumes:
       - sessions:/sessions
     networks:
