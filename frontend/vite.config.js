@@ -22,7 +22,7 @@ export default defineConfig({
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router', 'axios'],
           icons: ['@phosphor-icons/react'],
-          pdfjs: ['pdfjs-dist']
+          pdfjs: ['pdfjs-dist/legacy/build/pdf.mjs']
         }
       }
     }

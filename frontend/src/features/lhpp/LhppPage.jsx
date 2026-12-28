@@ -408,7 +408,7 @@ export function LhppPage({ defaultView = 'list' }) {
       });
       setPdfPreviewModalOpen(true);
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat pratinjau PDF LHPP.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat pratinjau PDF LHPP.');
     }
   };
 
@@ -426,7 +426,7 @@ export function LhppPage({ defaultView = 'list' }) {
         downloading: false
       });
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat pratinjau dokumen Word (.docx) LHPP.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat pratinjau dokumen Word (.docx) LHPP.');
     }
   };
 

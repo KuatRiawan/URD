@@ -26,12 +26,14 @@ export async function resolveLhppTemplate(dbOrQuery, {
   equipmentTypeId: inputTypeId,
   equipmentNameId: inputNameId,
   equipmentSubtypeId,
-  inspectionTypeCode
+  inspectionTypeCode,
+  objectName
 }) {
   const runner = typeof dbOrQuery === 'function' ? dbOrQuery : (dbOrQuery?.query ? dbOrQuery.query.bind(dbOrQuery) : query);
   const normalizedDomain = DOMAIN_ALIAS_MAP[domainCode] || domainCode || 'PAPA';
 
   const equipmentTypeId = inputNameId || inputTypeId || null;
+  const cleanObjectName = typeof objectName === 'string' && objectName.trim() ? objectName.trim() : null;
 
   let equipmentGroupId = inputGroupId || null;
   if (!equipmentGroupId && equipmentTypeId) {
@@ -49,14 +51,20 @@ export async function resolveLhppTemplate(dbOrQuery, {
             tpl_fa.storage_key AS template_docx_storage_key,
             tpl_fa.original_name AS template_docx_file_name,
             CASE
-              WHEN t.equipment_subtype_id IS NOT NULL AND t.inspection_type_code IS NOT NULL THEN 1
-              WHEN t.equipment_subtype_id IS NOT NULL THEN 2
-              WHEN (t.equipment_name_id IS NOT NULL OR t.equipment_type_id IS NOT NULL) AND t.inspection_type_code IS NOT NULL THEN 3
-              WHEN (t.equipment_name_id IS NOT NULL OR t.equipment_type_id IS NOT NULL) THEN 4
-              WHEN t.equipment_group_id IS NOT NULL AND t.inspection_type_code IS NOT NULL THEN 5
-              WHEN t.equipment_group_id IS NOT NULL THEN 6
-              WHEN t.domain_code IS NOT NULL AND t.inspection_type_code IS NOT NULL THEN 7
-              ELSE 8
+              WHEN t.equipment_subtype_id IS NOT NULL AND t.equipment_subtype_id = $1 AND t.inspection_type_code IS NOT NULL THEN 1
+              WHEN t.equipment_subtype_id IS NOT NULL AND t.equipment_subtype_id = $1 THEN 2
+              WHEN (t.equipment_name_id = $2 OR t.equipment_type_id = $2) AND t.equipment_subtype_id IS NULL AND t.inspection_type_code IS NOT NULL THEN 3
+              WHEN (t.equipment_name_id = $2 OR t.equipment_type_id = $2) AND t.equipment_subtype_id IS NULL THEN 4
+              WHEN t.equipment_group_id IS NOT NULL AND t.equipment_group_id = $3 AND t.equipment_type_id IS NULL AND t.equipment_subtype_id IS NULL AND t.inspection_type_code IS NOT NULL THEN 5
+              WHEN t.equipment_group_id IS NOT NULL AND t.equipment_group_id = $3 AND t.equipment_type_id IS NULL AND t.equipment_subtype_id IS NULL THEN 6
+              WHEN t.domain_code = $4 AND t.equipment_group_id IS NULL AND t.equipment_type_id IS NULL AND t.equipment_subtype_id IS NULL AND t.inspection_type_code IS NOT NULL THEN 7
+              WHEN t.domain_code = $4 AND t.equipment_group_id IS NULL AND t.equipment_type_id IS NULL AND t.equipment_subtype_id IS NULL THEN 8
+              WHEN t.domain_code = $4 AND $6::text IS NOT NULL AND (
+                t.name ILIKE '%' || $6 || '%'
+                OR t.code ILIKE '%' || regexp_replace($6, '[^a-zA-Z0-9]+', '_', 'g') || '%'
+              ) THEN 9
+              WHEN t.domain_code = $4 AND t.inspection_type_code = $5 THEN 10
+              ELSE 11
             END AS specificity_rank
      FROM lhpp_templates t
      JOIN lhpp_template_versions v ON v.id = t.active_version_id
@@ -72,6 +80,8 @@ export async function resolveLhppTemplate(dbOrQuery, {
          (t.equipment_group_id IS NOT NULL AND t.equipment_group_id = $3 AND t.equipment_type_id IS NULL AND t.equipment_subtype_id IS NULL)
          OR
          (t.domain_code = $4 AND t.equipment_group_id IS NULL AND t.equipment_type_id IS NULL AND t.equipment_subtype_id IS NULL)
+         OR
+         t.domain_code = $4
        )
        AND (
          t.inspection_type_code IS NULL
@@ -79,7 +89,14 @@ export async function resolveLhppTemplate(dbOrQuery, {
        )
      ORDER BY specificity_rank ASC, v.version_number DESC
      LIMIT 1`,
-    [equipmentSubtypeId || null, equipmentTypeId || null, equipmentGroupId || null, normalizedDomain, inspectionTypeCode || null]
+    [
+      equipmentSubtypeId || null,
+      equipmentTypeId || null,
+      equipmentGroupId || null,
+      normalizedDomain,
+      inspectionTypeCode || null,
+      cleanObjectName
+    ]
   );
 
   if (!rows[0]) {
@@ -185,15 +202,17 @@ export function validateLhppDocumentData(fullContext, templateVersion) {
 export function buildLhppDataSnapshot(fullContext, templateVersion, companyProfile = null) {
   return {
     snapshot_at: new Date().toISOString(),
-    template_version: {
-      id: templateVersion.version_id || templateVersion.id,
-      code: templateVersion.code,
-      name: templateVersion.name,
-      version_code: templateVersion.version_code,
-      version_number: templateVersion.version_number,
-      title: templateVersion.version_title || templateVersion.title,
-      regulation_reference: templateVersion.regulation_reference
-    },
+    template_version: templateVersion
+      ? {
+          id: templateVersion.version_id || templateVersion.id,
+          code: templateVersion.code,
+          name: templateVersion.name,
+          version_code: templateVersion.version_code,
+          version_number: templateVersion.version_number,
+          title: templateVersion.version_title || templateVersion.title,
+          regulation_reference: templateVersion.regulation_reference
+        }
+      : null,
     company_profile: {
       name: companyProfile?.company_name || 'PT. UPAYA RIKSA DAYA',
       tagline: companyProfile?.tagline || 'Perusahaan Jasa K3 (PJK3) Bidang Pemeriksaan dan Pengujian',

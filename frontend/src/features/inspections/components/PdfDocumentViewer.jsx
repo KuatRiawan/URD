@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import {
   ArrowsIn,
   CircleNotch,
@@ -15,7 +15,7 @@ import {
 // Daftarkan worker pdfjs sekali di level modul (dengan cache-buster agar browser seluler tidak memakai cache MIME lama)
 if (typeof window !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
   const sep = String(pdfWorker).includes('?') ? '&' : '?';
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `${pdfWorker}${sep}v=20261215`;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `${pdfWorker}${sep}v=20261228`;
 }
 
 /**

@@ -9,6 +9,7 @@ import { app } from '../app.js';
 import { env } from '../config/env.js';
 import { query } from '../database/pool.js';
 import { buildReminderMessage } from '../services/client-reminders.js';
+import { buildLhppDataSnapshot, resolveLhppTemplate } from '../services/lhpp-template-service.js';
 import { sendEmail, sendWhatsApp } from '../services/notifier.js';
 import {
   DEFAULT_AUTO_NUMBERING,
@@ -721,6 +722,38 @@ describe('Stage 6.2 — Operational Readiness, Numbering, Distribution, Integrat
         .set('Authorization', `Bearer ${sysToken}`)
         .expect(200);
       expect(verifyRes.body.verified).toBe(true);
+    });
+  });
+
+  describe('6. LHPP Template Resolver Fallback & Null-Safe Snapshot', () => {
+    it('resolveLhppTemplate memilih template spesifik bidang (mis. Forklift) saat equipment_type_id kosong dan menolak domain tak dikenal', async () => {
+      const tpl = await resolveLhppTemplate(query, {
+        domainCode: 'PAA',
+        equipmentTypeId: null,
+        equipmentSubtypeId: null,
+        objectName: 'Forklift'
+      });
+      expect(tpl).toBeTruthy();
+      expect(tpl.domain_code).toBe('PAPA');
+
+      await expect(
+        resolveLhppTemplate(query, {
+          domainCode: 'UNKNOWN_DOMAIN_S62',
+          equipmentTypeId: null,
+          equipmentSubtypeId: null,
+          objectName: 'Unknown'
+        })
+      ).rejects.toMatchObject({ code: 'TEMPLATE_NOT_CONFIGURED' });
+    });
+
+    it('buildLhppDataSnapshot aman saat templateVersion bernilai null', () => {
+      const snap = buildLhppDataSnapshot(
+        { client_id: 'c1', client_name: 'PT Uji', order_id: 'o1', object_id: 'obj1', inspection_id: 'i1' },
+        null,
+        null
+      );
+      expect(snap.template_version).toBeNull();
+      expect(snap.client.name).toBe('PT Uji');
     });
   });
 });

@@ -311,7 +311,8 @@ export async function fetchFullLhppContext(db, id) {
         equipmentTypeId: base.equipment_type_id,
         equipmentNameId: base.equipment_name_id,
         equipmentSubtypeId: base.equipment_subtype_id,
-        inspectionTypeCode: base.inspection_type_code
+        inspectionTypeCode: base.inspection_type_code,
+        objectName: base.object_name
       });
       if (resolvedTpl?.template_docx_storage_key) {
         effectiveTemplateDocxKey = resolvedTpl.template_docx_storage_key;
@@ -922,8 +923,10 @@ router.get('/:id', async (req, res, next) => {
       resolvedTemplate = await resolveLhppTemplate(query, {
         domainCode: data.domain_code || data.category_code,
         equipmentTypeId: data.equipment_type_id,
+        equipmentNameId: data.equipment_name_id,
         equipmentSubtypeId: data.equipment_subtype_id,
-        inspectionTypeCode: data.inspection_type_code
+        inspectionTypeCode: data.inspection_type_code,
+        objectName: data.object_name
       });
       validation = validateLhppDocumentData(data, resolvedTemplate);
     } catch {
@@ -959,8 +962,10 @@ router.post(
       const resolvedTpl = await resolveLhppTemplate(query, {
         domainCode: cur.domain_code || cur.category_code,
         equipmentTypeId: cur.equipment_type_id,
+        equipmentNameId: cur.equipment_name_id,
         equipmentSubtypeId: cur.equipment_subtype_id,
-        inspectionTypeCode: cur.inspection_type_code
+        inspectionTypeCode: cur.inspection_type_code,
+        objectName: cur.object_name
       });
 
       const validation = validateLhppDocumentData(cur, resolvedTpl);
@@ -1826,13 +1831,19 @@ router.post(
         if (!sources.length) throw new AppError(409, 'LHPP_FILE_REQUIRED', 'Berkas LHPP yang ditinjau tidak tersedia.');
         const source = await readFile(resolveAttachmentPath(sources[0].storage_key));
         await validateSource(source, cur.source_file_mime);
-        const template = await resolveLhppTemplate(db, {
-          domainCode: cur.domain_code || cur.category_code,
-          equipmentTypeId: cur.equipment_type_id,
-          equipmentNameId: cur.equipment_name_id,
-          equipmentSubtypeId: cur.equipment_subtype_id,
-          inspectionTypeCode: cur.inspection_type_code
-        });
+        let template = null;
+        try {
+          template = await resolveLhppTemplate(db, {
+            domainCode: cur.domain_code || cur.category_code,
+            equipmentTypeId: cur.equipment_type_id,
+            equipmentNameId: cur.equipment_name_id,
+            equipmentSubtypeId: cur.equipment_subtype_id,
+            inspectionTypeCode: cur.inspection_type_code,
+            objectName: cur.object_name
+          });
+        } catch (err) {
+          if (err?.code !== 'TEMPLATE_NOT_CONFIGURED') throw err;
+        }
         const sourceHash = crypto.createHash('sha256').update(source).digest('hex');
 
         let lhppNo = cur.lhpp_no;
@@ -1902,7 +1913,7 @@ router.post(
             id,
             sourceHash,
             JSON.stringify(snapshot),
-            template.version_id,
+            template?.version_id || null,
             approvalSnapshot.ak3_approver_name,
             approvalSnapshot.ak3_approver_role,
             approvalSnapshot.ak3_competency_id,
