@@ -166,7 +166,7 @@ export function OrderTable({
                 >
                   {detailLabel}
                 </Button>
-                {((!isMarketing && hasAssignments) || (isCompleted && handleDownloadBastPdf)) && (
+                {((!isMarketing && hasAssignments) || (isCompleted && !isInspector && handleDownloadBastPdf)) && (
                   <ActionMenu
                     label="Dokumen Booking"
                     items={[
@@ -180,7 +180,7 @@ export function OrderTable({
                             order.po_number
                           )
                       },
-                      isCompleted && handleDownloadBastPdf && {
+                      isCompleted && !isInspector && handleDownloadBastPdf && {
                         label: 'BAST (PDF)',
                         icon: DownloadSimple,
                         onClick: () => handleDownloadBastPdf(order.id, order.po_number, order.order_no)

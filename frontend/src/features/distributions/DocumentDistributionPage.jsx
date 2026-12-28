@@ -207,24 +207,26 @@ export function DocumentDistributionPage() {
         subtitle="Pelacakan pengiriman BAP dan LHPP ke klien serta Disnaker."
         actions={
           canManageDistribution ? (
-            <InfoHintButton
-              title="Panduan Distribusi & Suket"
-              label="Panduan Distribusi Dokumen"
-              items={[
-                'Catat pengiriman dokumen (BAP/LHPP) beserta media dan nomor resi/bukti.',
-                'Konfirmasi status Diterima setelah dokumen diterima klien atau Disnaker.',
-                'Untuk LHPP ke Disnaker yang sudah dikirim, lanjutkan pencatatan di Registri Suket.'
-              ]}
-              footer={
-                <Link
-                  to="/app/suket?view=register"
-                  className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
-                >
-                  <span>Buka Suket Belum Dicatat</span>
-                  <ArrowRight size={13} weight="bold" />
-                </Link>
-              }
-            />
+            <div className="ml-auto sm:ml-0">
+              <InfoHintButton
+                title="Panduan Distribusi & Suket"
+                label="Panduan Distribusi Dokumen"
+                items={[
+                  'Catat pengiriman dokumen (BAP/LHPP) beserta media dan nomor resi/bukti.',
+                  'Konfirmasi status Diterima setelah dokumen diterima klien atau Disnaker.',
+                  'Untuk LHPP ke Disnaker yang sudah dikirim, lanjutkan pencatatan di Registri Suket.'
+                ]}
+                footer={
+                  <Link
+                    to="/app/suket?view=register"
+                    className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
+                  >
+                    <span>Buka Suket Belum Dicatat</span>
+                    <ArrowRight size={13} weight="bold" />
+                  </Link>
+                }
+              />
+            </div>
           ) : null
         }
       />
@@ -260,7 +262,7 @@ export function DocumentDistributionPage() {
         <EmptyState
           icon={ShareNetwork}
           title="Belum Ada Dokumen Siap Kirim"
-          message="Dokumen BAP dan LHPP yang telah difinalisasi akan otomatis masuk ke dalam antrean distribusi resmi ini."
+          description="Dokumen BAP dan LHPP yang telah difinalisasi akan otomatis masuk ke dalam antrean distribusi resmi ini."
         />
       ) : (
         <DistributionTable

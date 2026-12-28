@@ -68,27 +68,27 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
 
               {/* Info Unit Alat & Klien */}
               <div className="space-y-1.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Unit Alat:</span>
-                  <span className="font-bold text-slate-900 dark:text-white text-right truncate max-w-[200px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400 shrink-0">Unit Alat:</span>
+                  <span className="font-bold text-slate-900 dark:text-white text-right min-w-0 truncate">
                     {b.object_name}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                  <span>Kategori &amp; SN:</span>
-                  <span className="font-mono text-slate-700 dark:text-slate-300">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="shrink-0">Kategori &amp; SN:</span>
+                  <span className="font-mono text-slate-700 dark:text-slate-300 min-w-0 truncate text-right">
                     {b.category_code} · SN: {b.serial_number || '-'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Perusahaan:</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200 text-right truncate max-w-[200px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400 shrink-0">Perusahaan:</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200 text-right min-w-0 truncate">
                     {b.client_name}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">PIC Klien:</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400 shrink-0">PIC Klien:</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300 min-w-0 truncate text-right">
                     {picName}
                   </span>
                 </div>

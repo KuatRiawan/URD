@@ -59,16 +59,14 @@ export function BapDetailModal({
   const [sigError, setSigError] = useState('');
   const [isEditingInfo, setIsEditingInfo] = useState(false);
   const [isReSigningPic, setIsReSigningPic] = useState(false);
+  const [failedSigUrl, setFailedSigUrl] = useState('');
   const isDrawingRef = useRef(false);
 
   const handleTriggerPreview = async () => {
     if (!selectedBap) return;
     if (isEditable && handleSaveDraft && bapEditForm) {
-      try {
-        await handleSaveDraft(null, bapEditForm);
-      } catch {
-        // Lanjutkan pratinjau data terakhir
-      }
+      const saved = await handleSaveDraft(null, bapEditForm);
+      if (saved === false) return;
     }
     handlePreviewPdf(selectedBap.id, bapEditForm?.bap_no || selectedBap.bap_no);
   };
@@ -742,27 +740,20 @@ export function BapDetailModal({
                   )}
                 </div>
 
-                <div className="h-16 sm:h-20 w-full flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1.5">
-                  {selectedBap.client_signature_url ? (
+                <div className="h-16 sm:h-20 w-full flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-600 bg-white p-1.5">
+                  {selectedBap.client_signature_url && failedSigUrl !== selectedBap.client_signature_url ? (
                     <img
                       src={selectedBap.client_signature_url}
                       alt="Tanda Tangan PIC Klien"
                       className="max-h-full max-w-full object-contain"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                        const fallbackEl = document.getElementById('pic-sig-fallback');
-                        if (fallbackEl) fallbackEl.style.display = 'flex';
-                      }}
+                      onError={() => setFailedSigUrl(selectedBap.client_signature_url)}
                     />
-                  ) : null}
-                  <div
-                    id="pic-sig-fallback"
-                    style={{ display: selectedBap.client_signature_url ? 'none' : 'flex' }}
-                    className="items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400"
-                  >
-                    <CheckCircle size={15} weight="fill" />
-                    <span>Berkas Tanda Tangan Digital Tersimpan</span>
-                  </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                      <CheckCircle size={15} weight="fill" />
+                      <span>Berkas Tanda Tangan Digital Tersimpan</span>
+                    </div>
+                  )}
                 </div>
 
                 {isEditable && (
@@ -825,6 +816,7 @@ export function BapDetailModal({
                       ref={canvasRef}
                       width={400}
                       height={130}
+                      aria-label="Kanvas tanda tangan PIC perusahaan"
                       onPointerDown={startDrawing}
                       onPointerMove={draw}
                       onPointerUp={stopDrawing}
@@ -889,6 +881,7 @@ export function BapDetailModal({
                 variant="secondary"
                 size="sm"
                 icon={FilePdf}
+                disabled={submitting}
                 onClick={() => handleDownloadPdf(selectedBap.id, form.bap_no || selectedBap.bap_no)}
                 className="sm:flex-1 justify-center whitespace-nowrap text-xs"
               >
@@ -899,6 +892,7 @@ export function BapDetailModal({
                 variant="outline"
                 size="sm"
                 icon={Eye}
+                disabled={submitting}
                 onClick={handleTriggerPreview}
                 className="sm:flex-1 justify-center whitespace-nowrap text-xs"
               >
@@ -983,12 +977,12 @@ export function BapDetailModal({
                     value={reopenReason}
                     onChange={(e) => setReopenReason(e.target.value)}
                     placeholder="Alasan pembukaan revisi..."
-                    className="flex-1 px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="flex-1 min-w-0 px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   />
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="inline-flex items-center justify-center gap-1 px-2.5 min-h-9 text-xs font-bold text-amber-900 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/40 hover:bg-amber-200 dark:hover:bg-amber-900/50 rounded-md cursor-pointer shrink-0"
+                    disabled={submitting || reopenReason.trim().length < 5}
+                    className="inline-flex items-center justify-center gap-1 px-2.5 min-h-9 text-xs font-bold text-amber-900 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/40 hover:bg-amber-200 dark:hover:bg-amber-900/50 rounded-md cursor-pointer shrink-0 disabled:opacity-50"
                   >
                     <LockKeyOpen size={13} weight="bold" />
                     Buka

@@ -109,22 +109,22 @@ Bidang Pemeriksaan dan Pengujian K3`;
     }
   };
 
-  // 1. Bagikan via WhatsApp
-  const handleShareWhatsApp = async () => {
+  // 1. Bagikan via WhatsApp (panggil window.open sinkron agar tidak diblokir popup blocker iOS/Chrome Mobile)
+  const handleShareWhatsApp = () => {
     const cleanPhone = formatPhoneForWa(phone);
     const encodedText = encodeURIComponent(shareMessageText);
     const waUrl = cleanPhone
       ? `https://wa.me/${cleanPhone}?text=${encodedText}`
       : `https://wa.me/?text=${encodedText}`;
 
-    await logShareAction('WHATSAPP', cleanPhone || 'Nomor Kontak Dipilih', 'Buka tautan WhatsApp resmi');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
     toast(
       cleanPhone
         ? `Membuka WhatsApp untuk mengirim BAP ke nomor ${cleanPhone}...`
         : 'Membuka WhatsApp untuk memilih kontak tujuan...',
       'info'
     );
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    void logShareAction('WHATSAPP', cleanPhone || 'Nomor Kontak Dipilih', 'Buka tautan WhatsApp resmi');
   };
 
   // 2. Bagikan Berkas PDF via Native Share API (Perangkat / OS)

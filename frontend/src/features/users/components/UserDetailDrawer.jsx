@@ -177,21 +177,21 @@ export function UserDetailDrawer({
             Informasi Kontak &amp; Kepegawaian
           </h5>
           <div className="p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] divide-y divide-black/[0.04] dark:divide-white/[0.05]">
-            <div className="py-2.5 first:pt-0 flex items-center justify-between">
-              <span className="text-[#6E6E73] dark:text-[#98989D] flex items-center gap-2">
-                <IdentificationBadge size={16} />
+            <div className="py-2.5 first:pt-0 flex items-center justify-between gap-3">
+              <span className="text-[#6E6E73] dark:text-[#98989D] flex items-center gap-2 shrink-0">
+                <IdentificationBadge size={16} aria-hidden="true" />
                 <span>ID Pengguna</span>
               </span>
-              <span className="font-mono text-xs text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <span className="font-mono text-xs text-[#1D1D1F] dark:text-[#F5F5F7] min-w-0 truncate text-right" title={user.id}>
                 {user.id}
               </span>
             </div>
-            <div className="py-2.5 flex items-center justify-between">
-              <span className="text-[#6E6E73] dark:text-[#98989D] flex items-center gap-2">
-                <Envelope size={16} />
+            <div className="py-2.5 flex items-center justify-between gap-3">
+              <span className="text-[#6E6E73] dark:text-[#98989D] flex items-center gap-2 shrink-0">
+                <Envelope size={16} aria-hidden="true" />
                 <span>Email Resmi URD</span>
               </span>
-              <span className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <span className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7] min-w-0 truncate text-right" title={user.email}>
                 {user.email}
               </span>
             </div>

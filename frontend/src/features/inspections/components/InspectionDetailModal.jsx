@@ -1,5 +1,5 @@
 import { responseFilename } from '../../../lib/utils/document-filename.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   ArrowLeft,
@@ -30,6 +30,7 @@ export function InspectionDetailModal({
   const navigate = useNavigate();
   const confirm = useConfirm();
   const toast = useToast();
+  const stepDocRef = useRef(null);
   const [downloadingDocx, setDownloadingDocx] = useState(false);
   const [lhppPreview, setLhppPreview] = useState({
     open: false,
@@ -125,8 +126,11 @@ export function InspectionDetailModal({
     });
     setError('');
     try {
-      if (isDraftStatus && isInspector && online && flushDraftToServer) {
-        await flushDraftToServer().catch(() => {});
+      if (isDraftStatus && isInspector && online) {
+        await stepDocRef.current?.flushPendingCaptions?.();
+        if (flushDraftToServer) {
+          await flushDraftToServer().catch(() => {});
+        }
       }
       const response = await api.get(`/inspections/${inspection.id}/lhpp/docx`, {
         responseType: 'blob'
@@ -208,7 +212,10 @@ export function InspectionDetailModal({
             variant="secondary"
             size="md"
             icon={ArrowLeft}
-            onClick={() => setFormStep(1)}
+            onClick={async () => {
+              await stepDocRef.current?.flushPendingCaptions?.();
+              setFormStep(1);
+            }}
           >
             Data umum
           </Button>
@@ -221,7 +228,10 @@ export function InspectionDetailModal({
             icon={FloppyDisk}
             disabled={submitting}
             loading={submitting}
-            onClick={handleSaveDraft}
+            onClick={async () => {
+              await stepDocRef.current?.flushPendingCaptions?.();
+              await handleSaveDraft();
+            }}
           >
             Simpan Draf
           </Button>
@@ -258,7 +268,14 @@ export function InspectionDetailModal({
                   loading={submitting}
                   title={submitDisabledReason || undefined}
                   className="w-full sm:w-auto"
-                  onClick={handleSubmitFinal}
+                  onClick={async () => {
+                    const ok = (await stepDocRef.current?.flushPendingCaptions?.()) ?? true;
+                    if (!ok) {
+                      toast('Ada keterangan foto yang gagal disimpan. Periksa terlebih dahulu.', 'error');
+                      return;
+                    }
+                    await handleSubmitFinal();
+                  }}
                 >
                   {submitLabel}
                 </Button>
@@ -407,7 +424,12 @@ export function InspectionDetailModal({
 
         <InspectionStepNav
           formStep={currentStep}
-          setFormStep={setFormStep}
+          setFormStep={async (nextStep) => {
+            if (currentStep === 2 && nextStep !== 2) {
+              await stepDocRef.current?.flushPendingCaptions?.();
+            }
+            setFormStep(nextStep);
+          }}
           photosCount={photosCount}
         />
 
@@ -426,6 +448,7 @@ export function InspectionDetailModal({
         {currentStep === 2 && (
           <div key={`section-2-${inspection.id}`} className="animate-section-in">
             <StepDocumentation
+              ref={stepDocRef}
               key={inspection.id}
               photos={activeDetail.photos || []}
               uploadQueue={uploadQueue}

@@ -703,15 +703,17 @@ export function OrderDetailModal({
                     </button>
                   )}
                   {canManage && activeOrder.status !== 'SELESAI' && activeOrder.status !== 'DIBATALKAN' && (
-                    <label className="h-8 px-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">
+                    <label className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 focus-within:ring-2 focus-within:ring-[#C81E1E] ${submitting ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}>
                       <UploadSimple size={13} />
                       <span>{detailData?.order?.po_attachment_id || activeOrder.po_attachment_id ? 'Ganti Berkas' : 'Unggah Dokumen Booking'}</span>
                       <input
                         type="file"
                         accept=".pdf,.png,.jpg,.jpeg"
-                        className="hidden"
+                        disabled={submitting}
+                        className="sr-only"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
+                          e.target.value = '';
                           if (f && handleUploadPoAttachment) {
                             handleUploadPoAttachment(activeOrder.id, f, 'Lampiran Dokumen Booking');
                           }

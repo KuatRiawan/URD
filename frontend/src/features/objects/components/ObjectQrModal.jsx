@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { DownloadSimple } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
 import { api } from '../../../lib/api/axios.js';
 import logoUrd from '../../../assets/logo-urd.png';
 
 export function ObjectQrModal({ qrModal, onClose }) {
+  const toast = useToast();
   const [downloading, setDownloading] = useState(false);
 
   if (!qrModal) return null;
@@ -28,7 +30,10 @@ export function ObjectQrModal({ qrModal, onClose }) {
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      console.error('Failed to download QR sticker', err);
+      toast(
+        err?.response?.data?.error?.message || 'Gagal mengunduh stiker label QR. Silakan coba lagi.',
+        'error'
+      );
     } finally {
       setDownloading(false);
     }

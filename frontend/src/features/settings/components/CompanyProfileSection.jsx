@@ -22,7 +22,7 @@ export function CompanyProfileSection({
       <CardContent>
         <form onSubmit={handleSaveCompanyProfile} className="space-y-6 text-xs">
           {/* Kelompok 1: Legalitas & Lisensi Kemnaker */}
-          <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-3">
+          <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 space-y-3">
             <h4 className="font-bold text-[11px] uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <SealCheck size={16} className="text-emerald-600 dark:text-emerald-400" weight="bold" />
               <span>Legalitas Badan Usaha & SKP PJK3 Kemnaker RI</span>
@@ -86,7 +86,7 @@ export function CompanyProfileSection({
           </div>
 
           {/* Kelompok 2: Kontak Kantor Operasional & Surat-Menyurat */}
-          <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-3">
+          <div className="p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 space-y-3">
             <h4 className="font-bold text-[11px] uppercase tracking-wider text-slate-700 dark:text-slate-300">
               Alamat Kantor & Kontak Resmi
             </h4>

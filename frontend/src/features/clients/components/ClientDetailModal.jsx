@@ -25,6 +25,17 @@ import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
 import { formatDate, formatRelativeTime, ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { IndonesianRegionFields } from './IndonesianRegionFields.jsx';
 
+function formatAuditSummary(summary) {
+  if (summary == null || summary === '') return '-';
+  if (typeof summary !== 'object') return String(summary);
+  if (summary.message) return String(summary.message);
+  if (summary.description) return String(summary.description);
+  const parts = Object.entries(summary)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${typeof v === 'object' ? '[detail]' : v}`);
+  return parts.length ? parts.join(' · ') : '-';
+}
+
 export function ClientDetailModal({
   detailData,
   portalTokens = [],
@@ -992,7 +1003,7 @@ export function ClientDetailModal({
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         Oleh: <strong className="text-slate-700 dark:text-slate-300">{log.user_name || 'Sistem'}</strong> ({log.user_role || 'STAFF'}) ·{' '}
-                        {typeof log.summary === 'object' ? JSON.stringify(log.summary) : log.summary}
+                        {formatAuditSummary(log.summary)}
                       </p>
                     </div>
                     <span className="text-[10px] text-slate-400 shrink-0 font-mono">

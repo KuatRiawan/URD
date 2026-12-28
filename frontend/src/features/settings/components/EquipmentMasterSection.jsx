@@ -616,7 +616,7 @@ export function EquipmentMasterSection({
             >
               <ShieldCheck size={16} weight={activeSection === 'DOMAINS' ? 'bold' : 'regular'} />
               <span>1. Bidang Riksa Uji</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.06] dark:bg-white/[0.1] text-inherit">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-black/[0.06] dark:bg-white/[0.1] text-inherit">
                 {domains.length || 7}
               </span>
             </button>
@@ -632,7 +632,7 @@ export function EquipmentMasterSection({
             >
               <FolderPlus size={16} weight={activeSection === 'EQUIPMENT_GROUPS' ? 'bold' : 'regular'} />
               <span>2. Jenis Alat</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.06] dark:bg-white/[0.1] text-inherit">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-black/[0.06] dark:bg-white/[0.1] text-inherit">
                 {equipmentGroups.length}
               </span>
             </button>
@@ -648,7 +648,7 @@ export function EquipmentMasterSection({
             >
               <Cube size={16} weight={activeSection === 'EQUIPMENT_TYPES' ? 'bold' : 'regular'} />
               <span>3. Nama Alat</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.06] dark:bg-white/[0.1] text-inherit">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-black/[0.06] dark:bg-white/[0.1] text-inherit">
                 {equipmentTypes.length}
               </span>
             </button>
@@ -664,7 +664,7 @@ export function EquipmentMasterSection({
             >
               <ListChecks size={16} weight={activeSection === 'INSPECTION_TYPES' ? 'bold' : 'regular'} />
               <span>4. Jenis Pemeriksaan</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.06] dark:bg-white/[0.1] text-inherit">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-black/[0.06] dark:bg-white/[0.1] text-inherit">
                 {inspectionTypes.length || 4}
               </span>
             </button>
@@ -687,7 +687,7 @@ export function EquipmentMasterSection({
               }`}
             >
               <span>Semua Bidang</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
                 {equipmentGroups.length}
               </span>
             </button>
@@ -708,7 +708,7 @@ export function EquipmentMasterSection({
                 >
                   <span className="font-mono font-bold">{dom.code}</span>
                   <span>· {dom.name}</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
                     {grpCount}
                   </span>
                 </button>
@@ -795,7 +795,7 @@ export function EquipmentMasterSection({
                             <span className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                               {group.name}
                             </span>
-                            <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-black/[0.05] dark:bg-white/[0.08] text-[#1D1D1F] dark:text-[#E5E5EA]">
+                            <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-[#1D1D1F] dark:text-[#E5E5EA]">
                               {group.code}
                             </span>
                           </div>
@@ -904,7 +904,7 @@ export function EquipmentMasterSection({
               }`}
             >
               <span>Semua Bidang</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
                 {equipmentTypes.length}
               </span>
             </button>
@@ -924,7 +924,7 @@ export function EquipmentMasterSection({
                 >
                   <span className="font-mono font-bold">{dom.code}</span>
                   <span>· {dom.name}</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-black/[0.04] dark:bg-white/[0.15]">
                     {dom.active_types_count ?? dom.total_types_count ?? 0}
                   </span>
                 </button>
@@ -1012,7 +1012,7 @@ export function EquipmentMasterSection({
                               <span className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                                 {item.name}
                               </span>
-                              <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-black/[0.05] dark:bg-white/[0.08] text-[#1D1D1F] dark:text-[#E5E5EA]">
+                              <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-[#1D1D1F] dark:text-[#E5E5EA]">
                                 {item.code}
                               </span>
                             </div>

@@ -16,16 +16,38 @@ import { api } from '../../lib/api/axios.js';
 import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
 import { AppVersionInfo } from '../../components/ui/AppVersionInfo.jsx';
 import { formatDate } from '../../lib/utils/format.js';
-import { TableWrapper } from '../../components/ui/TableWrapper.jsx';
+import { TableWrapper, TableHead, TableBody, TableRow, TableCell } from '../../components/ui/TableWrapper.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import logoUrd from '../../assets/logo-urd.png';
+
+const LHPP_VERIFIABLE_STATUSES = [
+  'APPROVED',
+  'DELIVERED',
+  'FINAL',
+  'TERBIT',
+  'MENUNGGU_DISTRIBUSI_ADMIN',
+  'DISTRIBUSI_PROSES',
+  'SELESAI_DISTRIBUSI'
+];
 
 const STATUS_BADGE = {
   COMPLETED: { label: 'Selesai', tone: 'success' },
   APPROVED: { label: 'Disetujui', tone: 'success' },
   DELIVERED: { label: 'Diserahkan', tone: 'success' },
+  FINAL: { label: 'Final', tone: 'success' },
+  TERBIT: { label: 'Terbit', tone: 'success' },
+  SELESAI: { label: 'Selesai', tone: 'success' },
+  SELESAI_DISTRIBUSI: { label: 'Selesai Distribusi', tone: 'success' },
   IN_PROGRESS: { label: 'Sedang Diuji', tone: 'warning', pulse: true },
+  SEDANG_DIPERIKSA: { label: 'Sedang Diuji', tone: 'warning', pulse: true },
+  MENUNGGU_REVIEW_ADMIN: { label: 'Review Admin', tone: 'warning' },
+  MENUNGGU_PENGESAHAN_AK3: { label: 'Pengesahan AK3', tone: 'warning' },
+  MENUNGGU_DISTRIBUSI_ADMIN: { label: 'Siap Distribusi', tone: 'info' },
+  DISTRIBUSI_PROSES: { label: 'Dalam Distribusi', tone: 'info' },
+  REVISI_INSPECTOR: { label: 'Proses Revisi', tone: 'danger' },
+  DRAF: { label: 'Draf', tone: 'neutral' },
   SCHEDULED: { label: 'Terjadwal', tone: 'info' },
+  TERJADWAL: { label: 'Terjadwal', tone: 'info' },
   PENDING: { label: 'Menunggu Jadwal', tone: 'neutral' }
 };
 
@@ -87,7 +109,7 @@ export function ClientPortalPage() {
             totalOrders: orders.length,
             totalUnits: units.length,
             bapReadyCount: units.filter((u) => Boolean(u.bap)).length,
-            lhppApprovedCount: units.filter((u) => ['APPROVED', 'DELIVERED', 'FINAL'].includes(u.lhpp?.status)).length
+            lhppApprovedCount: units.filter((u) => LHPP_VERIFIABLE_STATUSES.includes(u.lhpp?.status)).length
           }
         });
       })
@@ -231,122 +253,120 @@ export function ClientPortalPage() {
             </div>
 
             {/* Tabel Unit & Unduh Dokumen */}
-            <TableWrapper>
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr>
-                    <th>Objek / Peralatan K3</th>
-                    <th>Booking</th>
-                    <th>Jadwal & Ahli K3</th>
-                    <th>Status Uji</th>
-                    <th>Masa Berlaku</th>
-                    <th className="text-right">Dokumen Resmi (PDF)</th>
-                  </tr>
-                </thead>
-                <tbody className="text-xs">
-                  {filteredUnits.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-[#6E6E73] dark:text-[#98989D]">
-                        Belum ada unit peralatan pada kontrak ini.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredUnits.map((unit) => {
-                      const badge = STATUS_BADGE[unit.status] || STATUS_BADGE.PENDING;
-                      const bapVerifyUrl = unit.bap?.code
-                        ? `/verifikasi/${encodeURIComponent(unit.bap.code)}`
+            <TableWrapper label="Daftar unit dan dokumen pemeriksaan klien">
+              <TableHead>
+                <tr>
+                  <TableCell isHeader>Objek / Peralatan K3</TableCell>
+                  <TableCell isHeader>Booking</TableCell>
+                  <TableCell isHeader>Jadwal &amp; Ahli K3</TableCell>
+                  <TableCell isHeader>Status Uji</TableCell>
+                  <TableCell isHeader>Masa Berlaku</TableCell>
+                  <TableCell isHeader align="right">Dokumen Resmi (PDF)</TableCell>
+                </tr>
+              </TableHead>
+              <TableBody>
+                {filteredUnits.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" className="py-10 text-[#6E6E73] dark:text-[#98989D]">
+                      Belum ada unit peralatan pada kontrak ini.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredUnits.map((unit) => {
+                    const badge = STATUS_BADGE[unit.status] || { label: unit.status || 'Menunggu Jadwal', tone: 'neutral' };
+                    const bapVerifyUrl = unit.bap?.code
+                      ? `/verifikasi/${encodeURIComponent(unit.bap.code)}`
+                      : null;
+                    const lhppVerifyUrl =
+                      unit.lhpp?.code && LHPP_VERIFIABLE_STATUSES.includes(unit.lhpp.status)
+                        ? `/verifikasi/${encodeURIComponent(unit.lhpp.code)}`
                         : null;
-                      const lhppVerifyUrl =
-                        unit.lhpp?.code && ['APPROVED', 'DELIVERED', 'FINAL'].includes(unit.lhpp.status)
-                          ? `/verifikasi/${encodeURIComponent(unit.lhpp.code)}`
-                          : null;
 
-                      return (
-                        <tr key={unit.orderUnitId}>
-                          <td>
-                            <div className="flex items-start gap-2.5">
-                              <Wrench size={16} className="text-[#C81E1E] mt-0.5 shrink-0" />
-                              <div>
-                                <p className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{unit.objectName}</p>
-                                <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] font-mono">
-                                  {unit.subBidang || unit.bidang} • SN: {unit.serialNo || '-'}
-                                </p>
-                              </div>
+                    return (
+                      <TableRow key={unit.orderUnitId}>
+                        <TableCell>
+                          <div className="flex items-start gap-2.5">
+                            <Wrench size={16} className="text-[#C81E1E] mt-0.5 shrink-0" aria-hidden="true" />
+                            <div>
+                              <p className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{unit.objectName}</p>
+                              <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] font-mono">
+                                {unit.subBidang || unit.bidang} • SN: {unit.serialNo || '-'}
+                              </p>
                             </div>
-                          </td>
-                          <td>
-                            <span className="font-mono font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                              {unit.poNumber || unit.orderNo}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <span className="font-mono font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                            {unit.poNumber || unit.orderNo}
+                          </span>
+                          {unit.locationText && (
+                            <span className="block text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[180px]">
+                              {unit.locationText}
                             </span>
-                            {unit.locationText && (
-                              <span className="block text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate max-w-[180px]">
-                                {unit.locationText}
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            <div className="flex items-center gap-1 text-[#1D1D1F] dark:text-[#F5F5F7] font-medium">
-                              <CalendarBlank size={13} className="text-[#6E6E73]" />
-                              <span>{formatDate(unit.scheduledStart)}</span>
-                            </div>
-                            <span className="block text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                              {unit.inspectorName || 'Menunggu Penugasan'}
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1 text-[#1D1D1F] dark:text-[#F5F5F7] font-medium">
+                            <CalendarBlank size={13} className="text-[#6E6E73]" aria-hidden="true" />
+                            <span>{formatDate(unit.scheduledStart)}</span>
+                          </div>
+                          <span className="block text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+                            {unit.inspectorName || 'Menunggu Penugasan'}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge tone={badge.tone} size="sm" pulse={badge.pulse}>
+                            {badge.label}
+                          </Badge>
+                          {unit.resultStatus && (
+                            <span className="block text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 mt-1">
+                              Hasil: {unit.resultStatus}
                             </span>
-                          </td>
-                          <td>
-                            <Badge tone={badge.tone} size="sm" pulse={badge.pulse}>
-                              {badge.label}
-                            </Badge>
-                            {unit.resultStatus && (
-                              <span className="block text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 mt-1">
-                                Hasil: {unit.resultStatus}
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            {unit.validUntil ? (
-                              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                s/d {formatDate(unit.validUntil)}
-                              </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {unit.validUntil ? (
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                              s/d {formatDate(unit.validUntil)}
+                            </span>
+                          ) : (
+                            <span className="text-[#6E6E73] dark:text-[#98989D]">-</span>
+                          )}
+                        </TableCell>
+                        <TableCell align="right">
+                          <div className="inline-flex items-center justify-end gap-2 flex-wrap">
+                            {bapVerifyUrl ? (
+                              <Link
+                                to={bapVerifyUrl}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] bg-white dark:bg-[#1C1F2B] hover:bg-black/[0.03] text-[#1D1D1F] dark:text-[#F5F5F7] font-semibold text-[11px] border border-black/[0.08] dark:border-white/[0.10] transition-colors"
+                              >
+                                <ClipboardText size={14} weight="bold" aria-hidden="true" />
+                                <span>Verifikasi BAP</span>
+                                <DownloadSimple size={12} weight="bold" aria-hidden="true" />
+                              </Link>
                             ) : (
-                              <span className="text-[#6E6E73] dark:text-[#98989D]">-</span>
+                              <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">BAP Proses</span>
                             )}
-                          </td>
-                          <td className="text-right">
-                            <div className="inline-flex items-center justify-end gap-2 flex-wrap">
-                              {bapVerifyUrl ? (
-                                <Link
-                                  to={bapVerifyUrl}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] bg-white dark:bg-[#1C1F2B] hover:bg-black/[0.03] text-[#1D1D1F] dark:text-[#F5F5F7] font-semibold text-[11px] border border-black/[0.08] dark:border-white/[0.10] transition-colors"
-                                >
-                                  <ClipboardText size={14} weight="bold" />
-                                  <span>Verifikasi BAP</span>
-                                  <DownloadSimple size={12} weight="bold" />
-                                </Link>
-                              ) : (
-                                <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">BAP Proses</span>
-                              )}
 
-                              {lhppVerifyUrl ? (
-                                <Link
-                                  to={lhppVerifyUrl}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] bg-[#C81E1E] hover:bg-[#B01818] text-white font-semibold text-[11px] shadow-xs transition-colors"
-                                >
-                                  <FilePdf size={14} weight="fill" />
-                                  <span>Verifikasi LHPP</span>
-                                  <DownloadSimple size={12} weight="bold" />
-                                </Link>
-                              ) : (
-                                <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">LHPP Proses</span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                            {lhppVerifyUrl ? (
+                              <Link
+                                to={lhppVerifyUrl}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] bg-[#C81E1E] hover:bg-[#B01818] text-white font-semibold text-[11px] shadow-xs transition-colors"
+                              >
+                                <FilePdf size={14} weight="fill" aria-hidden="true" />
+                                <span>Verifikasi LHPP</span>
+                                <DownloadSimple size={12} weight="bold" aria-hidden="true" />
+                              </Link>
+                            ) : (
+                              <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">LHPP Proses</span>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
             </TableWrapper>
           </>
         )}

@@ -22,11 +22,6 @@ export function InspectionHeaderSection({
   const isFinal = inspection.status === 'TERKIRIM';
   const isAdminKantor = ['ADMIN_KANTOR', 'ADMIN_SISTEM'].includes(user?.role);
 
-  const [revisionModalOpen, setRevisionModalOpen] = useState(false);
-  const [revisionReasonInput, setRevisionReasonInput] = useState('');
-  const [revisionSectionInput, setRevisionSectionInput] = useState('Checklist & Pengukuran');
-  const [submittingReopen, setSubmittingReopen] = useState(false);
-
   const REVISION_SECTIONS = [
     'Data Umum & Identitas Alat',
     'Dokumentasi Foto Lapangan',
@@ -34,16 +29,25 @@ export function InspectionHeaderSection({
     'Data Teknis & Pengujian'
   ];
 
+  const [revisionModalOpen, setRevisionModalOpen] = useState(false);
+  const [revisionReasonInput, setRevisionReasonInput] = useState('');
+  const [revisionSectionInput, setRevisionSectionInput] = useState(REVISION_SECTIONS[0]);
+  const [submittingReopen, setSubmittingReopen] = useState(false);
+
   const executeReopen = async (e) => {
     e.preventDefault();
     if (!revisionReasonInput.trim()) return;
     try {
       setSubmittingReopen(true);
+      let ok = true;
       if (onReopenInspection) {
-        await onReopenInspection(revisionReasonInput.trim(), revisionSectionInput);
+        const res = await onReopenInspection(revisionReasonInput.trim(), revisionSectionInput);
+        if (res === false) ok = false;
       }
-      setRevisionModalOpen(false);
-      setRevisionReasonInput('');
+      if (ok) {
+        setRevisionModalOpen(false);
+        setRevisionReasonInput('');
+      }
     } finally {
       setSubmittingReopen(false);
     }
@@ -125,7 +129,7 @@ export function InspectionHeaderSection({
                 size="sm"
                 icon={ArrowUUpLeft}
                 onClick={() => setRevisionModalOpen(true)}
-                className="text-amber-700 border-amber-300 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-400"
+                className="text-amber-700 border-amber-300 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-950/50"
               >
                 Minta Revisi
               </Button>
@@ -191,7 +195,7 @@ export function InspectionHeaderSection({
             <Button type="button" variant="ghost" size="sm" onClick={() => setRevisionModalOpen(false)}>
               Batal
             </Button>
-            <Button type="submit" variant="primary" size="sm" loading={submittingReopen} disabled={submittingReopen}>
+            <Button type="submit" variant="primary" size="sm" loading={submittingReopen} disabled={submittingReopen || !revisionReasonInput.trim()}>
               Kirim Instruksi Revisi
             </Button>
           </div>

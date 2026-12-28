@@ -184,11 +184,10 @@ export function InspectionsPage() {
   const handleStartInspection = async (e) => {
     e.preventDefault();
     if (!startForm.orderId || !startForm.objectId || !startForm.templateVersionId) {
-      setError('Lengkapi semua data sebelum memulai inspeksi.');
+      toast('Lengkapi semua data sebelum memulai inspeksi.', 'error');
       return;
     }
     setSubmitting(true);
-    setError('');
     try {
       const res = await api.post('/inspections/start', startForm);
       setStartModalOpen(false);
@@ -199,7 +198,7 @@ export function InspectionsPage() {
         openInspectionModal(res.data.inspection.id);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memulai lembar kerja inspeksi.');
+      toast(err.response?.data?.message || 'Gagal memulai lembar kerja inspeksi.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -215,13 +214,12 @@ export function InspectionsPage() {
     if (!ok) return;
 
     setSubmitting(true);
-    setError('');
     try {
       await api.patch(`/inspections/templates/versions/${templateVersionId}/validate`);
       setFeedback('Template checklist berhasil divalidasi dan siap digunakan.');
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memvalidasi template checklist.');
+      toast(err.response?.data?.message || 'Gagal memvalidasi template checklist.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -254,10 +252,11 @@ export function InspectionsPage() {
             openInspectionModal(res.data.inspection.id);
           }
         } catch (err) {
-          setError(
+          toast(
             err.response?.data?.error?.message ||
               err.response?.data?.message ||
-              'Gagal membuka lembar kerja riksa uji.'
+              'Gagal membuka lembar kerja riksa uji.',
+            'error'
           );
         } finally {
           setSubmitting(false);
@@ -265,7 +264,7 @@ export function InspectionsPage() {
       }
     };
     runAutoOpen();
-  }, [searchParams, setSearchParams, loading, inspections, isInspector, loadData, openInspectionModal]);
+  }, [searchParams, setSearchParams, loading, inspections, isInspector, loadData, openInspectionModal, toast]);
 
   // Pratinjau Dokumen PDF
   const handlePreviewPdf = async (endpoint, title, filename) => {
@@ -277,10 +276,11 @@ export function InspectionsPage() {
       setPreviewPdfFilename(filename || 'dokumen.pdf');
       setPdfPreviewModalOpen(true);
     } catch (err) {
-      setError(
+      toast(
         err?.response?.data?.error?.message ||
           err?.response?.data?.message ||
-          'Gagal memuat pratinjau dokumen PDF.'
+          'Gagal memuat pratinjau dokumen PDF.',
+        'error'
       );
     }
   };
@@ -302,7 +302,7 @@ export function InspectionsPage() {
   }, [inspections]);
 
   return (
-    <div className="space-y-4 sm:space-y-6 pb-20 sm:pb-8">
+    <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Header Halaman */}
       <PageHeader
         title={isPimpinan ? 'Monitoring Pengujian Lapangan & Checklist K3' : 'Form Inspeksi Lapangan & Checklist K3'}
@@ -401,6 +401,7 @@ export function InspectionsPage() {
               />
               <input
                 type="text"
+                aria-label="Cari Booking, nomor PO/SPK, alat, atau klien"
                 placeholder="Cari Booking, nomor PO/SPK, alat, atau klien..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -408,6 +409,7 @@ export function InspectionsPage() {
               />
             </div>
             <select
+              aria-label="Filter status form inspeksi"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E]"
@@ -451,9 +453,16 @@ export function InspectionsPage() {
                             Order: {item.order_no}
                           </div>
                         </div>
-                        <Badge tone={isDraft ? 'warning' : 'success'}>
-                          {item.status}
-                        </Badge>
+                        <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                          <Badge tone={isDraft ? 'warning' : 'success'}>
+                            {item.status}
+                          </Badge>
+                          {Number(item.revision_no) > 0 && (
+                            <Badge tone={isDraft ? 'danger' : 'neutral'}>
+                              Revisi #{item.revision_no}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
 
                       {/* Baris Tengah: Objek Uji K3 */}
@@ -507,7 +516,7 @@ export function InspectionsPage() {
                           )}
 
                           {item.bap_no && (
-                            <div className="font-mono text-[10px] font-bold text-[#C81E1E]">
+                            <div className="font-mono text-[10px] font-bold text-[#C81E1E] dark:text-red-400">
                               BAP: {item.bap_no}
                             </div>
                           )}

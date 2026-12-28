@@ -48,12 +48,22 @@ export function VerificationPage() {
     };
   }, [code]);
 
-  const isLayak =
-    data?.resultStatus === 'LAYAK' ||
-    data?.resultStatus === 'LAYAK_DENGAN_CATATAN' ||
-    data?.status === 'APPROVED' ||
-    data?.status === 'DELIVERED' ||
-    data?.status === 'ACTIVE';
+  const isLayak = [
+    'LAYAK',
+    'LAYAK_DENGAN_CATATAN',
+    'MEMENUHI_SYARAT',
+    'MEMENUHI_SYARAT_K3',
+    'MEMENUHI_SYARAT_DENGAN_CATATAN'
+  ].includes(data?.resultStatus) || [
+    'APPROVED',
+    'DELIVERED',
+    'ACTIVE',
+    'FINAL',
+    'TERBIT',
+    'SELESAI',
+    'SELESAI_DISTRIBUSI',
+    'MENUNGGU_DISTRIBUSI_ADMIN'
+  ].includes(data?.status);
 
   return (
     <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0D11] text-[#1D1D1F] dark:text-[#F5F5F7] flex flex-col justify-between p-4 sm:p-8">
@@ -146,9 +156,7 @@ export function VerificationPage() {
                   <span className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] block mb-1">
                     Status Kelayakan / Dokumen
                   </span>
-                  <Badge tone={isLayak ? 'success' : 'warning'} size="md">
-                    {data.resultStatus || data.status}
-                  </Badge>
+                  <Badge status={data.resultStatus || data.status} tone={isLayak ? 'success' : 'warning'} size="md" />
                 </div>
               </div>
 

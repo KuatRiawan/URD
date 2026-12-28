@@ -96,6 +96,7 @@ export function TopHeader({
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setNotifMenuOpen(false);
+        setUserMenuOpen?.(false);
       }
     };
     document.addEventListener('pointerdown', handleClickOutside);
@@ -104,7 +105,7 @@ export function TopHeader({
       document.removeEventListener('pointerdown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [setUserMenuOpen]);
 
   // Tutup popup saat berpindah rute
   useEffect(() => {
@@ -248,8 +249,8 @@ export function TopHeader({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-3 urd-glass-toolbar px-3 sm:px-6 h-14 transition-colors">
-      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-1.5 sm:gap-3 urd-glass-toolbar px-2.5 sm:px-6 h-14 transition-colors">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         {/* Desktop toggle collapse trigger */}
         <button
           type="button"
@@ -276,7 +277,7 @@ export function TopHeader({
               className="h-5 w-auto object-contain"
             />
           </span>
-          <div className="sm:hidden leading-none min-w-0">
+          <div className="hidden min-[380px]:block sm:hidden leading-none min-w-0">
             <span className="font-bold text-xs text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.015em] block leading-tight truncate max-w-[140px]">
               PT Upaya Riksa Daya
             </span>
@@ -296,7 +297,7 @@ export function TopHeader({
         </nav>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
         {/* Quick Search Button (Mobile Compact Icon) */}
         <button
           type="button"
@@ -378,7 +379,7 @@ export function TopHeader({
           </button>
 
           {notifMenuOpen && (
-            <div className="fixed sm:absolute right-2 sm:right-0 inset-x-2 sm:inset-x-auto mt-2 sm:w-88 md:w-96 rounded-2xl border border-black/[0.08] dark:border-white/[0.10] bg-white/95 dark:bg-[#151821]/95 backdrop-blur-xl shadow-[0_20px_48px_-12px_rgba(0,0,0,0.18)] z-50 origin-top-right animate-menu-in overflow-hidden">
+            <div className="fixed sm:absolute top-14 sm:top-auto right-2 sm:right-0 inset-x-2 sm:inset-x-auto mt-1 sm:mt-2 sm:w-88 md:w-96 rounded-2xl border border-black/[0.08] dark:border-white/[0.10] bg-white/95 dark:bg-[#151821]/95 backdrop-blur-xl shadow-[0_20px_48px_-12px_rgba(0,0,0,0.18)] z-50 origin-top-right animate-menu-in overflow-hidden">
               {/* Header Popover */}
               <div className="flex items-center justify-between px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.07] bg-[#F5F5F7]/70 dark:bg-[#11141C]">
                 <div className="flex items-center gap-2">
@@ -512,7 +513,7 @@ export function TopHeader({
           </button>
 
           {userMenuOpen && (
-            <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-black/[0.08] dark:border-white/[0.10] bg-white/95 dark:bg-[#151821]/95 backdrop-blur-xl p-2 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.18)] z-50 origin-top-right animate-menu-in">
+            <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#161922] p-2 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.18)] z-50 origin-top-right animate-menu-in">
               <div className="px-3 py-2.5 border-b border-black/[0.06] dark:border-white/[0.07] flex items-center gap-2.5">
                 <span className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full bg-[#C81E1E] text-xs font-bold text-white overflow-hidden shadow-xs">
                   {user?.avatarUrl && !avatarFailed ? (
@@ -554,18 +555,6 @@ export function TopHeader({
                 >
                   <SignOut size={15} aria-hidden="true" />
                   <span>Keluar dari Akun</span>
-                </button>
-              </div>
-              <div className="border-t border-black/[0.06] dark:border-white/[0.08] px-3 py-2 bg-[#FAFAFC] dark:bg-[#1B1F2A]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNotifMenuOpen(false);
-                    navigate('/app/notifications');
-                  }}
-                  className="w-full py-1.5 text-center text-xs font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline cursor-pointer"
-                >
-                  Lihat Semua &amp; Pengaturan Push
                 </button>
               </div>
             </div>

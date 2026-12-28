@@ -10,7 +10,8 @@ export function ObjectCsvModal({
   csvText,
   setCsvText,
   csvFeedback,
-  clients
+  clients,
+  importing = false
 }) {
   const modalFooter = (
     <div className="flex items-center justify-end gap-2.5 w-full">
@@ -18,6 +19,7 @@ export function ObjectCsvModal({
         type="button"
         variant="secondary"
         size="md"
+        disabled={importing}
         onClick={onClose}
       >
         Batal
@@ -27,6 +29,8 @@ export function ObjectCsvModal({
         form="object-csv-form"
         variant="primary"
         size="md"
+        disabled={importing}
+        loading={importing}
       >
         Validasi &amp; Impor Baris
       </Button>
@@ -39,6 +43,8 @@ export function ObjectCsvModal({
       onClose={onClose}
       title="Impor Data Objek Uji Massal (CSV)"
       size="lg"
+      closeOnBackdrop={!importing}
+      closeOnEscape={!importing}
       footer={modalFooter}
     >
       <form id="object-csv-form" onSubmit={handleCsvImport} className="space-y-4 text-xs text-slate-800 dark:text-slate-200">

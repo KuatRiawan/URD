@@ -1,8 +1,8 @@
 # URD — Master Debugging Tracker
 
 - **Strategi:** Debugging bertahap **satu role per tahap** (selesai + regression test + laporan sebelum berpindah role).
-- **Terakhir diperbarui:** 26 Desember 2026
-- **Branch aktif:** `develop` (branch pengembangan tunggal; `main` utuh di `c2e23c8`)
+- **Terakhir diperbarui:** 28 Desember 2026
+- **Branch aktif:** `feature/uiux-final-audit` (Stage 6 dari `develop` `c95bbe3`; `main` utuh di `c2e23c8`)
 
 ## Status Progres Seluruh Role
 
@@ -13,6 +13,7 @@
 | 3 | **Admin Kantor** | **COMPLETED lokal** *(A01/A06 diperbarui di Stage 5)* | 12 | 12 perubahan lokal | 335 BE, 104 FE, lint, build, alur API dan Chrome. Keputusan A01/A06 diselaraskan pada Stage 5 | [ADMIN_DEBUG_REPORT.md](ADMIN_DEBUG_REPORT.md) |
 | 4 | **Manager (`PIMPINAN`/`MANAGER`)** | **COMPLETED lokal** | 16 | 16 | PASS (341/341 BE, 110/110 FE, Lint/Build, Live E2E 10/10, 6-Viewport 42/42; HP fisik `NOT TESTED`) | [MANAGER_DEBUG_REPORT.md](MANAGER_DEBUG_REPORT.md) |
 | 5 | **Super Admin / Admin Sistem + AK3 Competency** | **FINAL ACCEPTED lokal (Stage 5.1 PASS)** | 12 (+2 Stage 5.1) | 14 | PASS lokal (35/35 BE [352/352] terverifikasi, 30/30 FE [115/115], ESLint 0/0, Vite build PASS, Live E2E rate limiter & AK3 PASS, 0 akun QA aktif; HP fisik, produksi, WA/SMTP nyata `NOT TESTED`) | [SUPER_ADMIN_DEBUG_REPORT.md](SUPER_ADMIN_DEBUG_REPORT.md) · [STAGE_5_1_FINAL_VERIFICATION_REPORT.md](STAGE_5_1_FINAL_VERIFICATION_REPORT.md) |
+| 6 | **Full UI/UX Audit & Remediation (All Roles)** | **COMPLETED lokal** (`feature/uiux-final-audit`) | 8 P0 + 13 P1 + 9 kelompok P2 | 30 kelompok (58 file FE) | PASS lokal (31/31 FE [121/121], 35/35 BE [352/352], ESLint 0/0, Build PASS, 300/300 Chrome 9-viewport zero overflow, 6/6 RBAC/header E2E; HP fisik, kamera asli, WA/SMTP live, PG 16 prod `NOT TESTED`) | [UIUX_FINAL_AUDIT_REPORT.md](UIUX_FINAL_AUDIT_REPORT.md) · [UIUX_PAGE_COVERAGE.md](UIUX_PAGE_COVERAGE.md) |
 
 ## Ringkasan Tahap 1 — Marketing
 
@@ -61,6 +62,20 @@
 - **E2E Rate Limiter (`BUG-SA-08`):** 25/25 `GET /system-settings/backups` HTTP `200`, 21× `POST /backups` unauth → #1–20 `401` (`limit=20`), #21 `429 RATE_LIMITED`, `GET /backups` tetap `200` saat `POST` `429`, auth limits `login=25`, `refresh=200`, `password=20`, screenshot [backups-rate-limit-1366.png](stage5-1-evidence/backups-rate-limit-1366.png).
 - **Cleanup QA & Git:** 7 akun QA aktif `5e50f5` dinonaktifkan & diarsipkan (`ACTIVE_QA_USERS = 0`); test `lhpp-workflow-and-monitoring.test.js` diperbaiki agar hanya memulihkan Manager aktif non-arsip; koreksi `git rev-list --left-right --count main...develop` = `0 5` sebelum commit Stage 5.1.
 - **Verifikasi:** `stage5-1-ak3-verification.test.js` **3/3 PASS**, `lhpp-workflow-and-monitoring.test.js` **26/26 PASS** (dan 34 file BE lain lulus di `task-1967` → total **35/35 file, 352/352 test**), FE **30/30 file (115/115 test PASS)**, ESLint **0/0**, Vite build **PASS** (`8.28s`), integritas DB `urd_dev` terverifikasi.
+
+## Ringkasan Tahap 6 — Full UI/UX Audit, Visual Bug Hunting & Remediation
+
+- **Branch & Baseline:** `feature/uiux-final-audit` dibuat dari `develop` (`c95bbe3`); `develop` dan `main` tidak disentuh.
+- **Laporan & Bukti:** [UIUX_FINAL_AUDIT_REPORT.md](UIUX_FINAL_AUDIT_REPORT.md), [UIUX_PAGE_COVERAGE.md](UIUX_PAGE_COVERAGE.md), serta screenshot before/after di `docs/debugging/stage6-evidence/`.
+- **Cakupan Perbaikan (58 file FE + 1 test file baru, 0 perubahan BE/DB):**
+  - **8 P0 dituntaskan:** `IssuesPage` error inline tanpa wiping halaman, `useInspectionDetailForm` shape `lastQueuedDraftRef`, `StepDocumentation` auto-save debounce + `flushPendingCaptions`, `ShareBapModal` `window.open` sinkron, `BapPage` `signerTitle` & `reopenReason`, gate `export-recap.csv` di `ManagementDashboardView`, gate `"Catat Suket"` di `DistributionTable` & `?view=register` di `SuketPage`, serta `ClientPortalPage` single non-nested `<table>` + status Indonesia + `"Verifikasi LHPP"`.
+  - **P1/P2 visual & interaktif:** `TopHeader` (hapus footer push salah tempat di menu profil, permukaan solid opaque, `Escape`, header `320px` bersih), `GlobalSearchDialog` portal/`useDialogFocus`/`AbortController`, `Badge` warna 5-tahap LHPP, `LhppMonitoringView` (`useDialogFocus` argumen posisional), `BapPage` & `InspectorCompetencyTab` filter pill `flex-wrap` di `390px`, `BapDetailModal` React signature fallback + `bg-white` sig box, 15 `dark:bg-slate-850/*` → `dark:bg-slate-800/50`, 13 `py-0.2` → `py-0.5`, `DocumentDistributionPage` `EmptyState description=` & `InfoHintButton` mobile, `LoginPage` typo/placeholder/mobile `<h1>`, `ClientsPage` cleanup `setSubFeedback`/guard/confirm, `ClientDetailModal` `formatAuditSummary`, `OrderDetailModal` file input `sr-only`/reset, dan `IdCardTab` XSS escape.
+- **Verifikasi Lokal:**
+  - `npm run test:frontend`: **31/31 file, 121/121 test PASS** (termasuk `Stage6UiUxRemediation.test.jsx` **6/6 PASS**).
+  - `npm run test:backend`: **35/35 file, 352/352 test PASS**.
+  - `npm run lint && npm run build`: **0 error / 0 warning**, Vite build **PASS** (`35.53s`).
+  - Live Chrome 9-viewport audit: **300/300 checks**, **0 overflow `> 1px`**, **0 broken images**, **0 nested tables**, **0 unlabeled icon buttons**, **6/6 interactive RBAC/header checks PASS**, **0 page error** pasca-perbaikan `LhppMonitoringView`.
+  - **`NOT TESTED`:** HP/tablet fisik, kamera asli, pengiriman WA/SMTP eksternal nyata, paritas PostgreSQL 16 produksi.
 
 ## Evaluasi Tahap 3
 

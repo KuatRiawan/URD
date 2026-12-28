@@ -19,6 +19,7 @@ export function CsvImportModal({
         type="button"
         variant="secondary"
         size="md"
+        disabled={submitting}
         onClick={onClose}
       >
         Batal
@@ -42,6 +43,8 @@ export function CsvImportModal({
       onClose={onClose}
       title={csvTargetOrderId ? 'Impor Tambahan Unit via CSV ke Booking' : 'Impor CSV Unit ke Form Booking'}
       size="lg"
+      closeOnBackdrop={!submitting}
+      closeOnEscape={!submitting}
       footer={modalFooter}
     >
       <form id="csv-import-form" onSubmit={handleImportCsv} className="space-y-4 text-xs text-slate-800 dark:text-slate-200">

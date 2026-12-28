@@ -82,7 +82,7 @@ export function DocumentNumberingSection({
         </CardHeader>
         <CardContent className="space-y-6 text-xs">
           {/* Token Cheat-Sheet */}
-          <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50 space-y-2">
+          <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
             <span className="font-bold text-[11px] uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
               Daftar Tag Token Dinamis yang Didukung:
             </span>
@@ -164,6 +164,12 @@ export function DocumentNumberingSection({
                 type="submit"
                 size="md"
                 loading={savingKey === 'numbering'}
+                disabled={
+                  savingKey === 'numbering' ||
+                  ['order_prefix', 'assignment_prefix', 'bap_prefix', 'lhpp_prefix', 'suket_prefix', 'bast_prefix'].some(
+                    (f) => !isPatternValid(numberingForm[f])
+                  )
+                }
                 icon={FloppyDisk}
               >
                 Simpan Format Nomor Dokumen
@@ -198,7 +204,7 @@ export function DocumentNumberingSection({
                   return (
                     <div
                       key={key}
-                      className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-3"
+                      className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 space-y-3"
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                         <div className="flex items-center gap-2">

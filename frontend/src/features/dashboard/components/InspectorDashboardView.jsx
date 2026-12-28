@@ -305,7 +305,7 @@ export function InspectorDashboardView({
               setFieldSearch(e.target.value);
             }}
             placeholder="Cari alat, seri, klien, atau PO"
-            className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E] shadow-2xs"
+            className="w-full h-11 pl-3.5 pr-12 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E] shadow-2xs"
           />
           {fieldSearch ? (
             <button
@@ -347,7 +347,7 @@ export function InspectorDashboardView({
             <h2 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
               Daftar Unit Pemeriksaan
             </h2>
-            <span className="text-xs font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full">
               {filteredUnitsForTab.length} Unit
             </span>
           </div>

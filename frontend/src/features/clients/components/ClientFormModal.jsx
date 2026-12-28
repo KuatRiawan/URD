@@ -21,6 +21,7 @@ export function ClientFormModal({
         type="button"
         variant="secondary"
         size="md"
+        disabled={saving}
         onClick={onClose}
       >
         Batal
@@ -44,11 +45,13 @@ export function ClientFormModal({
       onClose={onClose}
       title={editing ? `Ubah Data Klien: ${editing.name}` : 'Tambah Perusahaan Klien Baru'}
       size="lg"
+      closeOnBackdrop={!saving}
+      closeOnEscape={!saving}
       footer={modalFooter}
     >
       <form id="client-form" onSubmit={onSave} className="space-y-4 text-xs text-slate-800 dark:text-slate-200">
         {formErr && (
-          <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium">
+          <div role="alert" className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium">
             <WarningCircle size={15} className="shrink-0 text-[#C81E1E]" weight="bold" />
             <span>{formErr}</span>
           </div>

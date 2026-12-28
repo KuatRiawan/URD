@@ -225,18 +225,20 @@ export function IssuesPage() {
 
   const updateIssue = async (issue, status, actionNote) => {
     if (!actionNote.trim()) {
-      setError('Catatan tindak lanjut wajib diisi agar perubahan dapat ditelusuri.');
-      return;
+      return { ok: false, message: 'Catatan tindak lanjut wajib diisi agar perubahan dapat ditelusuri.' };
     }
     setSaving(true);
-    setError('');
     try {
       await api.patch(`/issues/${issue.id}`, { status, assignedTo: user.id, actionNote });
       setFeedback(`Status ${issue.issue_no} diperbarui menjadi ${STATUS_LABELS[status]}.`);
       setSelected(null);
       await load();
+      return { ok: true };
     } catch (err) {
-      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Pembaruan kendala gagal disimpan.');
+      return {
+        ok: false,
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Pembaruan kendala gagal disimpan.'
+      };
     } finally {
       setSaving(false);
     }
@@ -417,9 +419,9 @@ export function IssuesPage() {
             {(ordersError || unitError) && <div role="alert" className="text-sm text-rose-700 dark:text-rose-300">
               {ordersError || unitError} <Button variant="secondary" onClick={() => setRetry(r => r + 1)}>Muat ulang</Button>
             </div>}
-            {(moreOrders || orderSearch) && <label className="block text-sm">Cari Booking
+            {(moreOrders || orderSearch) && <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Cari Booking
               <input type="search" value={orderSearch} onChange={event => setOrderSearch(event.target.value)}
-                className="mt-1 w-full rounded-md border p-2" placeholder="Nomor Booking, PO, atau klien" />
+                className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" placeholder="Nomor Booking, PO, atau klien" />
             </label>}
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Booking terkait *
               <select required value={form.orderId} onChange={(event) => setForm({ ...form, orderId: event.target.value, objectId: '', inspectionId: '' })} className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950">
@@ -472,11 +474,15 @@ function IssueDetails({ issue, canDownload, canUpdate, saving, onUpdate }) {
   };
   const submit = async (event) => {
     event.preventDefault();
-    await onUpdate(issue, status, note);
+    setError('');
+    const result = await onUpdate(issue, status, note);
+    if (result && !result.ok) {
+      setError(result.message || 'Pembaruan kendala gagal disimpan.');
+    }
   };
   return (
     <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 lg:grid-cols-2">
-      <section><h3 className="text-sm font-bold text-slate-900 dark:text-white">Riwayat tindak lanjut</h3>{error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}{!details && !error ? <p className="mt-2 text-sm text-slate-500">Memuat riwayat...</p> : <ol className="mt-3 space-y-3">{(details?.events || []).map((event) => <li key={event.id} className="border-l-2 border-slate-200 pl-3 dark:border-slate-700"><p className="text-sm font-semibold">{event.actor_name || 'Sistem'} · {event.to_status ? STATUS_LABELS[event.to_status] : 'Bukti ditambahkan'}</p><p className="break-words text-sm text-slate-600 dark:text-slate-300">{event.event_type === 'BUKTI_DITAMBAHKAN' && event.note === 'Bukti ditambahkan: undefined' ? 'Bukti ditambahkan' : event.note}</p><time className="text-xs text-slate-500">{new Date(event.created_at).toLocaleString('id-ID')}</time></li>)}</ol>}
+      <section><h3 className="text-sm font-bold text-slate-900 dark:text-white">Riwayat tindak lanjut</h3>{error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{error}</p>}{!details && !error ? <p className="mt-2 text-sm text-slate-500">Memuat riwayat...</p> : <ol className="mt-3 space-y-3">{(details?.events || []).map((event) => <li key={event.id} className="border-l-2 border-slate-200 pl-3 dark:border-slate-700"><p className="text-sm font-semibold">{event.actor_name || 'Sistem'} · {event.to_status ? STATUS_LABELS[event.to_status] : 'Bukti ditambahkan'}</p><p className="break-words text-sm text-slate-600 dark:text-slate-300">{event.event_type === 'BUKTI_DITAMBAHKAN' && event.note === 'Bukti ditambahkan: undefined' ? 'Bukti ditambahkan' : event.note}</p><time className="text-xs text-slate-500">{new Date(event.created_at).toLocaleString('id-ID')}</time></li>)}</ol>}
         {canDownload && (details?.evidence || []).length > 0 && <div className="mt-4 space-y-1">{details.evidence.map((file) => <button key={file.id} type="button" onClick={() => downloadEvidence(file)} className="block min-h-11 max-w-full break-all text-left text-sm text-red-700 underline dark:text-red-300">Unduh bukti {file.original_name}</button>)}</div>}
       </section>
       {canUpdate && (NEXT_STATUSES[issue.status] || []).length > 0 && <form onSubmit={submit} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-950"><h3 className="text-sm font-bold text-slate-900 dark:text-white">Catat tindak lanjut</h3><label className="block text-xs font-semibold">Status baru<select required value={status} onChange={(event) => setStatus(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="">Pilih status</option>{NEXT_STATUSES[issue.status].map((value) => <option key={value} value={value}>{STATUS_LABELS[value]}</option>)}</select></label><label className="block text-xs font-semibold">Catatan tindakan *<textarea required minLength={3} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-900" /></label><button type="submit" disabled={saving || !status} className="min-h-10 rounded-lg bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900">{saving ? 'Menyimpan...' : 'Simpan tindak lanjut'}</button></form>}

@@ -155,14 +155,17 @@ export function ManagementDashboardView({
                 <span>Buat Booking Baru</span>
               </button>
             )}
-            <a
-              href="/api/v1/dashboard/export-recap.csv"
-              title="Ekspor Rekap CSV"
-              className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-all shadow-2xs"
-            >
-              <DownloadSimple size={15} weight="bold" aria-hidden="true" />
-              <span className="hidden sm:inline">Unduh Rekap</span>
-            </a>
+            {['ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'].includes(role) && (
+              <a
+                href={`/api/v1/dashboard/export-recap.csv${period ? `?period=${encodeURIComponent(period)}` : ''}`}
+                aria-label="Unduh Rekap CSV"
+                title="Ekspor Rekap CSV"
+                className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-all shadow-2xs"
+              >
+                <DownloadSimple size={15} weight="bold" aria-hidden="true" />
+                <span className="hidden sm:inline">Unduh Rekap</span>
+              </a>
+            )}
           </div>
         }
       />

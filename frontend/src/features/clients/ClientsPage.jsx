@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { Plus } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
-import { useToast } from '../../components/ui/FeedbackProvider.jsx';
+import { useToast, useConfirm } from '../../components/ui/FeedbackProvider.jsx';
 import {
   EmptyState,
   ErrorState,
@@ -21,6 +21,7 @@ export function ClientsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
   const { clientId: targetClient } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') || '';
@@ -64,15 +65,7 @@ export function ClientsPage() {
     regencyId: ''
   });
   const [picForm, setPicForm] = useState({ name: '', position: '', phone: '', email: '' });
-  const [subFeedback, setSubFeedback] = useState('');
-
-  useEffect(() => {
-    if (subFeedback) {
-      const isErr = /gagal|error|tidak|invalid/i.test(subFeedback);
-      toast(subFeedback, isErr ? 'error' : 'success');
-      setSubFeedback('');
-    }
-  }, [subFeedback, toast]);
+  const [busyAction, setBusyAction] = useState('');
   const [portalUrl, setPortalUrl] = useState('');
   const [portalCopied, setPortalCopied] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
@@ -138,13 +131,13 @@ export function ClientsPage() {
       setSaving(true);
       if (editing) {
         await api.patch(`/clients/${editing.id}`, formData);
-        setSubFeedback('Data klien berhasil diperbarui.');
+        toast('Data klien berhasil diperbarui.', 'success');
         if (detailData?.client?.id === editing.id) {
           openDetail(editing.id);
         }
       } else {
         await api.post('/clients', formData);
-        setSubFeedback('Perusahaan klien baru berhasil ditambahkan.');
+        toast('Perusahaan klien baru berhasil ditambahkan.', 'success');
       }
       setFormOpen(false);
       loadClients();
@@ -157,7 +150,6 @@ export function ClientsPage() {
 
   const openDetail = useCallback(async (clientId, signal) => {
     try {
-      setSubFeedback('');
       setPortalUrl('');
       setPortalCopied(false);
       const [{ data }, tokenRes] = await Promise.all([
@@ -167,7 +159,7 @@ export function ClientsPage() {
       if (signal?.aborted) return;
       setDetailData(data);
       setPortalTokens(tokenRes?.data?.items || []);
-      if (canViewPortal && !tokenRes) setSubFeedback('Tautan portal belum dapat dimuat.');
+      if (canViewPortal && !tokenRes) toast('Tautan portal belum dapat dimuat.', 'error');
     } catch (err) {
       if (!signal?.aborted) toast(extractErrorMessage(err), 'error');
     }
@@ -184,9 +176,8 @@ export function ClientsPage() {
   }, [targetClient, openDetail]);
 
   const handleGeneratePortalToken = async () => {
-    if (!detailData?.client?.id) return;
+    if (!detailData?.client?.id || portalLoading) return;
     setPortalLoading(true);
-    setSubFeedback('');
     try {
       const res = await api.post('/portal/tokens', {
         clientId: detailData.client.id,
@@ -195,113 +186,146 @@ export function ClientsPage() {
       });
       const fullUrl = `${window.location.origin}${res.data.portalUrl}`;
       setPortalUrl(fullUrl);
-      setSubFeedback('Tautan portal klien berhasil digenerate.');
+      toast('Tautan portal klien berhasil digenerate.', 'success');
+      openDetail(detailData.client.id);
     } catch (err) {
-      setSubFeedback(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
     } finally {
       setPortalLoading(false);
     }
   };
 
-  const handleCopyPortalUrl = () => {
+  const handleCopyPortalUrl = async () => {
     if (!portalUrl) return;
-    navigator.clipboard.writeText(portalUrl);
-    setPortalCopied(true);
-    setTimeout(() => setPortalCopied(false), 2500);
+    try {
+      await navigator.clipboard.writeText(portalUrl);
+      setPortalCopied(true);
+      setTimeout(() => setPortalCopied(false), 2500);
+    } catch {
+      toast('Gagal menyalin tautan. Salin manual dari kolom tautan.', 'error');
+    }
   };
 
   const handleAddLocation = async (e) => {
     e.preventDefault();
-    if (!detailData) return;
+    if (!detailData || busyAction) return;
     if (!locForm.name.trim() || locForm.name.trim().length < 3) {
-      setSubFeedback('Gagal: Alamat atau nama site minimal 3 karakter.');
+      toast('Alamat atau nama site minimal 3 karakter.', 'error');
       return;
     }
     if (!locForm.provinceId || !locForm.regencyId) {
-      setSubFeedback('Gagal: Pilih Provinsi dan Kota/Kabupaten terlebih dahulu.');
+      toast('Pilih Provinsi dan Kota/Kabupaten terlebih dahulu.', 'error');
       return;
     }
+    setBusyAction('add-location');
     try {
       await api.post(`/clients/${detailData.client.id}/locations`, {
         ...locForm,
         address: locForm.name.trim()
       });
       setLocForm({ name: '', address: '', provinceId: '', regencyId: '' });
-      setSubFeedback('Lokasi cabang/site berhasil ditambahkan.');
+      toast('Lokasi cabang/site berhasil ditambahkan.', 'success');
       openDetail(detailData.client.id);
       loadClients();
     } catch (err) {
-      setSubFeedback(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
+    } finally {
+      setBusyAction('');
     }
   };
 
   const handleAddContact = async (e) => {
     e.preventDefault();
-    if (!detailData || !picForm.name.trim()) return;
+    if (!detailData || !picForm.name.trim() || busyAction) return;
+    setBusyAction('add-contact');
     try {
       await api.post(`/clients/${detailData.client.id}/contacts`, picForm);
       setPicForm({ name: '', position: '', phone: '', email: '' });
-      setSubFeedback('Kontak PIC berhasil ditambahkan.');
+      toast('Kontak PIC berhasil ditambahkan.', 'success');
       openDetail(detailData.client.id);
     } catch (err) {
-      setSubFeedback(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
+    } finally {
+      setBusyAction('');
     }
   };
 
   const handleUpdateContact = async (contactId, form) => {
-    if (!detailData?.client?.id || !contactId) return;
+    if (!detailData?.client?.id || !contactId || busyAction) return;
+    setBusyAction(`update-contact-${contactId}`);
     try {
       await api.patch(`/clients/${detailData.client.id}/contacts/${contactId}`, form);
-      setSubFeedback('Kontak PIC berhasil diperbarui.');
+      toast('Kontak PIC berhasil diperbarui.', 'success');
       openDetail(detailData.client.id);
     } catch (err) {
-      setSubFeedback(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
+    } finally {
+      setBusyAction('');
     }
   };
 
   const handleDeleteContact = async (contactId) => {
-    if (!detailData?.client?.id || !contactId) return;
+    if (!detailData?.client?.id || !contactId || busyAction) return;
+    const ok = await confirm({
+      title: 'Nonaktifkan Kontak PIC',
+      message: 'Kontak PIC ini akan dinonaktifkan dari daftar aktif klien. Lanjutkan?',
+      confirmLabel: 'Ya, Nonaktifkan',
+      tone: 'danger'
+    });
+    if (!ok) return;
+    setBusyAction(`delete-contact-${contactId}`);
     try {
       await api.delete(`/clients/${detailData.client.id}/contacts/${contactId}`);
-      setSubFeedback('Kontak PIC berhasil dinonaktifkan.');
+      toast('Kontak PIC berhasil dinonaktifkan.', 'success');
       openDetail(detailData.client.id);
     } catch (err) {
-      setSubFeedback(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
+    } finally {
+      setBusyAction('');
     }
   };
 
   const handleSetPrimaryContact = async (contactId) => {
-    if (!detailData?.client?.id || !contactId) return;
+    if (!detailData?.client?.id || !contactId || busyAction) return;
+    setBusyAction(`primary-contact-${contactId}`);
     try {
       await api.patch(`/clients/${detailData.client.id}/contacts/${contactId}`, { isPrimary: true });
-      setSubFeedback('PIC Utama berhasil diperbarui.');
+      toast('PIC Utama berhasil diperbarui.', 'success');
       openDetail(detailData.client.id);
     } catch (err) {
-      setSubFeedback(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
+    } finally {
+      setBusyAction('');
     }
   };
 
   const handleSetReminderRecipientContact = async (contactId) => {
-    if (!detailData?.client?.id || !contactId) return;
+    if (!detailData?.client?.id || !contactId || busyAction) return;
+    setBusyAction(`reminder-contact-${contactId}`);
     try {
       await api.patch(`/clients/${detailData.client.id}/contacts/${contactId}`, { isReminderRecipient: true });
-      setSubFeedback('Penerima Reminder K3 berhasil diperbarui.');
+      toast('Penerima Reminder K3 berhasil diperbarui.', 'success');
       openDetail(detailData.client.id);
     } catch (err) {
-      setSubFeedback(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
+    } finally {
+      setBusyAction('');
     }
   };
 
   const handleCreateRenewalOrder = async (objectId, _objectName) => {
-    if (!detailData?.client?.id || !objectId) return;
+    if (!detailData?.client?.id || !objectId || busyAction) return;
+    setBusyAction(`renewal-${objectId}`);
     try {
       const res = await api.post(`/reminders/units/${objectId}/create-renewal-order`);
       const order = res.data?.order || res.data;
-      setSubFeedback(`Draf Booking perpanjangan berhasil dibuat: ${order.po_number || order.order_no || ''}`);
+      toast(`Draf Booking perpanjangan berhasil dibuat: ${order.po_number || order.order_no || ''}`, 'success');
       setDetailData(null);
       navigate('/app/orders');
     } catch (err) {
-      setSubFeedback(extractErrorMessage(err));
+      toast(extractErrorMessage(err), 'error');
+    } finally {
+      setBusyAction('');
     }
   };
 
@@ -391,7 +415,7 @@ export function ClientsPage() {
         }}
         canEdit={canEdit}
         onOpenEdit={openEdit}
-        subFeedback={subFeedback}
+        busyAction={busyAction}
         portalUrl={portalUrl}
         portalCopied={portalCopied}
         portalLoading={portalLoading}

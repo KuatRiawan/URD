@@ -88,18 +88,20 @@ export function InspectorCompetencyTab({ focusUserId = null, onClearFocus = null
     let activeSkp = 0;
     let expiringSkp = 0;
     let expiredSkp = 0;
+    let inactiveSkp = 0;
 
     inspectors.forEach((ins) => {
       (ins.competencies || []).forEach((c) => {
         totalSkp += 1;
-        const status = c.validityStatus || (c.isValid === false ? 'KEDALUWARSA' : 'AKTIF');
-        if (status === 'KEDALUWARSA') expiredSkp += 1;
+        const status = c.isActive === false ? 'NONAKTIF' : (c.validityStatus || (c.isValid === false ? 'KEDALUWARSA' : 'AKTIF'));
+        if (status === 'NONAKTIF') inactiveSkp += 1;
+        else if (status === 'KEDALUWARSA') expiredSkp += 1;
         else if (status === 'AKAN_HABIS') expiringSkp += 1;
         else activeSkp += 1;
       });
     });
 
-    return { totalSkp, activeSkp, expiringSkp, expiredSkp };
+    return { totalSkp, activeSkp, expiringSkp, expiredSkp, inactiveSkp };
   }, [inspectors]);
 
   const filteredInspectors = useMemo(() => {
@@ -285,7 +287,8 @@ export function InspectorCompetencyTab({ focusUserId = null, onClearFocus = null
     { key: 'ALL', label: 'Semua', count: stats.totalSkp },
     { key: 'AKTIF', label: 'Aktif', count: stats.activeSkp },
     { key: 'AKAN_HABIS', label: 'Akan Habis', count: stats.expiringSkp },
-    { key: 'KEDALUWARSA', label: 'Kedaluwarsa', count: stats.expiredSkp }
+    { key: 'KEDALUWARSA', label: 'Kedaluwarsa', count: stats.expiredSkp },
+    ...(stats.inactiveSkp > 0 ? [{ key: 'NONAKTIF', label: 'Nonaktif', count: stats.inactiveSkp }] : [])
   ];
 
   return (
@@ -293,7 +296,7 @@ export function InspectorCompetencyTab({ focusUserId = null, onClearFocus = null
       <section className="bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
         {/* Toolbar Filter & Pencarian Bersih */}
         <div className="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5">
             {filterPills.map((pill) => {
               const active = validityFilter === pill.key;
               return (
@@ -322,29 +325,31 @@ export function InspectorCompetencyTab({ focusUserId = null, onClearFocus = null
             })}
           </div>
 
-          <div className="relative w-full lg:w-72">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
             {focusUserId && onClearFocus && (
               <button
                 type="button"
                 onClick={onClearFocus}
-                className="mb-2 lg:mb-0 lg:mr-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-900 dark:text-amber-200 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-900 dark:text-amber-200 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span>Menampilkan 1 personel terpilih</span>
-                <span>×</span>
+                <span aria-hidden="true">×</span>
               </button>
             )}
-            <MagnifyingGlass
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]"
-            />
-            <input
-              type="search"
-              aria-label="Cari personel, NIP, atau nomor SKP"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari personel, NIP, atau nomor SKP..."
-              className="w-full h-9 pl-8 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
-            />
+            <div className="relative w-full lg:w-72">
+              <MagnifyingGlass
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B] pointer-events-none"
+              />
+              <input
+                type="search"
+                aria-label="Cari personel, NIP, atau nomor SKP"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari personel, NIP, atau nomor SKP..."
+                className="w-full h-9 pl-8 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
+              />
+            </div>
           </div>
         </div>
 

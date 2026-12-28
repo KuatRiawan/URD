@@ -136,8 +136,10 @@ export function BapPage() {
       });
       setSigForm({
         signerRole: 'PERWAKILAN_KLIEN',
-        signerName: b.client_signer_name || autoPicName
+        signerName: b.client_signer_name || autoPicName,
+        signerTitle: b.client_signer_title || 'Perwakilan Klien'
       });
+      setReopenReason('');
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -183,11 +185,11 @@ export function BapPage() {
 
   const handleSaveDraft = async (e, formOverride) => {
     if (e) e.preventDefault();
-    if (!selectedBap) return;
+    if (!selectedBap) return false;
     const formToSave = formOverride || bapEditForm;
     if (!formToSave || (formToSave.scope_items || []).length === 0) {
       setFeedback({ type: 'error', message: 'Pilih minimal 1 ruang lingkup riksa uji pada BAP.' });
-      return;
+      return false;
     }
     setSubmitting(true);
     setFeedback(null);
@@ -223,11 +225,13 @@ export function BapPage() {
       await openBapDetail(selectedBap.id);
       await fetchBapList();
       setFeedback({ type: 'success', message: 'Draf Berita Acara Riksa Uji berhasil disimpan.' });
+      return true;
     } catch (err) {
       setFeedback({
         type: 'error',
         message: err.response?.data?.error?.message || 'Gagal menyimpan draf BAP.'
       });
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -379,6 +383,7 @@ export function BapPage() {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -453,7 +458,7 @@ export function BapPage() {
 
       {/* Filter Tabs & Search Bar */}
       <div className="bg-white dark:bg-[#151821] p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3.5">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex flex-wrap items-center gap-2">
           {FILTER_TABS.map((tab) => {
             const active = statusFilter === tab.key;
             return (
@@ -481,9 +486,9 @@ export function BapPage() {
             setPage(1);
             setQuery(search.trim());
           }}
-          className="flex items-center gap-2"
+          className="flex flex-wrap sm:flex-nowrap items-center gap-2"
         >
-          <div className="relative min-w-0 flex-1">
+          <div className="relative min-w-0 w-full sm:flex-1">
             <MagnifyingGlass
               size={16}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#86868B]"

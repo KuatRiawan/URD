@@ -59,6 +59,7 @@ export function ObjectsPage() {
   const [saving, setSaving] = useState(false);
 
   const [csvOpen, setCsvOpen] = useState(false);
+  const [csvImporting, setCsvImporting] = useState(false);
   const [csvClientId, setCsvClientId] = useState('');
   const [csvText, setCsvText] = useState(
     'kategori,nama,merek,tipe,nomor_seri,tahun,kapasitas,lokasi\nPAA,Overhead Crane 5T,Demag,ZKKE-5T,DMG-2024-101,2024,5 Ton,Workshop A'
@@ -127,6 +128,7 @@ export function ObjectsPage() {
 
   const handleCsvImport = async (e) => {
     e.preventDefault();
+    if (csvImporting) return;
     setCsvFeedback('');
     if (!csvClientId) {
       const msg = 'Pilih perusahaan klien terlebih dahulu.';
@@ -134,6 +136,7 @@ export function ObjectsPage() {
       toast(msg, 'error');
       return;
     }
+    setCsvImporting(true);
     try {
       const res = await api.post('/objects/import-csv', {
         clientId: csvClientId,
@@ -148,6 +151,8 @@ export function ObjectsPage() {
       const msg = extractErrorMessage(err);
       setCsvFeedback(msg);
       toast(msg, 'error');
+    } finally {
+      setCsvImporting(false);
     }
   };
 
@@ -225,7 +230,7 @@ export function ObjectsPage() {
         }
         actions={
           canEdit && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <Button
                 type="button"
                 variant="secondary"
@@ -244,6 +249,9 @@ export function ObjectsPage() {
                   setFormData({
                     clientId: clients[0]?.id || '',
                     categoryId: categories[0]?.id || 1,
+                    equipmentTypeId: '',
+                    equipmentSubtypeId: '',
+                    inspectionTypeCode: 'BERKALA',
                     name: '',
                     brand: '',
                     model: '',
@@ -322,6 +330,7 @@ export function ObjectsPage() {
         setCsvText={setCsvText}
         csvFeedback={csvFeedback}
         clients={clients}
+        importing={csvImporting}
       />
 
       <ObjectDetailModal

@@ -34,7 +34,7 @@ export function InspectionStepNav({
             role="tab"
             aria-selected={isActive}
             onClick={() => setFormStep(tab.id)}
-            className={`min-h-[48px] px-3 py-2 rounded-lg text-left transition-all flex items-center gap-2.5 cursor-pointer ${
+            className={`min-h-[48px] px-2 sm:px-3 py-2 rounded-lg text-left transition-all flex items-center gap-1.5 sm:gap-2.5 cursor-pointer ${
               isActive
                 ? 'bg-white dark:bg-slate-900 text-[#C81E1E] dark:text-rose-400 shadow-xs ring-1 ring-slate-200 dark:ring-slate-700'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-800'
@@ -43,10 +43,11 @@ export function InspectionStepNav({
             <Icon
               size={18}
               weight={isActive ? 'bold' : 'regular'}
+              aria-hidden="true"
               className={isActive ? 'text-[#C81E1E] dark:text-rose-400 shrink-0' : 'text-slate-400 shrink-0'}
             />
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-extrabold tracking-wide leading-tight truncate">
+              <div className="text-[11px] sm:text-sm font-extrabold tracking-wide leading-tight truncate">
                 {tab.title}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5 truncate">

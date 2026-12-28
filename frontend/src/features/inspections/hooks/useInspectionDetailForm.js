@@ -432,7 +432,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       return 'offline';
     }
     await api.put(`/inspections/${activeDetail.inspection.id}/draft`, payloadObj);
-    lastQueuedDraftRef.current = draftPayload;
+    lastQueuedDraftRef.current = { id: activeDetail.inspection.id, payload: draftPayload };
     setLastSavedAt(new Date());
     return 'synced';
   }, [activeDetail?.inspection?.id, activeDetail?.inspection?.status, draftPayload, user?.id]);

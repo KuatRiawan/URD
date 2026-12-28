@@ -40,7 +40,7 @@ export function ReminderTemplatesSection({
       </CardHeader>
       <CardContent className="space-y-6 text-xs">
         {/* Token Cheat Sheet */}
-        <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50 space-y-2">
+        <div className="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
           <span className="font-bold text-[11px] uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
             Variabel Dinamis yang Tersedia:
           </span>
@@ -61,14 +61,14 @@ export function ReminderTemplatesSection({
         </div>
 
         {/* Tab Pemilihan Tahapan Pengingat */}
-        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
           <button
             type="button"
             onClick={() => setActiveStage('h30')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all cursor-pointer ${
               activeStage === 'h30'
                 ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
             Tahap H-30 (Pemberitahuan Awal)
@@ -76,10 +76,10 @@ export function ReminderTemplatesSection({
           <button
             type="button"
             onClick={() => setActiveStage('h14')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all cursor-pointer ${
               activeStage === 'h14'
                 ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
             Tahap H-14 (Peringatan Penting)
@@ -87,10 +87,10 @@ export function ReminderTemplatesSection({
           <button
             type="button"
             onClick={() => setActiveStage('h7')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all cursor-pointer ${
               activeStage === 'h7'
                 ? 'bg-rose-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
             Tahap H-7 (Peringatan Mendesak)

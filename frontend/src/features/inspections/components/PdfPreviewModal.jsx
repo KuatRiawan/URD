@@ -40,8 +40,16 @@ export function PdfPreviewModal({
     }
     if (pdfUrl) {
       const printWindow = window.open(pdfUrl, '_blank');
-      printWindow?.focus();
-      printWindow?.print();
+      if (printWindow) {
+        printWindow.focus();
+        printWindow.addEventListener('load', () => {
+          try {
+            printWindow.print();
+          } catch {
+            // Browser viewer may handle print directly
+          }
+        }, { once: true });
+      }
     }
   };
 
@@ -55,7 +63,7 @@ export function PdfPreviewModal({
       fullScreenMobile={true}
       noBodyScroll={true}
     >
-      <div className="w-full flex-1 min-h-0 h-[calc(100dvh-5.5rem)] sm:h-[78vh] flex flex-col rounded-xl overflow-hidden">
+      <div className="w-full flex-1 min-h-0 h-full sm:h-[78vh] flex flex-col rounded-xl overflow-hidden">
         <PdfDocumentViewer
           pdfUrl={pdfUrl}
           title={title}

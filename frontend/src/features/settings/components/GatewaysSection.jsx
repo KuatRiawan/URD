@@ -86,7 +86,7 @@ export function GatewaysSection({
       <CardContent>
         <div className="grid grid-cols-1 gap-5 text-xs xl:grid-cols-2">
             {/* 1. WhatsApp Gateway Card */}
-            <form onSubmit={(event) => handleSaveGateway(event, 'whatsapp')} className="p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-3.5">
+            <form onSubmit={(event) => handleSaveGateway(event, 'whatsapp')} className="p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 space-y-3.5">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <div className="h-8 w-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200 dark:border-emerald-800">
@@ -217,7 +217,7 @@ export function GatewaysSection({
             </form>
 
             {/* 2. SMTP Email Card */}
-            <form onSubmit={(event) => handleSaveGateway(event, 'smtp')} className="p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-3.5">
+            <form onSubmit={(event) => handleSaveGateway(event, 'smtp')} className="p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 space-y-3.5">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <div className="h-8 w-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200 dark:border-blue-800">
@@ -377,7 +377,7 @@ export function GatewaysSection({
         {waNotifForm && setWaNotifForm && handleSaveWaNotifications && (
           <form
             onSubmit={handleSaveWaNotifications}
-            className="mt-5 p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850/40 space-y-4 text-xs"
+            className="mt-5 p-4.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 space-y-4 text-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
               <div className="space-y-0.5">

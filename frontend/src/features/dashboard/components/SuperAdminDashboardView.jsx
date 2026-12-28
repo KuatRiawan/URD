@@ -48,16 +48,20 @@ export function SuperAdminDashboardView({
         title="Ruang Kerja Administrasi Sistem & Keamanan"
         subtitle="Kendali akses pengguna RBAC, master data riksa uji K3, dan integritas sistem."
         actions={
-          <div className="flex items-center gap-2">
-            <Link to="/app/users">
-              <Button size="sm" variant="primary" icon={Plus}>
-                Tambah Pengguna
-              </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/app/users"
+              className="urd-button inline-flex items-center justify-center h-9 px-3 text-xs font-semibold gap-1.5 rounded-[9px] bg-[#C81E1E] text-white hover:bg-[#A61717] transition-all shadow-[0_1px_2px_rgba(200,30,30,0.22)]"
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>Tambah Pengguna</span>
             </Link>
-            <Link to="/app/settings">
-              <Button size="sm" variant="secondary" icon={Gear}>
-                Konfigurasi
-              </Button>
+            <Link
+              to="/app/settings"
+              className="urd-button inline-flex items-center justify-center h-9 px-3 text-xs font-semibold gap-1.5 rounded-[9px] border border-black/[0.09] dark:border-white/[0.10] bg-white dark:bg-[#1E222D] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-[#F5F5F7] dark:hover:bg-white/[0.08] transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+            >
+              <Gear size={14} aria-hidden="true" />
+              <span>Konfigurasi</span>
             </Link>
           </div>
         }
@@ -105,7 +109,7 @@ export function SuperAdminDashboardView({
           <div className="flex items-center gap-2 self-start lg:self-auto text-xs">
             <Link
               to="/app/settings?tab=role_specific&subtab=backups"
-              className="inline-flex items-center gap-1 min-h-9 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] bg-[#F5F5F7] dark:bg-white/[0.06] hover:bg-black/[0.06] transition-colors"
+              className="inline-flex items-center gap-1 min-h-9 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] bg-[#F5F5F7] dark:bg-white/[0.06] hover:bg-black/[0.06] dark:hover:bg-white/[0.12] transition-colors"
             >
               <span>Cadangan Basis Data: <strong>{Number(m.totalBackups || 0) > 0 ? `${m.totalBackups} Arsip` : 'Belum Ada Backup'}</strong></span>
               <ArrowRight size={11} weight="bold" />

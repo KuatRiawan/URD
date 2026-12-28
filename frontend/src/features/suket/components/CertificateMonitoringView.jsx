@@ -314,7 +314,7 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
             >
               <span>Filter</span>
               {activeAdvancedCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-[#C81E1E] text-white text-[10px] font-bold tabular-nums">
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#C81E1E] text-white text-[10px] font-bold tabular-nums">
                   {activeAdvancedCount}
                 </span>
               )}

@@ -257,7 +257,7 @@ export function WorkQueueWidget({ summary }) {
                         {item.urgency}
                       </span>
                       {badge && (
-                        <span className={`px-1.5 py-0.2 text-[9px] font-semibold rounded ${badge.className}`}>
+                        <span className={`px-1.5 py-0.5 text-[9px] font-semibold rounded ${badge.className}`}>
                           {badge.label}
                         </span>
                       )}

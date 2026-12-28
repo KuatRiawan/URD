@@ -144,20 +144,20 @@ export function MarketingDashboardView({
         title={`${greetingTime}, ${user?.fullName || 'Tim Marketing'}`}
         subtitle="Monitoring klien, Booking pemeriksaan, dan perpanjangan riksa uji K3."
         actions={
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Link
               to="/app/reminders"
-              className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-slate-400"
+              className="flex-1 min-w-[140px] sm:flex-initial min-h-[44px] sm:min-h-0 sm:h-9 inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-slate-400"
             >
-              <BellRinging size={15} className="text-amber-600 dark:text-amber-400" />
+              <BellRinging size={15} className="text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
               <span>Pengingat Suket</span>
             </Link>
             <button
               type="button"
               onClick={() => setPoModalOpen(true)}
-              className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#C81E1E] px-4 text-xs font-bold text-white hover:bg-[#a11616] shadow-2xs cursor-pointer transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E]"
+              className="flex-1 min-w-[155px] sm:flex-initial min-h-[44px] sm:min-h-0 sm:h-9 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#C81E1E] px-4 text-xs font-bold text-white hover:bg-[#a11616] shadow-2xs cursor-pointer transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E]"
             >
-              <Plus size={15} weight="bold" />
+              <Plus size={15} weight="bold" aria-hidden="true" className="shrink-0" />
               <span>Buat Booking Baru</span>
             </button>
           </div>

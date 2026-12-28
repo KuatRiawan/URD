@@ -187,7 +187,7 @@ export function LoginPage() {
         <div className="mt-auto max-w-[520px] space-y-4">
           <div className="space-y-1.5">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#FCA5A5] drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)]">
-              Beter Safety Partner.
+              Better Safety Partner.
             </p>
             <p className="text-3xl xl:text-[34px] font-extrabold tracking-[-0.025em] text-white leading-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.55)]">
               Riksa Uji, URD Pasti!
@@ -273,7 +273,10 @@ export function LoginPage() {
                   />
                 </span>
 
-                <h2 className="text-xl sm:text-[22px] font-bold tracking-[-0.022em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+                <h1 className="lg:hidden text-xl sm:text-[22px] font-bold tracking-[-0.022em] text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  {greeting.title}
+                </h1>
+                <h2 className="hidden lg:block text-xl sm:text-[22px] font-bold tracking-[-0.022em] text-[#1D1D1F] dark:text-[#F5F5F7]">
                   {greeting.title}
                 </h2>
 
@@ -324,7 +327,7 @@ export function LoginPage() {
                       required
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="Masukkan username Anda"
+                      placeholder="Username"
                       className="w-full min-h-[44px] rounded-[11px] border border-black/[0.12] dark:border-white/[0.14] bg-white/90 dark:bg-[#1C212E]/90 pl-10 pr-3.5 text-sm text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#71717A] dark:placeholder:text-[#8E8E93] focus:outline-hidden focus:border-[#C81E1E] focus:ring-3 focus:ring-[#C81E1E]/16 transition-all"
                     />
                   </div>
@@ -351,7 +354,7 @@ export function LoginPage() {
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Masukkan kata sandi"
+                      placeholder="Kata sandi"
                       className="w-full min-h-[44px] rounded-[11px] border border-black/[0.12] dark:border-white/[0.14] bg-white/90 dark:bg-[#1C212E]/90 pl-10 pr-12 text-sm text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#71717A] dark:placeholder:text-[#8E8E93] focus:outline-hidden focus:border-[#C81E1E] focus:ring-3 focus:ring-[#C81E1E]/16 transition-all"
                     />
                     <button

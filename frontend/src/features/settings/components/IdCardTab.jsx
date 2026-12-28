@@ -700,13 +700,19 @@ export function useIdCardActions({ user, meData, profileForm }) {
       const frontUrl = frontCanvas.toDataURL('image/png');
       const backUrl = backCanvas.toDataURL('image/png');
 
+      const safeTitleName = String(payload.fullName || 'Pengguna')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
       const win = window.open('', '_blank', 'width=820,height=640');
       if (!win) return;
       win.document.write(`<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <title>ID Card - ${payload.fullName}</title>
+  <title>ID Card - ${safeTitleName}</title>
   <style>
     @page { size: A4; margin: 16mm; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #f8fafc; display: flex; flex-direction: column; align-items: center; padding: 24px; }

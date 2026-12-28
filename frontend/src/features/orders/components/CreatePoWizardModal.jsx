@@ -45,6 +45,7 @@ export function CreatePoWizardModal({
           type="button"
           variant="secondary"
           size="md"
+          disabled={submitting}
           icon={ArrowLeft}
           onClick={() => {
             setError('');
@@ -58,6 +59,7 @@ export function CreatePoWizardModal({
           type="button"
           variant="secondary"
           size="md"
+          disabled={submitting}
           onClick={onClose}
         >
           Batal

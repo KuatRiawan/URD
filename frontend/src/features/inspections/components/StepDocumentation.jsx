@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   ArrowCounterClockwise,
   ArrowDown,
@@ -21,7 +21,7 @@ import {
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 
-export function StepDocumentation({
+export const StepDocumentation = forwardRef(function StepDocumentation({
   photos = [],
   uploadQueue = [],
   pendingPhotos = [],
@@ -41,7 +41,7 @@ export function StepDocumentation({
   onUpdatePhotoCategory,
   onDeletePhoto,
   onReorderPhotos
-}) {
+}, ref) {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [newCategoryTitle, setNewCategoryTitle] = useState('');
   const [editingCatId, setEditingCatId] = useState('');
@@ -56,6 +56,17 @@ export function StepDocumentation({
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
   const replaceInputRefs = useRef({});
+  const captionDraftsRef = useRef({});
+  const captionTimersRef = useRef({});
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+
+  useEffect(() => {
+    const timers = captionTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((t) => clearTimeout(t));
+    };
+  }, []);
 
   const activeCategoryId =
     selectedCategory !== null
@@ -146,26 +157,71 @@ export function StepDocumentation({
     await onReorderPhotos(next.map((p) => p.id));
   };
 
-  const commitCaption = async (ph) => {
-    if (readOnly || !onUpdatePhotoCaption) return;
-    const nextCaption = captionDrafts[ph.id];
-    if (nextCaption === undefined) return;
-    const trimmed = nextCaption.trim();
+  const commitCaption = async (ph, explicitValue) => {
+    if (readOnly || !onUpdatePhotoCaption) return true;
+    if (captionTimersRef.current[ph.id]) {
+      clearTimeout(captionTimersRef.current[ph.id]);
+      delete captionTimersRef.current[ph.id];
+    }
+    const nextCaption =
+      explicitValue !== undefined ? explicitValue : captionDraftsRef.current[ph.id];
+    if (nextCaption === undefined) return true;
+    const trimmed = String(nextCaption).trim();
     const current = String(ph.caption || '').trim();
     if (trimmed === current) {
+      delete captionDraftsRef.current[ph.id];
+      setCaptionDrafts((prev) => {
+        if (!(ph.id in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[ph.id];
+        return copy;
+      });
       setCaptionErrors((prev) => ({ ...prev, [ph.id]: '' }));
-      return;
+      return true;
     }
     setSavingCaptionId(ph.id);
     setCaptionErrors((prev) => ({ ...prev, [ph.id]: '' }));
     try {
-      await onUpdatePhotoCaption(ph.id, trimmed);
+      const result = await onUpdatePhotoCaption(ph.id, trimmed);
+      if (result === false) {
+        setCaptionErrors((prev) => ({ ...prev, [ph.id]: 'Gagal menyimpan keterangan.' }));
+        return false;
+      }
+      if (String(captionDraftsRef.current[ph.id] ?? '').trim() === trimmed) {
+        delete captionDraftsRef.current[ph.id];
+        setCaptionDrafts((prev) => {
+          if (!(ph.id in prev)) return prev;
+          const copy = { ...prev };
+          delete copy[ph.id];
+          return copy;
+        });
+      }
+      return true;
     } catch (err) {
       setCaptionErrors((prev) => ({ ...prev, [ph.id]: err?.message || 'Gagal menyimpan keterangan.' }));
+      return false;
     } finally {
       setSavingCaptionId('');
     }
   };
+
+  useImperativeHandle(ref, () => ({
+    flushPendingCaptions: async () => {
+      if (readOnly || !onUpdatePhotoCaption) return true;
+      const dirtyEntries = Object.entries(captionDraftsRef.current);
+      if (dirtyEntries.length === 0) return true;
+      Object.values(captionTimersRef.current).forEach((t) => clearTimeout(t));
+      captionTimersRef.current = {};
+      const results = await Promise.all(
+        dirtyEntries.map(([photoId, draftValue]) => {
+          const ph = photosRef.current.find((item) => item.id === photoId);
+          if (!ph) return Promise.resolve(true);
+          return commitCaption(ph, draftValue);
+        })
+      );
+      return results.every(Boolean);
+    }
+  }));
 
   const renderActionButtons = (fullWidthOnMobile = true, catId = activeCategoryId) => (
     <div className={fullWidthOnMobile ? 'grid grid-cols-2 sm:flex sm:flex-wrap gap-2' : 'flex flex-wrap justify-center gap-2'}>
@@ -262,8 +318,18 @@ export function StepDocumentation({
                 disabled={readOnly || !online}
                 value={captionVal}
                 onChange={(e) => {
-                  setCaptionDrafts((prev) => ({ ...prev, [ph.id]: e.target.value }));
+                  const val = e.target.value;
+                  captionDraftsRef.current[ph.id] = val;
+                  setCaptionDrafts((prev) => ({ ...prev, [ph.id]: val }));
                   if (capError) setCaptionErrors((prev) => ({ ...prev, [ph.id]: '' }));
+                  if (captionTimersRef.current[ph.id]) {
+                    clearTimeout(captionTimersRef.current[ph.id]);
+                  }
+                  if (online && onUpdatePhotoCaption) {
+                    captionTimersRef.current[ph.id] = setTimeout(() => {
+                      commitCaption(ph, val);
+                    }, 800);
+                  }
                 }}
                 onBlur={() => commitCaption(ph)}
                 onKeyDown={(e) => {
@@ -563,6 +629,16 @@ export function StepDocumentation({
                           type="text"
                           value={editingCatTitle}
                           onChange={(e) => setEditingCatTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleRenameSubmit(cat.id);
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              setEditingCatId('');
+                              setEditingCatTitle('');
+                            }
+                          }}
                           maxLength={160}
                           autoFocus
                           aria-label="Ubah nama kategori"
@@ -570,9 +646,10 @@ export function StepDocumentation({
                         />
                         <button
                           type="button"
+                          disabled={submitting || !editingCatTitle.trim()}
                           onClick={() => handleRenameSubmit(cat.id)}
                           aria-label="Simpan nama kategori"
-                          className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-[#C81E1E] text-white cursor-pointer"
+                          className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-[#C81E1E] text-white cursor-pointer disabled:opacity-50"
                         >
                           <Check size={14} weight="bold" />
                         </button>
@@ -604,6 +681,7 @@ export function StepDocumentation({
                         disabled={submitting}
                         onClick={() => triggerUpload('camera', cat.id)}
                         title={`Ambil foto untuk ${cat.title}`}
+                        aria-label={`Ambil foto untuk ${cat.title}`}
                         className="h-8 px-2 rounded-lg bg-[#C81E1E] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                       >
                         <Camera size={13} />
@@ -614,6 +692,7 @@ export function StepDocumentation({
                         disabled={submitting}
                         onClick={() => triggerUpload('gallery', cat.id)}
                         title={`Pilih galeri untuk ${cat.title}`}
+                        aria-label={`Pilih galeri untuk ${cat.title}`}
                         className="h-8 px-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                       >
                         <FolderOpen size={13} />
@@ -740,4 +819,4 @@ export function StepDocumentation({
       )}
     </div>
   );
-}
+});

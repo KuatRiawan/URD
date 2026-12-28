@@ -93,7 +93,7 @@ export function SystemInfoSection({ systemOverview }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2.5">
-          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50">
+          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50">
             <div className="flex items-center justify-between mb-0.5">
               <span className="font-bold text-purple-700 dark:text-purple-300">ADMIN_SISTEM (Super Admin)</span>
               <span className="text-[10px] font-mono text-slate-400">Hak Akses: Penuh</span>
@@ -103,7 +103,7 @@ export function SystemInfoSection({ systemOverview }) {
             </p>
           </div>
 
-          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50">
+          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50">
             <div className="flex items-center justify-between mb-0.5">
               <span className="font-bold text-blue-700 dark:text-blue-300">ADMIN_KANTOR (Admin Operasional)</span>
               <span className="text-[10px] font-mono text-slate-400">Hak Akses: QC & Penerbitan</span>
@@ -113,7 +113,7 @@ export function SystemInfoSection({ systemOverview }) {
             </p>
           </div>
 
-          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50">
+          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50">
             <div className="flex items-center justify-between mb-0.5">
               <span className="font-bold text-amber-700 dark:text-amber-300">AHLI_K3 (Inspector Lapangan)</span>
               <span className="text-[10px] font-mono text-slate-400">Hak Akses: Pengujian & TTD</span>
@@ -123,7 +123,7 @@ export function SystemInfoSection({ systemOverview }) {
             </p>
           </div>
 
-          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50">
+          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50">
             <div className="flex items-center justify-between mb-0.5">
               <span className="font-bold text-teal-700 dark:text-teal-300">MARKETING (Sales &amp; Penjadwalan)</span>
               <span className="text-[10px] font-mono text-slate-400">Hak Akses: CRM &amp; Booking</span>
@@ -133,7 +133,7 @@ export function SystemInfoSection({ systemOverview }) {
             </p>
           </div>
 
-          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50">
+          <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50">
             <div className="flex items-center justify-between mb-0.5">
               <span className="font-bold text-rose-700 dark:text-rose-300">PIMPINAN / MANAGER (Monitoring &amp; Opsional AK3)</span>
               <span className="text-[10px] font-mono text-slate-400">Read-Only + SKP Opsional</span>

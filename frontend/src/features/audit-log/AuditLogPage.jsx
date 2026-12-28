@@ -235,10 +235,11 @@ export function AuditLogPage() {
           {/* Tampilan Mobile: Kartu Riwayat Jejak Audit */}
           <div className="sm:hidden space-y-3">
             {items.map((log) => (
-              <div
+              <button
                 key={log.id}
+                type="button"
                 onClick={() => setSelectedLog(log)}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-2.5 active:bg-slate-50 dark:active:bg-slate-800/60 cursor-pointer"
+                className="w-full text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-2.5 active:bg-slate-50 dark:active:bg-slate-800/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C81E1E]"
               >
                 <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
                   <Badge tone={getActionBadgeTone(log.action)}>{displayValue(log.action)}</Badge>
@@ -248,19 +249,19 @@ export function AuditLogPage() {
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                    {displayValue(log.summary)}
+                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100 break-words">
+                    {formatAuditSummary(log) || displayValue(log.summary)}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Pelaku: <strong className="text-slate-700 dark:text-slate-300">{displayValue(log.user_name, 'Sistem')}</strong> ({getRoleLabel(log.user_role)})
                   </p>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-slate-400">
-                  <span>Entitas: {displayValue(log.entity)}</span>
-                  <span>IP: {displayValue(log.ip_address)}</span>
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-[10px] font-mono text-slate-400">
+                  <span className="truncate">Entitas: {displayValue(log.entity)}</span>
+                  <span className="shrink-0">IP: {displayValue(log.ip_address)}</span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
 
@@ -316,10 +317,11 @@ export function AuditLogPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedLog(log)}
+                        aria-label="Inspeksi Detail Rekam Jejak"
                         className="inline-flex items-center justify-center min-h-9 min-w-9 p-1.5 rounded-lg text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04] dark:text-[#98989D] dark:hover:text-[#F5F5F7] dark:hover:bg-white/[0.06] cursor-pointer transition-colors"
                         title="Inspeksi Detail Rekam Jejak"
                       >
-                        <Eye size={15} weight="bold" />
+                        <Eye size={15} weight="bold" aria-hidden="true" />
                       </button>
                     </TableCell>
                   </TableRow>
@@ -343,7 +345,7 @@ export function AuditLogPage() {
           size="md"
         >
           <div className="space-y-4 text-xs">
-            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50 space-y-2">
+            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                 <span className="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300">
                   ID: {selectedLog.id}
@@ -391,8 +393,8 @@ export function AuditLogPage() {
               <span className="font-bold text-slate-700 dark:text-slate-300 mb-1 block">
                 Ringkasan Aktivitas:
               </span>
-              <p className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
-                {displayValue(selectedLog.summary)}
+              <p className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium text-slate-800 dark:text-slate-200 leading-relaxed break-words">
+                {formatAuditSummary(selectedLog) || displayValue(selectedLog.summary)}
               </p>
             </div>
 
@@ -405,9 +407,9 @@ export function AuditLogPage() {
                   <button
                     type="button"
                     onClick={handleCopyJson}
-                    className="inline-flex items-center gap-1 min-h-9 text-[11px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+                    className="inline-flex items-center gap-1 min-h-9 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
-                    <Copy size={13} />
+                    <Copy size={13} aria-hidden="true" />
                     <span>{copied ? 'Tersalin!' : 'Salin JSON'}</span>
                   </button>
                 </div>
@@ -421,7 +423,7 @@ export function AuditLogPage() {
               <button
                 type="button"
                 onClick={() => setSelectedLog(null)}
-                className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
               >
                 Tutup
               </button>

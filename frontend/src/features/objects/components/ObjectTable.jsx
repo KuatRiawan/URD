@@ -87,14 +87,14 @@ export function ObjectTable({
               </div>
 
               {/* Tombol Aksi Mobile */}
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
                   touchFriendly
                   icon={Eye}
                   onClick={() => openDetail(obj.id)}
-                  className="flex-1"
+                  className="flex-1 min-w-[100px]"
                 >
                   Detail
                 </Button>
@@ -105,9 +105,9 @@ export function ObjectTable({
                     touchFriendly
                     icon={ArrowsClockwise}
                     onClick={() => onCreateRenewal(obj.id, obj.name)}
-                    className="flex-1"
+                    className="flex-1 min-w-[150px]"
                   >
-                    Booking Perpanjangan
+                    Perpanjang
                   </Button>
                 )}
                 <ActionMenu

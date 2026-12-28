@@ -148,7 +148,12 @@ export function DistributionTable({
               </div>
 
               {/* Tombol Aksi Mobile: Aksi Operasional + Pratinjau & ActionMenu */}
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              {(
+                (canManageDistribution && ['BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG', 'DIKIRIM'].includes(item.status)) ||
+                (item.order_id && hasBastAction && (onPreviewBast || onDownloadBast)) ||
+                (canManageDistribution && suketRegistrationPath)
+              ) && (
+              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 {canManageDistribution && ['BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG', 'DIKIRIM'].includes(item.status) && (
                   <Button
                     variant="primary"
@@ -185,7 +190,7 @@ export function DistributionTable({
                     ]}
                   />
                 )}
-                {suketRegistrationPath && (
+                {canManageDistribution && suketRegistrationPath && (
                   <Link
                     to={suketRegistrationPath}
                     className="min-h-11 px-3 inline-flex items-center justify-center rounded-xl bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a11616] transition-colors"
@@ -194,6 +199,7 @@ export function DistributionTable({
                   </Link>
                 )}
               </div>
+              )}
             </div>
           );
         })}
@@ -329,7 +335,7 @@ export function DistributionTable({
                           {item.status === 'DITERIMA' ? 'Tuntas' : 'Monitoring'}
                         </span>
                       )}
-                      {suketRegistrationPath && (
+                      {canManageDistribution && suketRegistrationPath && (
                         <Link
                           to={suketRegistrationPath}
                           className="min-h-8 px-2.5 inline-flex items-center justify-center rounded-lg bg-[#C81E1E] text-white text-[11px] font-bold hover:bg-[#a11616] transition-colors"

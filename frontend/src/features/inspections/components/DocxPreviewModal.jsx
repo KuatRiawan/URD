@@ -43,7 +43,7 @@ export function DocxPreviewModal({
       fullScreenMobile={true}
       noBodyScroll={true}
     >
-      <div className="w-full flex-1 min-h-0 h-[calc(100dvh-5.5rem)] sm:h-[78vh] flex flex-col rounded-xl overflow-hidden">
+      <div className="w-full flex-1 min-h-0 h-full sm:h-[78vh] flex flex-col rounded-xl overflow-hidden">
         <DocxDocumentViewer
           docxBlob={resolvedBlob}
           onDownload={handleDownload}

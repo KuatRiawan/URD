@@ -2,6 +2,8 @@ import { ArrowsClockwise, FilePdf, UploadSimple } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
+import { api } from '../../../lib/api/axios.js';
 import {
   CONCLUSION_LABELS,
   formatDate,
@@ -16,11 +18,23 @@ export function ObjectDetailModal({
   handleUploadAttachment,
   onCreateRenewal
 }) {
+  const toast = useToast();
   if (!detailData) return null;
 
   const obj = detailData.object;
   const history = detailData.history || [];
   const attachments = detailData.attachments || [];
+
+  const handleOpenAttachment = async (att) => {
+    try {
+      const res = await api.get(`/dashboard/files/${att.id}`, { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      toast('Gagal membuka lampiran. Periksa sesi atau koneksi Anda.', 'error');
+    }
+  };
 
   return (
     <Modal
@@ -181,20 +195,23 @@ export function ObjectDetailModal({
 
         {/* Lampiran Dokumen Objek */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold text-sm text-slate-900 dark:text-white">
               Lampiran Dokumen Teknis ({attachments.length})
             </h3>
             {canEdit && (
               <label
                 htmlFor="obj-file-upload"
-                className="h-8.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer text-xs"
+                className={`min-h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 focus-within:ring-2 focus-within:ring-[#C81E1E] transition-colors text-xs ${
+                  uploadingFile ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                }`}
               >
                 <UploadSimple size={14} aria-hidden="true" />
                 <span>{uploadingFile ? 'Mengunggah...' : 'Unggah Berkas'}</span>
                 <input
                   id="obj-file-upload"
                   type="file"
+                  disabled={uploadingFile}
                   accept=".pdf,.jpg,.jpeg,.png,.webp"
                   onChange={handleUploadAttachment}
                   className="sr-only"
@@ -209,21 +226,20 @@ export function ObjectDetailModal({
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900">
               {attachments.map((att) => (
-                <li key={att.id} className="p-3 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 truncate">
-                    <FilePdf size={16} className="text-[#C81E1E] shrink-0" />
+                <li key={att.id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <FilePdf size={16} className="text-[#C81E1E] shrink-0" aria-hidden="true" />
                     <span className="font-medium text-slate-900 dark:text-white truncate">
                       {att.original_name}
                     </span>
                   </div>
-                  <a
-                    href={`/api/v1/dashboard/files/${att.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-bold text-[#C81E1E] hover:underline shrink-0 ml-3"
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAttachment(att)}
+                    className="font-bold text-[#C81E1E] dark:text-rose-400 hover:underline shrink-0 cursor-pointer"
                   >
                     Buka / Unduh
-                  </a>
+                  </button>
                 </li>
               ))}
             </ul>

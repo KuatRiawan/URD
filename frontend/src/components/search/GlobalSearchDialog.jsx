@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import {
   Buildings,
@@ -10,6 +11,7 @@ import {
   X
 } from '@phosphor-icons/react';
 import { api } from '../../lib/api/axios.js';
+import { useDialogFocus } from '../ui/useDialogFocus.js';
 
 const TYPE_ICONS = {
   ORDER: ClipboardText,
@@ -35,7 +37,18 @@ export function GlobalSearchDialog({ isOpen, onClose }) {
   const [results, setResults] = useState([]);
   const [searched, setSearched] = useState(false);
   const inputRef = useRef(null);
+  const panelRef = useRef(null);
   const navigate = useNavigate();
+  useDialogFocus(isOpen, panelRef, onClose, true);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -47,41 +60,34 @@ export function GlobalSearchDialog({ isOpen, onClose }) {
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
       setResults([]);
       setSearched(false);
-      return;
+      setLoading(false);
+      return undefined;
     }
 
     setLoading(true);
+    const controller = new AbortController();
     const timeout = setTimeout(async () => {
       try {
-        const res = await api.get(`/search?q=${encodeURIComponent(q)}`);
+        const res = await api.get(`/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         setResults(res.data?.results || []);
         setSearched(true);
-      } catch {
+      } catch (err) {
+        if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
         setResults([]);
         setSearched(true);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 280);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
   }, [query]);
 
   if (!isOpen) return null;
@@ -91,45 +97,57 @@ export function GlobalSearchDialog({ isOpen, onClose }) {
     navigate(item.link);
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="global-search-title"
-      className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 md:p-20 overflow-y-auto bg-slate-950/40 dark:bg-black/55 backdrop-blur-[1.5px] transition-opacity duration-200 animate-fade-in"
+      aria-label="Pencarian cepat data operasional"
+      className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 md:p-20 overflow-y-auto bg-slate-950/40 dark:bg-black/55 backdrop-blur-[1.5px] transition-opacity duration-200 animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white dark:bg-[#161922] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.03)] dark:shadow-[0_25px_65px_-15px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)] border border-slate-200/90 dark:border-slate-800 transition-all text-slate-900 dark:text-slate-100 animate-pop-in"
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white dark:bg-[#161922] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.03)] dark:shadow-[0_25px_65px_-15px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)] border border-slate-200/90 dark:border-slate-800 transition-all text-slate-900 dark:text-slate-100 animate-pop-in focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Spotlight Input Bar */}
-        <div className="relative flex items-center border-b border-slate-100 dark:border-slate-800/80 px-4 py-3.5 sm:px-5">
+        <div className="relative flex items-center border-b border-slate-100 dark:border-slate-800/80 px-3.5 py-3 sm:px-5 sm:py-3.5 gap-2">
           <MagnifyingGlass
             size={20}
             weight="bold"
-            className="shrink-0 text-[#6E6E73] dark:text-[#98989D] mr-3"
+            className="shrink-0 text-[#6E6E73] dark:text-[#98989D]"
             aria-hidden="true"
           />
           <input
             ref={inputRef}
             id="global-search-title"
             type="text"
+            aria-label="Kata kunci pencarian global"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari Booking, nomor PO/SPK, nama klien, nomor seri alat, nomor BAP, atau LHPP..."
-            className="w-full border-0 bg-transparent py-1.5 text-[15px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#636366] focus:outline-hidden focus:ring-0"
+            placeholder="Cari Booking, nomor PO/SPK, nama klien, serial alat, BAP, atau LHPP..."
+            className="w-full min-w-0 border-0 bg-transparent py-1.5 text-[15px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#636366] focus:outline-hidden focus:ring-0"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label="Hapus kata kunci pencarian"
-              className="mr-2 p-1.5 text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] rounded-lg hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+              className="shrink-0 p-1.5 text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] rounded-lg hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
             >
-              <X size={15} weight="bold" />
+              <X size={15} weight="bold" aria-hidden="true" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup pencarian"
+            className="shrink-0 inline-flex items-center justify-center rounded-lg px-2 py-1.5 text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+          >
+            <X size={16} weight="bold" className="sm:hidden" aria-hidden="true" />
+            <span className="hidden sm:inline">Esc</span>
+          </button>
         </div>
 
         {/* Results Area */}
@@ -206,6 +224,7 @@ export function GlobalSearchDialog({ isOpen, onClose }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

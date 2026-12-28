@@ -122,7 +122,7 @@ export function SuketDetailModal({
           <div>
             <span className="text-[11px] text-slate-500 block">Durasi Terbit Disnaker</span>
             <div className="mt-0.5">
-              {detailData.suket.processDuration?.days ? (
+              {detailData.suket.processDuration?.days != null ? (
                 <Badge tone={SLA_TONE[detailData.suket.processDuration.color] || 'neutral'}>
                   {`${detailData.suket.processDuration.label} · ${detailData.suket.processDuration.days} hari`}
                 </Badge>
@@ -137,6 +137,50 @@ export function SuketDetailModal({
               {detailData.suket.received_date ? formatDate(detailData.suket.received_date) : '-'} /{' '}
               {SUKET_DISTRIBUTION_STATUS_LABELS[detailData.suket.distribution_status] || 'Belum Dikirim'}
             </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 px-3.5 py-2.5">
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Dokumen &amp; Label Resmi</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {detailData.suket.scan_file_id && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={Eye}
+                loading={previewLoadingKey === 'scan'}
+                disabled={Boolean(previewLoadingKey)}
+                onClick={() =>
+                  openAuthenticatedPreview(
+                    'scan',
+                    `/dashboard/files/${detailData.suket.scan_file_id}`,
+                    `Arsip Scan Suket K3: ${detailData.suket.suket_no || detailData.suket.object_name}`,
+                    `Scan-Suket-${(detailData.suket.suket_no || detailData.suket.id).replace(/[/\s]/g, '-')}`
+                  )
+                }
+              >
+                Pratinjau Scan Suket
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={QrCode}
+              loading={previewLoadingKey === 'qr'}
+              disabled={Boolean(previewLoadingKey)}
+              onClick={() =>
+                openAuthenticatedPreview(
+                  'qr',
+                  `/suket/${detailData.suket.id}/qr-sticker.pdf`,
+                  `Pratinjau Stiker QR Unit: ${detailData.suket.object_name}`,
+                  `Stiker-QR-${(detailData.suket.serial_number || detailData.suket.id).replace(/[/\s]/g, '-')}.pdf`
+                )
+              }
+            >
+              Pratinjau Stiker QR
+            </Button>
           </div>
         </div>
 
@@ -288,47 +332,9 @@ export function SuketDetailModal({
                     type="file"
                     accept=".pdf,.png,.jpg,.jpeg"
                     onChange={handleUploadScan}
-                    className="hidden"
+                    className="sr-only"
                   />
                 </label>
-                {detailData.suket.scan_file_id && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    icon={Eye}
-                    loading={previewLoadingKey === 'scan'}
-                    disabled={Boolean(previewLoadingKey)}
-                    onClick={() =>
-                      openAuthenticatedPreview(
-                        'scan',
-                        `/dashboard/files/${detailData.suket.scan_file_id}`,
-                        `Arsip Scan Suket K3: ${detailData.suket.suket_no || detailData.suket.object_name}`,
-                        `Scan-Suket-${(detailData.suket.suket_no || detailData.suket.id).replace(/[/\s]/g, '-')}.pdf`
-                      )
-                    }
-                  >
-                    Pratinjau Scan Suket
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  icon={QrCode}
-                  loading={previewLoadingKey === 'qr'}
-                  disabled={Boolean(previewLoadingKey)}
-                  onClick={() =>
-                    openAuthenticatedPreview(
-                      'qr',
-                      `/suket/${detailData.suket.id}/qr-sticker.pdf`,
-                      `Pratinjau Stiker QR Unit: ${detailData.suket.object_name}`,
-                      `Stiker-QR-${(detailData.suket.serial_number || detailData.suket.id).replace(/[/\s]/g, '-')}.pdf`
-                    )
-                  }
-                >
-                  Pratinjau Stiker QR
-                </Button>
               </div>
               <Button
                 type="submit"
@@ -396,7 +402,7 @@ export function SuketDetailModal({
               </div>
             </div>
           ))}
-          {canManage && (
+        {canManage && (
             <form
               onSubmit={handleAddFollowup}
               className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1"

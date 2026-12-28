@@ -36,7 +36,10 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
 
   // Sembunyikan navigasi bawah ketika lembar inspeksi lapangan sedang aktif agar tidak menghalangi form atau disentuh tidak sengaja
   const isInspectionOpen = useMemo(() => {
-    return location.pathname === '/app/dashboard' && new URLSearchParams(location.search).has('inspectionId');
+    return (
+      ['/app/dashboard', '/app/inspections'].includes(location.pathname) &&
+      new URLSearchParams(location.search).has('inspectionId')
+    );
   }, [location.pathname, location.search]);
 
   // Periksa apakah rute saat ini berada dalam salah satu item menu di dalam drawer "Lainnya"

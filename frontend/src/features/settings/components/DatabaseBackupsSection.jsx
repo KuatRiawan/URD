@@ -61,7 +61,7 @@ export function DatabaseBackupsSection({
         </CardHeader>
         <CardContent className="space-y-4 text-xs">
           {/* Transparent Technical Notice */}
-          <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850/50 space-y-2">
+          <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
             <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
               <Info size={16} className="text-blue-600 shrink-0 mt-0.5" weight="bold" />
               <div>

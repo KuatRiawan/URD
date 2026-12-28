@@ -15,6 +15,7 @@ import { useAutoSync } from '../../../lib/hooks/useAutoSync.js';
 import { EmptyState, ErrorBanner, LoadingState } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { useDialogFocus } from '../../../components/ui/useDialogFocus.js';
 import {
   TableWrapper,
   TableHead,
@@ -214,6 +215,13 @@ export function LhppMonitoringView({ onOpenDetail }) {
   const [inspectors, setInspectors] = useState([]);
 
   const [timelineRow, setTimelineRow] = useState(null);
+  const timelineDrawerRef = useRef(null);
+  useDialogFocus(
+    Boolean(timelineRow),
+    timelineDrawerRef,
+    () => setTimelineRow(null),
+    true
+  );
 
   useEffect(() => {
     let active = true;
@@ -557,7 +565,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             >
               <span>Filter</span>
               {activeAdvancedCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-[#C81E1E] text-white text-[10px] font-bold tabular-nums">
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#C81E1E] text-white text-[10px] font-bold tabular-nums">
                   {activeAdvancedCount}
                 </span>
               )}
@@ -1056,6 +1064,8 @@ export function LhppMonitoringView({ onOpenDetail }) {
           onClick={() => setTimelineRow(null)}
         >
           <div
+            ref={timelineDrawerRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={`Timeline Perjalanan LHPP ${timelineRow.po_number || timelineRow.order_no}`}
@@ -1274,9 +1284,9 @@ export function LhppMonitoringView({ onOpenDetail }) {
                       <div>
                         <span className="font-bold">[{h.destination}]</span>{' '}
                         {h.previous_status || '-'} &rarr; {h.new_status}
-                        {h.change_reason && (
+                        {(h.reason || h.change_reason) && (
                           <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-                            Alasan: {h.change_reason}
+                            Alasan: {h.reason || h.change_reason}
                           </p>
                         )}
                       </div>

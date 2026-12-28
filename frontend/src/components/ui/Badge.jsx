@@ -148,6 +148,7 @@ export function statusTone(status) {
     case 'DIPERPANJANG':
     case 'LHPP_TERBIT':
     case 'LHPP_FINAL':
+    case 'SELESAI_DISTRIBUSI':
     case 'BAP_FINAL':
     case 'SIAP_DISTRIBUSI':
     case 'SEBAGIAN_DOKUMEN_DIKIRIM':
@@ -161,6 +162,7 @@ export function statusTone(status) {
     case 'DITOLAK':
     case 'DIKEMBALIKAN':
     case 'DIKEMBALIKAN_REVISI':
+    case 'REVISI_INSPECTOR':
     case 'PERLU_PERBAIKAN':
     case 'PERLU_REVISI':
     case 'TIDAK_MEMENUHI_SYARAT':
@@ -190,6 +192,9 @@ export function statusTone(status) {
     case 'MENUNGGU_TTD':
     case 'MENUNGGU_LAPORAN':
     case 'MENUNGGU_DOKUMEN':
+    case 'MENUNGGU_REVIEW_ADMIN':
+    case 'MENUNGGU_PENGESAHAN_AK3':
+    case 'MENUNGGU_DISTRIBUSI_ADMIN':
     case 'CHECKLIST_BELUM_LENGKAP':
     case 'LHPP_SIAP_PREVIEW':
     case 'BAP_SIAP_PREVIEW':
@@ -214,6 +219,7 @@ export function statusTone(status) {
     case 'BAP_DRAF':
     case 'BAP_DIPROSES':
     case 'DIKIRIM':
+    case 'DISTRIBUSI_PROSES':
     case 'SIAP_DIKIRIM':
     case 'BERLANGSUNG':
     case 'SCHEDULED':
@@ -299,7 +305,7 @@ export function StatusBadge({
           />
         )
       ) : null}
-      <span className="truncate max-w-[240px]">{content}</span>
+      <span className="truncate max-w-full sm:max-w-[240px]">{content}</span>
     </span>
   );
 }

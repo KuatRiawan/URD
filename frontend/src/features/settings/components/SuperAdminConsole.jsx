@@ -442,6 +442,7 @@ export function SuperAdminConsole() {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
     } catch (err) {
       setFeedback({
         type: 'error',

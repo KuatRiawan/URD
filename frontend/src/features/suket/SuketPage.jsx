@@ -64,9 +64,11 @@ export function SuketPage({ defaultView = 'list' }) {
   const urlView = (searchParams.get('view') || '').toLowerCase();
   const activeView = restrictToMonitoring
     ? 'monitoring'
-    : urlView === 'monitoring' || urlView === 'list' || urlView === 'register'
+    : urlView === 'monitoring' || urlView === 'list' || (urlView === 'register' && canManage)
       ? urlView
-      : defaultView;
+      : defaultView === 'register' && !canManage
+        ? 'list'
+        : defaultView;
   const [monitoringRefreshKey, setMonitoringRefreshKey] = useState(0);
   const [modalError, setModalError] = useState('');
   const [q, setQ] = useState('');

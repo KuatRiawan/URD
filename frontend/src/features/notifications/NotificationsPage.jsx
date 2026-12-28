@@ -118,7 +118,12 @@ export function NotificationsPage() {
     refreshPushState();
   }, [loadNotifications, refreshPushState]);
 
+  const [busyId, setBusyId] = useState(null);
+  const [markingAll, setMarkingAll] = useState(false);
+
   const handleMarkRead = async (id, link) => {
+    if (busyId || markingAll) return;
+    setBusyId(id);
     try {
       await api.patch(`/notifications/${id}/read`);
       if (link) {
@@ -128,15 +133,21 @@ export function NotificationsPage() {
       }
     } catch (err) {
       toast(err.response?.data?.message || 'Gagal menandai notifikasi telah dibaca.', 'error');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleMarkAllRead = async () => {
+    if (markingAll || busyId) return;
+    setMarkingAll(true);
     try {
       await api.post('/notifications/read-all');
       await loadNotifications();
     } catch (err) {
       toast(err.response?.data?.message || 'Gagal menandai semua notifikasi.', 'error');
+    } finally {
+      setMarkingAll(false);
     }
   };
 
@@ -187,6 +198,10 @@ export function NotificationsPage() {
               <Badge tone={pushState.subscribed ? 'success' : pushState.permission === 'denied' ? 'danger' : 'neutral'}>
                 {pushState.subscribed
                   ? 'Aktif di Perangkat Ini'
+                  : !pushState.supported
+                  ? 'Tidak Didukung Browser'
+                  : !pushState.serverEnabled
+                  ? 'Nonaktif di Server'
                   : pushState.permission === 'denied'
                   ? 'Diblokir Browser'
                   : 'Belum Aktif'}
@@ -195,6 +210,10 @@ export function NotificationsPage() {
             <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5 leading-relaxed">
               {pushState.iosNeedsInstall
                 ? 'Untuk iPhone/iPad: tekan tombol Bagikan (Share) → "Tambah ke Layar Utama", lalu buka aplikasi dari Layar Utama untuk mengaktifkan notifikasi.'
+                : !pushState.supported
+                ? 'Browser atau perangkat ini belum mendukung Web Push. Anda tetap dapat memantau notifikasi melalui halaman ini.'
+                : !pushState.serverEnabled
+                ? 'Notifikasi push belum diaktifkan oleh Administrator Sistem pada server ini.'
                 : pushState.permission === 'denied'
                 ? 'Izin notifikasi diblokir pada browser ini. Buka Pengaturan Situs (ikon gembok di address bar) lalu ubah Notifikasi ke Izinkan.'
                 : pushState.subscribed
@@ -289,12 +308,13 @@ export function NotificationsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   {item.link && (
                     <button
                       type="button"
+                      disabled={busyId === item.id || markingAll}
                       onClick={() => handleMarkRead(item.id, item.link)}
-                      className="min-h-[40px] sm:h-8 rounded-[9px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 sm:h-8 rounded-[9px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] disabled:opacity-50 cursor-pointer"
                     >
                       Buka Tautan
                     </button>
@@ -302,8 +322,9 @@ export function NotificationsPage() {
                   {isUnread && (
                     <button
                       type="button"
+                      disabled={busyId === item.id || markingAll}
                       onClick={() => handleMarkRead(item.id, null)}
-                      className="min-h-[40px] sm:h-8 inline-flex items-center gap-1 rounded-[9px] bg-[#1D1D1F] dark:bg-white/[0.14] px-3 text-xs font-semibold text-white hover:bg-black/80 cursor-pointer"
+                      className="min-h-[44px] sm:min-h-0 sm:h-8 inline-flex items-center gap-1 rounded-[9px] bg-[#1D1D1F] dark:bg-white/[0.14] px-3 text-xs font-semibold text-white hover:bg-black/80 disabled:opacity-50 cursor-pointer"
                     >
                       <Check size={14} aria-hidden="true" />
                       <span>Tandai Dibaca</span>
