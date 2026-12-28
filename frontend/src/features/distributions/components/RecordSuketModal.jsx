@@ -22,7 +22,10 @@ export function RecordSuketModal({
   unit,
   submitting,
   error,
-  onSubmit
+  onSubmit,
+  title = 'Catat Suket Terbit',
+  submitLabel = 'Simpan Suket Terbit',
+  helperText = 'Menyimpan Suket Terbit otomatis mengaktifkan Pengingat Perpanjangan dan memindahkan unit ke antrean Distribusi ke Klien.'
 }) {
   const [suketNo, setSuketNo] = useState('');
   const [issuedDate, setIssuedDate] = useState('');
@@ -77,7 +80,7 @@ export function RecordSuketModal({
         disabled={submitting}
         loading={submitting}
       >
-        Simpan Suket Terbit
+        {submitLabel}
       </Button>
     </div>
   );
@@ -88,7 +91,7 @@ export function RecordSuketModal({
       onClose={onClose}
       closeOnBackdrop={!submitting}
       closeOnEscape={!submitting}
-      title="Catat Suket Terbit"
+      title={title}
       size="md"
       footer={footer}
     >
@@ -195,9 +198,11 @@ export function RecordSuketModal({
             />
           </div>
 
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Menyimpan Suket Terbit otomatis menandai pengiriman LHPP ke Dinas selesai dan menyiapkan unit untuk dikirim ke klien.
-          </p>
+          {helperText && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {helperText}
+            </p>
+          )}
         </form>
       )}
     </Modal>

@@ -25,8 +25,8 @@ function todayWibDateKey() {
 }
 
 const STATUS_TO_STAGE = {
-  SIAP_DIKIRIM: 'NEED_DINAS',
-  DIKIRIM: 'WAITING_SUKET',
+  SIAP_DIKIRIM: 'READY_CLIENT',
+  DIKIRIM: 'IN_TRANSIT',
   DITERIMA: 'COMPLETED'
 };
 
@@ -94,7 +94,7 @@ export function DocumentDistributionPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalError, setModalError] = useState('');
   const [updateStatus, setUpdateStatus] = useState('DIKIRIM');
-  const [dispatchMedia, setDispatchMedia] = useState('LANGSUNG');
+  const [dispatchMedia, setDispatchMedia] = useState('PORTAL');
   const [dispatchDate, setDispatchDate] = useState('');
   const [reason, setReason] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
@@ -103,7 +103,7 @@ export function DocumentDistributionPage() {
   const [submitting, setSubmitting] = useState(false);
   const submitInFlightRef = useRef(false);
 
-  // Record Suket Terbit Modal
+  // Verify / Edit Suket Validity Modal
   const [suketUnit, setSuketUnit] = useState(null);
   const [suketModalOpen, setSuketModalOpen] = useState(false);
   const [suketError, setSuketError] = useState('');
@@ -177,10 +177,10 @@ export function DocumentDistributionPage() {
   const stageCounts = useMemo(() => {
     const counts = {
       ALL: allUnits.length,
-      NEED_DINAS: 0,
-      WAITING_SUKET: 0,
-      NEED_CLIENT: 0,
-      COMPLETED: 0
+      READY_CLIENT: 0,
+      IN_TRANSIT: 0,
+      COMPLETED: 0,
+      WAITING_SUKET: 0
     };
     for (const u of allUnits) {
       if (counts[u.stage] !== undefined) counts[u.stage] += 1;
@@ -217,39 +217,40 @@ export function DocumentDistributionPage() {
     openUpdateModal(primaryClientRow);
   };
 
-  const handleOpenRecordSuket = (unit) => {
+  const handleOpenEditSuketValidity = (unit) => {
     setSuketUnit(unit);
     setSuketError('');
     setSuketModalOpen(true);
   };
 
-  const handleRecordSuketSubmit = async ({ suketNo, issuedDate, validUntil, issuer, notes, scanFile }) => {
-    if (!suketUnit?.dinasRow || suketSubmitting || suketInFlightRef.current) return;
+  const handleEditSuketValiditySubmit = async ({ suketNo, issuedDate, validUntil, issuer, notes, scanFile }) => {
+    const suketId = suketUnit?.suket?.id;
+    if (!suketId || suketSubmitting || suketInFlightRef.current) return;
     suketInFlightRef.current = true;
     setSuketSubmitting(true);
     setSuketError('');
     try {
-      const res = await api.post(`/distributions/${suketUnit.dinasRow.id}/suket-issued`, {
+      await api.patch(`/suket/${suketId}`, {
         suketNo,
+        status: 'TERBIT',
         issuedDate,
         validUntil,
         issuer,
-        notes
+        statusNotes: notes || undefined
       });
-      const savedSuketId = res.data?.suket?.id;
-      if (scanFile && savedSuketId) {
+      if (scanFile) {
         const fd = new FormData();
         fd.append('file', scanFile);
-        await api.post(`/suket/${savedSuketId}/scan`, fd, {
+        await api.post(`/suket/${suketId}/scan`, fd, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
       }
       setSuketModalOpen(false);
       setSuketUnit(null);
-      setFeedback(`Suket ${suketNo} berhasil dicatat. Unit siap dikirim ke klien.`);
+      setFeedback(`Masa berlaku Suket ${suketNo} berhasil diperbarui dan aktif di Pengingat Perpanjangan.`);
       loadData(true);
     } catch (err) {
-      const msg = err?.response?.data?.error?.message || 'Gagal mencatat Suket terbit.';
+      const msg = err?.response?.data?.error?.message || 'Gagal memperbarui masa berlaku Suket.';
       setSuketError(msg);
       toast(msg, 'error');
     } finally {
@@ -401,10 +402,10 @@ export function DocumentDistributionPage() {
   const tabs = viewMode === 'workflow'
     ? [
         { value: '', label: 'Semua', count: stageCounts.ALL },
-        { value: 'NEED_DINAS', label: '1. Kirim Dinas', count: stageCounts.NEED_DINAS, tone: 'amber' },
-        { value: 'WAITING_SUKET', label: '2. Tunggu Suket', count: stageCounts.WAITING_SUKET, tone: 'blue' },
-        { value: 'NEED_CLIENT', label: '3. Kirim Klien', count: stageCounts.NEED_CLIENT, tone: 'amber' },
-        { value: 'COMPLETED', label: 'Selesai', count: stageCounts.COMPLETED, tone: 'emerald' }
+        { value: 'READY_CLIENT', label: 'Siap Kirim Klien', count: stageCounts.READY_CLIENT, tone: 'amber' },
+        { value: 'IN_TRANSIT', label: 'Dalam Pengiriman', count: stageCounts.IN_TRANSIT, tone: 'blue' },
+        { value: 'COMPLETED', label: 'Diterima Klien', count: stageCounts.COMPLETED, tone: 'emerald' },
+        { value: 'WAITING_SUKET', label: 'Tunggu Suket', count: stageCounts.WAITING_SUKET }
       ]
     : [
         { value: '', label: 'Semua', count: summary.total_records || 0 },
@@ -416,8 +417,8 @@ export function DocumentDistributionPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={isReadOnly ? 'Monitoring Distribusi Dokumen K3' : 'Distribusi Dokumen K3'}
-        subtitle="Alur ringkas: 1. Kirim LHPP ke Dinas → 2. Catat Suket Terbit → 3. Kirim Paket ke Klien."
+        title={isReadOnly ? 'Monitoring Distribusi Dokumen K3' : 'Distribusi & BAST Klien'}
+        subtitle="Pengiriman paket dokumen (Suket, LHPP, BAP) ke klien beserta BAST dan verifikasi masa berlaku pengingat."
         actions={
           <div className="flex items-center gap-2 ml-auto sm:ml-0">
             <div className="inline-flex rounded-xl border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#151821] p-0.5">
@@ -450,19 +451,19 @@ export function DocumentDistributionPage() {
             </div>
             {canManageDistribution && (
               <InfoHintButton
-                title="Alur 3 Langkah Distribusi"
+                title="Alur Distribusi Klien"
                 label="Panduan Distribusi Dokumen"
                 items={[
-                  '1. Print/unduh LHPP yang sudah di-ACC AK3 lalu kirim ke Disnaker.',
-                  '2. Saat Suket/Sertifikat terbit, klik Catat Suket Terbit langsung dari kartu unit.',
-                  '3. Kirim paket dokumen ke klien (LHPP + BAP tergabung dalam 1 simpan).'
+                  'Penerbitan Suket ke Disnaker diproses terlebih dahulu di menu Suket Disnaker.',
+                  'Setelah Suket terbit, paket unit otomatis siap dikirim di sini beserta masa berlaku pengingatnya.',
+                  'Cek/ubah masa berlaku bila diperlukan, lalu klik Kirim ke Klien (LHPP + BAP sepaket dalam 1 simpan).'
                 ]}
                 footer={
                   <Link
                     to="/app/suket"
                     className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
                   >
-                    <span>Buka Registri Suket Lengkap</span>
+                    <span>Buka Menu Suket Disnaker</span>
                     <ArrowRight size={13} weight="bold" />
                   </Link>
                 }
@@ -472,7 +473,7 @@ export function DocumentDistributionPage() {
         }
       />
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tahap distribusi dokumen">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tahap distribusi klien">
         {tabs.map((tab) => {
           const active = (viewMode === 'workflow' ? stageFilter : statusFilter) === tab.value;
           return (
@@ -543,7 +544,7 @@ export function DocumentDistributionPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Cari unit distribusi"
-            placeholder="Cari klien, unit, nomor Booking/PO, LHPP, atau resi..."
+            placeholder="Cari klien, unit, nomor Booking/PO, Suket, LHPP, atau resi..."
             className="w-full h-9 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] px-3 text-xs text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
           />
         </div>
@@ -557,8 +558,8 @@ export function DocumentDistributionPage() {
         visibleUnits.length === 0 ? (
           <EmptyState
             icon={ShareNetwork}
-            title="Tidak Ada Unit di Tahap Ini"
-            description="Dokumen BAP dan LHPP yang telah disahkan AK3 akan otomatis muncul pada antrean 3 langkah ini."
+            title="Tidak Ada Paket di Tahap Ini"
+            description="Setelah Suket diterbitkan di menu Suket Disnaker, paket pengiriman klien akan muncul di sini."
           />
         ) : (
           <DistributionWorkflowList
@@ -566,8 +567,7 @@ export function DocumentDistributionPage() {
             highlightObjectId={objectIdFilter}
             canManageDistribution={canManageDistribution}
             onPrintLhpp={handlePrintLhpp}
-            onSendToDinas={openUpdateModal}
-            onRecordSuket={handleOpenRecordSuket}
+            onEditSuketValidity={handleOpenEditSuketValidity}
             onSendToClient={handleSendToClient}
             onPreviewBast={handlePreviewBast}
             onDownloadBast={handleDownloadBast}
@@ -626,7 +626,10 @@ export function DocumentDistributionPage() {
         unit={suketUnit}
         submitting={suketSubmitting}
         error={suketError}
-        onSubmit={handleRecordSuketSubmit}
+        onSubmit={handleEditSuketValiditySubmit}
+        title="Cek / Ubah Masa Berlaku Suket"
+        submitLabel="Simpan Perubahan"
+        helperText="Tanggal Berlaku Sampai digunakan otomatis oleh sistem Pengingat Perpanjangan (H-90, H-60, H-30, H-14, H-7)."
       />
 
       <PdfPreviewModal

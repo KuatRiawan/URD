@@ -276,4 +276,121 @@ describe('Simplified 3-Step Distribution Workflow (Dinas -> Suket -> Klien)', ()
     );
     expect(suketRow.distribution_status).toBe('DITERIMA_KLIEN');
   });
+
+  it('Opsi A: POST /api/v1/suket DIAJUKAN & PATCH TERBIT otomatis menyinkronkan pengiriman Disnaker dan LHPP', async () => {
+    const { rows: [obj2] } = await query(
+      `INSERT INTO test_objects (client_id, category_id, name, serial_number, created_by)
+       VALUES ($1, 1, 'Crane QA Opsi A', $2, $3) RETURNING id`,
+      [clientId, `SN-DFA-${sfx}`, marketing.id]
+    );
+    await query(
+      `INSERT INTO order_objects (order_id, object_id) VALUES ($1, $2)`,
+      [orderId, obj2.id]
+    );
+    const act2Res = await request(app)
+      .post(`/api/v1/orders/${orderId}/activities`)
+      .set('Authorization', `Bearer ${mktToken}`)
+      .send({
+        objectId: obj2.id,
+        inspectionTypeCode: 'BERKALA',
+        plannedStartAt: '2026-12-28T06:00:00Z',
+        plannedEndAt: '2026-12-28T08:00:00Z'
+      });
+    expect([200, 201]).toContain(act2Res.status);
+    const act2Id = act2Res.body.activity.id;
+    const { rows: [tpl] } = await query(
+      `SELECT itv.id FROM inspection_template_versions itv
+       JOIN inspection_templates it ON it.id = itv.template_id
+       WHERE it.category_id = 1 AND itv.status = 'AKTIF'
+       ORDER BY itv.version DESC LIMIT 1`
+    );
+    const { rows: [insp2] } = await query(
+      `INSERT INTO inspections (order_id, object_id, activity_id, inspector_id, template_version_id, status, conclusion, inspected_at, general_data)
+       VALUES ($1, $2, $3, $4, $5, 'TERKIRIM', 'MEMENUHI_SYARAT', '2026-12-28T03:00:00Z', '{"inspection_date":"2026-12-28"}'::jsonb)
+       RETURNING id`,
+      [orderId, obj2.id, act2Id, inspector.id, tpl.id]
+    );
+    const { rows: [bap2] } = await query(
+      `INSERT INTO bap_documents (bap_no, inspection_id, order_id, object_id, status, conclusion, finalized_at, finalized_by)
+       VALUES ($1, $2, $3, $4, 'FINAL', 'MEMENUHI_SYARAT', now(), $5) RETURNING id`,
+      [`BAP/DFA/${sfx}`, insp2.id, orderId, obj2.id, inspector.id]
+    );
+    const { rows: [lhpp2] } = await query(
+      `INSERT INTO lhpp_documents (
+         inspection_id, bap_id, lhpp_no, status, version, prepared_by,
+         requires_client_distribution, requires_dinas_distribution,
+         client_distribution_status, dinas_distribution_status
+       )
+       VALUES ($1, $2, $3, 'MENUNGGU_DISTRIBUSI_ADMIN', 1, $4, true, true, 'BELUM_DIKIRIM', 'BELUM_DIKIRIM')
+       RETURNING id`,
+      [insp2.id, bap2.id, `LHPP/DFA/${sfx}`, inspector.id]
+    );
+
+    let suket2Id;
+    try {
+      const createRes = await request(app)
+        .post('/api/v1/suket')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          objectId: obj2.id,
+          lhppId: lhpp2.id,
+          applicationNo: `APP-DFA-${sfx}`,
+          status: 'DIAJUKAN',
+          submittedDate: '2026-12-28',
+          issuer: 'Disnakertrans QA Opsi A'
+        })
+        .expect(201);
+      suket2Id = createRes.body.suket.id;
+
+      const { rows: [dinasAfterSubmit] } = await query(
+        `SELECT status FROM document_distributions
+         WHERE document_type = 'LHPP' AND document_id = $1 AND target_destination = 'DISNAKER'`,
+        [lhpp2.id]
+      );
+      expect(dinasAfterSubmit.status).toBe('DIKIRIM');
+
+      const { rows: [lhppAfterSubmit] } = await query(
+        'SELECT dinas_distribution_status FROM lhpp_documents WHERE id = $1',
+        [lhpp2.id]
+      );
+      expect(lhppAfterSubmit.dinas_distribution_status).toBe('DIKIRIM');
+
+      await request(app)
+        .patch(`/api/v1/suket/${suket2Id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          status: 'TERBIT',
+          suketNo: `566/OPSI-A/${sfx}`,
+          issuedDate: '2026-12-28',
+          validUntil: '2027-12-28'
+        })
+        .expect(200);
+
+      const { rows: [dinasAfterIssued] } = await query(
+        `SELECT status FROM document_distributions
+         WHERE document_type = 'LHPP' AND document_id = $1 AND target_destination = 'DISNAKER'`,
+        [lhpp2.id]
+      );
+      expect(dinasAfterIssued.status).toBe('DITERIMA');
+
+      const { rows: [lhppAfterIssued] } = await query(
+        'SELECT dinas_distribution_status FROM lhpp_documents WHERE id = $1',
+        [lhpp2.id]
+      );
+      expect(lhppAfterIssued.dinas_distribution_status).toBe('DITERIMA');
+    } finally {
+      if (suket2Id) {
+        await query('DELETE FROM suket_status_history WHERE suket_id = $1', [suket2Id]).catch(() => {});
+        await query('DELETE FROM suket_documents WHERE id = $1', [suket2Id]).catch(() => {});
+      }
+      await query('DELETE FROM document_distributions WHERE document_id = $1', [lhpp2.id]).catch(() => {});
+      await query('DELETE FROM lhpp_distribution_history WHERE lhpp_id = $1', [lhpp2.id]).catch(() => {});
+      await query('DELETE FROM lhpp_documents WHERE id = $1', [lhpp2.id]).catch(() => {});
+      await query('DELETE FROM bap_documents WHERE id = $1', [bap2.id]).catch(() => {});
+      await query('DELETE FROM inspections WHERE id = $1', [insp2.id]).catch(() => {});
+      await query('DELETE FROM inspection_activities WHERE id = $1', [act2Id]).catch(() => {});
+      await query('DELETE FROM order_objects WHERE order_id = $1 AND object_id = $2', [orderId, obj2.id]).catch(() => {});
+      await query('DELETE FROM test_objects WHERE id = $1', [obj2.id]).catch(() => {});
+    }
+  });
 });

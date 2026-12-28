@@ -170,7 +170,7 @@ describe('Stage 6.2 — Distribution Modal, Error Recovery & Numbering Save Read
     expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('2 dokumen berhasil diperbarui'), 'success');
   });
 
-  it('groupDistributionsByUnit memetakan 3 tahap: NEED_DINAS -> WAITING_SUKET -> NEED_CLIENT -> COMPLETED', () => {
+  it('groupDistributionsByUnit memetakan tahap klien Opsi A: WAITING_SUKET -> READY_CLIENT -> IN_TRANSIT -> COMPLETED', () => {
     const baseDinas = {
       id: 'd-dinas',
       order_id: 'ord-1',
@@ -188,13 +188,14 @@ describe('Stage 6.2 — Distribution Modal, Error Recovery & Numbering Save Read
       status: 'SIAP_DIKIRIM'
     };
 
-    expect(groupDistributionsByUnit([baseDinas, baseClient])[0].stage).toBe('NEED_DINAS');
-    expect(groupDistributionsByUnit([{ ...baseDinas, status: 'DIKIRIM' }, baseClient])[0].stage).toBe('WAITING_SUKET');
-    expect(groupDistributionsByUnit([{ ...baseDinas, status: 'DITERIMA', suket_status: 'TERBIT' }, baseClient])[0].stage).toBe('NEED_CLIENT');
+    expect(groupDistributionsByUnit([baseDinas])).toHaveLength(0);
+    expect(groupDistributionsByUnit([baseDinas, baseClient])[0].stage).toBe('WAITING_SUKET');
+    expect(groupDistributionsByUnit([{ ...baseDinas, status: 'DITERIMA', suket_status: 'TERBIT' }, baseClient])[0].stage).toBe('READY_CLIENT');
+    expect(groupDistributionsByUnit([{ ...baseDinas, status: 'DITERIMA', suket_status: 'TERBIT' }, { ...baseClient, status: 'DIKIRIM' }])[0].stage).toBe('IN_TRANSIT');
     expect(groupDistributionsByUnit([{ ...baseDinas, status: 'DITERIMA', suket_status: 'TERBIT' }, { ...baseClient, status: 'DITERIMA' }])[0].stage).toBe('COMPLETED');
   });
 
-  it('alur ringkas mendukung Catat Suket Terbit langsung dari kartu unit dan checkbox diterima klien', async () => {
+  it('alur ringkas klien menampilkan info Suket terbit + Pengingat dan mengarah ke menu Suket bila belum terbit', async () => {
     const dinasRow = {
       ...sampleItem,
       id: 'd-dinas',
@@ -202,14 +203,22 @@ describe('Stage 6.2 — Distribution Modal, Error Recovery & Numbering Save Read
       dispatch_media: 'LANGSUNG',
       status: 'DIKIRIM'
     };
+    const clientWithSuket = {
+      ...sampleItem,
+      suket_id: 'suket-1',
+      suket_no: '566/TEST/2026',
+      suket_status: 'TERBIT',
+      suket_issued_date: '2026-12-28',
+      suket_valid_until: '2027-12-28'
+    };
     mockApiGet.mockImplementation(async (url) => {
       if (url === '/distributions/summary') {
         return { data: { summary: { total_records: 2, ready_to_dispatch: 1, dispatched: 1, received: 0 } } };
       }
-      return { data: { items: [dinasRow, sampleItem] } };
+      return { data: { items: [{ ...dinasRow, status: 'DITERIMA', suket_status: 'TERBIT' }, clientWithSuket] } };
     });
-    mockApiPost.mockResolvedValue({
-      data: { suket: { id: 'suket-1', suket_no: '566/TEST/2026', status: 'TERBIT' }, distribution: { ...dinasRow, status: 'DITERIMA' } }
+    mockApiPatch.mockResolvedValue({
+      data: { suket: { id: 'suket-1', suket_no: '566/TEST/2026-REV', status: 'TERBIT' } }
     });
 
     render(
@@ -218,21 +227,22 @@ describe('Stage 6.2 — Distribution Modal, Error Recovery & Numbering Save Read
       </MemoryRouter>
     );
 
-    const suketBtn = await screen.findByRole('button', { name: /Catat Suket Terbit/i });
-    expect(screen.getByRole('button', { name: /Print \/ Unduh LHPP/i })).toBeTruthy();
-    fireEvent.click(suketBtn);
+    expect(await screen.findByText('566/TEST/2026')).toBeTruthy();
+    expect(screen.getByText('Aktif di Pengingat')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Aksi lainnya/i }));
+    fireEvent.click(await screen.findByText(/Ubah Masa Berlaku Suket/i));
 
-    fireEvent.change(screen.getByLabelText(/Nomor Sertifikat \/ Suket/i), { target: { value: '566/TEST/2026' } });
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Suket Terbit/i }));
+    fireEvent.change(screen.getByLabelText(/Nomor Sertifikat \/ Suket/i), { target: { value: '566/TEST/2026-REV' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/i }));
 
     await waitFor(() => {
-      expect(mockApiPost).toHaveBeenCalledWith(
-        '/distributions/d-dinas/suket-issued',
-        expect.objectContaining({ suketNo: '566/TEST/2026' })
+      expect(mockApiPatch).toHaveBeenCalledWith(
+        '/suket/suket-1',
+        expect.objectContaining({ suketNo: '566/TEST/2026-REV', status: 'TERBIT' })
       );
     });
     await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Suket 566/TEST/2026 berhasil dicatat'), 'success');
+      expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('berhasil diperbarui dan aktif di Pengingat'), 'success');
     });
   });
 

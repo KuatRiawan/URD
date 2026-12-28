@@ -1344,6 +1344,9 @@ router.get('/work-queue', async (req, res, next) => {
     if (isOperationalAdmin) {
       const { rows: pendingSuket } = await query(`
          SELECT l.id AS lhpp_id, l.lhpp_no, l.created_at,
+           l.source_file_id AS lhpp_source_file_id,
+           src_fa.mime_type AS lhpp_source_file_mime,
+           src_fa.original_name AS lhpp_source_file_name,
            t.id AS object_id, t.name AS object_name, t.serial_number,
            c.name AS client_name, o.order_no, o.po_number,
                (count(*) OVER())::int AS row_total
@@ -1352,6 +1355,7 @@ router.get('/work-queue', async (req, res, next) => {
         JOIN orders o ON o.id = i.order_id
         JOIN clients c ON c.id = o.client_id
         JOIN test_objects t ON t.id = i.object_id
+        LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
         LEFT JOIN suket_documents s ON s.lhpp_id = l.id
         WHERE l.status IN (
           'FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'
@@ -1369,8 +1373,16 @@ router.get('/work-queue', async (req, res, next) => {
           description: `LHPP ${r.lhpp_no || '-'} siap diproses dan belum memiliki registrasi Suket (Klien: ${r.client_name})`,
           createdAt: r.created_at,
           objectId: r.object_id,
+          objectName: r.object_name,
+          serialNumber: r.serial_number,
+          clientName: r.client_name,
+          orderNo: r.order_no,
+          poNumber: r.po_number,
           lhppId: r.lhpp_id,
           lhppNo: r.lhpp_no,
+          lhppSourceFileId: r.lhpp_source_file_id,
+          lhppSourceFileMime: r.lhpp_source_file_mime,
+          lhppSourceFileName: r.lhpp_source_file_name,
           actionLabel: isPimpinan ? 'Pantau Suket' : 'Catat Suket',
           link: isPimpinan
             ? `/app/suket?lhppId=${encodeURIComponent(r.lhpp_id)}`

@@ -1,4 +1,4 @@
-import { Eye } from '@phosphor-icons/react';
+import { Eye, ShieldCheck } from '@phosphor-icons/react';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import {
@@ -39,7 +39,7 @@ function getSuketAttention(item) {
   return null;
 }
 
-export function SuketTable({ items, onOpenDetail }) {
+export function SuketTable({ items, onOpenDetail, canManage = false, onRecordIssued }) {
   return (
     <div className="space-y-4">
       {/* Tampilan Mobile: Kartu Registri Suket K3 */}
@@ -123,16 +123,28 @@ export function SuketTable({ items, onOpenDetail }) {
               </div>
 
               {/* Tombol Aksi Mobile */}
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800">
+              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
+                {canManage && item.status !== 'TERBIT' && onRecordIssued && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    touchFriendly
+                    icon={ShieldCheck}
+                    onClick={() => onRecordIssued(item)}
+                    className="flex-1"
+                  >
+                    Catat Suket Terbit
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
                   size="sm"
                   touchFriendly
                   icon={Eye}
                   onClick={() => onOpenDetail(item.id)}
-                  className="w-full"
+                  className={canManage && item.status !== 'TERBIT' && onRecordIssued ? 'shrink-0' : 'w-full'}
                 >
-                  Detail Suket K3
+                  Detail
                 </Button>
               </div>
             </div>
@@ -227,14 +239,26 @@ export function SuketTable({ items, onOpenDetail }) {
                     {FOLLOWUP_STATUS_LABELS[item.followup_status] || item.followup_status}
                   </TableCell>
                   <TableCell align="right">
-                    <Button
-                      variant="secondary"
-                      size="xs"
-                      icon={Eye}
-                      onClick={() => onOpenDetail(item.id)}
-                    >
-                      Detail
-                    </Button>
+                    <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      {canManage && item.status !== 'TERBIT' && onRecordIssued && (
+                        <Button
+                          variant="primary"
+                          size="xs"
+                          icon={ShieldCheck}
+                          onClick={() => onRecordIssued(item)}
+                        >
+                          Catat Suket Terbit
+                        </Button>
+                      )}
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        icon={Eye}
+                        onClick={() => onOpenDetail(item.id)}
+                      >
+                        Detail
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               );

@@ -1,11 +1,13 @@
 import {
+  ArrowRight,
+  CalendarCheck,
   CheckCircle,
   DownloadSimple,
   Eye,
   PaperPlaneTilt,
-  Printer,
-  ShieldCheck
+  Printer
 } from '@phosphor-icons/react';
+import { Link } from 'react-router';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
@@ -37,7 +39,7 @@ export function groupDistributionsByUnit(distributions = []) {
         lhppClientRow: null,
         bapClientRow: null,
         suket: null,
-        stage: 'COMPLETED'
+        stage: 'READY_CLIENT'
       });
     }
 
@@ -73,63 +75,45 @@ export function groupDistributionsByUnit(distributions = []) {
     }
   }
 
+  const units = [];
   for (const group of map.values()) {
-    const dinasPending =
-      Boolean(group.dinasRow) &&
-      ['BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG'].includes(group.dinasRow.status);
-    const waitingSuket =
-      Boolean(group.dinasRow) && group.suket?.status !== 'TERBIT';
     const clientRows = [group.lhppClientRow, group.bapClientRow].filter(Boolean);
-    const clientPending = clientRows.some((r) => r.status !== 'DITERIMA');
+    if (clientRows.length === 0) continue;
 
-    if (dinasPending) {
-      group.stage = 'NEED_DINAS';
-    } else if (waitingSuket) {
-      group.stage = 'WAITING_SUKET';
-    } else if (clientPending) {
-      group.stage = 'NEED_CLIENT';
-    } else {
+    const allReceived = clientRows.every((r) => r.status === 'DITERIMA');
+    const anyInTransit = clientRows.some((r) => r.status === 'DIKIRIM');
+    const anySent = clientRows.some((r) => ['DIKIRIM', 'DITERIMA'].includes(r.status));
+    const waitingSuket = Boolean(group.dinasRow) && group.suket?.status !== 'TERBIT';
+
+    if (allReceived) {
       group.stage = 'COMPLETED';
+    } else if (anyInTransit) {
+      group.stage = 'IN_TRANSIT';
+    } else if (waitingSuket && !anySent) {
+      group.stage = 'WAITING_SUKET';
+    } else {
+      group.stage = 'READY_CLIENT';
     }
+
+    units.push(group);
   }
 
-  return [...map.values()];
+  return units;
 }
 
 const STAGE_META = {
-  NEED_DINAS: { label: 'Kirim ke Dinas', tone: 'warning', step: 1 },
-  WAITING_SUKET: { label: 'Menunggu Suket', tone: 'info', step: 2 },
-  NEED_CLIENT: { label: 'Kirim ke Klien', tone: 'warning', step: 3 },
-  COMPLETED: { label: 'Selesai', tone: 'success', step: 4 }
+  READY_CLIENT: { label: 'Siap Kirim Klien', tone: 'warning' },
+  IN_TRANSIT: { label: 'Dalam Pengiriman', tone: 'info' },
+  COMPLETED: { label: 'Diterima Klien', tone: 'success' },
+  WAITING_SUKET: { label: 'Tunggu Suket', tone: 'neutral' }
 };
-
-function StepPill({ index, label, state }) {
-  const styles =
-    state === 'done'
-      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/70'
-      : state === 'active'
-        ? 'bg-rose-50 dark:bg-rose-950/40 text-[#C81E1E] dark:text-rose-300 border-[#C81E1E]/35 font-bold'
-        : 'bg-slate-50 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-slate-200/80 dark:border-slate-700/60';
-
-  return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] whitespace-nowrap ${styles}`}>
-      {state === 'done' ? (
-        <CheckCircle size={12} weight="fill" className="shrink-0" />
-      ) : (
-        <span className="font-bold tabular-nums">{index}.</span>
-      )}
-      <span>{label}</span>
-    </span>
-  );
-}
 
 export function DistributionWorkflowList({
   units = [],
   highlightObjectId = '',
   canManageDistribution,
   onPrintLhpp,
-  onSendToDinas,
-  onRecordSuket,
+  onEditSuketValidity,
   onSendToClient,
   onPreviewBast,
   onDownloadBast
@@ -137,51 +121,46 @@ export function DistributionWorkflowList({
   return (
     <div className="space-y-3">
       {units.map((unit) => {
-        const meta = STAGE_META[unit.stage] || STAGE_META.COMPLETED;
+        const meta = STAGE_META[unit.stage] || STAGE_META.READY_CLIENT;
         const isHighlighted = highlightObjectId && unit.object_id === highlightObjectId;
         const clientRows = [unit.lhppClientRow, unit.bapClientRow].filter(Boolean);
         const primaryClientRow = unit.lhppClientRow || unit.bapClientRow;
-        const clientAlreadySent =
-          primaryClientRow?.status === 'DIKIRIM' ||
-          clientRows.some((r) => r.status === 'DIKIRIM');
         const hasBast = Boolean(unit.order_id && unit.bapClientRow);
+        const hasIssuedSuket = unit.suket?.status === 'TERBIT';
         const refName = unit.po_number || unit.order_no || unit.client_name;
-
-        const step1State = !unit.dinasRow
-          ? 'done'
-          : ['DIKIRIM', 'DITERIMA'].includes(unit.dinasRow.status)
-            ? 'done'
-            : 'active';
-        const step2State = !unit.dinasRow
-          ? 'done'
-          : unit.suket?.status === 'TERBIT'
-            ? 'done'
-            : step1State === 'done'
-              ? 'active'
-              : 'pending';
-        const step3State =
-          clientRows.length === 0 || clientRows.every((r) => r.status === 'DITERIMA')
-            ? 'done'
-            : step2State === 'done'
-              ? 'active'
-              : 'pending';
+        const suketManageHref = unit.lhppId
+          ? `/app/suket?view=register&lhppId=${encodeURIComponent(unit.lhppId)}&objectId=${encodeURIComponent(unit.object_id)}`
+          : '/app/suket';
 
         const menuItems = [
-          unit.lhppId && onPrintLhpp && unit.stage !== 'NEED_DINAS' && unit.stage !== 'WAITING_SUKET' && {
-            label: 'Print / Unduh LHPP',
-            icon: Printer,
-            onClick: () => onPrintLhpp(unit)
-          },
-          hasBast && onPreviewBast && {
-            label: 'Pratinjau BAST',
-            icon: Eye,
-            onClick: () => onPreviewBast(unit.order_id, refName)
-          },
-          hasBast && onDownloadBast && {
-            label: 'Unduh BAST (PDF)',
-            icon: DownloadSimple,
-            onClick: () => onDownloadBast(unit.order_id, refName)
-          }
+          unit.stage === 'WAITING_SUKET' &&
+            canManageDistribution &&
+            primaryClientRow &&
+            onSendToClient && {
+              label: 'Kirim LHPP Duluan',
+              icon: PaperPlaneTilt,
+              onClick: () => onSendToClient(unit)
+            },
+          hasIssuedSuket &&
+            unit.suket?.id &&
+            canManageDistribution &&
+            onEditSuketValidity && {
+              label: 'Ubah Masa Berlaku Suket',
+              icon: CalendarCheck,
+              onClick: () => onEditSuketValidity(unit)
+            },
+          unit.lhppId &&
+            onPrintLhpp && {
+              label: 'Print / Unduh LHPP',
+              icon: Printer,
+              onClick: () => onPrintLhpp(unit)
+            },
+          hasBast &&
+            onDownloadBast && {
+              label: 'Unduh BAST (PDF)',
+              icon: DownloadSimple,
+              onClick: () => onDownloadBast(unit.order_id, refName)
+            }
         ].filter(Boolean);
 
         return (
@@ -191,9 +170,7 @@ export function DistributionWorkflowList({
             className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors space-y-3 ${
               isHighlighted
                 ? 'border-[#C81E1E] ring-2 ring-[#C81E1E]/20 bg-rose-50/40 dark:bg-rose-950/20'
-                : unit.stage === 'COMPLETED'
-                  ? 'border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821]'
-                  : 'border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#151821]'
+                : 'border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#151821]'
             }`}
           >
             {/* Header Info & Stage Badge */}
@@ -214,106 +191,73 @@ export function DistributionWorkflowList({
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono text-[#6E6E73] dark:text-[#98989D]">
                   <span>Booking: {unit.po_number || unit.order_no || '-'}</span>
                   {unit.lhppNo && <span>LHPP: {unit.lhppNo}</span>}
-                  {unit.suket?.suket_no && (
-                    <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                      Suket: {unit.suket.suket_no}
-                      {unit.suket.valid_until ? ` (s.d. ${formatDate(unit.suket.valid_until)})` : ''}
-                    </span>
-                  )}
                 </div>
               </div>
 
-              {/* Compact 3-Step Indicator */}
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                {unit.dinasRow && (
-                  <>
-                    <StepPill index={1} label="LHPP ke Dinas" state={step1State} />
-                    <StepPill index={2} label="Suket Terbit" state={step2State} />
-                  </>
-                )}
-                <StepPill index={unit.dinasRow ? 3 : 1} label="Kirim ke Klien" state={step3State} />
-              </div>
+              {/* Status Suket & Pengingat Perpanjangan */}
+              {hasIssuedSuket ? (
+                <div className="flex flex-col sm:items-end gap-1 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-[11px] shrink-0">
+                  <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                    <CheckCircle size={13} weight="fill" className="shrink-0" />
+                    <span className="font-mono">{unit.suket.suket_no || 'Suket Terbit'}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-emerald-700 dark:text-emerald-400">
+                    <span>
+                      Berlaku s.d.{' '}
+                      <strong>
+                        {unit.suket.valid_until ? formatDate(unit.suket.valid_until) : '-'}
+                      </strong>
+                    </span>
+                    {unit.suket.valid_until && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-200/70 dark:bg-emerald-900/70 text-[10px] font-bold">
+                        Aktif di Pengingat
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : unit.dinasRow ? (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 px-3 py-1.5 text-[11px] text-slate-600 dark:text-slate-300 shrink-0">
+                  Suket belum terbit di Disnaker
+                </div>
+              ) : null}
             </div>
 
-            {/* Footer Metadata + Contextual Actions */}
+            {/* Footer Metadata + Contextual Client Actions */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-black/[0.05] dark:border-white/[0.07]">
               <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] space-y-0.5">
-                {unit.stage === 'NEED_DINAS' && (
-                  <span>Cetak atau unduh LHPP yang sudah di-ACC AK3, lalu kirim ke Disnaker.</span>
+                {unit.stage === 'READY_CLIENT' && (
+                  <span>
+                    {clientRows.length > 1
+                      ? 'Paket Suket, LHPP & BAP siap dikirim ke klien.'
+                      : 'Dokumen siap dikirim ke klien.'}
+                  </span>
+                )}
+                {unit.stage === 'IN_TRANSIT' && (
+                  <span>
+                    Paket sedang dikirim ke klien
+                    {primaryClientRow?.dispatched_at
+                      ? ` (${formatDate(primaryClientRow.dispatched_at)})`
+                      : ''}
+                    {primaryClientRow?.tracking_reference
+                      ? ` · Resi: ${primaryClientRow.tracking_reference}`
+                      : ''}.
+                  </span>
                 )}
                 {unit.stage === 'WAITING_SUKET' && (
-                  <span>
-                    Dikirim ke Dinas{unit.dinasRow?.dispatched_at ? ` pada ${formatDate(unit.dinasRow.dispatched_at)}` : ''}
-                    {unit.dinasRow?.tracking_reference ? ` · Ref: ${unit.dinasRow.tracking_reference}` : ''}.
-                  </span>
-                )}
-                {unit.stage === 'NEED_CLIENT' && (
-                  <span>
-                    {clientAlreadySent
-                      ? `Paket sudah dikirim ke klien${primaryClientRow?.dispatched_at ? ` (${formatDate(primaryClientRow.dispatched_at)})` : ''} — tinggal konfirmasi diterima.`
-                      : `${clientRows.length > 1 ? 'Paket LHPP + BAP' : 'Dokumen'} siap dikirim ke klien.`}
-                  </span>
+                  <span>Proses penerbitan dilakukan terlebih dahulu di menu Suket Disnaker.</span>
                 )}
                 {unit.stage === 'COMPLETED' && (
                   <span className="text-emerald-700 dark:text-emerald-400 font-medium">
                     Seluruh dokumen telah diterima klien
-                    {primaryClientRow?.dispatched_at ? ` (${formatDate(primaryClientRow.dispatched_at)})` : ''}.
+                    {primaryClientRow?.dispatched_at
+                      ? ` (${formatDate(primaryClientRow.dispatched_at)})`
+                      : ''}.
                   </span>
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {unit.stage === 'NEED_DINAS' && (
-                  <>
-                    {unit.lhppId && onPrintLhpp && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={Printer}
-                        onClick={() => onPrintLhpp(unit)}
-                      >
-                        Print / Unduh LHPP
-                      </Button>
-                    )}
-                    {canManageDistribution && unit.dinasRow && onSendToDinas && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        icon={PaperPlaneTilt}
-                        onClick={() => onSendToDinas(unit.dinasRow)}
-                      >
-                        Kirim ke Dinas
-                      </Button>
-                    )}
-                  </>
-                )}
-
-                {unit.stage === 'WAITING_SUKET' && (
-                  <>
-                    {unit.lhppId && onPrintLhpp && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={Printer}
-                        onClick={() => onPrintLhpp(unit)}
-                      >
-                        Print / Unduh LHPP
-                      </Button>
-                    )}
-                    {canManageDistribution && unit.dinasRow && onRecordSuket && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        icon={ShieldCheck}
-                        onClick={() => onRecordSuket(unit)}
-                      >
-                        Catat Suket Terbit
-                      </Button>
-                    )}
-                  </>
-                )}
-
-                {unit.stage === 'NEED_CLIENT' && (
+                {unit.stage === 'READY_CLIENT' && (
                   <>
                     {hasBast && onPreviewBast && (
                       <Button
@@ -332,10 +276,45 @@ export function DistributionWorkflowList({
                         icon={PaperPlaneTilt}
                         onClick={() => onSendToClient(unit)}
                       >
-                        {clientAlreadySent ? 'Konfirmasi Diterima' : 'Kirim ke Klien'}
+                        Kirim ke Klien
                       </Button>
                     )}
                   </>
+                )}
+
+                {unit.stage === 'IN_TRANSIT' && (
+                  <>
+                    {hasBast && onPreviewBast && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={Eye}
+                        onClick={() => onPreviewBast(unit.order_id, refName)}
+                      >
+                        BAST
+                      </Button>
+                    )}
+                    {canManageDistribution && primaryClientRow && onSendToClient && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={PaperPlaneTilt}
+                        onClick={() => onSendToClient(unit)}
+                      >
+                        Konfirmasi Diterima
+                      </Button>
+                    )}
+                  </>
+                )}
+
+                {unit.stage === 'WAITING_SUKET' && (
+                  <Link
+                    to={suketManageHref}
+                    className="min-h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1E222D] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-slate-50 dark:hover:bg-white/[0.06] transition-colors"
+                  >
+                    <span>Proses di Menu Suket</span>
+                    <ArrowRight size={13} weight="bold" />
+                  </Link>
                 )}
 
                 {unit.stage === 'COMPLETED' && hasBast && onPreviewBast && (

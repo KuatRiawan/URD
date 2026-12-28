@@ -65,12 +65,65 @@ describe('SuketPage registration queue', () => {
 
     const task = await screen.findByText('Suket Disnaker Belum Dicatat: Forklift');
     expect(task.closest('[data-highlighted="true"]')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Print \/ Unduh LHPP/i })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Catat Suket' }));
 
     expect(await screen.findByRole('dialog', { name: 'Catat Pengajuan ke Disnaker' })).toBeInTheDocument();
     expect(screen.getByLabelText('Objek Uji K3 *')).toHaveValue('object-1');
     expect(screen.getByLabelText('Referensi Dokumen LHPP')).toHaveValue('lhpp-1');
+    expect(screen.getByLabelText('Status Pengajuan *')).toHaveValue('DIAJUKAN');
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/dashboard/work-queue'));
+  });
+
+  it('supports 1-click Catat Suket Terbit from Suket list and calls PATCH /suket/:id', async () => {
+    api.get.mockImplementation((path) => {
+      if (path === '/suket') {
+        return Promise.resolve({
+          data: {
+            total: 1,
+            items: [
+              {
+                id: 'suket-pending-row',
+                object_name: 'Forklift',
+                client_name: 'PT Klien',
+                serial_number: 'SN-1',
+                category_code: 'PAA',
+                status: 'DIAJUKAN',
+                issuer: 'Disnakertrans'
+              }
+            ]
+          }
+        });
+      }
+      if (path === '/dashboard/work-queue') return Promise.resolve({ data: { items: [] } });
+      return Promise.resolve({ data: { items: [] } });
+    });
+    api.patch.mockResolvedValue({ data: { suket: { id: 'suket-pending-row', status: 'TERBIT' } } });
+
+    render(
+      <FeedbackProvider>
+        <MemoryRouter initialEntries={['/app/suket']}>
+          <Routes>
+            <Route path="/app/suket" element={<SuketPage />} />
+          </Routes>
+        </MemoryRouter>
+      </FeedbackProvider>
+    );
+
+    const [btn] = await screen.findAllByRole('button', { name: /Catat Suket Terbit/i });
+    fireEvent.click(btn);
+
+    fireEvent.change(screen.getByLabelText(/Nomor Sertifikat \/ Suket/i), {
+      target: { value: '566/OPSI-A/2026' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Suket Terbit/i }));
+
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith(
+        '/suket/suket-pending-row',
+        expect.objectContaining({ suketNo: '566/OPSI-A/2026', status: 'TERBIT' })
+      );
+    });
   });
 
   it('renders Disnaker Suket SLA pills using 1-20 green, 21-30 yellow, and >30 red thresholds', async () => {

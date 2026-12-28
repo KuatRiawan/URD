@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   MagnifyingGlass,
-  Plus
+  Plus,
+  Printer
 } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
@@ -16,6 +17,13 @@ import { SuketTable } from './components/SuketTable.jsx';
 import { CreateSuketModal } from './components/CreateSuketModal.jsx';
 import { SuketDetailModal } from './components/SuketDetailModal.jsx';
 import { CertificateMonitoringView } from './components/CertificateMonitoringView.jsx';
+import { RecordSuketModal } from '../distributions/components/RecordSuketModal.jsx';
+import { PdfPreviewModal } from '../inspections/components/PdfPreviewModal.jsx';
+import { DocxPreviewModal } from '../inspections/components/DocxPreviewModal.jsx';
+
+function todayWibDateKey() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+}
 
 const INITIAL_CREATE_FORM = {
   objectId: '',
@@ -106,6 +114,14 @@ export function SuketPage({ defaultView = 'list' }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState(INITIAL_CREATE_FORM);
   const [submitting, setSubmitting] = useState(false);
+  const [issuedTarget, setIssuedTarget] = useState(null);
+  const [issuedModalOpen, setIssuedModalOpen] = useState(false);
+  const [issuedError, setIssuedError] = useState('');
+  const [issuedSubmitting, setIssuedSubmitting] = useState(false);
+  const issuedInFlightRef = useRef(false);
+
+  const [pdfPreview, setPdfPreview] = useState({ open: false, url: null, title: '', filename: '' });
+  const [docxPreview, setDocxPreview] = useState({ open: false, blob: null, title: '', filename: '' });
 
   const [detailData, setDetailData] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -195,9 +211,9 @@ export function SuketPage({ defaultView = 'list' }) {
   }, [canManage, loading, searchParams, setSearchParams]);
 
   useEffect(() => {
-    if (activeView !== 'register') return undefined;
+    if (!canManage || (activeView !== 'register' && activeView !== 'list')) return undefined;
     let active = true;
-    setPendingLoading(true);
+    if (activeView === 'register') setPendingLoading(true);
     setPendingError('');
     api
       .get('/dashboard/work-queue')
@@ -207,7 +223,9 @@ export function SuketPage({ defaultView = 'list' }) {
         }
       })
       .catch((err) => {
-        if (active) setPendingError(err.response?.data?.error?.message || 'Gagal memuat unit yang belum dicatat Suket.');
+        if (active && activeView === 'register') {
+          setPendingError(err.response?.data?.error?.message || 'Gagal memuat unit yang belum dicatat Suket.');
+        }
       })
       .finally(() => {
         if (active) setPendingLoading(false);
@@ -215,7 +233,7 @@ export function SuketPage({ defaultView = 'list' }) {
     return () => {
       active = false;
     };
-  }, [activeView, pendingRefreshKey]);
+  }, [canManage, activeView, pendingRefreshKey]);
 
   const handleCreateSuket = async (e) => {
     e.preventDefault();
@@ -242,17 +260,7 @@ export function SuketPage({ defaultView = 'list' }) {
       setCreateOpen(false);
       setCreateForm(INITIAL_CREATE_FORM);
       setFeedback('Data pengajuan Suket K3 berhasil didaftarkan.');
-      if (activeView === 'register') {
-        setPendingLoading(true);
-        try {
-          const queueRes = await api.get('/dashboard/work-queue');
-          setPendingRegistrations((queueRes.data?.items || []).filter((item) => item.type === 'SUKET_RECORDING'));
-        } catch {
-          setPendingError('Data tersimpan, tetapi antrean belum dapat diperbarui. Coba muat ulang halaman.');
-        } finally {
-          setPendingLoading(false);
-        }
-      }
+      setPendingRefreshKey((k) => k + 1);
       setMonitoringRefreshKey((k) => k + 1);
       await loadData();
     } catch (err) {
@@ -351,6 +359,100 @@ export function SuketPage({ defaultView = 'list' }) {
     } finally {
       setSubmitting(false);
       e.target.value = '';
+    }
+  };
+
+  const handlePrintLhpp = async ({ lhppId, lhppNo, objectName, sourceFileId, sourceFileMime, sourceFileName }) => {
+    if (!lhppId) return;
+    const isWordUpload =
+      Boolean(sourceFileId) &&
+      sourceFileMime &&
+      !sourceFileMime.includes('pdf');
+    try {
+      if (isWordUpload) {
+        const res = await api.get(`/lhpp/${lhppId}/uploaded-document`, { responseType: 'blob' });
+        const blob = new Blob([res.data], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        });
+        setDocxPreview({
+          open: true,
+          blob,
+          title: `LHPP (Word): ${lhppNo || objectName || 'Dokumen'}`,
+          filename: sourceFileName || `LHPP-${(lhppNo || 'Dokumen').replace(/[/\s]/g, '-')}.docx`
+        });
+        return;
+      }
+      const res = await api.get(`/lhpp/${lhppId}/pdf`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      setPdfPreview((prev) => {
+        if (prev.url) window.URL.revokeObjectURL(prev.url);
+        return {
+          open: true,
+          url,
+          title: `LHPP: ${lhppNo || objectName || 'Dokumen'}`,
+          filename: `LHPP-${(lhppNo || objectName || 'Dokumen').replace(/[/\s]/g, '-')}.pdf`
+        };
+      });
+    } catch (err) {
+      setError(err.response?.data?.error?.message || 'Gagal membuka berkas LHPP untuk dicetak.');
+    }
+  };
+
+  const handleOpenRecordIssued = (item) => {
+    setIssuedTarget({
+      id: item.id,
+      client_name: item.client_name,
+      object_name: item.object_name,
+      serial_number: item.serial_number,
+      po_number: item.po_number,
+      order_no: item.order_no,
+      lhppNo: item.lhpp_no,
+      suket: {
+        suket_no: item.suket_no,
+        issued_date: item.issued_date ? String(item.issued_date).slice(0, 10) : '',
+        valid_until: item.valid_until ? String(item.valid_until).slice(0, 10) : '',
+        issuer: item.issuer
+      }
+    });
+    setIssuedError('');
+    setIssuedModalOpen(true);
+  };
+
+  const handleRecordIssuedSubmit = async ({ suketNo, issuedDate, validUntil, issuer, notes, scanFile }) => {
+    if (!issuedTarget?.id || issuedSubmitting || issuedInFlightRef.current) return;
+    issuedInFlightRef.current = true;
+    setIssuedSubmitting(true);
+    setIssuedError('');
+    try {
+      await api.patch(`/suket/${issuedTarget.id}`, {
+        suketNo,
+        status: 'TERBIT',
+        issuedDate,
+        validUntil,
+        receivedDate: issuedDate,
+        issuer,
+        statusNotes: notes || `Suket terbit dicatat (${suketNo})`
+      });
+      if (scanFile) {
+        const fd = new FormData();
+        fd.append('file', scanFile);
+        await api.post(`/suket/${issuedTarget.id}/scan`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+      }
+      setIssuedModalOpen(false);
+      setIssuedTarget(null);
+      setFeedback(`Suket ${suketNo} terbit! Siap dikirim ke klien di menu Distribusi.`);
+      setMonitoringRefreshKey((k) => k + 1);
+      setPendingRefreshKey((k) => k + 1);
+      await loadData();
+    } catch (err) {
+      const msg = err.response?.data?.error?.message || 'Gagal mencatat Suket terbit.';
+      setIssuedError(msg);
+      toast(msg, 'error');
+    } finally {
+      issuedInFlightRef.current = false;
+      setIssuedSubmitting(false);
     }
   };
 
@@ -498,22 +600,46 @@ export function SuketPage({ defaultView = 'list' }) {
                     )}
                   </div>
                   {canManage ? (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      disabled={loading || pendingLoading}
-                      onClick={() => {
-                        setCreateForm({
-                          ...INITIAL_CREATE_FORM,
-                          objectId: task.objectId || '',
-                          lhppId: task.lhppId || ''
-                        });
-                        setCreateOpen(true);
-                      }}
-                    >
-                      Catat Suket
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {task.lhppId && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          icon={Printer}
+                          onClick={() =>
+                            handlePrintLhpp({
+                              lhppId: task.lhppId,
+                              lhppNo: task.lhppNo,
+                              objectName: task.objectName || task.title,
+                              sourceFileId: task.lhppSourceFileId,
+                              sourceFileMime: task.lhppSourceFileMime,
+                              sourceFileName: task.lhppSourceFileName
+                            })
+                          }
+                        >
+                          Print / Unduh LHPP
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        disabled={loading || pendingLoading}
+                        onClick={() => {
+                          setCreateForm({
+                            ...INITIAL_CREATE_FORM,
+                            objectId: task.objectId || '',
+                            lhppId: task.lhppId || '',
+                            status: 'DIAJUKAN',
+                            submittedDate: todayWibDateKey()
+                          });
+                          setCreateOpen(true);
+                        }}
+                      >
+                        Catat Suket
+                      </Button>
+                    </div>
                   ) : (
                     <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                       Menunggu pencatatan Admin
@@ -526,6 +652,45 @@ export function SuketPage({ defaultView = 'list' }) {
         </section>
       ) : (
         <>
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tahap penerbitan Suket Disnaker">
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => setActiveView('register')}
+            className="min-h-9 px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer bg-amber-50 dark:bg-amber-950/40 border-amber-200/80 dark:border-amber-900/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100"
+          >
+            <span>Siap Ajukan</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-amber-200/70 dark:bg-amber-900/60">
+              {pendingRegistrations.length}
+            </span>
+          </button>
+        )}
+        {[
+          { value: '', label: 'Semua' },
+          { value: 'IN_PROGRESS', label: 'Proses Disnaker' },
+          { value: 'TERBIT', label: 'Suket Terbit' },
+          { value: 'EXPIRING_SOON', label: 'Segera Habis' }
+        ].map((pill) => {
+          const active = statusFilter === pill.value;
+          return (
+            <button
+              key={pill.value || 'ALL'}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => handleStatusChange(pill.value)}
+              className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#C81E1E] border-[#C81E1E] text-white shadow-xs'
+                  : 'bg-white dark:bg-[#151821] border-black/[0.08] dark:border-white/[0.10] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.05]'
+              }`}
+            >
+              {pill.label}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="flex flex-col sm:flex-row gap-2.5 bg-white dark:bg-[#151821] p-3.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="relative flex-1">
           <MagnifyingGlass
@@ -547,6 +712,7 @@ export function SuketPage({ defaultView = 'list' }) {
           className="h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E] transition-colors cursor-pointer"
         >
           <option value="">Semua Status Pengajuan</option>
+          <option value="IN_PROGRESS">Proses Disnaker</option>
           <option value="EXPIRING_SOON">Segera habis</option>
           {Object.entries(SUKET_STATUS_LABELS).map(([k, v]) => (
             <option key={k} value={k}>
@@ -566,7 +732,12 @@ export function SuketPage({ defaultView = 'list' }) {
           description={q || statusFilter ? 'Ubah pencarian atau status.' : 'Pengajuan dan penerbitan Suket K3 akan muncul di sini.'}
         />
       ) : (
-        <SuketTable items={items} onOpenDetail={openDetail} />
+        <SuketTable
+          items={items}
+          onOpenDetail={openDetail}
+          canManage={canManage}
+          onRecordIssued={handleOpenRecordIssued}
+        />
       )}
       {!loading && !error && total > 20 && (
         <PaginationBar page={page} total={total} onPageChange={setPage} itemLabel="Suket" />
@@ -606,6 +777,40 @@ export function SuketPage({ defaultView = 'list' }) {
         followupForm={followupForm}
         setFollowupForm={setFollowupForm}
         handleAddFollowup={handleAddFollowup}
+      />
+
+      <RecordSuketModal
+        open={issuedModalOpen}
+        onClose={() => {
+          setIssuedError('');
+          setIssuedModalOpen(false);
+        }}
+        unit={issuedTarget}
+        submitting={issuedSubmitting}
+        error={issuedError}
+        onSubmit={handleRecordIssuedSubmit}
+        title="Catat Suket Terbit"
+        submitLabel="Simpan Suket Terbit"
+        helperText="Menyimpan Suket Terbit otomatis mengaktifkan Pengingat Perpanjangan, menandai pengiriman Dinas selesai, dan menyiapkan unit di menu Distribusi Klien."
+      />
+
+      <PdfPreviewModal
+        open={pdfPreview.open}
+        onClose={() => {
+          if (pdfPreview.url) window.URL.revokeObjectURL(pdfPreview.url);
+          setPdfPreview({ open: false, url: null, title: '', filename: '' });
+        }}
+        pdfUrl={pdfPreview.url}
+        title={pdfPreview.title}
+        filename={pdfPreview.filename}
+      />
+
+      <DocxPreviewModal
+        open={docxPreview.open}
+        onClose={() => setDocxPreview({ open: false, blob: null, title: '', filename: '' })}
+        docxBlob={docxPreview.blob}
+        title={docxPreview.title}
+        filename={docxPreview.filename}
       />
     </div>
   );

@@ -6,7 +6,8 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
-import { computeSuketProcessDuration } from '../../services/duration-sla.js';
+import { prepareQueue, recordDispatch } from '../../services/distribution-sync.js';
+import { computeSuketProcessDuration, toJakartaDateKey } from '../../services/duration-sla.js';
 import { generateObjectQrStickerPdfBuffer } from '../../services/pdf-generator.js';
 import { saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
@@ -61,6 +62,118 @@ const updateSuketSchema = Joi.object({
 }).min(1);
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function syncDinasDistributionFromSuket(
+  db,
+  { lhppId, status, submittedDate, issuedDate, suketNo, applicationNo, actorId, ip }
+) {
+  if (!lhppId || !['DIAJUKAN', 'DALAM_PROSES', 'TERBIT'].includes(status)) return;
+
+  const { rows: lhppRows } = await db.query(
+    `SELECT l.*, i.order_id, i.object_id, c.name AS client_name
+     FROM lhpp_documents l
+     JOIN inspections i ON i.id = l.inspection_id
+     JOIN orders o ON o.id = i.order_id
+     JOIN clients c ON c.id = o.client_id
+     WHERE l.id = $1
+     FOR UPDATE OF l`,
+    [lhppId]
+  );
+  const lhpp = lhppRows[0];
+  if (!lhpp || !isPublishedLhpp(lhpp.status) || lhpp.requires_dinas_distribution === false) return;
+
+  await prepareQueue(db, lhpp, lhpp, actorId);
+
+  const { rows: dinasRows } = await db.query(
+    `SELECT *, dispatch_date::text AS day
+     FROM document_distributions
+     WHERE document_type = 'LHPP' AND document_id = $1 AND target_destination = 'DISNAKER'
+     FOR UPDATE`,
+    [lhppId]
+  );
+  if (dinasRows.length !== 1) return;
+  const dinasRow = dinasRows[0];
+
+  const today = toJakartaDateKey(new Date());
+  const clampPast = (value) => {
+    const key = value ? toJakartaDateKey(value) : null;
+    if (!key) return null;
+    return key > today ? today : key;
+  };
+
+  if (
+    ['DIAJUKAN', 'DALAM_PROSES'].includes(status) &&
+    ['BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG'].includes(dinasRow.status)
+  ) {
+    const day = clampPast(submittedDate) || today;
+    const ref = dinasRow.tracking_reference || applicationNo || null;
+    const noteText = dinasRow.notes || 'Pengajuan Suket ke Disnaker';
+    await db.query(
+      `UPDATE document_distributions
+       SET status = 'DIKIRIM',
+           dispatch_date = $1::date,
+           tracking_reference = $2,
+           notes = $3,
+           dispatched_by = $4,
+           updated_at = now()
+       WHERE id = $5`,
+      [day, ref, noteText, actorId, dinasRow.id]
+    );
+    await recordDispatch(db, {
+      id: lhppId,
+      destination: 'DINAS',
+      status: 'DIKIRIM',
+      sentAt: day,
+      referenceNo: ref,
+      notes: noteText,
+      actorId,
+      ip,
+      fromQueue: true
+    });
+    return;
+  }
+
+  if (status === 'TERBIT' && dinasRow.status !== 'DITERIMA') {
+    const day = clampPast(dinasRow.day || submittedDate || issuedDate) || today;
+    const ref = dinasRow.tracking_reference || suketNo || applicationNo || 'SUKET-TERBIT';
+    const noteText = dinasRow.notes || `Suket terbit: ${suketNo || '-'}`;
+    await db.query(
+      `UPDATE document_distributions
+       SET status = 'DITERIMA',
+           dispatch_date = $1::date,
+           tracking_reference = $2,
+           notes = $3,
+           dispatched_by = $4,
+           updated_at = now()
+       WHERE id = $5`,
+      [day, ref, noteText, actorId, dinasRow.id]
+    );
+    if (dinasRow.status !== 'DIKIRIM') {
+      await recordDispatch(db, {
+        id: lhppId,
+        destination: 'DINAS',
+        status: 'DIKIRIM',
+        sentAt: day,
+        referenceNo: ref,
+        notes: noteText,
+        actorId,
+        ip,
+        fromQueue: true
+      });
+    }
+    await recordDispatch(db, {
+      id: lhppId,
+      destination: 'DINAS',
+      status: 'DITERIMA',
+      sentAt: day,
+      referenceNo: ref,
+      notes: noteText,
+      actorId,
+      ip,
+      fromQueue: true
+    });
+  }
+}
 
 // Monitoring Pengajuan Sertifikat / Suket K3 terintegrasi PO, Unit, dan histori status
 router.get(
@@ -206,6 +319,8 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
 
     if (status === 'EXPIRING_SOON') {
       conds.push('s.valid_until IS NOT NULL AND s.valid_until - CURRENT_DATE <= 30');
+    } else if (status === 'IN_PROGRESS') {
+      conds.push("s.status IN ('BERKAS_DISIAPKAN', 'DIAJUKAN', 'DALAM_PROSES', 'PERLU_PERBAIKAN')");
     } else if (status) {
       params.push(status);
       conds.push(`s.status = $${params.length}`);
@@ -234,12 +349,16 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
               oc.code AS category_code, oc.name AS category_name,
               c.id AS client_id, c.name AS client_name,
               l.lhpp_no,
+              l.source_file_id AS lhpp_source_file_id,
+              src_fa.mime_type AS lhpp_source_file_mime,
+              src_fa.original_name AS lhpp_source_file_name,
               CASE WHEN s.valid_until IS NOT NULL THEN (s.valid_until - CURRENT_DATE) ELSE NULL END AS days_remaining
        FROM suket_documents s
        JOIN test_objects t ON t.id = s.object_id
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN clients c ON c.id = t.client_id
        LEFT JOIN lhpp_documents l ON l.id = s.lhpp_id
+       LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
        ${whereSql}
        ORDER BY COALESCE(s.valid_until, '2099-12-31'::date) ASC, s.created_at DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -297,12 +416,16 @@ router.get('/:id', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async 
               oc.code AS category_code, oc.name AS category_name,
               c.name AS client_name, c.phone AS client_phone, c.email AS client_email,
               l.lhpp_no,
+              l.source_file_id AS lhpp_source_file_id,
+              src_fa.mime_type AS lhpp_source_file_mime,
+              src_fa.original_name AS lhpp_source_file_name,
               CASE WHEN s.valid_until IS NOT NULL THEN (s.valid_until - CURRENT_DATE) ELSE NULL END AS days_remaining
        FROM suket_documents s
        JOIN test_objects t ON t.id = s.object_id
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN clients c ON c.id = t.client_id
        LEFT JOIN lhpp_documents l ON l.id = s.lhpp_id
+       LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
        WHERE s.id = $1`,
       [id]
     );
@@ -416,6 +539,16 @@ router.post(
            VALUES ($1, NULL, $2, $3, $4)`,
           [rows[0].id, rows[0].status, b.statusNotes || 'Pencatatan pengajuan sertifikat dibuat', req.user.id]
         );
+        await syncDinasDistributionFromSuket(db, {
+          lhppId: rows[0].lhpp_id,
+          status: rows[0].status,
+          submittedDate: rows[0].submitted_date,
+          issuedDate: rows[0].issued_date,
+          suketNo: rows[0].suket_no,
+          applicationNo: rows[0].application_no,
+          actorId: req.user.id,
+          ip: req.ip
+        });
         await recordAudit(
           {
             userId: req.user.id,
@@ -494,6 +627,16 @@ router.patch(
           [id, cur.status, nextStatus, b.statusNotes || 'Pembaruan data pengajuan sertifikat', req.user.id]
         );
 
+        await syncDinasDistributionFromSuket(db, {
+          lhppId: rows[0].lhpp_id,
+          status: rows[0].status,
+          submittedDate: rows[0].submitted_date,
+          issuedDate: rows[0].issued_date,
+          suketNo: rows[0].suket_no,
+          applicationNo: rows[0].application_no,
+          actorId: req.user.id,
+          ip: req.ip
+        });
         await recordAudit(
           {
             userId: req.user.id,
