@@ -841,22 +841,22 @@ export function getMobileNavConfig(role) {
       primary: [
         { to: '/app/dashboard', label: 'Tugas', icon: Gauge },
         { to: '/app/bap', label: 'BAP', icon: ClipboardText },
-        { to: '/app/issues', label: 'Kendala', icon: WarningOctagon },
-        { to: '/app/history', label: 'Riwayat', icon: ClockCounterClockwise }
+        { to: '/app/lhpp', label: 'LHPP', icon: Scroll },
+        { to: '/app/schedule', label: 'Jadwal', icon: CalendarCheck }
       ],
       moreGroups: [
         {
           title: 'Pelaksanaan Lapangan',
           items: [
-            { to: '/app/objects', label: 'Objek Uji K3', icon: Cube },
             { to: '/app/orders', label: 'Booking', icon: ClipboardText, submenus: PO_SUBMENUS },
-            { to: '/app/schedule', label: 'Jadwal & Agenda', icon: CalendarCheck }
+            { to: '/app/objects', label: 'Objek Uji K3', icon: Cube },
+            { to: '/app/issues', label: 'Kendala Lapangan', icon: WarningOctagon }
           ]
         },
         {
-          title: 'Dokumen Teknis',
+          title: 'Dokumen & Riwayat',
           items: [
-            { to: '/app/lhpp', label: 'Dokumen LHPP', icon: Scroll },
+            { to: '/app/history', label: 'Riwayat Pekerjaan', icon: ClockCounterClockwise },
             { to: '/app/certificate-monitoring', label: 'Monitoring Sertifikat', icon: ShieldCheck }
           ]
         },
@@ -875,9 +875,9 @@ export function getMobileNavConfig(role) {
     return {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
+        { to: '/app/lhpp', label: 'LHPP', icon: Scroll },
         { to: '/app/orders', label: 'Booking', icon: ClipboardText },
-        { to: '/app/schedule', label: 'Jadwal', icon: CalendarCheck },
-        { to: '/app/lhpp', label: 'Dokumen', icon: Scroll }
+        { to: '/app/schedule', label: 'Jadwal', icon: CalendarCheck }
       ],
       moreGroups: [
         {
@@ -916,7 +916,7 @@ export function getMobileNavConfig(role) {
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
         { to: '/app/users', label: 'Pengguna', icon: Users },
         { to: '/app/orders', label: 'Booking', icon: ClipboardText },
-        { to: '/app/audit-logs', label: 'Log Audit', icon: Article }
+        { to: '/app/lhpp', label: 'LHPP', icon: Scroll }
       ],
       moreGroups: [
         {
@@ -936,7 +936,6 @@ export function getMobileNavConfig(role) {
         {
           title: 'Dokumen & Distribusi',
           items: [
-            { to: '/app/lhpp', label: 'Dokumen LHPP', icon: Scroll },
             { to: '/app/bap', label: 'Berita Acara (BAP)', icon: ClipboardText },
             { to: '/app/distributions', label: 'Distribusi Dokumen', icon: ShareNetwork },
             { to: '/app/history', label: 'Riwayat Pengujian', icon: ClockCounterClockwise }
@@ -945,6 +944,7 @@ export function getMobileNavConfig(role) {
         {
           title: 'Kepatuhan & Pengaturan',
           items: [
+            { to: '/app/audit-logs', label: 'Log Audit Lengkap', icon: Article },
             { to: '/app/suket', label: 'Registri Suket K3', icon: ShieldCheck },
             { to: '/app/reminders', label: 'Pengingat Perpanjangan', icon: Alarm },
             { to: '/app/issues', label: 'Kendala Operasional', icon: WarningOctagon },
@@ -961,8 +961,8 @@ export function getMobileNavConfig(role) {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
         { to: '/app/orders', label: 'Booking', icon: ClipboardText },
-        { to: '/app/schedule', label: 'Kalender', icon: CalendarCheck },
-        { to: '/app/clients', label: 'Data Klien', icon: Buildings },
+        { to: '/app/schedule', label: 'Jadwal', icon: CalendarCheck },
+        { to: '/app/clients', label: 'Klien', icon: Buildings },
       ],
       moreGroups: [
         {
@@ -996,9 +996,9 @@ export function getMobileNavConfig(role) {
     return {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
-        { to: '/app/orders', label: 'Booking', icon: ClipboardText },
-        { to: '/app/schedule', label: 'Jadwal K3', icon: CalendarCheck },
-        { to: '/app/lhpp', label: 'QC LHPP', icon: Scroll }
+        { to: '/app/lhpp', label: 'LHPP', icon: Scroll },
+        { to: '/app/distributions', label: 'Distribusi', icon: ShareNetwork },
+        { to: '/app/orders', label: 'Booking', icon: ClipboardText }
       ],
       moreGroups: [
         {
@@ -1006,13 +1006,13 @@ export function getMobileNavConfig(role) {
           items: [
             { to: '/app/bap', label: 'Berita Acara (BAP)', icon: ClipboardText },
             { to: '/app/suket', label: 'Registri Suket Disnaker', icon: ShieldCheck },
-            { to: '/app/distributions', label: 'Distribusi & BAST', icon: ShareNetwork },
             { to: '/app/history', label: 'Riwayat Pengujian', icon: ClockCounterClockwise }
           ]
         },
         {
           title: 'Operasional & Master Data',
           items: [
+            { to: '/app/schedule', label: 'Jadwal Tim', icon: CalendarCheck },
             { to: '/app/objects', label: 'Objek Uji K3', icon: Cube },
             { to: '/app/clients', label: 'Data Klien', icon: Buildings },
             { to: '/app/issues', label: 'Kendala Lapangan', icon: WarningOctagon },
@@ -1036,7 +1036,7 @@ export function getMobileNavConfig(role) {
       { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
       { to: '/app/orders', label: 'Booking', icon: ClipboardText },
       { to: '/app/schedule', label: 'Jadwal', icon: CalendarCheck },
-      { to: '/app/lhpp', label: 'Dokumen', icon: Scroll }
+      { to: '/app/lhpp', label: 'LHPP', icon: Scroll }
     ],
     moreGroups: [
       {

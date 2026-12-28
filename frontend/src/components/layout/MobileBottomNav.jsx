@@ -57,7 +57,7 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
     <>
       <nav
         aria-label="Navigasi bawah mobile"
-        className="lg:hidden fixed bottom-[calc(0.65rem+env(safe-area-inset-bottom))] inset-x-3.5 max-w-md mx-auto z-40 rounded-[26px] urd-glass-bottom-bar px-2 py-1 transition-all"
+        className="lg:hidden fixed bottom-[calc(0.65rem+env(safe-area-inset-bottom))] inset-x-2.5 sm:inset-x-3.5 max-w-md mx-auto z-40 rounded-[26px] urd-glass-bottom-bar px-2 py-1 transition-all"
       >
         <div className="grid grid-cols-5 items-center">
           {primary.map((item) => {
@@ -70,7 +70,7 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
                 onPointerEnter={() => prefetchRoute(item.to)}
                 onTouchStart={() => prefetchRoute(item.to)}
                 className={({ isActive }) =>
-                  `flex flex-col items-center justify-center py-1 px-1 rounded-2xl transition-all min-h-[48px] select-none cursor-pointer ${
+                  `flex flex-col items-center justify-center py-1 px-0.5 sm:px-1 rounded-2xl transition-all min-h-[48px] select-none cursor-pointer ${
                     isActive
                       ? 'text-[#C81E1E] dark:text-rose-400 font-semibold'
                       : 'text-slate-600 dark:text-[#8E8E93] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] font-medium'
@@ -92,7 +92,7 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
                         aria-hidden="true"
                       />
                     </div>
-                    <span className="text-[11px] leading-tight tracking-[-0.01em] mt-0.5 truncate max-w-full">
+                    <span className="text-[10.5px] sm:text-[11px] leading-tight tracking-[-0.01em] mt-0.5 truncate max-w-full">
                       {item.label}
                     </span>
                   </>
@@ -107,7 +107,7 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
             onClick={handleToggleDrawer}
             aria-label="Tampilkan menu lainnya"
             aria-expanded={moreDrawerOpen}
-            className={`flex flex-col items-center justify-center w-full py-1 px-1 rounded-2xl transition-all min-h-[48px] select-none cursor-pointer ${
+            className={`flex flex-col items-center justify-center w-full py-1 px-0.5 sm:px-1 rounded-2xl transition-all min-h-[48px] select-none cursor-pointer ${
               isMoreActive || moreDrawerOpen
                 ? 'text-[#C81E1E] dark:text-rose-400 font-semibold'
                 : 'text-slate-600 dark:text-[#8E8E93] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] font-medium'
@@ -126,7 +126,7 @@ export function MobileBottomNav({ onOpenSearch, onLogout }) {
                 aria-hidden="true"
               />
             </div>
-            <span className="text-[11px] leading-tight tracking-[-0.01em] mt-0.5 truncate max-w-full">
+            <span className="text-[10.5px] sm:text-[11px] leading-tight tracking-[-0.01em] mt-0.5 truncate max-w-full">
               Lainnya
             </span>
           </button>

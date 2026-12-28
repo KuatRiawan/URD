@@ -82,6 +82,63 @@ describe('MobileBottomNav and MobileNavDrawer Integration', () => {
     }
   });
 
+  it('prioritizes core operational destinations with concise labels and zero pathname overlap per role', () => {
+    const expectedPrimary = {
+      INSPECTOR: [
+        { to: '/app/dashboard', label: 'Tugas' },
+        { to: '/app/bap', label: 'BAP' },
+        { to: '/app/lhpp', label: 'LHPP' },
+        { to: '/app/schedule', label: 'Jadwal' }
+      ],
+      AHLI_K3: [
+        { to: '/app/dashboard', label: 'Tugas' },
+        { to: '/app/bap', label: 'BAP' },
+        { to: '/app/lhpp', label: 'LHPP' },
+        { to: '/app/schedule', label: 'Jadwal' }
+      ],
+      ADMIN_KANTOR: [
+        { to: '/app/dashboard', label: 'Dasbor' },
+        { to: '/app/lhpp', label: 'LHPP' },
+        { to: '/app/distributions', label: 'Distribusi' },
+        { to: '/app/orders', label: 'Booking' }
+      ],
+      MARKETING: [
+        { to: '/app/dashboard', label: 'Dasbor' },
+        { to: '/app/orders', label: 'Booking' },
+        { to: '/app/schedule', label: 'Jadwal' },
+        { to: '/app/clients', label: 'Klien' }
+      ],
+      MANAGER: [
+        { to: '/app/dashboard', label: 'Dasbor' },
+        { to: '/app/lhpp', label: 'LHPP' },
+        { to: '/app/orders', label: 'Booking' },
+        { to: '/app/schedule', label: 'Jadwal' }
+      ],
+      PIMPINAN: [
+        { to: '/app/dashboard', label: 'Dasbor' },
+        { to: '/app/lhpp', label: 'LHPP' },
+        { to: '/app/orders', label: 'Booking' },
+        { to: '/app/schedule', label: 'Jadwal' }
+      ],
+      ADMIN_SISTEM: [
+        { to: '/app/dashboard', label: 'Dasbor' },
+        { to: '/app/users', label: 'Pengguna' },
+        { to: '/app/orders', label: 'Booking' },
+        { to: '/app/lhpp', label: 'LHPP' }
+      ]
+    };
+
+    for (const [role, expected] of Object.entries(expectedPrimary)) {
+      const config = getMobileNavConfig(role);
+      expect(config.primary.map(({ to, label }) => ({ to, label }))).toEqual(expected);
+      const primaryPaths = new Set(config.primary.map(({ to }) => to.split('?')[0]));
+      const morePaths = config.moreGroups.flatMap(({ items }) =>
+        items.map(({ to }) => to.split('?')[0])
+      );
+      expect(morePaths.some((p) => primaryPaths.has(p))).toBe(false);
+    }
+  });
+
   it('expands nested Konfigurasi Sistem PJK3 sub-bab in SidebarNav and toggles it cleanly', () => {
     const items = getVisibleNav('ADMIN_SISTEM');
 
