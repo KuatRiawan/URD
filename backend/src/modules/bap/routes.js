@@ -335,11 +335,18 @@ export async function fetchFullBapContext(db, id) {
             u_insp.signature_url AS inspector_saved_sig_url,
             u_insp.signer_title AS inspector_saved_signer_title,
             u_insp_fa.storage_key AS inspector_saved_sig_storage_key,
+            u_act.full_name AS activity_inspector_name,
+            u_act.signature_file_id AS activity_insp_sig_file_id,
+            u_act.signature_url AS activity_insp_sig_url,
+            u_act.signer_title AS activity_insp_signer_title,
+            u_act_fa.storage_key AS activity_insp_sig_storage_key,
+            f_insp.owner_type AS inspector_sig_owner_type,
             f_insp.storage_key AS inspector_sig_storage_key,
             f_cli.storage_key AS client_sig_storage_key,
             l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status
      FROM bap_documents b
      JOIN inspections i ON i.id = b.inspection_id
+     LEFT JOIN inspection_activities ia ON ia.id = i.activity_id
      JOIN orders o ON o.id = b.order_id
      JOIN clients c ON c.id = o.client_id
      LEFT JOIN client_contacts cc ON cc.id = o.contact_id
@@ -352,6 +359,8 @@ export async function fetchFullBapContext(db, id) {
      LEFT JOIN equipment_types sub ON sub.id = t.equipment_subtype_id
      JOIN users u_insp ON u_insp.id = i.inspector_id
      LEFT JOIN file_attachments u_insp_fa ON u_insp_fa.id = u_insp.signature_file_id
+     LEFT JOIN users u_act ON u_act.id = ia.inspector_id
+     LEFT JOIN file_attachments u_act_fa ON u_act_fa.id = u_act.signature_file_id
      LEFT JOIN file_attachments f_insp ON f_insp.id = b.inspector_signature_file_id
      LEFT JOIN file_attachments f_cli ON f_cli.id = b.client_signature_file_id
      LEFT JOIN lhpp_documents l ON l.inspection_id = b.inspection_id
@@ -374,14 +383,22 @@ export async function fetchFullBapContext(db, id) {
       ? bap.document_data
       : {};
 
-  const effectiveInspectorSigFileId =
-    bap.inspector_signature_file_id || bap.inspector_saved_sig_file_id || null;
-  const effectiveInspectorSigStorageKey =
-    bap.inspector_sig_storage_key || (!bap.inspector_signature_file_id ? bap.inspector_saved_sig_storage_key : null) || null;
-  const effectiveInspectorSignerName =
-    bap.inspector_signer_name || bap.inspector_name;
-  const effectiveInspectorSignerTitle =
-    bap.inspector_signer_title || bap.inspector_saved_signer_title || 'Ahli K3 Spesialis';
+  const assignedInspectorName = bap.activity_inspector_name || bap.inspector_name;
+  const hasExplicitCustomBapSignature = Boolean(
+    bap.inspector_signature_file_id && bap.inspector_sig_owner_type === 'BAP_SIGNATURE'
+  );
+  const effectiveInspectorSigFileId = hasExplicitCustomBapSignature
+    ? bap.inspector_signature_file_id
+    : bap.activity_insp_sig_file_id || bap.inspector_saved_sig_file_id || bap.inspector_signature_file_id || null;
+  const effectiveInspectorSigStorageKey = hasExplicitCustomBapSignature
+    ? bap.inspector_sig_storage_key || null
+    : bap.activity_insp_sig_storage_key || bap.inspector_saved_sig_storage_key || bap.inspector_sig_storage_key || null;
+  const effectiveInspectorSignerName = hasExplicitCustomBapSignature
+    ? bap.inspector_signer_name || assignedInspectorName
+    : assignedInspectorName;
+  const effectiveInspectorSignerTitle = hasExplicitCustomBapSignature
+    ? bap.inspector_signer_title || bap.activity_insp_signer_title || bap.inspector_saved_signer_title || 'Ahli K3 Spesialis'
+    : bap.activity_insp_signer_title || bap.inspector_saved_signer_title || bap.inspector_signer_title || 'Ahli K3 Spesialis';
 
   return {
     ...bap,
@@ -415,6 +432,7 @@ export async function fetchFullBapContext(db, id) {
         ? true
         : null,
     inspection_notes: overrides.notes !== undefined ? overrides.notes : (bap.notes || ''),
+    inspector_name: assignedInspectorName,
     inspector_sig_file_id: effectiveInspectorSigFileId,
     inspector_signature_file_id: effectiveInspectorSigFileId,
     inspector_signer_name: effectiveInspectorSignerName,
@@ -424,9 +442,9 @@ export async function fetchFullBapContext(db, id) {
     inspector_signature_path: effectiveInspectorSigStorageKey
       ? resolveAttachmentPath(effectiveInspectorSigStorageKey)
       : null,
-    inspector_has_saved_sig: Boolean(bap.inspector_saved_sig_file_id),
-    inspector_saved_sig_url: bap.inspector_saved_sig_url || null,
-    inspector_saved_signer_title: bap.inspector_saved_signer_title || null,
+    inspector_has_saved_sig: Boolean(bap.activity_insp_sig_file_id || bap.inspector_saved_sig_file_id),
+    inspector_saved_sig_url: bap.activity_insp_sig_url || bap.inspector_saved_sig_url || null,
+    inspector_saved_signer_title: bap.activity_insp_signer_title || bap.inspector_saved_signer_title || null,
     client_sig_file_id: bap.client_signature_file_id,
     client_signature_path: bap.client_sig_storage_key
       ? resolveAttachmentPath(bap.client_sig_storage_key)
@@ -764,17 +782,24 @@ router.get('/', async (req, res, next) => {
               COALESCE(cc.phone, c.phone) AS contact_phone,
               t.name AS object_name, t.serial_number, t.capacity, t.install_location,
               oc.code AS category_code, oc.name AS category_name,
-              u.full_name AS inspector_name,
-              COALESCE(b.inspector_signature_file_id, u.signature_file_id) AS inspector_signature_file_id,
+              COALESCE(u_act.full_name, u.full_name) AS inspector_name,
+              CASE
+                WHEN f_insp.owner_type = 'BAP_SIGNATURE' THEN COALESCE(b.inspector_signer_name, u_act.full_name, u.full_name)
+                ELSE COALESCE(u_act.full_name, u.full_name)
+              END AS inspector_signer_name,
+              COALESCE(b.inspector_signature_file_id, u_act.signature_file_id, u.signature_file_id) AS inspector_signature_file_id,
               l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status
        FROM bap_documents b
        JOIN inspections i ON i.id = b.inspection_id
+       LEFT JOIN inspection_activities ia ON ia.id = i.activity_id
        JOIN orders o ON o.id = b.order_id
        JOIN clients c ON c.id = o.client_id
        LEFT JOIN client_contacts cc ON cc.id = o.contact_id
        JOIN test_objects t ON t.id = b.object_id
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN users u ON u.id = i.inspector_id
+       LEFT JOIN users u_act ON u_act.id = ia.inspector_id
+       LEFT JOIN file_attachments f_insp ON f_insp.id = b.inspector_signature_file_id
        LEFT JOIN lhpp_documents l ON l.inspection_id = b.inspection_id
        ${whereSql}
        ORDER BY b.updated_at DESC
@@ -1078,15 +1103,20 @@ router.post(
 async function finalizeBapDocumentInTx(db, cur, req, { reason = 'BAP difinalisasi dan siap dicetak' } = {}) {
   const id = cur.id;
 
-  // Pastikan aset tanda tangan tersimpan terpatri secara permanen pada record BAP jika sebelumnya mengacu pada profil
+  // Pastikan aset tanda tangan & nama Inspector sesuai penugasan terbaru tersimpan permanen
   await db.query(
     `UPDATE bap_documents
      SET inspector_signature_file_id = COALESCE(inspector_signature_file_id, $1),
-         inspector_signer_name = COALESCE(inspector_signer_name, $2),
-         inspector_signer_title = COALESCE(inspector_signer_title, $3),
+         inspector_signer_name = $2,
+         inspector_signer_title = $3,
          inspector_signed_at = COALESCE(inspector_signed_at, now())
      WHERE id = $4`,
-    [cur.inspector_signature_file_id, cur.inspector_signer_name, cur.inspector_signer_title, id]
+    [
+      cur.inspector_signature_file_id,
+      cur.effectiveInspectorSignerName || cur.inspector_name,
+      cur.effectiveInspectorSignerTitle || cur.inspector_signer_title || 'Ahli K3 Spesialis',
+      id
+    ]
   );
 
   const verificationCode = cur.verification_code || `URD-BAP-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;

@@ -126,6 +126,45 @@ describe('Stage 6.2 — Distribution Modal, Error Recovery & Numbering Save Read
     });
   });
 
+  it('DocumentDistributionPage auto-fills tanggal kirim hari ini (WIB) dan dapat memperbarui dokumen sepaket sekaligus', async () => {
+    const siblingItem = {
+      ...sampleItem,
+      id: 'dist-2',
+      document_type: 'BAP',
+      document_no: 'BAP-URD/2026/XII/0010'
+    };
+    mockApiGet.mockImplementation(async (url) => {
+      if (url === '/distributions/summary') {
+        return { data: { summary: { total_records: 2, ready_to_dispatch: 2, dispatched: 0, received: 0 } } };
+      }
+      return { data: { items: [sampleItem, siblingItem] } };
+    });
+    mockApiPatch.mockResolvedValue({ data: { distribution: { ...sampleItem, status: 'DIKIRIM' } } });
+
+    render(
+      <MemoryRouter>
+        <DocumentDistributionPage />
+      </MemoryRouter>
+    );
+
+    const [openBtn] = await screen.findAllByRole('button', { name: /Catat Pengiriman/i });
+    fireEvent.click(openBtn);
+
+    const dateInput = screen.getByLabelText(/Tanggal kirim aktual/i);
+    expect(dateInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(screen.getByText(/Sekaligus perbarui 1 dokumen lain dalam paket/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/Nomor Resi/i), { target: { value: 'RESI-BUNDLE-1' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Pengiriman/i }));
+
+    await waitFor(() => {
+      expect(mockApiPatch).toHaveBeenCalledTimes(2);
+    });
+    expect(mockApiPatch).toHaveBeenCalledWith('/distributions/dist-1/status', expect.objectContaining({ status: 'DIKIRIM', trackingReference: 'RESI-BUNDLE-1' }));
+    expect(mockApiPatch).toHaveBeenCalledWith('/distributions/dist-2/status', expect.objectContaining({ status: 'DIKIRIM', trackingReference: 'RESI-BUNDLE-1' }));
+    expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('2 dokumen berhasil diperbarui'), 'success');
+  });
+
   it('DocumentNumberingSection mengaktifkan tombol Simpan saat menerima 6 pola ter-normalisasi', () => {
     render(
       <DocumentNumberingSection

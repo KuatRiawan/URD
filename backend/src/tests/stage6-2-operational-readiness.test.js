@@ -756,4 +756,41 @@ describe('Stage 6.2 — Operational Readiness, Numbering, Distribution, Integrat
       expect(snap.client.name).toBe('PT Uji');
     });
   });
+
+  describe('7. BAP Inspector Name Sync After Reassignment', () => {
+    it('GET /bap dan GET /bap/:id menampilkan nama Inspector penugasan terbaru walau bap_documents masih menyimpan nama lama', async () => {
+      // Simulate stale inspector_signer_name on DRAF BAP while activity/inspection belong to inspectorOwner
+      await query(
+        `UPDATE bap_documents
+         SET status = 'DRAF',
+             inspector_signer_name = 'Inspector Lama Stale',
+             inspector_signature_file_id = NULL
+         WHERE id = $1`,
+        [bapId]
+      );
+
+      const listRes = await request(app)
+        .get('/api/v1/bap')
+        .query({ orderId })
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      const listRow = (listRes.body.items || []).find((row) => row.id === bapId);
+      expect(listRow).toBeTruthy();
+      expect(listRow.inspector_name).toBe(inspectorOwner.full_name);
+      expect(listRow.inspector_signer_name).toBe(inspectorOwner.full_name);
+
+      const detailRes = await request(app)
+        .get(`/api/v1/bap/${bapId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(detailRes.body.bap.inspector_name).toBe(inspectorOwner.full_name);
+      expect(detailRes.body.bap.inspector_signer_name).toBe(inspectorOwner.full_name);
+
+      // Restore FINAL status for clean state
+      await query(
+        `UPDATE bap_documents SET status = 'FINAL', inspector_signer_name = $2 WHERE id = $1`,
+        [bapId, inspectorOwner.full_name]
+      );
+    });
+  });
 });

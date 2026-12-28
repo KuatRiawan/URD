@@ -2124,6 +2124,32 @@ router.post(
                AND (inspector_id IS NULL OR inspector_id = ANY($3::uuid[]))`,
             [primaryInspectorId, id, removedInspectorIds]
           );
+          const { rows: inspUserRows } = await db.query(
+            `SELECT full_name, signer_title, signature_file_id FROM users WHERE id = $1`,
+            [primaryInspectorId]
+          );
+          const inspUser = inspUserRows[0];
+          if (inspUser) {
+            await db.query(
+              `UPDATE bap_documents
+               SET inspector_signer_name = $1,
+                   inspector_signer_title = $2,
+                   inspector_signature_file_id = $3,
+                   inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
+                   updated_at = now()
+               WHERE order_id = $4 AND status = 'DRAF'
+                 AND inspection_id IN (
+                   SELECT id FROM inspections WHERE order_id = $4 AND inspector_id = $5
+                 )`,
+              [
+                inspUser.full_name,
+                inspUser.signer_title || 'Ahli K3 Spesialis',
+                inspUser.signature_file_id || null,
+                id,
+                primaryInspectorId
+              ]
+            );
+          }
           await db.query(
             `UPDATE inspection_activities
              SET inspector_id = CASE

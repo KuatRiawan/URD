@@ -20,9 +20,28 @@ export function UpdateDistributionModal({
   setTrackingNumber,
   dispatchNotes,
   setDispatchNotes,
+  siblingItems = [],
+  applyToSiblings = false,
+  setApplyToSiblings,
   submitting,
   onSubmit
 }) {
+  const isLhppInitialDispatch =
+    selectedItem?.document_type === 'LHPP' &&
+    selectedItem?.status !== 'DIKIRIM' &&
+    selectedItem?.target_destination !== 'LAINNYA';
+  const isDigitalMedia = ['PORTAL', 'EMAIL', 'WHATSAPP'].includes(dispatchMedia);
+  const trackingLabel =
+    dispatchMedia === 'KURIR_FISIK'
+      ? 'Nomor Resi / Bukti Ekspedisi (Wajib untuk Kurir)'
+      : isDigitalMedia
+        ? 'Nomor Resi / Referensi Pengiriman (Opsional)'
+        : 'Nomor Resi / Nama Penerima (Opsional)';
+  const trackingHelper = isDigitalMedia
+    ? 'Tidak wajib isi resi untuk pengiriman digital — cukup klik Simpan Pengiriman.'
+    : dispatchMedia === 'KURIR_FISIK'
+      ? 'Cantumkan nomor resi/AWB atau catatan keterangan pengiriman kurir.'
+      : 'Isi nomor referensi atau nama penerima jika tersedia.';
   const modalFooter = (
     <div className="flex w-full items-center justify-end gap-2.5">
       <Button
@@ -83,24 +102,31 @@ export function UpdateDistributionModal({
             </p>
           </div>
 
-          <div>
-            <label htmlFor="dist-status" className="block font-bold text-slate-800 dark:text-slate-200 mb-1">
-              Status Baru Pengiriman
-            </label>
-            <select
-              id="dist-status"
-              disabled={submitting}
-              value={updateStatus}
-              onChange={(e) => setUpdateStatus(e.target.value)}
-              className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
-            >
-              <option value="DIKIRIM">Dalam Pengiriman (DIKIRIM)</option>
-              <option value="DITERIMA" disabled={selectedItem.document_type === 'LHPP' && selectedItem.status !== 'DIKIRIM' && selectedItem.target_destination !== 'LAINNYA'}>Telah Diterima (DITERIMA)</option>
-            </select>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-              Pilih Diterima hanya setelah dokumen benar-benar diterima. Resi atau catatan penerima wajib dicantumkan.
-            </p>
-          </div>
+          {isLhppInitialDispatch ? (
+            <div className="flex items-center justify-between rounded-lg border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/30 px-3 py-2">
+              <span className="font-semibold text-slate-700 dark:text-slate-200">Tahap Baru</span>
+              <span className="font-bold text-blue-700 dark:text-blue-300">Dalam Pengiriman (DIKIRIM)</span>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="dist-status" className="block font-bold text-slate-800 dark:text-slate-200 mb-1">
+                Status Baru Pengiriman
+              </label>
+              <select
+                id="dist-status"
+                disabled={submitting}
+                value={updateStatus}
+                onChange={(e) => setUpdateStatus(e.target.value)}
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
+              >
+                <option value="DIKIRIM">Dalam Pengiriman (DIKIRIM)</option>
+                <option value="DITERIMA">Telah Diterima (DITERIMA)</option>
+              </select>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                Pilih Diterima hanya setelah dokumen benar-benar diterima. Resi atau catatan penerima wajib dicantumkan.
+              </p>
+            </div>
+          )}
 
           {['DIKIRIM', 'DITERIMA'].includes(updateStatus) && (
             <div>
@@ -156,7 +182,7 @@ export function UpdateDistributionModal({
 
           <div>
             <label htmlFor="dist-tracking" className="block font-bold text-slate-800 dark:text-slate-200 mb-1">
-              Nomor Resi / Bukti Ekspedisi / Kode AWB
+              {trackingLabel}
             </label>
             <input
               id="dist-tracking"
@@ -164,9 +190,16 @@ export function UpdateDistributionModal({
               type="text"
               value={trackingNumber}
               onChange={(e) => setTrackingNumber(e.target.value)}
-              placeholder="Contoh: JNE-0291823901 atau Surat Jalan No. 102"
+              placeholder={
+                isDigitalMedia
+                  ? 'Opsional: nomor referensi email/portal/WA'
+                  : 'Contoh: JNE-0291823901 atau Surat Jalan No. 102'
+              }
               className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
             />
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              {trackingHelper}
+            </p>
           </div>
 
           <div>
@@ -176,13 +209,33 @@ export function UpdateDistributionModal({
             <textarea
               id="dist-notes"
               disabled={submitting}
-              rows={3}
+              rows={2}
               value={dispatchNotes}
               onChange={(e) => setDispatchNotes(e.target.value)}
               placeholder="Nama penerima paket, foto tanda terima, atau keterangan serah terima..."
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
             />
           </div>
+
+          {siblingItems.length > 0 && setApplyToSiblings && (
+            <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                disabled={submitting}
+                checked={Boolean(applyToSiblings)}
+                onChange={(e) => setApplyToSiblings(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#C81E1E] focus:ring-[#C81E1E]"
+              />
+              <span className="text-[11px] leading-snug text-slate-700 dark:text-slate-200">
+                <strong className="block font-semibold text-slate-900 dark:text-white">
+                  Sekaligus perbarui {siblingItems.length} dokumen lain dalam paket &amp; tujuan sama
+                </strong>
+                <span className="text-slate-500 dark:text-slate-400 font-mono">
+                  {siblingItems.map((s) => s.document_no || s.document_type).join(', ')}
+                </span>
+              </span>
+            </label>
+          )}
         </form>
       )}
     </Modal>
