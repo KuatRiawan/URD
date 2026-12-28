@@ -103,9 +103,9 @@ describe('Marketing Workspace Redesign: Comprehensive Verification Suite', () =>
       </MemoryRouter>
     );
 
-    const btn7D = screen.getByRole('button', { name: '7D' });
-    const btn90D = screen.getByRole('button', { name: '90D' });
-    const btn1Y = screen.getByRole('button', { name: '1Y' });
+    const btn7D = screen.getByRole('button', { name: '7 hari' });
+    const btn90D = screen.getByRole('button', { name: '90 hari' });
+    const btn1Y = screen.getByRole('button', { name: '1 tahun' });
 
     expect(btn7D).toBeDefined();
     expect(btn90D).toBeDefined();
@@ -180,10 +180,10 @@ describe('Marketing Workspace Redesign: Comprehensive Verification Suite', () =>
     );
 
     expect(screen.getAllByText('PT Petrochemical Nusantara').length).toBeGreaterThan(0);
-    expect(screen.getByText(/PIC.*Site/i)).toBeDefined();
+    expect(screen.getByText(/PIC.*Lokasi/i)).toBeDefined();
 
     // Click PIC tab
-    const picTab = screen.getByText(/PIC.*Site/i);
+    const picTab = screen.getByText(/PIC.*Lokasi/i);
     fireEvent.click(picTab);
     expect(screen.getByText('Ir. Bambang Tri')).toBeDefined();
     expect(screen.getByText('PIC Utama')).toBeDefined();

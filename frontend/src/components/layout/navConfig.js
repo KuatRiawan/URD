@@ -455,7 +455,7 @@ function buildNav(role) {
       {
         to: '/app/certificate-monitoring',
         group: 'Dokumen Teknis',
-        label: 'Monitoring Sertifikat',
+        label: 'Pemantauan Sertifikat',
         icon: ShieldCheck
       },
       {

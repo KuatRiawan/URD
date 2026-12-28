@@ -1,3 +1,4 @@
+import { roleDescriptions } from '../roleDescriptions.js';
 import { useState } from 'react';
 import { Eye, EyeSlash, ShieldCheck, User, WarningCircle } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
@@ -19,14 +20,6 @@ export function CreateUserModal({
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
-  const roleDescriptions = {
-    ADMIN_SISTEM: 'Memiliki kewenangan penuh administrasi sistem, manajemen pengguna, template dokumen, dan cadangan database.',
-    ADMIN_KANTOR: 'Bertanggung jawab atas penjadwalan Ahli K3, QC teknis berkas LHPP, registrasi Suket K3 Disnaker, dan serah terima BAST.',
-    AHLI_K3: 'Petugas berwenang pengujian lapangan: pemeriksaan fisik, pengisian checklist K3, perekaman foto bukti, dan penandatanganan digital BAP.',
-    INSPECTOR: 'Petugas inspeksi lapangan (ekuivalen Ahli K3) untuk pelaksanaan riksa uji dan pengisian form teknis.',
-    PIMPINAN: 'Akses pengawasan eksekutif terhadap SLA pengerjaan, beban kerja Ahli K3, laporan riksa uji, dan log audit operasional.',
-    MARKETING: 'Mengelola hubungan klien (CRM), pencatatan Booking, registrasi unit baru, dan memantau perpanjangan masa berlaku Suket.'
-  };
 
   const modalFooter = (
     <div className="flex items-center justify-end gap-2.5 w-full">
@@ -91,7 +84,7 @@ export function CreateUserModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Username (untuk Login) *
+                Nama Pengguna *
               </label>
               <input
                 type="text"

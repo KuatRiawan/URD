@@ -25,10 +25,10 @@ const DashboardPoCreator = lazy(() =>
 );
 
 const PERIOD_OPTIONS = [
-  { value: '7D', label: '7 Hr' },
-  { value: '30D', label: '30 Hr' },
-  { value: '90D', label: '90 Hr' },
-  { value: '1Y', label: '1 Thn' }
+  { value: '7D', label: '7 hari' },
+  { value: '30D', label: '30 hari' },
+  { value: '90D', label: '90 hari' },
+  { value: '1Y', label: '1 tahun' }
 ];
 
 function formatActivitySummary(act) {

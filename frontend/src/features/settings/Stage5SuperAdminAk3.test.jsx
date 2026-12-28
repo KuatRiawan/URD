@@ -120,8 +120,8 @@ describe('Stage 5 Frontend — AK3 Competency, Super Admin & Audit Log', () => {
         />
       </MemoryRouter>
     );
-    expect(screen.getByText(/Pengesahan LHPP \(AK3 Spesialis\)/)).toBeInTheDocument();
-    expect(screen.queryByText(/Mode Pantau Eksekutif \(Hanya Baca\)/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Pengesahan Ahli K3 Spesialis/)).toBeInTheDocument();
+    expect(screen.queryByText(/Mode Hanya Baca/)).not.toBeInTheDocument();
 
     rerender(
       <MemoryRouter>
@@ -138,8 +138,8 @@ describe('Stage 5 Frontend — AK3 Competency, Super Admin & Audit Log', () => {
         />
       </MemoryRouter>
     );
-    expect(screen.queryByText(/Pengesahan LHPP \(AK3 Spesialis\)/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Mode Pantau Eksekutif \(Hanya Baca\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/Pengesahan Ahli K3 Spesialis/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Mode Hanya Baca/)).toBeInTheDocument();
   });
 
   it('InspectorCompetencyTab loads live categories including ID 8 (ANCHOR)', async () => {
@@ -182,7 +182,7 @@ describe('Stage 5 Frontend — AK3 Competency, Super Admin & Audit Log', () => {
     });
   });
 
-  it('SuperAdminDashboardView displays honest "Belum Ada Backup" when totalBackups is 0', () => {
+  it('SuperAdminDashboardView displays honest "Belum Ada Cadangan" when totalBackups is 0', () => {
     render(
       <MemoryRouter>
         <SuperAdminDashboardView
@@ -195,7 +195,7 @@ describe('Stage 5 Frontend — AK3 Competency, Super Admin & Audit Log', () => {
         />
       </MemoryRouter>
     );
-    expect(screen.getByText(/Belum Ada Backup/)).toBeInTheDocument();
+    expect(screen.getByText(/Belum Ada Cadangan/)).toBeInTheDocument();
     expect(screen.getByText('7 Bidang K3')).toBeInTheDocument();
     expect(screen.getByText('PostgreSQL 18.3')).toBeInTheDocument();
   });

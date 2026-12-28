@@ -483,9 +483,9 @@ export function SuketPage({ defaultView = 'list' }) {
           activeView === 'register'
             ? 'Suket Belum Dicatat'
             : activeView === 'monitoring'
-            ? 'Monitoring Pengajuan Sertifikat'
+            ? 'Pemantauan Pengajuan Sertifikat'
             : isPimpinan
-              ? 'Monitoring Registri Suket K3'
+              ? 'Daftar Suket K3'
               : 'Registri Suket K3'
         }
         subtitle={
@@ -534,7 +534,7 @@ export function SuketPage({ defaultView = 'list' }) {
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                   }`}
                 >
-                  Monitoring Sertifikat
+                  Pemantauan Sertifikat
                 </button>
               </div>
             )}

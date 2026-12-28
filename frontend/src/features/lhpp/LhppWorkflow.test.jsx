@@ -66,15 +66,15 @@ it('opens a submitted LHPP directly outside the current filter and forwards it t
 
   render(<MemoryRouter initialEntries={['/app/lhpp?status=DRAF&lhppId=report']}><LhppPage /></MemoryRouter>);
   const dialog = await screen.findByRole('dialog');
-  const forward = within(dialog).getByRole('button', { name: 'Teruskan ke AK3' });
-  expect(within(dialog).getByRole('button', { name: 'Buka Berkas untuk Review' })).toBeVisible();
+  const forward = within(dialog).getByRole('button', { name: 'Teruskan ke Ahli K3' });
+  expect(within(dialog).getByRole('button', { name: 'Buka Berkas untuk Diperiksa' })).toBeVisible();
   await waitFor(() => expect(forward).toBeEnabled());
   fireEvent.click(forward);
 
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/lhpp/report/admin-review', {
     decision: 'APPROVE', specialistAk3Id: 'ak3', note: undefined
   }));
-  await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Teruskan ke AK3' })).toBeNull());
+  await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Teruskan ke Ahli K3' })).toBeNull());
 });
 
 it('uploads and sends the selected file in order, keeping the uploaded file available if sending fails', async () => {
@@ -96,7 +96,7 @@ it('uploads and sends the selected file in order, keeping the uploaded file avai
 
   render(<MemoryRouter initialEntries={['/app/lhpp?lhppId=report']}><LhppPage /></MemoryRouter>);
   const dialog = within(await screen.findByRole('dialog'));
-  fireEvent.change(dialog.getByLabelText('Pilih file dokumen LHPP Word atau PDF'), {
+  fireEvent.change(dialog.getByLabelText('Pilih berkas LHPP (Word atau PDF)'), {
     target: { files: [new File(['sample'], 'Forklift.docx')] }
   });
   expect(dialog.getByLabelText('Tanggal Pemeriksaan Aktual')).toHaveValue('2026-12-18');
@@ -133,8 +133,8 @@ it('shows the latest revision before upload with one preview for the inspector',
   render(<MemoryRouter initialEntries={['/app/lhpp?lhppId=report']}><LhppPage /></MemoryRouter>);
   const dialog = within(await screen.findByRole('dialog'));
   const note = dialog.getByText('Sesuaikan nomor seri pada foto.');
-  const file = dialog.getByLabelText('Pilih file dokumen LHPP Word atau PDF');
+  const file = dialog.getByLabelText('Pilih berkas LHPP (Word atau PDF)');
   expect(note.compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(dialog.getByRole('button', { name: 'Lihat berkas terunggah' })).toBeVisible();
+  expect(dialog.getByRole('button', { name: 'Lihat Berkas Terunggah' })).toBeVisible();
   expect(dialog.queryByText('Tinjau berkas Inspector')).toBeNull();
 });

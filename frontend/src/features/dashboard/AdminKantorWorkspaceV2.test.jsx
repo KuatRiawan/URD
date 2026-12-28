@@ -1,3 +1,4 @@
+import { BapTable } from '../bap/components/BapTable.jsx';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -94,7 +95,7 @@ describe('Admin Kantor Workspace V2 UI & Workflow Verification', () => {
     );
 
     const finalizeBtn = screen.getByRole('button', {
-      name: /Finalisasi & Kunci Berita Acara Riksa Uji \(BAP\)/i
+      name: /Finalisasi & Kunci BAP/i
     });
     expect(finalizeBtn).toBeInTheDocument();
     expect(finalizeBtn).not.toBeDisabled();
@@ -141,7 +142,7 @@ describe('Admin Kantor Workspace V2 UI & Workflow Verification', () => {
 
     expect(
       screen.queryByRole('button', {
-        name: /Finalisasi & Kunci Berita Acara Riksa Uji \(BAP\)/i
+        name: /Finalisasi & Kunci BAP/i
       })
     ).toBeNull();
   });
@@ -202,7 +203,7 @@ describe('Admin Kantor Workspace V2 UI & Workflow Verification', () => {
     expect(screen.getByText(/1 Unit = 1 BAP/i)).toBeInTheDocument();
     expect(screen.getAllByText(/STEAM BOILER 5 TON/i).length).toBeGreaterThanOrEqual(1);
     const finalizeBtn = screen.getByRole('button', {
-      name: /Finalisasi & Kunci Berita Acara Riksa Uji \(BAP\)/i
+      name: /Finalisasi & Kunci BAP/i
     });
     expect(finalizeBtn).toBeInTheDocument();
   });
@@ -247,4 +248,10 @@ describe('Admin Kantor Workspace V2 UI & Workflow Verification', () => {
     fireEvent.click(previewBtns[0]);
     expect(onPreviewBast).toHaveBeenCalledWith('order-99', 'PO-MB-2026-01');
   });
+});
+
+it('menampilkan status revisi BAP pada kartu seluler dan tabel desktop', () => {
+  render(<BapTable bapList={[{ id: 'bap-revisi', status: 'REVISI', bap_no: 'BAP-01' }]} />);
+  expect(screen.getAllByText('Revisi')).toHaveLength(2);
+  expect(screen.queryByText('Draf')).not.toBeInTheDocument();
 });

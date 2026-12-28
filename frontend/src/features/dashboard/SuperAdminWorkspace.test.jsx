@@ -84,24 +84,24 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       );
 
       // System Telemetry Header & Bar
-      expect(screen.getByText(/(Ruang Kerja|Workspace) Administrasi Sistem & Keamanan/i)).toBeDefined();
+      expect(screen.getByText(/Administrasi Sistem & Keamanan/i)).toBeDefined();
       expect(screen.getByText(/PostgreSQL/i)).toBeDefined();
       expect(screen.getByText(/Log Audit Terkunci/i)).toBeDefined();
       expect(screen.getByText(/42.8 MB/i)).toBeDefined();
 
       // 4 Metric cards
-      expect(screen.getByText(/Pengguna Sistem & RBAC/i)).toBeDefined();
+      expect(screen.getByText(/^Pengguna & Hak Akses/i)).toBeDefined();
       expect(screen.getByText(/Ahli K3 & Lisensi SKP/i)).toBeDefined();
-      expect(screen.getByText(/Master Bidang & Ceklis/i)).toBeDefined();
+      expect(screen.getByText(/^Bidang K3 & Ceklis/i)).toBeDefined();
       expect(screen.getByText(/Rekam Jejak Audit/i)).toBeDefined();
 
       // 6 Administration Hub items
-      expect(screen.getByText(/Manajemen Pengguna & RBAC/i)).toBeDefined();
-      expect(screen.getByText(/Master 7 Bidang K3 & Ceklis/i)).toBeDefined();
+      expect(screen.getByText(/Manajemen Pengguna & Hak Akses/i)).toBeDefined();
+      expect(screen.getByText(/Kelola Bidang K3 & Ceklis/i)).toBeDefined();
       expect(screen.getByText(/Format Penomoran Dokumen/i)).toBeDefined();
       expect(screen.getByText(/Profil Resmi Lembaga PJK3/i)).toBeDefined();
-      expect(screen.getByText(/WhatsApp Gateway & SMTP Email/i)).toBeDefined();
-      expect(screen.getByText(/Pencadangan Database & Recovery/i)).toBeDefined();
+      expect(screen.getByText(/Integrasi WhatsApp & Email/i)).toBeDefined();
+      expect(screen.getByText(/Cadangan & Pemulihan Data/i)).toBeDefined();
 
       // Recent Activity
       expect(screen.getByText(/Aktivitas Audit & Keamanan Terkini/i)).toBeDefined();
@@ -287,7 +287,7 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       expect(screen.getByText(/Profil Resmi & Identitas Lembaga PJK3/i)).toBeDefined();
       expect(screen.getByDisplayValue(/PT UPAYA RIKSA DAYA/i)).toBeDefined();
       expect(screen.getByDisplayValue(/KEP.543\/BINWASK3-PNK3\/VI\/2023/i)).toBeDefined();
-      expect(screen.getByText(/Pratinjau Kop Surat Dokumen \(Header Preview\)/i)).toBeDefined();
+      expect(screen.getByText(/Pratinjau Kop Surat/i)).toBeDefined();
     });
 
     it('DocumentNumberingSection displays numbering formats and live dynamic token evaluator', () => {
@@ -339,16 +339,16 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
         />
       );
 
-      expect(screen.getByText(/Pencadangan Database & Manajemen Arsip SQL Relasional/i)).toBeDefined();
+      expect(screen.getByText(/Cadangan Basis Data/i)).toBeDefined();
       expect(screen.getByText(/urd_db_backup_20261103_020000.sql.gz/i)).toBeDefined();
 
-      const runbookToggle = screen.getByText(/Buka Panduan Teknis CLI/i);
+      const runbookToggle = screen.getByText(/Buka Panduan/i);
       fireEvent.click(runbookToggle);
 
-      expect(screen.getByText(/Runbook Pemulihan Database \(Disaster Recovery\)/i)).toBeDefined();
+      expect(screen.getByText(/Pemulihan Basis Data/i)).toBeDefined();
       expect(screen.getByText(/pg_restore -U postgres/i)).toBeDefined();
 
-      const createBtn = screen.getByText(/Buat Snapshot Cadangan Sekarang/i);
+      const createBtn = screen.getByText(/Buat Cadangan/i);
       fireEvent.click(createBtn);
       expect(onCreateBackup).toHaveBeenCalled();
     });
@@ -532,11 +532,11 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
 
       render(<SystemInfoSection systemOverview={mockSystemOverview} />);
 
-      expect(screen.getByText(/Keandalan Database & Integritas Data/i)).toBeDefined();
+      expect(screen.getByText(/Status Basis Data/i)).toBeDefined();
       expect(screen.getByText(/PostgreSQL 16.2 on x86_64/i)).toBeDefined();
       expect(screen.getByText(/audit_logs_no_update \(Aktif\)/i)).toBeDefined();
-      expect(screen.getByText(/Arsitektur Peran Sistem \(Separation of Duties\)/i)).toBeDefined();
-      expect(screen.getByText(/ADMIN_SISTEM \(Super Admin\)/i)).toBeDefined();
+      expect(screen.getByText(/Peran dan Tanggung Jawab/i)).toBeDefined();
+      expect(screen.getByText(/Admin Sistem/i)).toBeDefined();
     });
   });
 });

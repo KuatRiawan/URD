@@ -24,7 +24,7 @@ import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
-import { formatDateTime } from '../../../lib/utils/format.js';
+import { BAP_STATUS_LABELS, formatDateTime } from '../../../lib/utils/format.js';
 
 export function BapDetailModal({
   selectedBap,
@@ -199,7 +199,7 @@ export function BapDetailModal({
       footer={
         <div className="flex w-full items-center justify-between gap-3 flex-wrap">
           <div className="text-xs text-slate-500 dark:text-slate-400">
-            Status: <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedBap.status === 'FINAL' ? 'Final' : selectedBap.status === 'REVISI' ? 'Revisi' : 'Draf'}</span> · Versi #{selectedBap.version || 1}
+            Status: <span className="font-semibold text-slate-800 dark:text-slate-200">{BAP_STATUS_LABELS[selectedBap.status] || 'Status belum tersedia'}</span> · Versi #{selectedBap.version || 1}
           </div>
           <Button variant="secondary" size="md" onClick={onClose}>
             Tutup
@@ -297,7 +297,7 @@ export function BapDetailModal({
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge variant={selectedBap.status === 'FINAL' ? 'success' : selectedBap.status === 'REVISI' ? 'warning' : 'neutral'}>
-                  {selectedBap.status === 'FINAL' ? 'Final' : selectedBap.status === 'REVISI' ? 'Revisi' : 'Draf'}
+                  {BAP_STATUS_LABELS[selectedBap.status] || 'Status belum tersedia'}
                 </Badge>
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                   1 Unit = 1 BAP

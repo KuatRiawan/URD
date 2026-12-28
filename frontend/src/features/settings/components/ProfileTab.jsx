@@ -72,7 +72,7 @@ export function ProfileTab({
                 htmlFor="usernameProfile"
                 className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] mb-1.5"
               >
-                Username
+                Nama Pengguna
               </label>
               <input
                 id="usernameProfile"

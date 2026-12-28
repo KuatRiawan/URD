@@ -227,7 +227,7 @@ describe('Marketing Remediation Frontend Verification', () => {
     const headerRow = actionBtn.closest('div.flex.items-start.justify-between');
     expect(headerRow).toBeTruthy();
     expect(headerRow.textContent).toContain('ORD/202612/0300');
-    expect(headerRow.textContent).toContain('Order Baru');
+    expect(headerRow.textContent).toContain('Booking Baru');
 
     // Dropdown renders in portal (document.body) with both actions
     fireEvent.click(actionBtn);

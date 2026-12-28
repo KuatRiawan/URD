@@ -524,7 +524,7 @@ export function ExecutiveDashboardView({
           {/* D. Progres Kegiatan Lapangan & Durasi Inspector (Consolidated, Zero Duplication) */}
           {data?.fieldOperations && (
             <section
-              aria-label="Monitoring Kegiatan Lapangan dan Durasi Inspector"
+              aria-label="Kegiatan Lapangan dan Durasi Pemeriksaan"
               className={`${SURFACE_CARD} overflow-hidden`}
             >
               <div className="px-4 sm:px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.07] space-y-2.5">
@@ -731,7 +731,7 @@ export function ExecutiveDashboardView({
                   {/* Period Segmented Switcher */}
                   <div className="inline-flex rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-white/[0.04] p-0.5 text-xs font-medium self-start sm:self-center">
                     {['7D', '30D', '90D', '1Y'].map((p) => {
-                      const pLabel = { '7D': '7 Hr', '30D': '30 Hr', '90D': '90 Hr', '1Y': '1 Thn' }[p];
+                      const pLabel = { '7D': '7 hari', '30D': '30 hari', '90D': '90 hari', '1Y': '1 tahun' }[p];
                       return (
                         <button
                           key={p}

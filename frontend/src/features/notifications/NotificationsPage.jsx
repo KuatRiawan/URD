@@ -217,7 +217,7 @@ export function NotificationsPage() {
                 : pushState.permission === 'denied'
                 ? 'Izin notifikasi diblokir pada browser ini. Buka Pengaturan Situs (ikon gembok di address bar) lalu ubah Notifikasi ke Izinkan.'
                 : pushState.subscribed
-                ? 'Tugas baru, review LHPP, dan pengesahan AK3 akan langsung masuk ke perangkat ini meski browser ditutup.'
+                ? 'Perangkat ini akan menerima notifikasi tugas, pemeriksaan LHPP, dan pengesahan Ahli K3.'
                 : 'Aktifkan agar penugasan baru, revisi LHPP, dan pembaruan operasional langsung muncul sebagai notifikasi di HP Anda.'}
             </p>
           </div>

@@ -151,7 +151,7 @@ describe('URD Business Workflow & Role Separation Tests', () => {
 
   it('Marketing navigation includes the inspection calendar', () => {
     const scheduleEntry = getVisibleNav('MARKETING').find((item) => item.to === '/app/schedule');
-    expect(scheduleEntry?.label).toBe('Kalender Inspeksi');
+    expect(scheduleEntry?.label).toBe('Jadwal Pemeriksaan');
     expect(getMobileNavConfig('MARKETING').primary.some((item) => item.to === '/app/schedule')).toBe(true);
   });
 
@@ -248,7 +248,7 @@ describe('URD Business Workflow & Role Separation Tests', () => {
     );
 
     // Verify right column elements for Marketing
-    expect(screen.getByText(/Pengingat Suket \(Repeat Order\)/i)).toBeDefined();
+    expect(screen.getByText(/Pengingat Suket \(Perpanjangan\)/i)).toBeDefined();
     expect(screen.getByText(/Booking Klien Terkini Dipantau/i)).toBeDefined();
     expect(screen.getByText(/Aksi Cepat Marketing/i)).toBeDefined();
     expect(screen.getByText('PT Aneka Kimia')).toBeDefined();

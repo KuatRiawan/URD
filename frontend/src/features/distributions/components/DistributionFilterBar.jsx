@@ -56,7 +56,7 @@ export function DistributionFilterBar({
             className="h-9 px-3 rounded-[10px] text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
           >
             <ArrowClockwise size={14} />
-            <span>Reset</span>
+            <span>Hapus Filter</span>
           </button>
         )}
       </div>

@@ -74,7 +74,7 @@ describe('Stage 4 — Manager Read-Only & Monitoring Frontend Suite', () => {
     );
 
     expect(await screen.findByText('Suket Jatuh Tempo')).toBeInTheDocument();
-    expect(screen.getByText('Pengesahan AK3')).toBeInTheDocument();
+    expect(screen.getByText('Pengesahan Ahli K3')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Suket & Distribusi/i }));
     expect(screen.getByText(/Suket K3 Kedaluwarsa dlm 5 Hari/i)).toBeInTheDocument();
@@ -158,6 +158,6 @@ describe('Stage 4 — Manager Read-Only & Monitoring Frontend Suite', () => {
 
     expect(screen.getAllByRole('button', { name: /Pratinjau & Unduh LHPP/i })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /Tinjau berkas Inspector/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Teruskan ke AK3|Sahkan|Kembalikan|Kirim ke Admin/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Teruskan ke Ahli K3|Sahkan|Kembalikan|Kirim ke Admin/i })).not.toBeInTheDocument();
   });
 });

@@ -16,8 +16,8 @@ it('retries a failed queue and reloads it only when a new summary arrives', asyn
   const initial = {};
   const { rerender } = render(view(initial));
   expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
-  fireEvent.click(await screen.findByRole('button', { name: 'Coba lagi' }));
-  expect(await screen.findByText('Seluruh Pekerjaan Terkendali')).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'Coba Lagi' }));
+  expect(await screen.findByText('Tidak Ada Antrean Mendesak')).toBeVisible();
   rerender(view(initial));
   expect(api.get).toHaveBeenCalledTimes(2);
   rerender(view({}));

@@ -123,3 +123,14 @@ Pada seluruh antarmuka **Inspector**, **Pemeriksaan Admin (QC)**, **Pengesahan A
 - **Loading state:** `Memuat <objek>...` (`Memuat dasbor...`, `Memuat daftar Booking...`).
 - **Empty state:** judul pendek (`Belum ada data klien`) + 1 kalimat panduan singkat (`Data belum tersedia atau tidak sesuai dengan pencarian.`).
 - **Konfirmasi aksi berisiko:** sebutkan dampak secara jelas dan beri tombol aksi spesifik (`Ya, Keluar`, `Ya, Ubah Peran`, `Batalkan Booking`).
+
+## 7. Penerapan lintas peran
+
+- Bedakan nomor Booking internal dan nomor PO/SPK dari klien. Jika keduanya tersedia, beri label masing-masing. Jangan mengubah nomor untuk memperbaiki label.
+- Marketing mengatur jadwal dan penugasan. Inspector mengirim LHPP. Admin memeriksa kelengkapan dan meneruskan laporan ke Ahli K3 Spesialis. Pengesahan teknis memerlukan kompetensi aktif sesuai bidang serta penugasan pada LHPP tersebut. Jabatan pengguna saja tidak menentukan hak pengesahan.
+- Gunakan **Kembalikan ke Inspector** untuk tindakan, **Revisi** untuk status, dan **catatan revisi** untuk instruksi. Pertahankan **Persetujuan** pada tindakan lain yang memang berupa persetujuan.
+- Bedakan pengajuan ke Disnaker, penerbitan Suket, dan distribusi paket ke klien. **Dikirim** belum berarti **Diterima**. **Final** belum berarti **Terbit**.
+- Tulis rentang waktu seperti **7 hari** dan **1 tahun**. Pertahankan nilai filter internal. Gunakan **Hapus Filter** untuk mengembalikan pencarian ke kondisi awal.
+- Nama bagian yang panjang boleh turun baris. Nama pengguna, nomor SKP, dan bidang harus bisa dibaca utuh pada rincian pilihan pengesah. Jangan menampilkan tanggal atau status aktif rekaan saat tanggal tidak tersedia.
+- Untuk kesalahan, jelaskan tindakan yang gagal dan cara mencoba kembali bila aman. Jangan menampilkan pesan data kosong sebagai bukti tidak adanya data ketika permintaan gagal.
+- Uji nama aksesibel serta perilaku kontrol setelah teks berubah. Jangan mengubah ID, nama kolom, nilai status, penanda templat, atau tag pemetaan foto untuk memperbaiki teks.

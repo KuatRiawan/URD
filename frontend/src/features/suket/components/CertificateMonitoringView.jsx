@@ -146,7 +146,7 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal memuat monitoring pengajuan sertifikat.'
+          'Pengajuan sertifikat gagal dimuat.'
       );
     } finally {
       setLoading(false);
@@ -298,7 +298,7 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
               <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
-                aria-label="Cari Monitoring Sertifikat"
+                aria-label="Cari sertifikat"
                 value={filters.q}
                 onChange={(e) => updateFilter('q', e.target.value)}
                 placeholder="Cari PO, No. Suket, klien..."
@@ -326,10 +326,10 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
                 size="sm"
                 icon={X}
                 onClick={resetFilters}
-                aria-label="Reset semua filter sertifikat"
-                title="Reset filter"
+                aria-label="Hapus semua filter sertifikat"
+                title="Hapus filter"
               >
-                Reset
+                Hapus Filter
               </Button>
             )}
           </div>
@@ -426,7 +426,7 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
 
       {/* Results */}
       {loading ? (
-        <LoadingState label="Memuat data monitoring pengajuan sertifikat..." />
+        <LoadingState label="Memuat pengajuan sertifikat..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadMonitoring} />
       ) : items.length === 0 ? (

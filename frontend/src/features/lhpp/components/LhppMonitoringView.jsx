@@ -274,7 +274,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal memuat data Monitoring LHPP.'
+          'Data LHPP gagal dimuat. Coba lagi.'
       );
     } finally {
       if (requestId.current === current) setLoading(false);
@@ -421,7 +421,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
       : []),
     {
       key: 'reviewAdmin',
-      label: 'Review Admin',
+      label: 'Pemeriksaan Admin',
       count: summary.waitingAdminReview,
       active: filters.status === 'MENUNGGU_REVIEW_ADMIN',
       onClick: () =>
@@ -429,7 +429,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
     },
     {
       key: 'ak3',
-      label: 'Pengesahan AK3',
+      label: 'Pengesahan Ahli K3',
       count: summary.waitingAk3Approval,
       active: filters.status === 'MENUNGGU_PENGESAHAN_AK3',
       onClick: () =>
@@ -578,10 +578,10 @@ export function LhppMonitoringView({ onOpenDetail }) {
                 size="sm"
                 icon={X}
                 onClick={resetFilters}
-                aria-label="Reset semua filter"
-                title="Reset filter"
+                aria-label="Hapus semua filter"
+                title="Hapus filter"
               >
-                Reset
+                Hapus Filter
               </Button>
             )}
           </div>
@@ -593,7 +593,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             <div>
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status LHPP</label>
               <select
-                aria-label="Filter Status LHPP Monitoring"
+                aria-label="Filter Status LHPP"
                 value={filters.status}
                 onChange={(e) => updateFilter('status', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
@@ -707,14 +707,14 @@ export function LhppMonitoringView({ onOpenDetail }) {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status Review Admin</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status Pemeriksaan Admin</label>
               <select
-                aria-label="Status Review Admin"
+                aria-label="Status Pemeriksaan Admin"
                 value={filters.reviewStatus}
                 onChange={(e) => updateFilter('reviewStatus', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
               >
-                <option value="">Semua Status Review</option>
+                <option value="">Semua Status Pemeriksaan</option>
                 {Object.entries(REVIEW_STATUS_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
@@ -723,9 +723,9 @@ export function LhppMonitoringView({ onOpenDetail }) {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status Pengesahan AK3</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status Pengesahan Ahli K3</label>
               <select
-                aria-label="Status Pengesahan AK3"
+                aria-label="Status Pengesahan Ahli K3"
                 value={filters.ak3Status}
                 onChange={(e) => updateFilter('ak3Status', e.target.value)}
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
@@ -895,7 +895,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                   <TableCell isHeader>Booking &amp; Unit Alat</TableCell>
                   <TableCell isHeader>Inspector &amp; Tgl Periksa</TableCell>
                   <TableCell isHeader>Progres Tahap</TableCell>
-                  <TableCell isHeader>Durasi &amp; SLA</TableCell>
+                  <TableCell isHeader>Durasi dan Batas Waktu</TableCell>
                   <TableCell isHeader align="right">Aksi</TableCell>
                 </tr>
               </TableHead>

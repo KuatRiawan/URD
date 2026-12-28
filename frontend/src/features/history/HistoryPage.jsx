@@ -102,7 +102,7 @@ export function HistoryPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Riwayat Pengujian K3' : 'Riwayat Pengujian Klien'}
+        title={isPimpinan ? 'Riwayat Pengujian K3' : 'Riwayat Pengujian Klien'}
         subtitle={
           total > 0
             ? `${total} arsip pemeriksaan · Dokumen BAP, LHPP, dan masa berlaku unit K3.`

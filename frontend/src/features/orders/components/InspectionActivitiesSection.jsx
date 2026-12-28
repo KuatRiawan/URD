@@ -14,7 +14,7 @@ import {
 import { api } from '../../../lib/api/axios.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
-import { formatDate, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
+import { BAP_STATUS_LABELS, formatDate, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { ACTIVITY_STATUS_LABELS, SCHEDULE_STATUS_LABELS } from '../orderConstants.js';
 
 const INSPECTION_STATUS_LABELS = {
@@ -24,14 +24,6 @@ const INSPECTION_STATUS_LABELS = {
   TERKIRIM: 'Terkirim',
   PERLU_REVISI: 'Perlu Revisi',
   REVISI_INSPECTOR: 'Revisi Inspector'
-};
-
-const BAP_STATUS_LABELS = {
-  DRAF: 'Draf',
-  MENUNGGU_TTD: 'Menunggu Tanda Tangan',
-  FINAL: 'Final',
-  TERBIT: 'Terbit',
-  DIBATALKAN: 'Dibatalkan'
 };
 
 const SCHEDULE_TONE = {

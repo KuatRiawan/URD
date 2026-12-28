@@ -18,7 +18,7 @@ import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
-import { formatDate, formatDateTime, LHPP_STATUS_LABELS, ROLE_LABELS } from '../../../lib/utils/format.js';
+import { BAP_STATUS_LABELS, formatDate, formatDateTime, LHPP_STATUS_LABELS, ROLE_LABELS } from '../../../lib/utils/format.js';
 import { SLA_TONE, STATUS_TONE } from '../lhppConstants.js';
 import { LHPP_DISTRIBUTION_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { LhppPhotosSection } from './LhppPhotosSection.jsx';
@@ -485,7 +485,6 @@ export function LhppDetailModal({
                   <ShieldCheck size={16} className="text-blue-600" weight="bold" />
                   <span>Periksa LHPP dan Teruskan ke Ahli K3</span>
                 </h4>
-                <Badge tone="info">Menunggu Pemeriksaan Admin</Badge>
               </div>
               {detailLhpp.source_file_name && (
                 <Button variant="outline" size="sm" icon={Eye} onClick={() => handlePreviewUploadedDoc?.(detailLhpp)}>
@@ -516,10 +515,7 @@ export function LhppDetailModal({
                     </option>
                     {eligibleAk3.map((ak3) => (
                       <option key={ak3.id} value={ak3.id}>
-                        {ak3.full_name} [{ROLE_LABELS[ak3.role] || ak3.role}] —{' '}
-                        {ak3.category_code || detailLhpp.category_code || 'AK3'} · SKP{' '}
-                        {ak3.certificate_no || 'Aktif'} (s.d.{' '}
-                        {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
+                        {ak3.full_name} · {ak3.certificate_no || ak3.category_code || 'Ahli K3'} · {ROLE_LABELS[ak3.role] || ak3.role}
                       </option>
                     ))}
                   </select>
@@ -527,7 +523,7 @@ export function LhppDetailModal({
                     const selectedAk3 = eligibleAk3.find((item) => item.id === selectedAk3Id);
                     if (!selectedAk3) return null;
                     return (
-                      <div className="mt-1.5 rounded-lg border border-blue-200/80 dark:border-blue-900/60 bg-white/80 dark:bg-slate-900/60 px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 space-y-0.5">
+                      <div className="mt-1.5 rounded-lg border border-blue-200/80 dark:border-blue-900/60 bg-white/80 dark:bg-slate-900/60 px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 space-y-0.5 break-words">
                         <div className="font-semibold text-slate-900 dark:text-white">
                           {selectedAk3.full_name} · {ROLE_LABELS[selectedAk3.role] || selectedAk3.role}
                         </div>
@@ -536,7 +532,7 @@ export function LhppDetailModal({
                         </div>
                         {selectedAk3.scope && <div>Ruang lingkup: {selectedAk3.scope}</div>}
                         <div className="text-emerald-700 dark:text-emerald-400">
-                          Status: Aktif s.d. {selectedAk3.valid_until ? formatDate(selectedAk3.valid_until) : '-'}
+                          Berlaku hingga {selectedAk3.valid_until ? formatDate(selectedAk3.valid_until) : '—'}
                         </div>
                       </div>
                     );
@@ -710,12 +706,11 @@ export function LhppDetailModal({
                 <Badge tone={STATUS_TONE[detailLhpp.status] || 'neutral'}>
                   {LHPP_STATUS_LABELS[detailLhpp.status] || detailLhpp.status}
                 </Badge>
-                <span className="text-xs font-mono text-slate-700 dark:text-slate-300 font-semibold">
-                  Booking: {detailLhpp.po_number || detailLhpp.order_no}
-                </span>
+                {detailLhpp.order_no && <span className="text-xs font-mono break-all">Booking: {detailLhpp.order_no}</span>}
+                {detailLhpp.po_number && <span className="text-xs font-mono break-all">PO/SPK: {detailLhpp.po_number}</span>}
                 {detailLhpp.bap_no && (
                   <span className="text-xs font-mono text-[#C81E1E] dark:text-red-400 font-bold">
-                    · BAP: {detailLhpp.bap_no} ({detailLhpp.bap_status === 'FINAL' ? 'Final' : detailLhpp.bap_status === 'REVISI' ? 'Revisi' : 'Draf'})
+                    · BAP: {detailLhpp.bap_no} ({BAP_STATUS_LABELS[detailLhpp.bap_status] || 'Status belum tersedia'})
                   </span>
                 )}
                 {published && (
@@ -1208,7 +1203,7 @@ export function LhppDetailModal({
                   {detailLhpp.bap_no || '-'}
                 </span>
                 <Badge tone={detailLhpp.bap_status === 'FINAL' ? 'success' : 'warning'}>
-                  {detailLhpp.bap_status === 'FINAL' ? 'BAP Final' : 'Draf BAP'}
+                  {detailLhpp.bap_status === 'DRAF' ? 'Draf BAP' : `BAP ${BAP_STATUS_LABELS[detailLhpp.bap_status] || '—'}`}
                 </Badge>
               </div>
               <button

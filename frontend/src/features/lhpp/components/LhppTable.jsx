@@ -12,6 +12,15 @@ import {
 import { CONCLUSION_LABELS, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { STATUS_TONE } from '../lhppConstants.js';
 
+function BookingReference({ item }) {
+  return (
+    <span className="block font-mono break-all whitespace-normal">
+      {item.order_no && <span className="block">Booking: {item.order_no}</span>}
+      {item.po_number && <span className="block">PO/SPK: {item.po_number}</span>}
+    </span>
+  );
+}
+
 function getLhppAttention(item) {
   switch (item.status) {
     case 'MENUNGGU_REVIEW_ADMIN':
@@ -114,9 +123,10 @@ export function LhppTable({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Klien / Booking:</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200 text-right truncate max-w-[200px]">
-                  {item.client_name} ({item.po_number || item.order_no})
+                <span className="text-slate-500 dark:text-slate-400">Klien:</span>
+                <span className="font-medium text-slate-800 dark:text-slate-200 text-right break-words max-w-[200px]">
+                  {item.client_name}
+                  <BookingReference item={item} />
                 </span>
               </div>
               <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800/80">
@@ -256,7 +266,7 @@ export function LhppTable({
                 <TableCell className="!px-3 text-xs max-w-[165px]">
                   <div className="font-bold text-slate-900 dark:text-slate-100 truncate">{item.client_name}</div>
                   <div className="font-mono text-slate-500 dark:text-slate-400 truncate">
-                    Booking: {item.po_number || item.order_no}
+                    <BookingReference item={item} />
                   </div>
                 </TableCell>
                 <TableCell className="!px-3 text-xs max-w-[175px]">

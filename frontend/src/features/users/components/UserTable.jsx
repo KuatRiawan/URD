@@ -120,7 +120,7 @@ export function UserTable({ users, onViewUser, onEditUser, onToggleActive }) {
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader>Nama, Username &amp; ID</TableCell>
+              <TableCell isHeader>Identitas Pengguna</TableCell>
               <TableCell isHeader>Peran Sistem (RBAC)</TableCell>
               <TableCell isHeader>Telepon</TableCell>
               <TableCell isHeader>Login Terakhir</TableCell>

@@ -393,14 +393,14 @@ export function SuperAdminConsole() {
       const res = await api.post('/system-settings/backups');
       setFeedback({
         type: 'success',
-        message: res.data?.message || `Snapshot backup ${res.data?.backup?.filename} berhasil dibuat dan diamankan.`
+        message: res.data?.message || `Cadangan ${res.data?.backup?.filename || 'basis data'} berhasil dibuat.`
       });
       const bkRes = await api.get('/system-settings/backups');
       setBackups(bkRes.data?.items || []);
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.error?.message || err.response?.data?.message || 'Gagal membuat snapshot backup database.'
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Cadangan gagal dibuat.'
       });
     } finally {
       setCreatingBackup(false);
@@ -423,7 +423,7 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memverifikasi integritas file backup.'
+        message: err.response?.data?.error?.message || err.response?.data?.message || 'Keutuhan cadangan gagal diverifikasi.'
       });
     } finally {
       setVerifyingBackupId(null);
@@ -446,7 +446,7 @@ export function SuperAdminConsole() {
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.response?.data?.error?.message || 'Gagal mengunduh file arsip snapshot database.'
+        message: err.response?.data?.error?.message || 'Cadangan gagal diunduh.'
       });
     }
   };

@@ -265,7 +265,7 @@ export function IssuesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Kendala Operasional' : 'Kendala Operasional'}
+        title={isPimpinan ? 'Pemantauan Kendala Operasional' : 'Kendala Operasional'}
         subtitle={
            !canCreate
             ? 'Pantau kendala dan tindak lanjut tim operasional.'

@@ -152,7 +152,7 @@ export function CompanyProfileSection({
           {/* Pratinjau Kop Surat Resmi */}
           <div className="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center space-y-1">
             <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
-              Pratinjau Kop Surat Dokumen (Header Preview)
+              Pratinjau Kop Surat
             </span>
             <h5 className="font-extrabold text-sm text-slate-900 dark:text-slate-100 tracking-wide">
               {companyForm.company_name || 'PT UPAYA RIKSA DAYA'}

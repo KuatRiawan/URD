@@ -47,10 +47,10 @@ export function InspectionStepNav({
               className={isActive ? 'text-[#C81E1E] dark:text-rose-400 shrink-0' : 'text-slate-400 shrink-0'}
             />
             <div className="min-w-0">
-              <div className="text-[11px] sm:text-sm font-extrabold tracking-wide leading-tight truncate">
+              <div className="text-[11px] sm:text-sm font-extrabold tracking-wide leading-tight whitespace-normal">
                 {tab.title}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5 truncate">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5 whitespace-normal">
                 {subText}
               </div>
             </div>

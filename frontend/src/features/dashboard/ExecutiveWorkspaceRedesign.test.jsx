@@ -96,7 +96,7 @@ describe('Executive Management Workspace Redesign Tests', () => {
       </BrowserRouter>
     );
 
-    expect(await screen.findByText('Seluruh Pekerjaan Terkendali')).toBeDefined();
+    expect(await screen.findByText('Tidak Ada Antrean Mendesak')).toBeDefined();
 
     // Health Badge (shows Perhatian Diperlukan because openIssues = 3)
     expect(screen.getByText(/Perhatian Diperlukan/i)).toBeDefined();
@@ -108,7 +108,7 @@ describe('Executive Management Workspace Redesign Tests', () => {
     expect(screen.getByText(/Suket Habis/i)).toBeDefined();
 
     // Pipeline Tracker
-    expect(screen.getByText(/Jalur Siklus Operasional Unit & Dokumen/i)).toBeDefined();
+    expect(screen.getByText(/Alur Operasional Unit & Dokumen/i)).toBeDefined();
 
     // Sub-navigasi kini berada di sidebar, bukan sebagai tab di dalam halaman.
     expect(screen.queryByText(/Ringkasan Eksekutif/i)).toBeNull();

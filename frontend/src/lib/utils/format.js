@@ -205,3 +205,12 @@ export function formatRelativeTime(value) {
   if (diffDays < 30) return `${diffDays} hari lalu`;
   return formatDate(value);
 }
+
+export const BAP_STATUS_LABELS = {
+  DRAF: 'Draf',
+  REVISI: 'Revisi',
+  MENUNGGU_TTD: 'Menunggu Tanda Tangan',
+  FINAL: 'Final',
+  TERBIT: 'Terbit',
+  DIBATALKAN: 'Dibatalkan'
+};

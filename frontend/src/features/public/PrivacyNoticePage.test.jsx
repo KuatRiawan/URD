@@ -22,7 +22,7 @@ describe('PrivacyNoticePage (UU PDP No. 27 Tahun 2022)', () => {
     expect(screen.getByText(/\(021\) 489 1409/i)).toBeTruthy();
     expect(screen.getByText(/urd@upayariksadaya\.com/i)).toBeTruthy();
 
-    const backLink = screen.getByRole('link', { name: /Kembali ke Login/i });
+    const backLink = screen.getByRole('link', { name: /Kembali ke Halaman Masuk/i });
     expect(backLink.getAttribute('href')).toBe('/login');
   });
 
@@ -36,6 +36,6 @@ describe('PrivacyNoticePage (UU PDP No. 27 Tahun 2022)', () => {
     );
 
     expect(screen.getByRole('button', { name: /^Kembali$/i })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Kembali ke Login/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Kembali ke Halaman Masuk/i })).toBeNull();
   });
 });

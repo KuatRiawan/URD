@@ -313,7 +313,7 @@ export function LhppPage({ defaultView = 'list' }) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal memproses review Admin LHPP.'
+          'Hasil pemeriksaan Admin gagal disimpan.'
       );
       return false;
     } finally {

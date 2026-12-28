@@ -417,8 +417,8 @@ export function DocumentDistributionPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={isReadOnly ? 'Monitoring Distribusi Dokumen K3' : 'Distribusi & BAST Klien'}
-        subtitle="Pengiriman paket dokumen (Suket, LHPP, BAP) ke klien beserta BAST dan verifikasi masa berlaku pengingat."
+        title={isReadOnly ? 'Pemantauan Distribusi Dokumen K3' : 'Distribusi & BAST Klien'}
+        subtitle="Pantau pengiriman Suket, LHPP, dan BAP ke klien beserta bukti serah terima (BAST)."
         actions={
           <div className="flex items-center gap-2 ml-auto sm:ml-0">
             <div className="inline-flex rounded-xl border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#151821] p-0.5">

@@ -74,14 +74,14 @@ describe('PT Upaya Riksa Daya Frontend Routing, Auth & Guard', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Masuk ke Sistem Internal/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Masuk$/i })).toBeInTheDocument();
     });
 
-    const submitBtn = screen.getByRole('button', { name: /Masuk ke Sistem Internal/i });
+    const submitBtn = screen.getByRole('button', { name: /^Masuk$/i });
     fireEvent.click(submitBtn);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /Masukkan username akun Anda/i
+      /Masukkan nama pengguna Anda/i
     );
 
     const passwordInput = screen.getByLabelText(/Kata Sandi/i, { selector: 'input' });

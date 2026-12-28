@@ -23,7 +23,7 @@ const MATRIX_GROUPS = [
     group: 'Dokumen & Sertifikasi',
     rows: [
       { name: 'Dokumen LHPP & QC Admin', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'manage', PIMPINAN: 'view', MARKETING: 'view' } },
-      { name: 'Pengesahan AK3 Spesialis*', perms: { ADMIN_SISTEM: 'none', ADMIN_KANTOR: 'none', AHLI_K3: 'manage', PIMPINAN: 'manage', MARKETING: 'none' } },
+      { name: 'Pengesahan Ahli K3 Spesialis*', perms: { ADMIN_SISTEM: 'none', ADMIN_KANTOR: 'none', AHLI_K3: 'manage', PIMPINAN: 'manage', MARKETING: 'none' } },
       { name: 'Berita Acara (BAP)', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'manage', PIMPINAN: 'view', MARKETING: 'none' } },
       { name: 'Distribusi & BAST', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'none', PIMPINAN: 'view', MARKETING: 'none' } },
       { name: 'Registri Suket K3', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'manage', AHLI_K3: 'view', PIMPINAN: 'view', MARKETING: 'view' } }
@@ -34,7 +34,7 @@ const MATRIX_GROUPS = [
     rows: [
       { name: 'Pengguna & SKP AK3', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'view', AHLI_K3: 'none', PIMPINAN: 'view', MARKETING: 'none' } },
       { name: 'Log Audit', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'none', AHLI_K3: 'none', PIMPINAN: 'view', MARKETING: 'none' } },
-      { name: 'Pengaturan & Backup', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'none', AHLI_K3: 'none', PIMPINAN: 'none', MARKETING: 'none' } }
+      { name: 'Pengaturan dan Cadangan', perms: { ADMIN_SISTEM: 'full', ADMIN_KANTOR: 'none', AHLI_K3: 'none', PIMPINAN: 'none', MARKETING: 'none' } }
     ]
   }
 ];

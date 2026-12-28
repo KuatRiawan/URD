@@ -126,7 +126,7 @@ export function ManagementDashboardView({
   const roleHeader = isMarketing
     ? {
         title: 'Dasbor Komersial & Relasi Klien',
-        subtitle="Pantau klien, progres Booking, dan peluang perpanjangan Suket K3."
+        subtitle: 'Pantau klien, progres Booking, dan peluang perpanjangan Suket K3.'
       }
     : isAdminKantor
     ? {
@@ -759,7 +759,7 @@ export function ManagementDashboardView({
               {/* Period Button Group */}
               <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5 text-xs font-semibold self-start sm:self-center shadow-2xs">
                 {['7D', '30D', '90D', '1Y'].map((p) => {
-                  const pLabel = { '7D': '7 Hr', '30D': '30 Hr', '90D': '90 Hr', '1Y': '1 Thn' }[p];
+                  const pLabel = { '7D': '7 hari', '30D': '30 hari', '90D': '90 hari', '1Y': '1 tahun' }[p];
                   return (
                     <button
                       key={p}

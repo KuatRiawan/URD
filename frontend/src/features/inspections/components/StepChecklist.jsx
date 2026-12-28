@@ -478,7 +478,7 @@ export function StepChecklist({
 
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-3">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-              Item Pemeriksaan Visual (Tabel 6 Kolom: No, Komponen, Hasil Uji, Memenuhi, Tidak Memenuhi, Keterangan):
+              Hasil Pemeriksaan Visual
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
               <div className="p-2.5 bg-white dark:bg-slate-900 rounded border border-slate-200 dark:border-slate-800">

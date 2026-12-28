@@ -266,7 +266,7 @@ export function SchedulePage() {
           isMarketing
             ? 'Kalender Jadwal Inspeksi'
             : isScheduleMonitor
-              ? 'Monitoring Jadwal & Penugasan K3'
+              ? 'Pemantauan Jadwal & Penugasan K3'
               : 'Jadwal & Penugasan K3'
         }
         subtitle={

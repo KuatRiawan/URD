@@ -186,7 +186,7 @@ export function RemindersPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Masa Berlaku Suket' : 'Pengingat Suket Klien'}
+        title={isPimpinan ? 'Masa Berlaku Suket' : 'Pengingat Suket Klien'}
         subtitle={`${TAB_TITLES[activeTab] || 'Jatuh Tempo Suket'} · Jendela ${daysWindow} hari`}
         actions={
           <div className="flex flex-wrap items-center gap-2">

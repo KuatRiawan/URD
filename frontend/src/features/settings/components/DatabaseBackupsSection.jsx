@@ -41,10 +41,10 @@ export function DatabaseBackupsSection({
             <div>
               <div className="flex items-center gap-2">
                 <Database size={20} className="text-[#C81E1E]" weight="bold" />
-                <CardTitle>Pencadangan Database & Manajemen Arsip SQL Relasional</CardTitle>
+                <CardTitle>Cadangan Basis Data</CardTitle>
               </div>
               <CardDescription>
-                Pembuatan arsip SQL dump PostgreSQL lengkap (skema metadata & statement INSERT seluruh tabel transaksi) untuk pemulihan bencana dan kepatuhan audit.
+                Simpan struktur tabel dan data transaksi untuk pemulihan dan audit.
               </CardDescription>
             </div>
             <Button
@@ -55,7 +55,7 @@ export function DatabaseBackupsSection({
               onClick={handleCreateBackup}
               icon={DownloadSimple}
             >
-              Buat Snapshot Cadangan Sekarang
+              Buat Cadangan
             </Button>
           </div>
         </CardHeader>
@@ -65,7 +65,7 @@ export function DatabaseBackupsSection({
             <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
               <Info size={16} className="text-blue-600 shrink-0 mt-0.5" weight="bold" />
               <div>
-                <strong className="block font-semibold">Cakupan Teknis Arsip SQL Dump Database:</strong>
+                <strong className="block font-semibold">Isi Cadangan</strong>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                   Cadangan berisi data operasional dalam format SQL dan nilai SHA-256 untuk memeriksa keutuhan berkas.
                 </p>
@@ -76,12 +76,12 @@ export function DatabaseBackupsSection({
           {/* Daftar Riwayat Snapshot Backup */}
           <div className="space-y-2">
             <h4 className="font-bold text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Riwayat Snapshot Tersimpan ({backups.length} Entri)
+              Riwayat Cadangan ({backups.length})
             </h4>
 
             {backups.length === 0 ? (
               <p className="text-xs text-slate-500 text-center py-8 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-                Belum ada riwayat snapshot backup database tercatat. Klik tombol "Buat Snapshot Cadangan Sekarang" di atas untuk membuat snapshot pertama.
+                Belum ada cadangan. Pilih “Buat Cadangan” untuk menyimpan salinan pertama.
               </p>
             ) : (
               <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
@@ -137,7 +137,7 @@ export function DatabaseBackupsSection({
                           type="button"
                           onClick={() => handleDownloadBackup(b)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer border border-slate-200 dark:border-slate-700"
-                          title="Unduh File Snapshot SQL"
+                          title="Unduh Cadangan SQL"
                         >
                           <DownloadSimple size={14} weight="bold" />
                           <span>Unduh SQL</span>
@@ -158,14 +158,14 @@ export function DatabaseBackupsSection({
           <div className="flex flex-wrap items-center justify-between gap-3 w-full">
             <div className="flex items-center gap-2 min-w-0">
               <TerminalWindow size={20} className="text-slate-700 dark:text-slate-300 shrink-0" weight="bold" />
-              <CardTitle>Runbook Pemulihan Database (Disaster Recovery)</CardTitle>
+              <CardTitle>Pemulihan Basis Data</CardTitle>
             </div>
             <button
               type="button"
               onClick={() => setShowRunbook(!showRunbook)}
               className="text-xs font-bold text-[#C81E1E] hover:underline cursor-pointer shrink-0"
             >
-              {showRunbook ? 'Sembunyikan Panduan' : 'Buka Panduan Teknis CLI'}
+              {showRunbook ? 'Sembunyikan Panduan' : 'Buka Panduan'}
             </button>
           </div>
           <CardDescription>
@@ -176,20 +176,20 @@ export function DatabaseBackupsSection({
           <CardContent className="space-y-4 text-xs pt-0">
             <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-900 text-slate-100 font-mono space-y-2">
               <span className="text-[11px] text-slate-400 block font-sans">
-                Langkah 1: Hubungkan ke server PostgreSQL produksi via terminal:
+                1. Simpan salinan PostgreSQL sebelum pemulihan.
               </span>
               <p className="text-emerald-400">$ pg_dump -U postgres -d urd_production -F c -b -v -f /var/backups/urd_full_backup.dump</p>
 
               <span className="text-[11px] text-slate-400 block font-sans pt-2">
-                Langkah 2: Melakukan restorasi dari arsip snapshot cadangan:
+                2. Contoh pemulihan arsip pg_dump berformat khusus. Perintah ini mengganti data tujuan. Jangan gunakan untuk berkas SQL biasa.
               </span>
               <p className="text-amber-300">$ pg_restore -U postgres -d urd_production -v -c /var/backups/urd_full_backup.dump</p>
             </div>
 
             <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-300 space-y-1">
-              <strong className="block font-semibold">Pemberitahuan Prosedur Keamanan:</strong>
+              <strong className="block font-semibold">Sebelum Memulihkan Data</strong>
               <p className="text-[11px] leading-snug">
-                Restorasi database in-place secara instan melalui web sengaja ditiadakan untuk memitigasi risiko pembatalan sepihak data transaksi inspeksi lapangan yang sah. Segala proses pemulihan bencana wajib mengikuti SOP pemulihan data PJK3 PT Upaya Riksa Daya.
+                Pemulihan hanya dilakukan oleh administrator sesuai SOP PT Upaya Riksa Daya. Pastikan arsip dan tujuan pemulihan sudah benar agar transaksi tidak hilang.
               </p>
             </div>
           </CardContent>

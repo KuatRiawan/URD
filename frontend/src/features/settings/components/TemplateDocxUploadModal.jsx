@@ -156,7 +156,7 @@ export function TemplateDocxUploadModal({ open, onClose, template, onUpdated }) 
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      toast(err.response?.data?.error?.message || 'Gagal mengunduh file template mentah.', 'error');
+      toast(err.response?.data?.error?.message || 'Templat asli gagal diunduh.', 'error');
     }
   };
 
@@ -226,7 +226,7 @@ export function TemplateDocxUploadModal({ open, onClose, template, onUpdated }) 
                   </p>
                 ) : (
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Unggah file Word (`.docx`) resmi milik URD agar seluruh tabel BAB II–VII, kop, dan sketsa alat ini 100% mengikuti dokumen asli.
+                    Gunakan templat Word resmi URD (.docx) untuk kop, sketsa alat, dan tabel dari Data Teknis hingga Syarat-Syarat.
                   </p>
                 )}
               </div>
@@ -275,10 +275,10 @@ export function TemplateDocxUploadModal({ open, onClose, template, onUpdated }) 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 space-y-3">
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                  {hasCustomDocx ? 'Ganti File Template Word (.docx)' : 'Unggah File Template Word (.docx)'}
+                  {hasCustomDocx ? 'Ganti Templat Word (.docx)' : 'Unggah Templat Word (.docx)'}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Pilih file Microsoft Word (`.docx`) yang sudah diberi penanda placeholder seperti{' '}
+                  Pilih berkas Word (.docx) yang memuat penanda seperti{' '}
                   <code className="font-mono text-[#C81E1E] dark:text-red-400">{'{pemilik}'}</code>,{' '}
                   <code className="font-mono text-[#C81E1E] dark:text-red-400">{'{ttd_inspector}'}</code>, dan{' '}
                   <code className="font-mono text-[#C81E1E] dark:text-red-400">{'{dokumentasi_foto}'}</code>.
@@ -296,7 +296,7 @@ export function TemplateDocxUploadModal({ open, onClose, template, onUpdated }) 
                   id="lhpp-template-docx-input"
                   type="file"
                   accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  aria-label="Pilih file template Microsoft Word .docx"
+                  aria-label="Pilih templat Word (.docx)"
                   onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
                   className="block w-full sm:flex-1 text-xs text-slate-700 dark:text-slate-300 file:mr-3 file:min-h-[40px] sm:file:min-h-[36px] file:rounded-lg file:border file:border-slate-200 dark:file:border-slate-700 file:bg-slate-50 dark:file:bg-slate-800 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-100 hover:file:bg-slate-100 cursor-pointer"
                 />
@@ -359,10 +359,10 @@ export function TemplateDocxUploadModal({ open, onClose, template, onUpdated }) 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 space-y-3">
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                  Panduan Placeholder Resmi (Klik untuk Menyalin)
+                  Pilih Penanda untuk Menyalin
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Tempelkan kode berikut di dalam file Word (`.docx`) Anda agar terisi otomatis dari Booking, Form Lapangan Inspector, Tanda Tangan, dan Foto BAB VIII.
+                  Tempel penanda di Word untuk mengisi data Booking, hasil pemeriksaan, tanda tangan, dan foto dari Dokumentasi Pemeriksaan secara otomatis.
                 </p>
               </div>
               <div className="space-y-3 max-h-64 overflow-y-auto pr-1">

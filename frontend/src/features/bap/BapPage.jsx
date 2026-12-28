@@ -520,7 +520,7 @@ export function BapPage() {
               className="h-11 sm:h-10 px-3 text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1"
             >
               <ArrowClockwise size={14} />
-              <span>Reset</span>
+              <span>Hapus Filter</span>
             </button>
           )}
         </form>

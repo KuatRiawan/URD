@@ -264,7 +264,7 @@ export function SuperAdminDashboardView({
                 <ListChecks size={18} weight="bold" />
               </div>
               <h3 className="font-semibold text-[13px] text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                Bidang K3 & Ceklis
+                Kelola Bidang K3 & Ceklis
               </h3>
             </div>
             <ArrowRight size={14} weight="bold" className="text-[#86868B] group-hover:text-[#1D1D1F] dark:group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />

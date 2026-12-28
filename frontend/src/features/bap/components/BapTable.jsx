@@ -9,7 +9,7 @@ import {
   TableRow,
   TableCell
 } from '../../../components/ui/TableWrapper.jsx';
-import { formatDate } from '../../../lib/utils/format.js';
+import { BAP_STATUS_LABELS, formatDate } from '../../../lib/utils/format.js';
 
 function getBapAttention(b, isPicSigned) {
   if (b.status !== 'FINAL' && !isPicSigned) {
@@ -58,7 +58,7 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <Badge variant={b.status === 'FINAL' ? 'success' : 'neutral'}>
-                    {b.status === 'FINAL' ? 'Final' : 'Draf'}
+                    {BAP_STATUS_LABELS[b.status] || 'Status belum tersedia'}
                   </Badge>
                   <Badge variant={isPicSigned ? 'success' : 'warning'}>
                     {isPicSigned ? 'Sudah TTD PIC' : 'Belum TTD PIC'}
@@ -214,7 +214,7 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
                   </TableCell>
                   <TableCell>
                     <Badge variant={b.status === 'FINAL' ? 'success' : 'neutral'}>
-                      {b.status === 'FINAL' ? 'Final' : 'Draf'}
+                      {BAP_STATUS_LABELS[b.status] || 'Status belum tersedia'}
                     </Badge>
                     {b.lhpp_no && (
                       <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1">
