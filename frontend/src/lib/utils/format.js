@@ -17,7 +17,7 @@ export const ROLE_OPTIONS = [
 ];
 
 export const ORDER_STATUS_LABELS = {
-  ORDER_BARU: 'Order Baru',
+  ORDER_BARU: 'Booking Baru',
   TERDAFTAR: 'Booking Terdaftar',
   TERJADWAL: 'Terjadwal',
   DIJADWALKAN: 'Dijadwalkan',
@@ -39,11 +39,11 @@ export const UNIT_STATUS_LABELS = {
   CHECKLIST_BELUM_LENGKAP: 'Dokumentasi Belum Lengkap',
   MENUNGGU_TTD: 'Menunggu Tanda Tangan',
   PEMERIKSAAN_TERKIRIM: 'Pemeriksaan Terkirim',
-  FORM_TERKIRIM: 'Form Terkirim',
+  FORM_TERKIRIM: 'Formulir Terkirim',
   LHPP_DRAF: 'Draf LHPP',
   LHPP_DIPROSES: 'LHPP Diproses',
   LHPP_SIAP_PREVIEW: 'LHPP Belum Dikirim',
-  LHPP_MENUNGGU_REVIEW_ADMIN: 'LHPP Menunggu Review Admin',
+  LHPP_MENUNGGU_REVIEW_ADMIN: 'LHPP Menunggu Pemeriksaan Admin',
   LHPP_MENUNGGU_PENGESAHAN_AK3: 'LHPP Menunggu Pengesahan Ahli K3',
   LHPP_MENUNGGU_DISTRIBUSI: 'LHPP Menunggu Distribusi Admin',
   LHPP_TERBIT: 'LHPP Terbit',
@@ -79,7 +79,7 @@ export const DISTRIBUTION_TARGET_LABELS = {
 export const DISTRIBUTION_DOC_TYPE_LABELS = {
   BAP: 'Berita Acara (BAP)',
   LHPP: 'Laporan Hasil Pemeriksaan & Pengujian (LHPP)',
-  LHPP_DAN_BAP: 'LHPP & BAP Paket Disnaker'
+  LHPP_DAN_BAP: 'Paket LHPP & BAP (Disnaker)'
 };
 
 export const SERVICE_TYPE_LABELS = {
@@ -93,7 +93,7 @@ export const SERVICE_TYPE_LABELS = {
 export const LHPP_STATUS_LABELS = {
   DRAF: 'Draf',
   SIAP_PREVIEW: 'Siap Dikirim ke Admin',
-  MENUNGGU_REVIEW_ADMIN: 'Menunggu Review Admin',
+  MENUNGGU_REVIEW_ADMIN: 'Menunggu Pemeriksaan Admin',
   REVISI_INSPECTOR: 'Revisi Inspector',
   PERLU_REVISI: 'Perlu Revisi',
   DIKEMBALIKAN: 'Dikembalikan (Perlu Revisi)',
@@ -101,8 +101,8 @@ export const LHPP_STATUS_LABELS = {
   MENUNGGU_DISTRIBUSI_ADMIN: 'Menunggu Distribusi Admin',
   DISTRIBUSI_PROSES: 'Distribusi Dalam Proses',
   SELESAI_DISTRIBUSI: 'Distribusi Selesai',
-  FINAL: 'Final (Terkunci)',
-  TERBIT: 'Terbit (Terkunci)',
+  FINAL: 'Final',
+  TERBIT: 'Terbit',
   DIBATALKAN: 'Dibatalkan'
 };
 
@@ -177,13 +177,13 @@ export function formatDateTime(value) {
 
 export function extractErrorMessage(err, fallback = 'Terjadi kendala saat memproses permintaan.') {
   if (err?.code === 'ERR_NETWORK') {
-    return 'Tidak dapat terhubung ke server. Pastikan layanan backend berjalan di port 4000.';
+    return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.';
   }
   const backendMsg = err?.response?.data?.error?.message;
   if (backendMsg) return backendMsg;
 
   if (err?.response?.status === 500 || err?.message?.includes('status code 500')) {
-    return 'Server backend tidak merespons (HTTP 500). Pastikan server backend dan PostgreSQL sudah berjalan.';
+    return 'Terjadi gangguan pada server. Coba lagi beberapa saat atau hubungi Admin Sistem.';
   }
   return err?.message || fallback;
 }
@@ -198,7 +198,7 @@ export function formatRelativeTime(value) {
   const diffSec = Math.floor((now.getTime() - d.getTime()) / 1000);
   if (diffSec < 60) return 'Baru saja';
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} mnt lalu`;
+  if (diffMin < 60) return `${diffMin} menit lalu`;
   const diffHours = Math.floor(diffMin / 60);
   if (diffHours < 24) return `${diffHours} jam lalu`;
   const diffDays = Math.floor(diffHours / 24);

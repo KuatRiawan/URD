@@ -112,7 +112,7 @@ export function StepChecklist({
               </div>
               <div>
                 <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  BAGIAN I: DATA UMUM
+                  Data Umum
                   <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                     Sumber Identitas LHPP
                   </span>
@@ -391,7 +391,7 @@ export function StepChecklist({
               </div>
               <div>
                 <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  BAGIAN II: DATA TEKNIS PERALATAN
+                  Data Teknis
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                     Format Tabel Word (.docx)
                   </span>
@@ -453,7 +453,7 @@ export function StepChecklist({
               </div>
               <div>
                 <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  BAGIAN III: PEMERIKSAAN VISUAL &amp; FUNGSI
+                  Pemeriksaan Visual dan Fungsi
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                     Tabel 6 Kolom Word
                   </span>
@@ -520,7 +520,7 @@ export function StepChecklist({
               </div>
               <div>
                 <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  BAGIAN IV: PEMERIKSAAN SAAT MESIN HIDUP / OPERASI
+                  Pemeriksaan dengan Mesin Hidup
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                     Tabel Kerja Word
                   </span>
@@ -576,7 +576,7 @@ export function StepChecklist({
               </div>
               <div>
                 <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  BAGIAN V: PENGUJIAN BEBAN &amp; NDT
+                  Pengujian
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                     Formula &amp; Standar Permenaker
                   </span>
@@ -631,7 +631,7 @@ export function StepChecklist({
               </div>
               <div>
                 <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  BAGIAN VI: KESIMPULAN KELAYAKAN K3
+                  Kesimpulan
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                     Rekomendasi Ahli K3
                   </span>
@@ -729,7 +729,7 @@ export function StepChecklist({
               </div>
               <div>
                 <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  BAGIAN VII: PERSYARATAN / REKOMENDASI K3
+                  Syarat-Syarat
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                     Ketentuan Permenaker
                   </span>
@@ -772,7 +772,7 @@ export function StepChecklist({
           yang sama di dalam badan form memaksa pengguna menggulir untuk menemukannya. */}
       {!hideFooterNote && (
         <p className="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-          Bagian {formStep} dari 5 Bagian Form Inspeksi
+          Bagian {formStep} dari 7
         </p>
       )}
     </div>

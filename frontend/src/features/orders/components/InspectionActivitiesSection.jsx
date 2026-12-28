@@ -14,8 +14,25 @@ import {
 import { api } from '../../../lib/api/axios.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
-import { formatDate } from '../../../lib/utils/format.js';
+import { formatDate, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { ACTIVITY_STATUS_LABELS, SCHEDULE_STATUS_LABELS } from '../orderConstants.js';
+
+const INSPECTION_STATUS_LABELS = {
+  DRAF: 'Draf',
+  BERLANGSUNG: 'Sedang Berlangsung',
+  SELESAI: 'Selesai',
+  TERKIRIM: 'Terkirim',
+  PERLU_REVISI: 'Perlu Revisi',
+  REVISI_INSPECTOR: 'Revisi Inspector'
+};
+
+const BAP_STATUS_LABELS = {
+  DRAF: 'Draf',
+  MENUNGGU_TTD: 'Menunggu Tanda Tangan',
+  FINAL: 'Final',
+  TERBIT: 'Terbit',
+  DIBATALKAN: 'Dibatalkan'
+};
 
 const SCHEDULE_TONE = {
   BELUM_DIUSULKAN: 'neutral',
@@ -407,7 +424,7 @@ export function InspectionActivitiesSection({
                     </p>
                     {activity.rejection_reason && (
                       <p className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
-                        Alasan penolakan Manager: {activity.rejection_reason}
+                        Alasan penolakan Pimpinan: {activity.rejection_reason}
                       </p>
                     )}
                     {['DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'].includes(activity.lhpp_status) && activity.lhpp_review_notes && (
@@ -433,8 +450,8 @@ export function InspectionActivitiesSection({
 
                 {(activity.inspection_status || activity.bap_id || activity.lhpp_id) && (
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Pemeriksaan: {activity.inspection_status || 'Belum dimulai'} · BAP: {activity.bap_status || 'Belum disiapkan'} · LHPP:{' '}
-                    {activity.lhpp_status || 'Belum disusun'}
+                    Pemeriksaan: {INSPECTION_STATUS_LABELS[activity.inspection_status] || activity.inspection_status || 'Belum dimulai'} · BAP: {BAP_STATUS_LABELS[activity.bap_status] || activity.bap_status || 'Belum disiapkan'} · LHPP:{' '}
+                    {LHPP_STATUS_LABELS[activity.lhpp_status] || activity.lhpp_status || 'Belum disusun'}
                   </p>
                 )}
 
@@ -446,7 +463,7 @@ export function InspectionActivitiesSection({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
                     >
                       <CalendarPlus size={13} />
-                      <span>{hasSchedule ? 'Ubah Jadwal' : 'Jadwalkan Inspeksi'}</span>
+                      <span>{hasSchedule ? 'Ubah Jadwal' : 'Jadwalkan Pemeriksaan'}</span>
                     </button>
                   )}
 

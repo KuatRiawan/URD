@@ -79,7 +79,7 @@ export function ClientFormModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label htmlFor="client-npwp" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-              Nomor NPWP
+              NPWP
             </label>
             <input
               id="client-npwp"

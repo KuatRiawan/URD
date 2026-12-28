@@ -186,7 +186,7 @@ export function ClientsPage() {
       });
       const fullUrl = `${window.location.origin}${res.data.portalUrl}`;
       setPortalUrl(fullUrl);
-      toast('Tautan portal klien berhasil digenerate.', 'success');
+      toast('Tautan portal klien berhasil dibuat.', 'success');
       openDetail(detailData.client.id);
     } catch (err) {
       toast(extractErrorMessage(err), 'error');
@@ -210,7 +210,7 @@ export function ClientsPage() {
     e.preventDefault();
     if (!detailData || busyAction) return;
     if (!locForm.name.trim() || locForm.name.trim().length < 3) {
-      toast('Alamat atau nama site minimal 3 karakter.', 'error');
+      toast('Alamat atau nama lokasi minimal 3 karakter.', 'error');
       return;
     }
     if (!locForm.provinceId || !locForm.regencyId) {
@@ -224,7 +224,7 @@ export function ClientsPage() {
         address: locForm.name.trim()
       });
       setLocForm({ name: '', address: '', provinceId: '', regencyId: '' });
-      toast('Lokasi cabang/site berhasil ditambahkan.', 'success');
+      toast('Lokasi pemeriksaan berhasil ditambahkan.', 'success');
       openDetail(detailData.client.id);
       loadClients();
     } catch (err) {
@@ -304,7 +304,7 @@ export function ClientsPage() {
     setBusyAction(`reminder-contact-${contactId}`);
     try {
       await api.patch(`/clients/${detailData.client.id}/contacts/${contactId}`, { isReminderRecipient: true });
-      toast('Penerima Reminder K3 berhasil diperbarui.', 'success');
+      toast('Penerima pengingat K3 berhasil diperbarui.', 'success');
       openDetail(detailData.client.id);
     } catch (err) {
       toast(extractErrorMessage(err), 'error');
@@ -334,11 +334,11 @@ export function ClientsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Portofolio Klien' : 'Data Klien & PIC'}
+        title={isPimpinan ? 'Pemantauan Portofolio Klien' : 'Data Klien & PIC'}
         subtitle={
           total > 0
-            ? `${total} perusahaan terdaftar · Direktori klien, lokasi site, dan kontak PIC.`
-            : 'Direktori perusahaan klien, lokasi site, dan kontak PIC.'
+            ? `${total} perusahaan terdaftar · Direktori klien, lokasi pemeriksaan, dan kontak PIC.`
+            : 'Direktori perusahaan klien, lokasi pemeriksaan, dan kontak PIC.'
         }
         actions={
           canEdit && (

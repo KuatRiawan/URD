@@ -12,13 +12,13 @@ export function ForbiddenPage() {
           <ShieldWarning size={26} weight="duotone" aria-hidden="true" />
         </div>
         <p className="mt-4 text-xs font-semibold text-[#C81E1E] dark:text-rose-400">
-          403 • Pembatasan Otorisasi Peran
+          Akses Terbatas
         </p>
         <h2 className="mt-1 text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.02em]">
           Akses Ditolak
         </h2>
         <p className="mt-2 text-xs text-[#6E6E73] dark:text-[#98989D] leading-relaxed">
-          Akun Anda tidak memiliki otorisasi untuk membuka modul ini. Hubungi Administrator Sistem jika Anda memerlukan hak akses tambahan.
+          Akun Anda tidak memiliki izin untuk membuka halaman ini. Hubungi Admin Sistem jika memerlukan akses.
         </p>
         <div className="mt-6 flex justify-center">
           <Button

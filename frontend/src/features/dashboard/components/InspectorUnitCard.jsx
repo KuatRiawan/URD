@@ -66,7 +66,7 @@ export function InspectorUnitCard({
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch {
-      setCardError('Gagal memuat Surat Tugas. Pastikan Anda telah ditugaskan pada order ini.');
+      setCardError('Gagal memuat Surat Tugas. Pastikan Anda telah ditugaskan pada Booking ini.');
     } finally {
       setDownloadingLetter(false);
     }
@@ -215,7 +215,7 @@ export function InspectorUnitCard({
           <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/80 p-3 text-xs text-rose-900 dark:text-rose-200 space-y-1">
             <div className="font-extrabold flex items-center gap-1.5 text-rose-800 dark:text-rose-300">
               <WarningCircle size={15} weight="fill" className="text-rose-600 shrink-0" />
-              <span>Perlu Perbaikan / Revisi QC:</span>
+              <span>Catatan Revisi QC:</span>
             </div>
             <p className="text-[11px] pl-5 leading-relaxed font-medium">
               {u.review_notes}
@@ -239,7 +239,7 @@ export function InspectorUnitCard({
                     : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
               }`}
             >
-              SLA {u.inspectorDuration.days} hr{u.inspectorDuration.hasOpenRevision ? ' (revisi)' : ''}
+              Durasi {u.inspectorDuration.days} hari{u.inspectorDuration.hasOpenRevision ? ' (revisi)' : ''}
             </span>
           )}
         </div>

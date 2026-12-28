@@ -42,7 +42,7 @@ export function IndonesiaMapWidget({ regions = [] }) {
               Sebaran Wilayah Objek Uji K3
             </h2>
             <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5">
-              Distribusi geografis lokasi site klien, konsentrasi unit alat, dan volume riksa uji
+              Sebaran lokasi klien, jumlah unit, dan volume pemeriksaan.
             </p>
           </div>
         </div>
@@ -50,7 +50,7 @@ export function IndonesiaMapWidget({ regions = [] }) {
         <div className="flex items-center gap-2 text-xs font-semibold flex-wrap">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#1C1F2B] border border-black/[0.06] dark:border-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7]">
             <Buildings size={14} weight="bold" />
-            <span>{sortedRegions.length} Wilayah Site</span>
+            <span>{sortedRegions.length} Wilayah</span>
           </span>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#C81E1E]/10 border border-[#C81E1E]/20 text-[#C81E1E] dark:text-rose-400">
             <Wrench size={14} weight="bold" />
@@ -72,7 +72,7 @@ export function IndonesiaMapWidget({ regions = [] }) {
             Belum ada sebaran wilayah riksa uji tercatat.
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-            Lokasi operasional akan otomatis terpetakan setelah Booking dan lokasi site klien didaftarkan.
+            Sebaran wilayah muncul setelah Booking dan lokasi klien terdaftar.
           </p>
           <div className="pt-2">
             <Link
@@ -131,11 +131,11 @@ export function IndonesiaMapWidget({ regions = [] }) {
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F5F5F7]/80 dark:bg-[#11141C] border-b border-black/[0.06] dark:border-white/[0.08] text-[#6E6E73] dark:text-[#98989D] uppercase tracking-wider text-[10px] font-bold">
                 <tr>
-                  <th scope="col" className="px-3.5 py-2.5">Wilayah / Kota Site</th>
+                  <th scope="col" className="px-3.5 py-2.5">Wilayah / Kota</th>
                   <th scope="col" className="px-3.5 py-2.5 text-center">Klien Aktif</th>
                   <th scope="col" className="px-3.5 py-2.5 text-center">Booking Riksa Uji</th>
                   <th scope="col" className="px-3.5 py-2.5 text-center">Volume Unit Alat</th>
-                  <th scope="col" className="px-3.5 py-2.5">Proporsi Portofolio</th>
+                  <th scope="col" className="px-3.5 py-2.5">Proporsi</th>
                   <th scope="col" className="px-3.5 py-2.5 text-right">Aksi</th>
                 </tr>
               </thead>

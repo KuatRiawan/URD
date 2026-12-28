@@ -32,9 +32,9 @@ import {
 import { STATUS_TONE } from '../lhppConstants.js';
 
 const REVIEW_STATUS_LABELS = {
-  BELUM_DIREVIEW: 'Belum Direview',
-  DALAM_REVIEW: 'Dalam Review',
-  DISETUJUI: 'Lolos Review',
+  BELUM_DIREVIEW: 'Belum Diperiksa',
+  DALAM_REVIEW: 'Sedang Diperiksa',
+  DISETUJUI: 'Lolos Pemeriksaan',
   REVISI: 'Perlu Revisi'
 };
 
@@ -111,7 +111,7 @@ function getPipelineStage(row) {
   if (status === 'MENUNGGU_REVIEW_ADMIN') {
     return {
       step: 2,
-      label: 'Menunggu Review Admin',
+      label: 'Menunggu Pemeriksaan Admin',
       activeTone: 'bg-blue-500',
       textTone: 'text-blue-700 dark:text-blue-300'
     };
@@ -356,9 +356,9 @@ export function LhppMonitoringView({ onOpenDetail }) {
     },
     {
       key: 'reviewAndAk3',
-      label: 'Menunggu QC Admin',
+      label: 'Menunggu Pemeriksaan Admin',
       value: summary.waitingAdminReview,
-      sub: `${summary.waitingAk3Approval} menunggu pengesahan AK3`,
+      sub: `${summary.waitingAk3Approval} menunggu pengesahan Ahli K3`,
       tone: 'info',
       icon: UserCheck,
       active: filters.status === 'MENUNGGU_REVIEW_ADMIN',
@@ -383,7 +383,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
       key: 'delayed',
       label: 'Dokumen Terlambat',
       value: summary.delayed,
-      sub: 'Melebihi batas waktu SLA',
+      sub: 'Melebihi batas waktu',
       tone: 'danger',
       icon: WarningCircle,
       active: filters.delayCategory === 'TERLAMBAT',
@@ -548,7 +548,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
               <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
-                aria-label="Cari Monitoring LHPP"
+                aria-label="Cari Pemantauan LHPP"
                 value={filters.q}
                 onChange={(e) => updateFilter('q', e.target.value)}
                 placeholder="Cari Booking, LHPP, klien, unit..."
@@ -615,9 +615,9 @@ export function LhppMonitoringView({ onOpenDetail }) {
                 className="w-full h-9 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
               >
                 <option value="">Semua Indikator Durasi</option>
-                <option value="NORMAL">Normal (Hijau)</option>
-                <option value="PERLU_PERHATIAN">Perlu Perhatian (Kuning)</option>
-                <option value="TERLAMBAT">Terlambat (Merah)</option>
+                <option value="NORMAL">Normal</option>
+                <option value="PERLU_PERHATIAN">Perlu Perhatian</option>
+                <option value="TERLAMBAT">Terlambat</option>
                 <option value="BELUM_DIMULAI">Belum Dimulai</option>
               </select>
             </div>
@@ -785,13 +785,13 @@ export function LhppMonitoringView({ onOpenDetail }) {
       )}
       {/* Konten Monitoring */}
       {loading ? (
-        <LoadingState label="Memuat data monitoring LHPP..." />
+        <LoadingState label="Memuat pemantauan LHPP..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadMonitoring} />
       ) : items.length === 0 ? (
         <EmptyState
-          title="Belum ada data monitoring LHPP"
-          description="Sesuaikan filter atau tunggu dokumen LHPP mulai diproses dari hasil pemeriksaan lapangan."
+          title="Belum ada data pemantauan LHPP"
+          description="Ubah filter atau tunggu dokumen LHPP tersedia."
         />
       ) : (
         <div className="space-y-4">
@@ -1004,7 +1004,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                           icon={GitBranch}
                           onClick={() => setTimelineRow(row)}
                         >
-                          Timeline
+                          Riwayat
                         </Button>
                         {onOpenDetail && (
                           <Button
@@ -1068,7 +1068,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             tabIndex={-1}
             role="dialog"
             aria-modal="true"
-            aria-label={`Timeline Perjalanan LHPP ${timelineRow.po_number || timelineRow.order_no}`}
+            aria-label={`Riwayat Tahapan LHPP ${timelineRow.po_number || timelineRow.order_no}`}
             className="w-full max-w-lg h-dvh bg-white dark:bg-[#151821] border-l border-black/[0.08] dark:border-white/[0.1] shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1093,7 +1093,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
               <button
                 type="button"
                 onClick={() => setTimelineRow(null)}
-                aria-label="Tutup panel timeline"
+                aria-label="Tutup panel riwayat"
                 className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 <X size={18} />
@@ -1122,11 +1122,11 @@ export function LhppMonitoringView({ onOpenDetail }) {
                     {(timelineRow.inspectorDuration?.initialDays !== null ||
                       timelineRow.inspectorDuration?.totalRevisionDays > 0) && (
                       <div className="text-[10px] text-slate-600 dark:text-slate-400 tabular-nums leading-relaxed">
-                        Total proses: <strong>{timelineRow.inspectorDuration?.totalProcessDays ?? '-'} hr</strong> · Awal: <strong>{timelineRow.inspectorDuration?.initialDays ?? '-'} hr</strong>
+                        Total proses: <strong>{timelineRow.inspectorDuration?.totalProcessDays ?? '-'} hari</strong> · Awal: <strong>{timelineRow.inspectorDuration?.initialDays ?? '-'} hari</strong>
                         <br />
-                        Total revisi: <strong>{timelineRow.inspectorDuration?.totalRevisionDays ?? 0} hr</strong>
+                        Total revisi: <strong>{timelineRow.inspectorDuration?.totalRevisionDays ?? 0} hari</strong>
                         {timelineRow.inspectorDuration?.openRevisionDays > 0
-                          ? ` · Revisi terbuka: ${timelineRow.inspectorDuration.openRevisionDays} hr`
+                          ? ` · Revisi terbuka: ${timelineRow.inspectorDuration.openRevisionDays} hari`
                           : ''}
                       </div>
                     )}
@@ -1135,13 +1135,13 @@ export function LhppMonitoringView({ onOpenDetail }) {
 
                 <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-white/[0.02] p-3 space-y-1">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    2. Review Admin
+                    2. Pemeriksaan Admin
                   </div>
                   <div className="font-semibold text-slate-900 dark:text-white">
                     {REVIEW_STATUS_LABELS[timelineRow.admin_review_status] || timelineRow.admin_review_status || '-'}
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    Reviewer: {timelineRow.admin_reviewer_name || 'Menunggu'}
+                    Pemeriksa: {timelineRow.admin_reviewer_name || 'Menunggu'}
                   </div>
                 </div>
 
@@ -1192,7 +1192,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
               {/* Timeline 10 Tahap */}
               <div className="space-y-2.5">
                 <h4 className="font-bold uppercase tracking-wider text-slate-500 text-[11px]">
-                  Timeline Perjalanan LHPP
+                  Riwayat Tahapan LHPP
                 </h4>
                 {timelineStages.length === 0 ? (
                   <p className="text-slate-500">Belum ada tahapan yang tercatat.</p>
@@ -1282,8 +1282,8 @@ export function LhppMonitoringView({ onOpenDetail }) {
                       className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 flex flex-wrap justify-between gap-2"
                     >
                       <div>
-                        <span className="font-bold">[{h.destination}]</span>{' '}
-                        {h.previous_status || '-'} &rarr; {h.new_status}
+                        <span className="font-bold">[{h.destination === 'DINAS' ? 'Disnaker' : h.destination === 'KLIEN' ? 'Klien' : h.destination}]</span>{' '}
+                        {LHPP_DISTRIBUTION_STATUS_LABELS[h.previous_status] || h.previous_status || '-'} &rarr; {LHPP_DISTRIBUTION_STATUS_LABELS[h.new_status] || h.new_status}
                         {(h.reason || h.change_reason) && (
                           <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
                             Alasan: {h.reason || h.change_reason}

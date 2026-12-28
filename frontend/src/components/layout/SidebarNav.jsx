@@ -51,8 +51,8 @@ export function SidebarLogout({ collapsed = false, onLogout }) {
         <button
           type="button"
           onClick={onLogout}
-          title="Keluar Sesi"
-          aria-label="Keluar Sesi"
+          title="Keluar"
+          aria-label="Keluar"
           className="h-10 w-10 inline-flex items-center justify-center rounded-[10px] text-[#6E6E73] dark:text-[#98989D] hover:bg-rose-500/10 hover:text-[#C81E1E] dark:hover:text-rose-400 transition-colors cursor-pointer"
         >
           <SignOut size={19} aria-hidden="true" />
@@ -69,7 +69,7 @@ export function SidebarLogout({ collapsed = false, onLogout }) {
         className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-[10px] border border-black/[0.08] dark:border-white/[0.09] bg-white/80 dark:bg-white/[0.04] text-xs font-semibold text-[#1D1D1F] dark:text-[#E5E5EA] hover:bg-rose-50 dark:hover:bg-rose-950/35 hover:border-rose-200 dark:hover:border-rose-800/60 hover:text-[#C81E1E] dark:hover:text-rose-300 transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
       >
         <SignOut size={15} weight="bold" aria-hidden="true" />
-        <span>Keluar Sesi</span>
+        <span>Keluar</span>
       </button>
     </div>
   );
@@ -223,7 +223,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                       <div className="flex items-center gap-1.5 shrink-0">
                         {hasPendingWork && (
                           <span
-                            title="Ada pekerjaan menunggu ditindaklanjuti"
+                            title="Perlu ditindaklanjuti"
                             aria-label="Ada pekerjaan menunggu"
                             className={`h-2 w-2 rounded-full shrink-0 ${
                               isParentActive ? 'bg-white' : 'bg-[#C81E1E]'
@@ -349,7 +349,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                                           <span className="whitespace-normal break-words text-left leading-snug">{nested.label}</span>
                                           {hasNestedPending && (
                                             <span
-                                              title="Ada pekerjaan menunggu ditindaklanjuti"
+                                              title="Perlu ditindaklanjuti"
                                               aria-label="Ada pekerjaan menunggu"
                                               className={`h-1.5 w-1.5 rounded-full shrink-0 ml-1.5 ${
                                                 isNestedActive ? 'bg-white' : 'bg-[#C81E1E]'
@@ -383,7 +383,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                               <span className="whitespace-normal break-words text-left leading-snug">{sub.label}</span>
                               {hasSubPending && (
                                 <span
-                                  title="Ada pekerjaan menunggu ditindaklanjuti"
+                                  title="Perlu ditindaklanjuti"
                                   aria-label="Ada pekerjaan menunggu"
                                   className={`h-1.5 w-1.5 rounded-full shrink-0 ml-1.5 ${
                                     isSubActive ? 'bg-white' : 'bg-[#C81E1E]'
@@ -436,7 +436,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                         {!collapsed && <span className="whitespace-normal break-words text-left leading-snug flex-1">{item.label}</span>}
                         {hasPendingWork && (
                           <span
-                            title="Ada pekerjaan menunggu ditindaklanjuti"
+                            title="Perlu ditindaklanjuti"
                             aria-label="Ada pekerjaan menunggu"
                             className={`h-2 w-2 rounded-full shrink-0 ${
                               collapsed ? 'absolute top-2 right-2' : ''

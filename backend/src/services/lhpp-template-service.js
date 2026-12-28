@@ -128,10 +128,10 @@ export function validateLhppDocumentData(fullContext, templateVersion) {
 
   // 1. Validate Core Identity
   if (!fullContext.client_name) {
-    missingFields.push({ section: 'I. Data Umum', field: 'client_name', label: 'Nama Perusahaan Pemilik' });
+    missingFields.push({ section: 'Data Umum', field: 'client_name', label: 'Nama Perusahaan Pemilik' });
   }
   if (!fullContext.serial_number && !fullContext.object_name) {
-    missingFields.push({ section: 'I. Data Umum', field: 'serial_number', label: 'Nomor Seri / Identitas Unit' });
+    missingFields.push({ section: 'Data Umum', field: 'serial_number', label: 'Nomor Seri / Identitas Unit' });
   }
 
   // 2. Validate Field Mappings defined in Template
@@ -154,7 +154,7 @@ export function validateLhppDocumentData(fullContext, templateVersion) {
 
       if (val === undefined || val === null || String(val).trim() === '') {
         missingFields.push({
-          section: 'II. Data Teknis',
+          section: 'Data Teknis',
           field: m.target,
           label: m.label || m.target
         });
@@ -166,15 +166,15 @@ export function validateLhppDocumentData(fullContext, templateVersion) {
   const checklistSec = sections.find((s) => s.key === 'checklist' && s.enabled);
   if (checklistSec && (!Array.isArray(fullContext.results) || fullContext.results.length === 0)) {
     warnings.push({
-      section: 'III. Pemeriksaan Visual',
-      message: 'Hasil checklist pengujian belum terekam dari inspeksi lapangan.'
+      section: 'Pemeriksaan Visual dan Fungsi',
+      message: 'Hasil pemeriksaan belum terekam dari inspeksi lapangan.'
     });
   }
 
   // 4. Validate Conclusion
   if (!fullContext.conclusion) {
     missingFields.push({
-      section: 'VI. Kesimpulan',
+      section: 'Kesimpulan',
       field: 'conclusion',
       label: 'Kesimpulan Teknis Kelayakan K3'
     });

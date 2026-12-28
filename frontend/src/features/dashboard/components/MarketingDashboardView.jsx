@@ -16,7 +16,7 @@ import {
 import { useAuth } from '../../../app/providers/AuthProvider.jsx';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
-import { formatDateTime, ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
+import { formatDateTime, ORDER_STATUS_LABELS, ROLE_LABELS } from '../../../lib/utils/format.js';
 import { SplineAreaChart } from '../SplineAreaChart.jsx';
 import { IndonesiaMapWidget } from '../IndonesiaMapWidget.jsx';
 
@@ -24,7 +24,12 @@ const DashboardPoCreator = lazy(() =>
   import('./DashboardPoCreator.jsx').then((module) => ({ default: module.DashboardPoCreator }))
 );
 
-const PERIOD_OPTIONS = ['7D', '30D', '90D', '1Y'];
+const PERIOD_OPTIONS = [
+  { value: '7D', label: '7 Hr' },
+  { value: '30D', label: '30 Hr' },
+  { value: '90D', label: '90 Hr' },
+  { value: '1Y', label: '1 Thn' }
+];
 
 function formatActivitySummary(act) {
   if (!act) return '-';
@@ -37,7 +42,7 @@ function formatActivitySummary(act) {
       return `Pembaruan profil: ${summary.fullName || 'Marketing'}`;
     }
     if (act.action === 'AUTH_LOGIN') {
-      return `Sesi login (${summary.role || 'Marketing'})`;
+      return `Masuk ke sistem (${ROLE_LABELS[summary.role] || summary.role || 'Marketing'})`;
     }
     if (act.action === 'CREATE_ORDER' || act.action === 'ORDER_CREATE') {
       return `Booking Baru: ${summary.poNumber || summary.orderNo || 'Dokumen Klien'}`;
@@ -61,7 +66,7 @@ function formatActivitySummary(act) {
       return `Jadwal ditetapkan: ${summary.plannedDate || '-'}`;
     }
     if (act.action === 'ORDER_ACTIVITY_ASSIGN') {
-      return 'Penugasan Inspector pada aktivitas';
+      return 'Penugasan Inspector';
     }
     if (act.action === 'ORDER_ACTIVITY_CANCEL') {
       return `Pembatalan aktivitas: ${summary.reason || '-'}`;
@@ -142,7 +147,7 @@ export function MarketingDashboardView({
       {/* Header Workspace Marketing */}
       <PageHeader
         title={`${greetingTime}, ${user?.fullName || 'Tim Marketing'}`}
-        subtitle="Monitoring klien, Booking pemeriksaan, dan perpanjangan riksa uji K3."
+        subtitle="Pantau klien, Booking pemeriksaan, dan perpanjangan Suket K3."
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Link
@@ -291,25 +296,25 @@ export function MarketingDashboardView({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
             <h3 className="font-bold text-xs uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <TrendUp size={16} className="text-[#C81E1E]" weight="bold" />
-              <span>Tren Order &amp; Penyelesaian Unit</span>
+              <span>Tren Booking &amp; Penyelesaian Unit</span>
             </h3>
 
             {/* Filter Periode */}
             <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5 text-xs font-semibold self-start sm:self-center shadow-2xs">
               {PERIOD_OPTIONS.map((p) => {
-                const isActive = activePeriod === p;
+                const isActive = activePeriod === p.value;
                 return (
                   <button
-                    key={p}
+                    key={p.value}
                     type="button"
-                    onClick={() => handlePeriodChange(p)}
+                    onClick={() => handlePeriodChange(p.value)}
                     className={`inline-flex items-center px-3 py-1 min-h-9 rounded-md transition-all cursor-pointer ${
                       isActive
                         ? 'bg-[#C81E1E] text-white font-bold shadow-2xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
-                    {p}
+                    {p.label}
                   </button>
                 );
               })}
@@ -466,7 +471,7 @@ export function MarketingDashboardView({
                             : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                         }`}
                       >
-                        {days <= 0 ? 'JATUH TEMPO' : `Sisa ${days} Hari`}
+                        {days <= 0 ? 'Jatuh Tempo' : `Sisa ${days} Hari`}
                       </span>
                       <Link
                         to="/app/reminders"

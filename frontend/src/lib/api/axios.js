@@ -22,13 +22,13 @@ export function setOnUnauthorized(cb) {
 
 export function getErrorMessage(err, fallback = 'Terjadi kendala saat memproses permintaan.') {
   if (err?.code === 'ERR_NETWORK') {
-    return 'Koneksi internet terputus atau server belum dapat dijangkau. Data offline tetap tersimpan di perangkat.';
+    return 'Koneksi internet terputus. Data offline tetap tersimpan di perangkat.';
   }
   const backendMsg = err?.response?.data?.error?.message;
   if (backendMsg) return backendMsg;
 
   if (err?.response?.status === 500 || err?.message?.includes('status code 500')) {
-    return 'Server backend tidak merespons (HTTP 500). Pastikan server backend dan PostgreSQL sudah berjalan.';
+    return 'Terjadi gangguan pada server. Coba lagi beberapa saat atau hubungi Admin Sistem.';
   }
   return err?.message || fallback;
 }

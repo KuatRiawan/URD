@@ -116,7 +116,7 @@ export function InspectionHeaderSection({
                 loading={downloadingDocx}
                 disabled={downloadingDocx}
                 onClick={() => onDownloadDocx()}
-                title="Lihat pratinjau dokumen LHPP 8 Bab lengkap sebelum mengunduh file Word (.docx)"
+                title="Lihat pratinjau dokumen LHPP (.docx) sebelum mengunduh"
               >
                 {downloadingDocx ? 'Menyiapkan Pratinjau...' : 'Pratinjau LHPP'}
               </Button>

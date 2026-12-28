@@ -25,7 +25,7 @@ export function OrderFilterBar({ q, setQ, statusFilter, setStatusFilter }) {
         </div>
         <div className="flex items-center gap-2">
           <select
-            aria-label="Filter Status Order"
+            aria-label="Filter Status Booking"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="min-w-0 flex-1 sm:flex-initial h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer focus:outline-hidden focus:border-[#C81E1E]"
@@ -44,11 +44,11 @@ export function OrderFilterBar({ q, setQ, statusFilter, setStatusFilter }) {
                 setQ('');
                 setStatusFilter('');
               }}
-              aria-label="Reset Filter"
+              aria-label="Atur Ulang Filter"
               className="h-9 px-2.5 inline-flex items-center gap-1 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] cursor-pointer"
             >
               <X size={14} />
-              <span>Reset</span>
+              <span>Atur Ulang</span>
             </button>
           )}
         </div>

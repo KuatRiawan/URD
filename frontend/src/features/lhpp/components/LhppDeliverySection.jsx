@@ -1,6 +1,13 @@
 import { Truck } from '@phosphor-icons/react';
 import { formatDateTime } from '../../../lib/utils/format.js';
 
+const DELIVERY_CHANNEL_LABELS = {
+  EMAIL: 'Email',
+  SERAH_TERIMA_LANGSUNG: 'Serah Terima Langsung',
+  KURIR: 'Ekspedisi / Kurir',
+  WHATSAPP: 'WhatsApp'
+};
+
 export function LhppDeliverySection({
   detailLhpp,
   canDeliver,
@@ -14,7 +21,7 @@ export function LhppDeliverySection({
       <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
         <Truck size={16} />
         <span>
-          Log Distribusi &amp; Serah Terima LHPP ({(detailLhpp.deliveries || []).length})
+          Riwayat Pengiriman LHPP ({(detailLhpp.deliveries || []).length})
         </span>
       </h4>
       {(detailLhpp.deliveries || []).map((del) => (
@@ -23,7 +30,7 @@ export function LhppDeliverySection({
           className="text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-3 py-2 flex justify-between text-slate-800 dark:text-slate-200"
         >
           <span>
-            <strong>{del.channel}</strong> kepada <strong>{del.recipient_name}</strong>{' '}
+            <strong>{DELIVERY_CHANNEL_LABELS[del.channel] || del.channel}</strong> kepada <strong>{del.recipient_name}</strong>{' '}
             {del.recipient_email ? `(${del.recipient_email})` : ''}
           </span>
           <span className="text-slate-500 dark:text-slate-400">{formatDateTime(del.delivered_at)}</span>

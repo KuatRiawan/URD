@@ -1,0 +1,68 @@
+[
+  {
+    "name": "login-desktop-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/login"
+  },
+  {
+    "name": "marketing-dashboard-desktop-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/dashboard"
+  },
+  {
+    "name": "inspector-dashboard-desktop-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/dashboard"
+  },
+  {
+    "name": "inspector-form-desktop-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/dashboard"
+  },
+  {
+    "name": "inspector-form-mobile-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/dashboard"
+  },
+  {
+    "name": "admin-lhpp-desktop-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/lhpp"
+  },
+  {
+    "name": "admin-distributions-desktop-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/distributions"
+  },
+  {
+    "name": "admin-suket-desktop-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/suket"
+  },
+  {
+    "name": "manager-dashboard-desktop-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/dashboard"
+  },
+  {
+    "name": "superadmin-dashboard-desktop-dark",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/dashboard"
+  },
+  {
+    "name": "superadmin-settings-desktop-light",
+    "overflow": 0,
+    "hasBab": false,
+    "url": "/app/settings?tab=role_specific&subtab=backups"
+  }
+]

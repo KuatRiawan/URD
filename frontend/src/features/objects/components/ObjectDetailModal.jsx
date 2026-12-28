@@ -128,7 +128,7 @@ export function ObjectDetailModal({
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-              Garis Waktu Riwayat Pemeriksaan ({history.length})
+              Riwayat Pemeriksaan ({history.length})
             </h3>
           </div>
           {!history.length ? (
@@ -149,7 +149,7 @@ export function ObjectDetailModal({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-slate-900 dark:text-white">
-                          Order: {h.order_no}
+                          Booking: {h.order_no}
                         </span>
                         <span className="text-slate-400">·</span>
                         <span className="text-slate-600 dark:text-slate-400">

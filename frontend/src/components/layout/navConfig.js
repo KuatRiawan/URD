@@ -36,7 +36,7 @@ export const PO_SUBMENUS = [
 
 export const EXECUTIVE_DASHBOARD_SUBMENUS = [
   { to: '/app/dashboard?tab=overview', label: 'Ringkasan Eksekutif', isDefault: true },
-  { to: '/app/dashboard?tab=orders', label: 'Monitoring Booking & Unit' },
+  { to: '/app/dashboard?tab=orders', label: 'Pemantauan Booking & Unit' },
   { to: '/app/dashboard?tab=workload', label: 'Beban Kerja Tim K3' },
   { to: '/app/dashboard?tab=documents', label: 'Dokumen & Kepatuhan' },
   { to: '/app/dashboard?tab=activities', label: 'Jejak Aktivitas' }
@@ -53,8 +53,8 @@ export const INSPECTION_SUBMENUS = [];
 
 export const LHPP_SUBMENUS = [
   { to: '/app/lhpp', label: 'Daftar LHPP', isDefault: true },
-  { to: '/app/lhpp?view=monitoring', label: 'Monitoring LHPP' },
-  { to: '/app/lhpp?status=MENUNGGU_REVIEW_ADMIN', label: 'Menunggu Review Admin' },
+  { to: '/app/lhpp?view=monitoring', label: 'Pemantauan LHPP' },
+  { to: '/app/lhpp?status=MENUNGGU_REVIEW_ADMIN', label: 'Menunggu Pemeriksaan Admin' },
   { to: '/app/lhpp?status=REVISI_INSPECTOR', label: 'Revisi Inspector' },
   { to: '/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3', label: 'Menunggu Pengesahan Ahli K3' },
   { to: '/app/lhpp?status=MENUNGGU_DISTRIBUSI_ADMIN', label: 'Menunggu Distribusi Admin' },
@@ -77,7 +77,7 @@ export const DISTRIBUTION_SUBMENUS = [
 export const SUKET_SUBMENUS = [
   { to: '/app/suket?view=register', label: 'Belum Dicatat' },
   { to: '/app/suket', label: 'Registri Suket K3', isDefault: true },
-  { to: '/app/suket?view=monitoring', label: 'Monitoring Sertifikat' },
+  { to: '/app/suket?view=monitoring', label: 'Pemantauan Sertifikat' },
   { to: '/app/suket?status=BERKAS_DISIAPKAN', label: 'Proses Berkas' },
   { to: '/app/suket?status=DIAJUKAN', label: 'Di Disnaker' },
   { to: '/app/suket?status=TERBIT', label: 'Suket Terbit' },
@@ -100,7 +100,7 @@ export const USERS_SUBMENUS = [
 export const AUDIT_SUBMENUS = [
   { to: '/app/audit-logs', label: 'Semua Aktivitas', isDefault: true },
   { to: '/app/audit-logs?category=AUTH', label: 'Autentikasi & Akun' },
-  { to: '/app/audit-logs?category=ORDER', label: 'Booking & Order Riksa' },
+  { to: '/app/audit-logs?category=ORDER', label: 'Booking & Pemeriksaan' },
   { to: '/app/audit-logs?category=INSP', label: 'Inspeksi & QC' },
   { to: '/app/audit-logs?category=LHPP', label: 'LHPP & Suket K3' },
   { to: '/app/audit-logs?category=SYSTEM', label: 'Konfigurasi & Master' }
@@ -119,8 +119,8 @@ const ROLE_TAB_TITLES = {
   AHLI_K3: 'Kredensial Ahli K3',
   INSPECTOR: 'Kredensial Ahli K3',
   ADMIN_KANTOR: 'Operasional Kantor',
-  PIMPINAN: 'Kebijakan & Approval',
-  MANAGER: 'Kebijakan & Approval',
+  PIMPINAN: 'Kebijakan & Persetujuan',
+  MANAGER: 'Kebijakan & Persetujuan',
   MARKETING: 'Kewenangan Komersial'
 };
 
@@ -148,7 +148,7 @@ export const SYSTEM_CONFIG_SUBMENUS = [
   },
   {
     to: '/app/settings?tab=role_specific&subtab=gateways',
-    label: 'Gateway WA & SMTP',
+    label: 'Integrasi WhatsApp & Email',
     aliases: ['gateways']
   },
   {
@@ -158,7 +158,7 @@ export const SYSTEM_CONFIG_SUBMENUS = [
   },
   {
     to: '/app/settings?tab=role_specific&subtab=backups',
-    label: 'Cadangan Database',
+    label: 'Cadangan Basis Data',
     aliases: ['backups']
   },
   {
@@ -478,38 +478,38 @@ function buildNav(role) {
     return [
       {
         to: '/app/dashboard',
-        group: 'Monitoring Lapangan',
+        group: 'Pemantauan Lapangan',
         label: 'Dasbor Lapangan',
         icon: Gauge
       },
       {
         to: '/app/orders',
-        group: 'Monitoring Operasional',
+        group: 'Pemantauan Operasional',
         label: 'Booking',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
       {
         to: '/app/schedule',
-        group: 'Monitoring Operasional',
-        label: 'Monitoring Jadwal Tim',
+        group: 'Pemantauan Operasional',
+        label: 'Jadwal Tim',
         icon: CalendarCheck
       },
       {
         to: '/app/issues',
-        group: 'Monitoring Operasional',
+        group: 'Pemantauan Operasional',
         label: 'Kendala Operasional',
         icon: WarningOctagon
       },
       {
         to: '/app/objects',
-        group: 'Monitoring Operasional',
+        group: 'Pemantauan Operasional',
         label: 'Objek Uji K3',
         icon: Cube
       },
       {
         to: '/app/clients',
-        group: 'Monitoring Operasional',
+        group: 'Pemantauan Operasional',
         label: 'Data Klien',
         icon: Buildings
       },
@@ -575,27 +575,27 @@ function buildNav(role) {
       },
       {
         to: '/app/orders',
-        group: 'Komersial & CRM',
+        group: 'Komersial & Klien',
         label: 'Booking',
         icon: ClipboardText,
         submenus: PO_SUBMENUS
       },
       {
         to: '/app/schedule',
-        group: 'Komersial & CRM',
-        label: 'Kalender Inspeksi',
+        group: 'Komersial & Klien',
+        label: 'Jadwal Pemeriksaan',
         icon: CalendarCheck
       },
       {
         to: '/app/clients',
-        group: 'Komersial & CRM',
+        group: 'Komersial & Klien',
         label: 'Data Klien & PIC',
         icon: Buildings
       },
       {
         to: '/app/objects',
-        group: 'Komersial & CRM',
-        label: 'Basis Objek Uji K3',
+        group: 'Komersial & Klien',
+        label: 'Objek Uji K3',
         icon: Cube
       },
       {
@@ -607,13 +607,13 @@ function buildNav(role) {
       {
         to: '/app/lhpp-monitoring',
         group: 'Peluang & Layanan',
-        label: 'Monitoring LHPP',
+        label: 'Pemantauan LHPP',
         icon: Scroll
       },
       {
         to: '/app/certificate-monitoring',
         group: 'Peluang & Layanan',
-        label: 'Monitoring Sertifikat',
+        label: 'Pemantauan Sertifikat',
         icon: ShieldCheck
       },
       {
@@ -857,7 +857,7 @@ export function getMobileNavConfig(role) {
           title: 'Dokumen & Riwayat',
           items: [
             { to: '/app/history', label: 'Riwayat Pekerjaan', icon: ClockCounterClockwise },
-            { to: '/app/certificate-monitoring', label: 'Monitoring Sertifikat', icon: ShieldCheck }
+            { to: '/app/certificate-monitoring', label: 'Pemantauan Sertifikat', icon: ShieldCheck }
           ]
         },
         {
@@ -881,7 +881,7 @@ export function getMobileNavConfig(role) {
       ],
       moreGroups: [
         {
-          title: 'Monitoring Operasional',
+          title: 'Pemantauan Operasional',
           items: [
             { to: '/app/objects', label: 'Objek Uji K3', icon: Cube },
             { to: '/app/clients', label: 'Data Klien', icon: Buildings },
@@ -895,7 +895,7 @@ export function getMobileNavConfig(role) {
             { to: '/app/suket', label: 'Registri Suket K3', icon: ShieldCheck },
             { to: '/app/reminders', label: 'Pengingat Masa Berlaku', icon: Alarm },
             { to: '/app/distributions', label: 'Distribusi Dokumen', icon: ShareNetwork },
-            { to: '/app/history', label: 'Riwayat Pekerjaan', icon: ClockCounterClockwise }
+            { to: '/app/history', label: 'Riwayat Pengujian', icon: ClockCounterClockwise }
           ]
         },
         {
@@ -924,7 +924,7 @@ export function getMobileNavConfig(role) {
           items: [
             { to: '/app/clients', label: 'Data Klien', icon: Buildings },
             { to: '/app/objects', label: 'Objek Uji K3', icon: Cube },
-            { to: '/app/settings?tab=role_specific&subtab=equipment_master', label: 'Master Jenis Unit & Bidang', icon: ListChecks }
+            { to: '/app/settings?tab=role_specific&subtab=equipment_master', label: 'Katalog Klasifikasi Alat', icon: ListChecks }
           ]
         },
         {
@@ -973,11 +973,11 @@ export function getMobileNavConfig(role) {
           ]
         },
         {
-          title: 'Layanan & Monitoring',
+          title: 'Layanan & Pemantauan',
           items: [
             { to: '/app/reminders', label: 'Pengingat Suket Klien', icon: Alarm },
-            { to: '/app/lhpp-monitoring', label: 'Monitoring LHPP', icon: Scroll },
-            { to: '/app/certificate-monitoring', label: 'Monitoring Sertifikat', icon: ShieldCheck },
+            { to: '/app/lhpp-monitoring', label: 'Pemantauan LHPP', icon: Scroll },
+            { to: '/app/certificate-monitoring', label: 'Pemantauan Sertifikat', icon: ShieldCheck },
             { to: '/app/issues', label: 'Kendala Operasional', icon: WarningOctagon }
           ]
         },

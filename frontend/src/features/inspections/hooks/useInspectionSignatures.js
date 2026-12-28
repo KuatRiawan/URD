@@ -24,7 +24,7 @@ export function useInspectionSignatures({
   openDetail,
   setSubmitting: externalSetSubmitting
 }) {
-  const [inspectorSigName, setInspectorSigName] = useState(user?.fullName || 'Ir. Budi Santoso');
+  const [inspectorSigName, setInspectorSigName] = useState(user?.fullName || '');
   const [inspectorSigTitle, setInspectorSigTitle] = useState(user?.signerTitle || 'Ahli K3 Spesialis');
   const [clientSigName, setClientSigName] = useState('');
   const [clientSigTitle, setClientSigTitle] = useState('Pemilik Alat / PIC Klien');
@@ -47,7 +47,7 @@ export function useInspectionSignatures({
   const [hasDrawnClientSig, setHasDrawnClientSig] = useState(false);
 
   const initSignatures = (data) => {
-    setInspectorSigName(user?.fullName || 'Ir. Budi Santoso');
+    setInspectorSigName(user?.fullName || '');
     setInspectorSigTitle(user?.signerTitle || 'Ahli K3 Spesialis');
     setClientSigName(data.inspection?.contact_name || '');
     setClientSigTitle('Pemilik Alat / PIC Klien');
@@ -128,7 +128,7 @@ export function useInspectionSignatures({
       ctx.drawImage(img, x, y, w, h);
       setHasDrawnInspectorSig(true);
       setSigErrorInspector('');
-      setSigFeedbackInspector('Tanda tangan digital tersimpan berhasil diterapkan ke kanvas. Klik "Simpan TTD Ahli K3" untuk mengonfirmasi.');
+      setSigFeedbackInspector('Tanda tangan diterapkan ke kanvas. Klik Simpan TTD untuk konfirmasi.');
     };
     img.onerror = () => {
       setSigErrorInspector('Gagal memuat berkas tanda tangan tersimpan dari profil.');

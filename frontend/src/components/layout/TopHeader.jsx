@@ -255,8 +255,8 @@ export function TopHeader({
         <button
           type="button"
           onClick={toggleSidebar}
-          title={collapsed ? 'Perluas Menu (Expanded)' : 'Kecilkan Menu (Collapsed)'}
-          aria-label={collapsed ? 'Perluas Menu' : 'Kecilkan Menu'}
+          title={collapsed ? 'Perluas menu' : 'Ciutkan menu'}
+          aria-label={collapsed ? 'Perluas menu' : 'Ciutkan menu'}
           className="hidden lg:inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-black/[0.08] dark:border-white/[0.09] bg-white/80 dark:bg-white/[0.05] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
         >
           {collapsed ? (
@@ -332,8 +332,8 @@ export function TopHeader({
                 ? 'bg-[#C81E1E]/10 text-[#C81E1E] border-[#C81E1E]/25 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-900'
                 : 'bg-white/80 dark:bg-white/[0.05] text-[#1D1D1F] dark:text-[#F5F5F7] border-black/[0.08] dark:border-white/[0.09] hover:bg-black/[0.04]'
             }`}
-            aria-label="Penyimpanan Offline & Antrean Sinkronisasi"
-            title="Penyimpanan Offline & Antrean Sinkronisasi"
+            aria-label="Status Koneksi & Sinkronisasi"
+            title="Status Koneksi & Sinkronisasi"
           >
             {!isOnline ? (
               <>
@@ -413,7 +413,7 @@ export function TopHeader({
                       <Bell size={20} />
                     </div>
                     <p className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Tidak ada notifikasi baru</p>
-                    <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5">Semua info operasional telah dibaca.</p>
+                    <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5">Semua notifikasi sudah dibaca.</p>
                   </div>
                 ) : (
                   notifItems.map((item) => {
@@ -466,7 +466,7 @@ export function TopHeader({
                   }}
                   className="w-full py-1.5 text-center text-xs font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline cursor-pointer"
                 >
-                  Lihat Semua &amp; Pengaturan Push
+                  Lihat Semua Notifikasi
                 </button>
               </div>
             </div>
@@ -554,7 +554,7 @@ export function TopHeader({
                   className="w-full flex items-center gap-2 px-3 py-2 rounded-[10px] text-xs font-semibold text-[#C81E1E] dark:text-rose-400 hover:bg-[#C81E1E]/[0.06] dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                 >
                   <SignOut size={15} aria-hidden="true" />
-                  <span>Keluar dari Akun</span>
+                  <span>Keluar</span>
                 </button>
               </div>
             </div>

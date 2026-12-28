@@ -115,7 +115,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       setDocCategories(Array.isArray(data.docCategories) ? data.docCategories : []);
       if (loadedFromOfflineCache) {
         setFeedback(
-          'Mode Offline: Formulir dimuat dari salinan perangkat. Perubahan & foto akan disinkronkan otomatis saat sinyal kembali.'
+          'Mode offline: formulir dimuat dari perangkat. Perubahan akan disinkronkan saat online.'
         );
       }
 
@@ -1198,7 +1198,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
 
       const msg =
         res.data?.message ||
-        'Dokumentasi lapangan selesai. Silakan unduh dokumen LHPP (.docx) untuk melengkapi BAB II-VII di kantor.';
+        'Dokumentasi lapangan selesai. Unduh dokumen LHPP (.docx) untuk melengkapi Data Teknis hingga Syarat-Syarat di kantor.';
       setFeedback(msg);
 
       await openDetail(activeDetail.inspection.id);

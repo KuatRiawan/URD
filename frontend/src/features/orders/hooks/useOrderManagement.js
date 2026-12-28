@@ -2,6 +2,7 @@ import { responseFilename } from '../../../lib/utils/document-filename.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../../lib/api/axios.js';
+import { ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { INSPECTION_TYPE_OPTIONS } from '../orderConstants.js';
 
 export function useOrderManagement(role, { onOrderCreated } = {}) {
@@ -145,7 +146,7 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal memuat daftar Booking & order pemeriksaan.'
+          'Gagal memuat daftar Booking pemeriksaan.'
       );
     } finally {
       if (request === orderRequest.current) {
@@ -541,14 +542,14 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
       await api.post(`/orders/${detailData.order.id}/assignments`, {
         inspectorIds: selectedInspectorIds
       });
-      setFeedback('Penugasan Ahli K3 / Inspector berhasil diperbarui.');
+      setFeedback('Penugasan Inspector berhasil diperbarui.');
       await openOrderDetail(detailData.order.id);
       loadOrders();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal memperbarui penugasan inspector.'
+          'Gagal memperbarui penugasan Inspector.'
       );
     } finally {
       setSubmitting(false);
@@ -565,14 +566,14 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
         note: statusNote || null
       });
       setStatusNote('');
-      setFeedback(`Status Booking berhasil diubah menjadi ${nextStatus}.`);
+      setFeedback(`Status Booking berhasil diubah menjadi ${ORDER_STATUS_LABELS[nextStatus] || nextStatus}.`);
       await openOrderDetail(detailData.order.id);
       loadOrders();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal mengubah status order Booking.'
+          'Gagal mengubah status Booking.'
       );
     } finally {
       setSubmitting(false);

@@ -98,7 +98,7 @@ export function DocxDocumentViewer({
       } catch (err) {
         console.error('Gagal merender pratinjau DOCX:', err);
         if (!cancelled) {
-          setError('Gagal merender pratinjau dokumen Word (.docx). Anda tetap dapat mengunduh file langsung.');
+          setError('Gagal menampilkan pratinjau dokumen Word (.docx). Anda tetap dapat mengunduh berkas langsung.');
         }
       } finally {
         if (!cancelled) {
@@ -189,7 +189,7 @@ export function DocxDocumentViewer({
           <button
             type="button"
             onClick={() => (scale < 0.95 ? setScale(1.0) : handleFitWidth())}
-            title={scale < 0.95 ? 'Klik untuk zoom 100%' : 'Klik untuk Pas Layar'}
+            title={scale < 0.95 ? 'Tampilkan ukuran 100%' : 'Sesuaikan lebar layar'}
             className="inline-flex items-center justify-center min-h-8 min-w-8 sm:min-h-9 sm:min-w-9 px-1 py-0.5 text-[11px] font-mono font-bold rounded hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
           >
             {Math.round(scale * 100)}%
@@ -247,7 +247,7 @@ export function DocxDocumentViewer({
           <div className="flex flex-col items-center justify-center py-20 text-slate-300 gap-3">
             <CircleNotch size={32} className="animate-spin text-[#C81E1E]" />
             <div className="text-center">
-              <p className="text-xs font-semibold text-slate-100">Merender Dokumen Word (.docx)...</p>
+              <p className="text-xs font-semibold text-slate-100">Memuat pratinjau dokumen Word (.docx)...</p>
               <p className="text-[11px] text-slate-400 mt-0.5">Menyiapkan seluruh halaman sesuai template resmi</p>
             </div>
           </div>

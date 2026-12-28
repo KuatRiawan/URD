@@ -94,7 +94,7 @@ export function StepPoUnits({
                         {obj.suket_no ? (
                           <span className="font-mono">
                             Suket: {obj.suket_no}
-                            {obj.suket_valid_until && ` (s/d ${new Date(obj.suket_valid_until).toLocaleDateString('id-ID')})`}
+                            {obj.suket_valid_until && ` (s.d. ${new Date(obj.suket_valid_until).toLocaleDateString('id-ID')})`}
                           </span>
                         ) : (
                           <span>Belum ada Suket tercatat</span>
@@ -264,7 +264,7 @@ export function StepPoUnits({
                         attributes: u.attributes || {}
                       });
                     }}
-                    title="Duplikasi spesifikasi unit ini ke form input"
+                    title="Duplikasi spesifikasi unit ini ke formulir isian"
                     className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#C81E1E] hover:border-[#C81E1E] dark:hover:text-[#C81E1E] transition-all cursor-pointer shadow-2xs"
                   >
                     <Copy size={14} weight="bold" />

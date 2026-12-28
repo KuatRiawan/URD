@@ -24,7 +24,7 @@ export function ClientFilterBar({ q, onSearchChange }) {
           onClick={() => onSearchChange('')}
           className="h-9 px-3 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] cursor-pointer"
         >
-          Reset Pencarian
+          Atur Ulang Pencarian
         </button>
       )}
     </div>

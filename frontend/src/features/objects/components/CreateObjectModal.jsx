@@ -189,7 +189,7 @@ export function CreateObjectModal({
               onChange={(e) => setFormData({ ...formData, clientId: e.target.value })}
               className="w-full min-h-10 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 cursor-pointer"
             >
-              <option value="">-- Pilih Perusahaan Klien --</option>
+              <option value="">Pilih perusahaan klien</option>
               {clients.map((cl) => (
                 <option key={cl.id} value={cl.id}>
                   {cl.name}
@@ -224,7 +224,7 @@ export function CreateObjectModal({
             <div>
               <label htmlFor="obj-equipment-group" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 <FolderPlus size={14} className="text-[#C81E1E]" />
-                <span>Jenis Alat (Equipment Type) *</span>
+                <span>Jenis Alat *</span>
               </label>
               <select
                 id="obj-equipment-group"
@@ -233,7 +233,7 @@ export function CreateObjectModal({
                 onChange={(e) => handleGroupChange(e.target.value)}
                 className="w-full min-h-10 rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 cursor-pointer font-medium"
               >
-                <option value="">-- Pilih Jenis Alat --</option>
+                <option value="">Pilih jenis alat</option>
                 {availableGroups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name} ({g.total_types_count || g.total_names_count || 0} nama alat)
@@ -245,7 +245,7 @@ export function CreateObjectModal({
             <div>
               <label htmlFor="obj-equipment-name" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 <Cube size={14} className="text-[#C81E1E]" />
-                <span>Nama Alat (Equipment Name) *</span>
+                <span>Nama Alat *</span>
               </label>
               <select
                 id="obj-equipment-name"
@@ -257,8 +257,8 @@ export function CreateObjectModal({
               >
                 <option value="">
                   {!formData.equipmentGroupId && availableGroups.length > 0
-                    ? '-- Pilih Jenis Alat Terlebih Dahulu --'
-                    : '-- Pilih Nama Alat --'}
+                    ? 'Pilih jenis alat terlebih dahulu'
+                    : 'Pilih nama alat'}
                 </option>
                 {availableNames.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -373,7 +373,7 @@ export function CreateObjectModal({
           </div>
           <div>
             <label htmlFor="obj-loc" className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-              Lokasi Pemasangan / Site
+              Lokasi Pemasangan
             </label>
             <input
               id="obj-loc"
@@ -418,7 +418,7 @@ export function CreateObjectModal({
             <div className="flex items-center justify-between">
               <p className="font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Tag size={14} className="text-[#C81E1E]" />
-                <span>Spesifikasi Nameplate {currentUnitMeta?.name || selectedDomainCode}</span>
+                <span>Spesifikasi Pelat Nama {currentUnitMeta?.name || selectedDomainCode}</span>
               </p>
               <span className="text-[11px] font-semibold text-slate-500">
                 Sesuai Standar LHPP Resmi

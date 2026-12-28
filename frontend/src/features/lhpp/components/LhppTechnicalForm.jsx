@@ -15,7 +15,7 @@ export function LhppTechnicalForm({
         <div className="p-4 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-              Parameter Evaluasi Teknis Spesifik Kategori ({detailLhpp.category_code} -{' '}
+              Parameter Teknis Kategori ({detailLhpp.category_code} -{' '}
               {detailLhpp.category_name})
             </h4>
           </div>
@@ -125,7 +125,7 @@ export function LhppTechnicalForm({
             className="min-h-10 inline-flex items-center gap-1.5 rounded-lg bg-[#C81E1E] px-4 py-2 text-xs font-bold text-white hover:bg-[#a61717] shadow-2xs active:scale-[0.98] transition-all cursor-pointer"
           >
             <PaperPlaneTilt size={15} weight="bold" />
-            <span>Ajukan untuk Review QC &amp; Finalisasi</span>
+            <span>Ajukan untuk Pemeriksaan Admin</span>
           </button>
         </div>
       )}

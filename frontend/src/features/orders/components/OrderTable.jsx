@@ -88,7 +88,7 @@ export function OrderTable({
                         : order.booking_document_type || 'PO'} · {order.po_number || order.order_no}
                   </span>
                   <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                    Order: {order.order_no}
+                    Booking: {order.order_no}
                   </span>
                   {attention && (
                     <span className={`mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
@@ -199,7 +199,7 @@ export function OrderTable({
         <TableWrapper>
           <TableHead>
             <tr>
-              <TableCell isHeader className="!px-3 min-w-[160px]">Nomor Booking &amp; Order</TableCell>
+              <TableCell isHeader className="!px-3 min-w-[160px]">Nomor Dokumen &amp; Booking</TableCell>
               <TableCell isHeader className="!px-3 min-w-[165px]">Klien &amp; Layanan</TableCell>
               <TableCell isHeader className="!px-3 min-w-[145px]">Progres Unit</TableCell>
               <TableCell isHeader className="!px-3 min-w-[120px]">Ahli K3</TableCell>

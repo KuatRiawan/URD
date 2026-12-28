@@ -264,7 +264,7 @@ export function InspectorDashboardView({
           <section className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                Antrean Pengesahan LHPP (AK3 Spesialis)
+                Antrean Pengesahan LHPP (Ahli K3)
               </h2>
               <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-900 text-amber-900 dark:text-amber-100">
                 {pendingAk3Approvals.length}
@@ -325,8 +325,8 @@ export function InspectorDashboardView({
 
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter tugas">
           {[
-            ['TODAY', 'Hari ini', categorizedUnits.today.length],
-            ['PENDING', 'Belum selesai', categorizedUnits.pending.length],
+            ['TODAY', 'Hari Ini', categorizedUnits.today.length],
+            ['PENDING', 'Belum Selesai', categorizedUnits.pending.length],
             ['UPCOMING', 'Mendatang', categorizedUnits.upcoming.length],
             ['COMPLETED', 'Selesai', categorizedUnits.completed.length],
             ['ALL', 'Semua', assignedUnits.length]
@@ -406,7 +406,7 @@ export function InspectorDashboardView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold text-amber-950 dark:text-amber-100">
-                  Antrean Pengesahan LHPP (AK3 Spesialis)
+                  Antrean Pengesahan LHPP (Ahli K3)
                 </h2>
                 <p className="text-xs text-amber-800 dark:text-amber-300">
                   Dokumen LHPP yang telah lolos QC Admin dan ditugaskan kepada Anda sesuai kompetensi aktif.

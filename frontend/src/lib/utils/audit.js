@@ -18,9 +18,9 @@ export const AUDIT_ACTION_LABELS = {
   SCHEDULE_REJECTED: 'Penolakan jadwal pemeriksaan',
   ASSIGNMENT_CONFIRM: 'Konfirmasi penugasan Ahli K3',
   INSPECTION_SUBMIT: 'Hasil pemeriksaan dikirim',
-  LHPP_REVIEW: 'Tinjauan QC dokumen LHPP',
+  LHPP_REVIEW: 'Pemeriksaan dokumen LHPP',
   LHPP_PUBLISH: 'Dokumen LHPP disahkan',
-  BAP_FINALIZE: 'Berita Acara difinalisasi',
+  BAP_FINALIZE: 'BAP difinalisasi',
   SUKET_PUBLISH: 'Suket K3 diterbitkan'
 };
 
@@ -70,7 +70,7 @@ export function formatAuditSummary(entry) {
     case 'SCHEDULE_APPROVED':
     case 'SCHEDULE_REJECTED': {
       const reason = typeof data.reason === 'string' && data.reason.trim() ? ` Alasan: ${data.reason.trim()}.` : '';
-      return `Jadwal pemeriksaan ${decision || 'ditinjau'} oleh Manager.${reason}`;
+      return `Jadwal pemeriksaan ${decision || 'ditinjau'} oleh Pimpinan.${reason}`;
     }
     default:
       break;
@@ -87,12 +87,7 @@ export function formatAuditSummary(entry) {
 
   if (parts.length > 0) return parts.join(' · ');
 
-  const readable = Object.entries(data)
-    .filter(([key]) => !['id', 'orderId', 'order_id', 'inspectionId', 'userId'].includes(key))
-    .filter(([, value]) => typeof value === 'string' || typeof value === 'number')
-    .map(([key, value]) => `${key}: ${value}`);
-
-  return readable.join(' · ');
+  return '';
 }
 
 /** Buang aktivitas login/logout dari umpan operasional, bukan dari halaman Log Audit. */

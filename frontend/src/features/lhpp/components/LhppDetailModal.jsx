@@ -267,7 +267,7 @@ export function LhppDetailModal({
           {workflowError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{workflowError}</p>}
           {detailLhpp.status === 'MENUNGGU_PENGESAHAN_AK3' && detailLhpp.specialist_ak3_id !== currentUserId && (
             <p className="rounded-lg bg-blue-50 p-3 text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-              Menunggu pengesahan dari {detailLhpp.specialist_ak3_name || 'AK3 yang ditunjuk'}.
+              Menunggu pengesahan dari {detailLhpp.specialist_ak3_name || 'Ahli K3 yang ditunjuk'}.
             </p>
           )}
           {published && canDeliver && (
@@ -349,7 +349,7 @@ export function LhppDetailModal({
                     icon={Eye}
                     onClick={() => handlePreviewUploadedDoc?.(detailLhpp)}
                   >
-                    Lihat berkas terunggah
+                    Lihat Berkas Terunggah
                   </Button>
                 )}
               </div>
@@ -378,7 +378,7 @@ export function LhppDetailModal({
                   id="lhpp-source-doc-input"
                   type="file"
                   accept=".docx,.pdf"
-                  aria-label="Pilih file dokumen LHPP Word atau PDF"
+                  aria-label="Pilih berkas LHPP (Word atau PDF)"
                   onChange={(e) => setSourceDocFile(e.target.files?.[0] || null)}
                   className="block w-full sm:flex-1 text-xs text-slate-700 dark:text-slate-300 file:mr-3 file:min-h-[44px] sm:file:min-h-[36px] file:rounded-lg file:border file:border-slate-200 dark:file:border-slate-700 file:bg-slate-50 dark:file:bg-slate-800 file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-100 hover:file:bg-slate-100 dark:hover:file:bg-slate-700 cursor-pointer"
                 />
@@ -399,7 +399,7 @@ export function LhppDetailModal({
               </div>
               {sourceDocFile && (
                 <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                  File terpilih: <span className="font-mono font-semibold text-slate-900 dark:text-white">{sourceDocFile.name}</span> — siap dikirim ke Admin.
+                  Berkas terpilih: <span className="font-mono font-semibold text-slate-900 dark:text-white">{sourceDocFile.name}</span> — siap dikirim ke Admin.
                 </p>
               )}
             </section>
@@ -436,11 +436,11 @@ export function LhppDetailModal({
                   </p>
                 ) : published ? (
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Dokumen telah difinalisasi resmi ({detailLhpp.lhpp_no}). Tersedia untuk pratinjau dan unduh.
+                    Dokumen final ({detailLhpp.lhpp_no}) siap ditinjau dan diunduh.
                   </p>
                 ) : (
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Inspector belum mengunggah dokumen LHPP hasil penyuntingan. Admin hanya dapat melihat dan mengunduh setelah Inspector mengunggahnya.
+                    Inspector belum mengunggah berkas LHPP.
                   </p>
                 )}
               </div>
@@ -473,7 +473,7 @@ export function LhppDetailModal({
           {/* Pemberitahuan jika dokumen masih Draf dan Admin membuka detail */}
           {canManage && ['DRAF', 'SIAP_PREVIEW'].includes(detailLhpp.status) && (
             <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs text-amber-900 dark:text-amber-200">
-              Menunggu Inspector mengirim LHPP. Aksi review akan tersedia setelah laporan diterima.
+              Menunggu Inspector mengirim LHPP untuk diperiksa Admin.
             </div>
           )}
 
@@ -483,13 +483,13 @@ export function LhppDetailModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <ShieldCheck size={16} className="text-blue-600" weight="bold" />
-                  <span>Review LHPP dan Teruskan ke AK3</span>
+                  <span>Periksa LHPP dan Teruskan ke Ahli K3</span>
                 </h4>
-                <Badge tone="info">Menunggu Review Admin</Badge>
+                <Badge tone="info">Menunggu Pemeriksaan Admin</Badge>
               </div>
               {detailLhpp.source_file_name && (
                 <Button variant="outline" size="sm" icon={Eye} onClick={() => handlePreviewUploadedDoc?.(detailLhpp)}>
-                  Buka Berkas untuk Review
+                  Buka Berkas untuk Diperiksa
                 </Button>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -518,7 +518,7 @@ export function LhppDetailModal({
                       <option key={ak3.id} value={ak3.id}>
                         {ak3.full_name} [{ROLE_LABELS[ak3.role] || ak3.role}] —{' '}
                         {ak3.category_code || detailLhpp.category_code || 'AK3'} · SKP{' '}
-                        {ak3.certificate_no || 'Aktif'} (s/d{' '}
+                        {ak3.certificate_no || 'Aktif'} (s.d.{' '}
                         {ak3.valid_until ? formatDate(ak3.valid_until) : '-'})
                       </option>
                     ))}
@@ -536,7 +536,7 @@ export function LhppDetailModal({
                         </div>
                         {selectedAk3.scope && <div>Ruang lingkup: {selectedAk3.scope}</div>}
                         <div className="text-emerald-700 dark:text-emerald-400">
-                          Status: Aktif s/d {selectedAk3.valid_until ? formatDate(selectedAk3.valid_until) : '-'}
+                          Status: Aktif s.d. {selectedAk3.valid_until ? formatDate(selectedAk3.valid_until) : '-'}
                         </div>
                       </div>
                     );
@@ -544,7 +544,7 @@ export function LhppDetailModal({
                 </div>
                 <div>
                   <label htmlFor="lhpp-admin-note" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Catatan QC atau alasan revisi
+                    Catatan pemeriksaan atau alasan revisi
                   </label>
                   <textarea
                     rows={3}
@@ -588,7 +588,7 @@ export function LhppDetailModal({
                     setAdminError('');
                     const ok = await confirm({
                       title: 'Kembalikan LHPP ke Inspector?',
-                      message: 'Status LHPP akan kembali menjadi Revisi Inspector beserta catatan perbaikan Anda.',
+                      message: 'LHPP akan dikembalikan ke Inspector beserta catatan revisi Anda.',
                       confirmLabel: 'Ya, Kembalikan',
                       tone: 'warning'
                     });
@@ -607,7 +607,7 @@ export function LhppDetailModal({
                   loading={submitting}
                   onClick={async () => {
                     if (!selectedAk3Id) {
-                      setAdminError('Pilih Ahli K3 Spesialis yang kompeten sebelum meloloskan review.');
+                      setAdminError('Pilih Ahli K3 Spesialis sebelum menyetujui pemeriksaan.');
                       return;
                     }
                     setAdminError('');
@@ -618,7 +618,7 @@ export function LhppDetailModal({
                     });
                   }}
                 >
-                  Teruskan ke AK3
+                  Teruskan ke Ahli K3
                 </Button>
               </div>
             </section>
@@ -633,9 +633,9 @@ export function LhppDetailModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <ShieldCheck size={16} className="text-amber-600" weight="bold" />
-                    <span>Pengesahan LHPP (AK3 Spesialis)</span>
+                    <span>Pengesahan Ahli K3 Spesialis</span>
                   </h4>
-                  <Badge tone="warning">Kewenangan Kompetensi Anda</Badge>
+                  <Badge tone="warning">Ditugaskan ke Anda</Badge>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
                   Bidang kompetensi: <strong>{detailLhpp.category_name || detailLhpp.category_code || '-'}</strong>. Periksa berkas sebelum mengesahkan LHPP atau mengembalikan untuk revisi.
@@ -715,12 +715,12 @@ export function LhppDetailModal({
                 </span>
                 {detailLhpp.bap_no && (
                   <span className="text-xs font-mono text-[#C81E1E] dark:text-red-400 font-bold">
-                    · BAP: {detailLhpp.bap_no} ({detailLhpp.bap_status})
+                    · BAP: {detailLhpp.bap_no} ({detailLhpp.bap_status === 'FINAL' ? 'Final' : detailLhpp.bap_status === 'REVISI' ? 'Revisi' : 'Draf'})
                   </span>
                 )}
                 {published && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold">
-                    <LockKey size={12} weight="bold" /> Terkunci (SHA-256)
+                    <LockKey size={12} weight="bold" /> Terkunci Final
                   </span>
                 )}
               </div>
@@ -742,7 +742,7 @@ export function LhppDetailModal({
 
                 if (detailLhpp.source_file_id && (detailLhpp.ak3_approved_at || !published)) {
                   return <Button type="button" icon={Eye} onClick={() => handlePreviewUploadedDoc(detailLhpp)}>
-                    {published ? 'Buka dokumen yang disahkan' : 'Tinjau berkas Inspector'}
+                    {published ? 'Buka Dokumen Disahkan' : 'Tinjau Berkas Inspector'}
                   </Button>;
                 }
                 const isFinal = published;
@@ -802,26 +802,26 @@ export function LhppDetailModal({
                 </Badge>
                 {detailLhpp.inspectorDuration?.stopped && !detailLhpp.inspectorDuration?.hasOpenRevision && (
                   <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                    (Berhenti saat dikirim)
+                    Selesai dikirim
                   </span>
                 )}
                 {detailLhpp.inspectorDuration?.hasOpenRevision && (
                   <span className="text-[10px] text-rose-700 dark:text-rose-400 font-semibold">
-                    (Revisi terbuka berjalan)
+                    Revisi berjalan
                   </span>
                 )}
               </div>
               {detailLhpp.first_submitted_at && (
                 <span className="text-[10px] text-slate-500 block mt-0.5">
                   Kirim awal: {formatDate(detailLhpp.first_submitted_at)}
-                  {detailLhpp.inspectorDuration?.initialDays ? ` (${detailLhpp.inspectorDuration.initialDays} hr)` : ''}
+                  {detailLhpp.inspectorDuration?.initialDays ? ` (${detailLhpp.inspectorDuration.initialDays} hari)` : ''}
                 </span>
               )}
               {(detailLhpp.inspectorDuration?.totalRevisionDays > 0 || detailLhpp.inspectorDuration?.hasOpenRevision) && (
                 <span className="text-[10px] text-slate-600 dark:text-slate-400 block mt-0.5">
-                  Total revisi: {detailLhpp.inspectorDuration?.totalRevisionDays || 0} hr
-                  {detailLhpp.inspectorDuration?.openRevisionDays > 0 ? ` (revisi aktif ${detailLhpp.inspectorDuration.openRevisionDays} hr)` : ''}
-                  {detailLhpp.inspectorDuration?.totalProcessDays ? ` · Total proses: ${detailLhpp.inspectorDuration.totalProcessDays} hr` : ''}
+                  Total revisi: {detailLhpp.inspectorDuration?.totalRevisionDays || 0} hari
+                  {detailLhpp.inspectorDuration?.openRevisionDays > 0 ? ` (revisi aktif ${detailLhpp.inspectorDuration.openRevisionDays} hari)` : ''}
+                  {detailLhpp.inspectorDuration?.totalProcessDays ? ` · Total proses: ${detailLhpp.inspectorDuration.totalProcessDays} hari` : ''}
                 </span>
               )}
             </div>
@@ -832,7 +832,7 @@ export function LhppDetailModal({
               </div>
               {(detailLhpp.ak3_approver_role || detailLhpp.specialist_ak3_role) && (
                 <span className="text-[10px] text-slate-500 block">
-                  Peran akun: {ROLE_LABELS[detailLhpp.ak3_approver_role || detailLhpp.specialist_ak3_role] || detailLhpp.ak3_approver_role || detailLhpp.specialist_ak3_role}
+                  Peran: {ROLE_LABELS[detailLhpp.ak3_approver_role || detailLhpp.specialist_ak3_role] || detailLhpp.ak3_approver_role || detailLhpp.specialist_ak3_role}
                 </span>
               )}
               {detailLhpp.ak3_certificate_no && (
@@ -843,7 +843,13 @@ export function LhppDetailModal({
               <span className="text-[10px] text-slate-500 block">
                 {detailLhpp.ak3_approved_at
                   ? `Disahkan: ${formatDate(detailLhpp.ak3_approved_at)} · v${detailLhpp.ak3_approved_version || detailLhpp.version || 1}`
-                  : detailLhpp.ak3_approval_status || '-'}
+                  : detailLhpp.ak3_approval_status === 'BELUM_DISAHKAN'
+                    ? 'Menunggu Pengesahan'
+                    : detailLhpp.ak3_approval_status === 'DISETUJUI'
+                      ? 'Disahkan'
+                      : detailLhpp.ak3_approval_status === 'DIKEMBALIKAN'
+                        ? 'Dikembalikan'
+                        : '-'}
               </span>
             </div>
             <div>
@@ -1086,7 +1092,7 @@ export function LhppDetailModal({
                 {(detailLhpp.distributionHistory || []).length > 0 && (
                   <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                      Audit Perubahan Distribusi ({detailLhpp.distributionHistory.length})
+                      Riwayat Perubahan Distribusi ({detailLhpp.distributionHistory.length})
                     </span>
                     {detailLhpp.distributionHistory.map((h) => (
                       <div
@@ -1094,7 +1100,7 @@ export function LhppDetailModal({
                         className="text-[11px] bg-slate-50 dark:bg-slate-800 rounded px-2.5 py-1.5 flex flex-wrap justify-between gap-2 border border-slate-200 dark:border-slate-700"
                       >
                         <span>
-                          <strong>[{h.destination}]</strong> {h.previous_status || '-'} &rarr; {h.new_status}
+                          <strong>[{h.destination === 'DINAS' ? 'Disnaker' : h.destination === 'KLIEN' ? 'Klien' : h.destination}]</strong> {LHPP_DISTRIBUTION_STATUS_LABELS[h.previous_status] || h.previous_status || '-'} &rarr; {LHPP_DISTRIBUTION_STATUS_LABELS[h.new_status] || h.new_status}
                           {h.recipient_name && ` · Penerima: ${h.recipient_name}`}
                           {h.reason ? ` · Alasan: ${h.reason}` : ''}
                         </span>
@@ -1224,12 +1230,12 @@ export function LhppDetailModal({
               <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300 flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-blue-500" />
                 <span>
-                  <strong>Mode Pantau Eksekutif (Hanya Baca):</strong> Pimpinan dapat memantau status dan mengunduh dokumen. Aksi pengesahan hanya tampil bila ditugaskan sebagai AK3 Spesialis sesuai kompetensi aktif.
+                  <strong>Mode Hanya Baca:</strong> Anda dapat memantau status dan mengunduh dokumen. Pengesahan aktif jika ditugaskan sebagai Ahli K3 Spesialis.
                 </span>
               </div>
             )}
 
-          {/* Bab VIII: Lampiran Dokumentasi Foto Riksa Uji (khusus Inspector) */}
+          {/* Dokumentasi Pemeriksaan (khusus Inspector) */}
           {isInspector && !isMarketing && (detailLhpp.inspector_id === currentUserId || detailLhpp.photos?.length > 0) && (
             <LhppPhotosSection
               key={detailLhpp.id}
@@ -1250,7 +1256,7 @@ export function LhppDetailModal({
           {(Array.isArray(detailLhpp.timeline) ? detailLhpp.timeline : detailLhpp.timeline?.stages || []).length > 0 && (
             <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/40 p-4 space-y-2.5 text-xs">
               <div className="font-bold uppercase tracking-wider text-slate-500 text-[11px]">
-                Timeline Perjalanan LHPP
+                Riwayat Tahapan LHPP
               </div>
               <ol className="space-y-1.5 border-l-2 border-slate-200 dark:border-slate-700 pl-3.5 ml-1.5">
                 {(Array.isArray(detailLhpp.timeline) ? detailLhpp.timeline : detailLhpp.timeline?.stages || []).map((st) => (

@@ -30,7 +30,7 @@ import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
 import { SplineAreaChart } from '../SplineAreaChart.jsx';
 import { IndonesiaMapWidget } from '../IndonesiaMapWidget.jsx';
 import { WorkQueueWidget } from '../WorkQueueWidget.jsx';
-import { formatRelativeTime, ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
+import { formatRelativeTime, ORDER_STATUS_LABELS, ROLE_LABELS, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 import { ExecutiveDashboardView } from './ExecutiveDashboardView.jsx';
 import { formatAuditAction, operationalActivities } from '../../../lib/utils/audit.js';
 
@@ -126,12 +126,12 @@ export function ManagementDashboardView({
   const roleHeader = isMarketing
     ? {
         title: 'Dasbor Komersial & Relasi Klien',
-        subtitle: 'Pemantauan relasi klien, progres Booking masuk, dan peluang perpanjangan Suket K3 berkala'
+        subtitle="Pantau klien, progres Booking, dan peluang perpanjangan Suket K3."
       }
     : isAdminKantor
     ? {
         title: 'Dasbor Operasional',
-        subtitle: 'Kendali penugasan Ahli K3, antrean QC berkas riksa uji, dan penerbitan dokumen resmi'
+        subtitle: 'Kelola penugasan Inspector, pemeriksaan LHPP, dan distribusi dokumen.'
       }
     : {
         title: 'Dasbor Sistem',
@@ -159,7 +159,7 @@ export function ManagementDashboardView({
               <a
                 href={`/api/v1/dashboard/export-recap.csv${period ? `?period=${encodeURIComponent(period)}` : ''}`}
                 aria-label="Unduh Rekap CSV"
-                title="Ekspor Rekap CSV"
+                title="Unduh Rekap CSV"
                 className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-all shadow-2xs"
               >
                 <DownloadSimple size={15} weight="bold" aria-hidden="true" />
@@ -183,7 +183,7 @@ export function ManagementDashboardView({
                 {Number(m.highPriorityIssues || 0) > 0 && ` (${m.highPriorityIssues} Urgensi Tinggi)`}
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                Terdapat kendala teknis atau ketidaksesuaian nameplate unit di lapangan yang memerlukan tindakan koordinasi atau klarifikasi.
+                Ada kendala lapangan atau ketidaksesuaian data unit yang perlu segera ditindaklanjuti.
               </p>
             </div>
           </div>
@@ -216,7 +216,7 @@ export function ManagementDashboardView({
                   </div>
                   <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1.5">
                     <ArrowUp size={12} weight="bold" />
-                    <span>{m.newOrders || 0}                     Booking Baru</span>
+                    <span>{m.newOrders || 0} Booking Baru</span>
                     <span className="text-slate-400 dark:text-slate-600 font-normal">· {m.completedOrders || 0} selesai</span>
                   </div>
                 </div>
@@ -252,7 +252,7 @@ export function ManagementDashboardView({
                 </div>
                 <div className="flex-1 min-w-0 ms-3.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Peluang Repeat Order
+                    Peluang Perpanjangan
                   </p>
                   <div className="text-2xl sm:text-3xl font-extrabold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-tight">
                     {m.suketExpiring30d || 0}
@@ -278,7 +278,7 @@ export function ManagementDashboardView({
                     {m.suketExpiring90d || 0}
                   </div>
                   <div className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1.5">
-                    <span>Pipeline &le; 90 hari ke depan</span>
+                    <span>Jatuh tempo &le; 90 hari</span>
                   </div>
                 </div>
               </div>
@@ -303,7 +303,7 @@ export function ManagementDashboardView({
                     {m.newOrders || 0}
                   </div>
                   <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-1.5">
-                    <span>{m.activeOrders || 0} order berjalan</span>
+                    <span>{m.activeOrders || 0} Booking berjalan</span>
                     <ArrowRight size={12} weight="bold" className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
                   </div>
                 </div>
@@ -321,7 +321,7 @@ export function ManagementDashboardView({
                 </div>
                 <div className="flex-1 min-w-0 ms-3.5">
                   <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] mb-0.5">
-                    Unit Sedang Diinspeksi
+                    Unit Sedang Diperiksa
                   </p>
                   <div className="text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-[-0.02em]">
                     {m.inspectingUnits || 0}
@@ -345,7 +345,7 @@ export function ManagementDashboardView({
                 </div>
                 <div className="flex-1 min-w-0 ms-3.5">
                   <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] mb-0.5">
-                    Antrean QC: LHPP Siap
+                    Antrean Pemeriksaan LHPP
                   </p>
                   <div className="text-2xl sm:text-3xl font-bold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-[-0.02em]">
                     {m.lhppWaitingReview || 0}
@@ -385,7 +385,7 @@ export function ManagementDashboardView({
           </>
         ) : isPimpinan ? (
           <>
-            {/* Pimpinan Card 1: Total Volume Order */}
+            {/* Pimpinan Card 1: Total Volume Booking */}
             <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
               <div className="flex items-center">
                 <div className="h-11 w-11 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
@@ -393,7 +393,7 @@ export function ManagementDashboardView({
                 </div>
                 <div className="flex-1 min-w-0 ms-3.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Total Volume Order
+                    Total Volume Booking
                   </p>
                   <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
                     {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)}
@@ -415,13 +415,13 @@ export function ManagementDashboardView({
                 </div>
                 <div className="flex-1 min-w-0 ms-3.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Efisiensi Rata-Rata SLA
+                    Rata-Rata Waktu Penyelesaian
                   </p>
                   <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-tight">
                     {m.avgCompletionHours ? `${m.avgCompletionHours} Jam` : '24 Jam'}
                   </div>
                   <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5">
-                    <span>Waktu siklus order hingga tuntas</span>
+                    <span>Waktu siklus Booking hingga selesai</span>
                   </div>
                 </div>
               </div>
@@ -478,7 +478,7 @@ export function ManagementDashboardView({
                 </div>
                 <div className="flex-1 min-w-0 ms-3.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Total Order Masuk
+                    Total Booking Masuk
                   </p>
                   <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
                     {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)}
@@ -526,7 +526,7 @@ export function ManagementDashboardView({
                     {m.lhppPublished || 0}
                   </div>
                   <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5">
-                    <span>{m.lhppWaitingReview || 0} menunggu review QC</span>
+                    <span>{m.lhppWaitingReview || 0} menunggu pemeriksaan QC</span>
                   </div>
                 </div>
               </div>
@@ -561,10 +561,10 @@ export function ManagementDashboardView({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <Briefcase size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
-              <span>Pipeline Komersial &amp; Siklus Order Klien</span>
+              <span>Alur Komersial &amp; Siklus Booking Klien</span>
             </h2>
             <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Total {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)} Order Klien
+              Total {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)} Booking Klien
             </span>
           </div>
 
@@ -574,7 +574,7 @@ export function ManagementDashboardView({
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                 <span className="flex items-center gap-1.5">
                   <Clock size={14} className="text-slate-500" />
-                  <span>Tahapan Progres Order Klien</span>
+                  <span>Tahapan Progres Booking Klien</span>
                 </span>
               </div>
               <div className="grid grid-cols-4 gap-2 text-center">
@@ -597,27 +597,27 @@ export function ManagementDashboardView({
               </div>
             </div>
 
-            {/* Sub-card 2: Potensi Repeat Order Suket Kemnaker */}
+            {/* Sub-card 2: Potensi Perpanjangan Suket Kemnaker */}
             <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                 <span className="flex items-center gap-1.5">
                   <Certificate size={14} className="text-slate-500" />
-                  <span>Potensi Repeat Order (Suket Kemnaker)</span>
+                  <span>Potensi Perpanjangan (Suket Kemnaker)</span>
                 </span>
                 <Link to="/app/reminders" className="inline-flex items-center min-h-9 text-[11px] font-bold text-[#C81E1E] dark:text-rose-400 hover:underline">
-                  Buka Reminder &rarr;
+                  Buka Pengingat &rarr;
                 </Link>
               </div>
               <div className="grid grid-cols-4 gap-2 text-center">
                 <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-red-200/70 dark:border-red-900/40">
                   <p className="text-[10px] font-semibold text-red-600 dark:text-red-400 truncate">&le; 30 Hari</p>
                   <p className="text-base font-extrabold text-red-600 dark:text-red-400 mt-0.5">{m.suketExpiring30d || 0}</p>
-                  <p className="text-[9px] text-red-500/80 mt-0.5">urgent follow</p>
+                  <p className="text-[9px] text-red-500/80 mt-0.5">prioritas</p>
                 </div>
                 <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-amber-200/70 dark:border-amber-900/40">
                   <p className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 truncate">&le; 90 Hari</p>
                   <p className="text-base font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">{m.suketExpiring90d || 0}</p>
-                  <p className="text-[9px] text-amber-500/80 mt-0.5">pipeline</p>
+                  <p className="text-[9px] text-amber-500/80 mt-0.5">prospek</p>
                 </div>
                 <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70">
                   <p className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 truncate">Total Objek</p>
@@ -638,7 +638,7 @@ export function ManagementDashboardView({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <Wrench size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
-              <span>Pipeline Operasional: Siklus Unit &amp; Status Dokumen</span>
+              <span>Alur Operasional: Siklus Unit &amp; Status Dokumen</span>
             </h2>
             <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
               Total {m.totalUnits || m.activeObjects || 0} Unit Alat
@@ -758,22 +758,25 @@ export function ManagementDashboardView({
 
               {/* Period Button Group */}
               <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5 text-xs font-semibold self-start sm:self-center shadow-2xs">
-                {['7D', '30D', '90D', '1Y'].map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => {
-                      setPeriod(p);
-                      if (loadSummary) loadSummary(false, p);
-                    }}
-                    className={`inline-flex items-center px-3 py-1 min-h-9 rounded-md transition-all cursor-pointer ${period === p
-                        ? 'bg-[#C81E1E] text-white font-bold shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                      }`}
-                  >
-                    {p}
-                  </button>
-                ))}
+                {['7D', '30D', '90D', '1Y'].map((p) => {
+                  const pLabel = { '7D': '7 Hr', '30D': '30 Hr', '90D': '90 Hr', '1Y': '1 Thn' }[p];
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => {
+                        setPeriod(p);
+                        if (loadSummary) loadSummary(false, p);
+                      }}
+                      className={`inline-flex items-center px-3 py-1 min-h-9 rounded-md transition-all cursor-pointer ${period === p
+                          ? 'bg-[#C81E1E] text-white font-bold shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                        }`}
+                    >
+                      {pLabel}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -782,7 +785,7 @@ export function ManagementDashboardView({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-3 gap-2">
                 <div className="flex items-center gap-4">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#C81E1E]" /> Total Order
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#C81E1E]" /> Total Booking
                   </span>
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" /> Riksa Uji Selesai
@@ -815,7 +818,7 @@ export function ManagementDashboardView({
                   <div className="flex items-center gap-2">
                     <Alarm size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
                     <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                      Pengingat Suket (Repeat Order)
+                      Pengingat Suket (Perpanjangan)
                     </h2>
                   </div>
                   <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
@@ -842,7 +845,7 @@ export function ManagementDashboardView({
                       <p className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">
                         {m.suketExpiring90d || 0}
                       </p>
-                      <span className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-medium">Follow-Up Rutin</span>
+                      <span className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-medium">Tindak Lanjut Rutin</span>
                     </div>
                   </div>
 
@@ -901,7 +904,7 @@ export function ManagementDashboardView({
                           </Badge>
                         </div>
                         <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500 mt-1.5">
-                          <span>{ord.service_type?.replace(/_/g, ' ') || 'Riksa Uji'}</span>
+                          <span>{SERVICE_TYPE_LABELS[ord.service_type] || ord.service_type?.replace(/_/g, ' ') || 'Riksa Uji'}</span>
                           <span>{formatRelativeTime(ord.created_at)}</span>
                         </div>
                       </Link>
@@ -977,7 +980,7 @@ export function ManagementDashboardView({
                   >
                     <span className="flex items-center gap-2">
                       <HourglassMedium size={15} weight="bold" />
-                      <span>Review &amp; QC Dokumen LHPP</span>
+                      <span>QC Administrasi LHPP</span>
                     </span>
                     <ArrowRight size={13} weight="bold" />
                   </Link>
@@ -1034,7 +1037,7 @@ export function ManagementDashboardView({
                             {formatAuditAction(act.action)}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                            {act.user_name || 'Sistem'} · {act.user_role || '-'}
+                            {act.user_name || 'Sistem'} · {ROLE_LABELS[act.user_role] || act.user_role || '-'}
                           </p>
                           <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
                             {formatRelativeTime(act.created_at)}
@@ -1126,7 +1129,7 @@ export function ManagementDashboardView({
                             {formatAuditAction(act.action)}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                            {act.user_name || 'Sistem'} · {act.user_role || '-'}
+                            {act.user_name || 'Sistem'} · {ROLE_LABELS[act.user_role] || act.user_role || '-'}
                           </p>
                           <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
                             {formatRelativeTime(act.created_at)}
@@ -1152,7 +1155,7 @@ export function ManagementDashboardView({
                   >
                     <span className="flex items-center gap-2">
                       <Users size={15} weight="bold" />
-                      <span>Manajemen Akun &amp; Role Pengguna</span>
+                      <span>Manajemen Akun &amp; Peran Pengguna</span>
                     </span>
                     <ArrowRight size={13} weight="bold" />
                   </Link>
@@ -1212,7 +1215,7 @@ export function ManagementDashboardView({
                             {formatAuditAction(act.action)}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                            {act.user_name || 'Sistem'} · {act.user_role || '-'}
+                            {act.user_name || 'Sistem'} · {ROLE_LABELS[act.user_role] || act.user_role || '-'}
                           </p>
                           <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
                             {formatRelativeTime(act.created_at)}

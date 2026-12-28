@@ -247,7 +247,7 @@ export function LhppPage({ defaultView = 'list' }) {
     try {
       await api.post(`/lhpp/${detailLhpp.id}/return`, { note });
       setFeedback(
-        'LHPP dikembalikan ke Ahli K3 untuk diperbaiki. Unit alat kembali ke tahap revisi dan catatan Anda terkirim sebagai notifikasi.'
+        'LHPP dikembalikan ke Ahli K3 untuk direvisi.'
       );
       await openDetail(detailLhpp.id);
       await loadData();
@@ -277,7 +277,7 @@ export function LhppPage({ defaultView = 'list' }) {
       await api.post(`/lhpp/${detailLhpp.id}/submit-to-admin`, {
         inspectionDate: inspectionDate || undefined
       });
-      setFeedback('LHPP diterima di antrean review Admin Kantor.');
+      setFeedback('LHPP dikirim ke antrean pemeriksaan Admin Kantor.');
       await refreshAfterMutation(detailLhpp.id);
       return true;
     } catch (err) {
@@ -304,7 +304,7 @@ export function LhppPage({ defaultView = 'list' }) {
       });
       setFeedback(
         decision === 'APPROVE'
-          ? 'Review Admin selesai. LHPP diteruskan kepada Ahli K3 Spesialis untuk pengesahan.'
+          ? 'Pemeriksaan Admin selesai. LHPP diteruskan ke Ahli K3 Spesialis untuk pengesahan.'
           : 'LHPP dikembalikan kepada Inspector untuk revisi.'
       );
       await refreshAfterMutation(detailLhpp.id);
@@ -686,7 +686,7 @@ export function LhppPage({ defaultView = 'list' }) {
       });
       setPhotoFile(null);
       setPhotoCaption('');
-      setFeedback('Foto dokumentasi berhasil diunggah dan ditambahkan ke Bab VIII LHPP.');
+      setFeedback('Foto berhasil diunggah ke Dokumentasi Pemeriksaan LHPP.');
       await openDetail(detailLhpp.id);
     } catch (err) {
       setError(err.response?.data?.message || 'Gagal mengunggah foto dokumentasi.');
@@ -699,7 +699,7 @@ export function LhppPage({ defaultView = 'list' }) {
     if (!detailLhpp) return;
     const confirmed = await confirm({
       title: 'Hapus Foto Dokumentasi',
-      message: 'Foto dokumentasi ini akan dihapus dari lampiran Bab VIII LHPP.',
+      message: 'Foto ini akan dihapus dari Dokumentasi Pemeriksaan LHPP.',
       confirmLabel: 'Hapus Foto',
       tone: 'danger'
     });
@@ -718,9 +718,9 @@ export function LhppPage({ defaultView = 'list' }) {
       <PageHeader
         title={
           activeView === 'monitoring'
-            ? 'Monitoring Dokumen LHPP'
+            ? 'Pemantauan Dokumen LHPP'
             : isPimpinan
-              ? 'Monitoring Dokumen LHPP'
+              ? 'Pemantauan Dokumen LHPP'
               : 'Dokumen LHPP & BAP'
         }
         subtitle={
@@ -754,7 +754,7 @@ export function LhppPage({ defaultView = 'list' }) {
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                   }`}
                 >
-                  Monitoring LHPP
+                  Pemantauan LHPP
                 </button>
               </div>
             )}
@@ -764,7 +764,7 @@ export function LhppPage({ defaultView = 'list' }) {
                 onClick={() => handleStatusChange('MENUNGGU_REVIEW_ADMIN')}
                 className="min-h-9 rounded-lg bg-[#C81E1E] px-3 text-xs font-semibold text-white cursor-pointer"
               >
-                LHPP Perlu Review
+                Perlu Diperiksa Admin
               </button>
             )}
             {activeView === 'list' &&
@@ -780,7 +780,7 @@ export function LhppPage({ defaultView = 'list' }) {
                 }
                 className="min-h-9 rounded-lg bg-[#C81E1E] px-3 text-xs font-semibold text-white cursor-pointer"
               >
-                Antrean Pengesahan AK3
+                Antrean Pengesahan Ahli K3
               </button>
             )}
 
@@ -800,7 +800,7 @@ export function LhppPage({ defaultView = 'list' }) {
         <>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <input type="search" aria-label="Cari LHPP" placeholder="Cari LHPP, PO, klien, unit, atau Inspector"
+        <input type="search" aria-label="Cari LHPP" placeholder="Cari nomor LHPP, Booking, klien, unit, atau Inspector"
           value={search} onChange={(event) => setSearch(event.target.value)}
           className="min-h-11 sm:min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm bg-white dark:bg-slate-900 dark:border-slate-700" />
               <select

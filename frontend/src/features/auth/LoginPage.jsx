@@ -52,25 +52,25 @@ function getUrdGreeting(date = new Date()) {
   const hour = date.getHours();
   if (hour >= 4 && hour < 11) {
     return {
-      title: 'Selamat pagi, warga URD!',
-      message: 'Semoga harimu menyenangkan dan penuh semangat memulai aktivitas hari ini.'
+      title: 'Selamat pagi',
+      message: 'Masuk untuk mengelola operasional riksa uji K3.'
     };
   }
   if (hour >= 11 && hour < 15) {
     return {
-      title: 'Selamat siang, warga URD!',
-      message: 'Semoga harimu menyenangkan dan tetap semangat menjaga kualitas kerja.'
+      title: 'Selamat siang',
+      message: 'Masuk untuk mengelola operasional riksa uji K3.'
     };
   }
   if (hour >= 15 && hour < 18) {
     return {
-      title: 'Selamat sore, warga URD!',
-      message: 'Semoga harimu menyenangkan dan setiap pekerjaan hari ini tuntas dengan baik.'
+      title: 'Selamat sore',
+      message: 'Masuk untuk mengelola operasional riksa uji K3.'
     };
   }
   return {
-    title: 'Selamat malam, warga URD!',
-    message: 'Semoga harimu menyenangkan, terima kasih atas dedikasi hebatmu hari ini.'
+    title: 'Selamat malam',
+    message: 'Masuk untuk mengelola operasional riksa uji K3.'
   };
 }
 
@@ -103,7 +103,7 @@ export function LoginPage() {
 
     const cleanUsername = username.trim();
     if (!cleanUsername || cleanUsername.length < 2) {
-      setErrorMsg('Masukkan username akun Anda.');
+      setErrorMsg('Masukkan nama pengguna Anda.');
       return;
     }
     if (!password || password.length < 6) {
@@ -116,7 +116,7 @@ export function LoginPage() {
       await login(cleanUsername, password);
     } catch (err) {
       setErrorMsg(
-        extractErrorMessage(err, 'Username atau kata sandi tidak sesuai. Silakan periksa kembali.')
+        extractErrorMessage(err, 'Nama pengguna atau kata sandi tidak sesuai.')
       );
     } finally {
       setSubmitting(false);
@@ -309,7 +309,7 @@ export function LoginPage() {
                     htmlFor="login-username"
                     className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#E5E5EA] mb-1.5"
                   >
-                    Username
+                    Nama Pengguna
                   </label>
                   <div className="relative flex items-center">
                     <User
@@ -327,7 +327,7 @@ export function LoginPage() {
                       required
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="Username"
+                      placeholder="Masukkan nama pengguna"
                       className="w-full min-h-[44px] rounded-[11px] border border-black/[0.12] dark:border-white/[0.14] bg-white/90 dark:bg-[#1C212E]/90 pl-10 pr-3.5 text-sm text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#71717A] dark:placeholder:text-[#8E8E93] focus:outline-hidden focus:border-[#C81E1E] focus:ring-3 focus:ring-[#C81E1E]/16 transition-all"
                     />
                   </div>
@@ -378,12 +378,12 @@ export function LoginPage() {
                   className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-[11px] bg-[#C81E1E] px-4 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(200,30,30,0.28)] hover:bg-[#A61717] active:bg-[#8A1212] transition-all disabled:opacity-50 cursor-pointer"
                 >
                   <LockKey size={17} weight="bold" aria-hidden="true" />
-                  <span>{submitting ? 'Memverifikasi...' : 'Masuk ke Sistem Internal'}</span>
+                  <span>{submitting ? 'Memverifikasi...' : 'Masuk'}</span>
                 </button>
               </form>
 
               <p className="mt-4 text-center text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                Dengan masuk, Anda tunduk pada{' '}
+                Dengan masuk, Anda menyetujui{' '}
                 <Link
                   to="/privacy"
                   className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#C81E1E] rounded-xs"

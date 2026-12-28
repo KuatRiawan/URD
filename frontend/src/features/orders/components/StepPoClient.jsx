@@ -415,7 +415,7 @@ export function StepPoClient({
                     locationId: ''
                   }))
                 }
-                placeholder="Masukkan alamat atau nama site pemeriksaan"
+                placeholder="Masukkan alamat atau nama lokasi pemeriksaan"
                 className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
               />
             </div>
@@ -465,11 +465,11 @@ export function StepPoClient({
                 {activeContacts.map((ct) => {
                   const tags = [];
                   if (ct.is_primary) tags.push('PIC Utama');
-                  if (ct.is_reminder_recipient) tags.push('Reminder');
+                  if (ct.is_reminder_recipient) tags.push('Pengingat');
                   const tagStr = tags.length ? `[${tags.join(', ')}] ` : '';
                   return (
                     <option key={ct.id} value={ct.id}>
-                      {tagStr}{ct.name} · {ct.position || 'PIC'} ({ct.phone || 'No telp -'})
+                      {tagStr}{ct.name} · {ct.position || 'PIC'} ({ct.phone || 'Tanpa telepon'})
                     </option>
                   );
                 })}
@@ -493,7 +493,7 @@ export function StepPoClient({
                     contactId: ''
                   }))
                 }
-                placeholder="Misal: Bpk. Hendra"
+                placeholder="Contoh: Bpk. Hendra"
                 className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
               />
             </div>
@@ -512,7 +512,7 @@ export function StepPoClient({
                     contactId: ''
                   }))
                 }
-                placeholder="Misal: 081234567890"
+                placeholder="Contoh: 081234567890"
                 className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
               />
             </div>
@@ -531,7 +531,7 @@ export function StepPoClient({
                     contactId: ''
                   }))
                 }
-                placeholder="Misal: hse@klien.co.id"
+                placeholder="Contoh: hse@klien.co.id"
                 className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
               />
             </div>

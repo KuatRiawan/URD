@@ -77,7 +77,7 @@ export function PushOptInBanner() {
           <BellRinging size={18} weight="fill" />
         </span>
         <p className="text-xs sm:text-[13px] text-[#1D1D1F] dark:text-[#F5F5F7] leading-snug">
-          <span className="font-semibold">Aktifkan notifikasi HP</span> agar penugasan baru, revisi LHPP, dan pengesahan langsung masuk ke perangkat Anda.
+          <span className="font-semibold">Aktifkan notifikasi perangkat</span> agar pembaruan penugasan, revisi LHPP, dan pengesahan langsung diterima.
         </p>
       </div>
       <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">

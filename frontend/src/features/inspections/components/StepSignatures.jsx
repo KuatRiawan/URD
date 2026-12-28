@@ -340,7 +340,7 @@ export function StepSignatures({
                 Dokumentasi Lapangan Selesai — Draf LHPP Siap Diunduh
               </h4>
               <p className="text-emerald-800 dark:text-emerald-300 leading-relaxed">
-                Langkah berikutnya di kantor: unduh dokumen LHPP (.docx) 8 bab lengkap, isi BAB II hingga BAB VII secara manual di Microsoft Word, lalu unggah dan ajukan ke Admin Kantor melalui menu <strong>LHPP</strong>.
+                Langkah berikutnya di kantor: unduh dokumen LHPP (.docx), lengkapi Data Teknis hingga Syarat-Syarat di Microsoft Word, lalu unggah dan ajukan ke Admin Kantor melalui menu <strong>LHPP</strong>.
               </p>
             </div>
           </div>
@@ -382,11 +382,11 @@ export function StepSignatures({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
             <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">1. Data Umum (BAB I)</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">1. Data Umum</span>
               <span className="font-bold text-emerald-600 block mt-0.5">Terisi dari Booking</span>
             </div>
             <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">2. Dokumentasi (BAB VIII)</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block">2. Dokumentasi Pemeriksaan</span>
               <span
                 className={`font-bold block mt-0.5 ${
                   photosCount >= 1 ? 'text-emerald-600' : 'text-amber-600'
@@ -408,7 +408,7 @@ export function StepSignatures({
           </div>
 
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Catatan: BAB II sampai BAB VII (Data Teknis, Pemeriksaan Visual, Mesin Hidup, Pengujian, Kesimpulan, dan Syarat-Syarat) tidak perlu diisi di aplikasi dan akan disiapkan otomatis dalam dokumen Word (.docx) untuk dilengkapi di kantor.
+            Catatan: Data Teknis, Pemeriksaan Visual dan Fungsi, Pemeriksaan dengan Mesin Hidup, Pengujian, Kesimpulan, dan Syarat-Syarat disiapkan otomatis di dokumen Word (.docx) untuk dilengkapi di kantor.
           </p>
         </div>
       )}

@@ -261,7 +261,7 @@ export function BapPage() {
       setFeedback({
         type: 'success',
         message: sigRes?.bap?.status === 'FINAL'
-          ? 'Tanda tangan PIC berhasil disimpan dan BAP otomatis difinalisasi (FINAL).'
+          ? 'Tanda tangan PIC tersimpan dan BAP otomatis difinalisasi.'
           : `Tanda tangan digital ${sigForm.signerRole === 'AHLI_K3' ? 'Inspector (Ahli K3)' : 'Pemilik Alat / Klien'} berhasil disimpan ke BAP.`
       });
       return true;
@@ -293,7 +293,7 @@ export function BapPage() {
       await fetchBapList();
       setFeedback({
         type: 'success',
-        message: 'BAP berhasil difinalisasi, dikunci, dan dokumen PDF resmi serta draf LHPP siap diproses.'
+        message: 'BAP berhasil difinalisasi dan dikunci. PDF BAP dan draf LHPP siap diproses.'
       });
     } catch (err) {
       setFeedback({
@@ -452,7 +452,7 @@ export function BapPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Berita Acara (BAP)' : 'Berita Acara Riksa Uji (BAP)'}
+        title={isPimpinan ? 'Pemantauan Berita Acara (BAP)' : 'Berita Acara Riksa Uji (BAP)'}
         subtitle="Periksa tanda tangan PIC dan Inspector untuk setiap unit."
       />
 

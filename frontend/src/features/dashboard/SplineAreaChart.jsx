@@ -323,7 +323,7 @@ export function SplineAreaChart({ monthlyTrend = [], period = '30D' }) {
             <div className="flex items-center justify-between text-[11px]">
               <span className="flex items-center gap-1.5 text-slate-300">
                 <span className="h-2 w-2 rounded-full bg-[#C81E1E]" />
-                <span>Total Order:</span>
+                <span>Total Booking:</span>
               </span>
               <span className="font-mono font-bold text-white">
                 {chartData[hoverIndex].orders} Booking

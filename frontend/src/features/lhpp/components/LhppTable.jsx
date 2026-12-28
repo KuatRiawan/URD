@@ -15,13 +15,13 @@ import { STATUS_TONE } from '../lhppConstants.js';
 function getLhppAttention(item) {
   switch (item.status) {
     case 'MENUNGGU_REVIEW_ADMIN':
-      return { tone: 'danger', label: 'Perlu review Admin' };
+      return { tone: 'danger', label: 'Perlu diperiksa Admin' };
     case 'REVISI_INSPECTOR':
     case 'DIKEMBALIKAN':
     case 'PERLU_REVISI':
       return { tone: 'danger', label: 'Perlu revisi Inspector' };
     case 'MENUNGGU_PENGESAHAN_AK3':
-      return { tone: 'danger', label: 'Perlu pengesahan AK3' };
+      return { tone: 'danger', label: 'Perlu pengesahan Ahli K3' };
     case 'MENUNGGU_DISTRIBUSI_ADMIN':
       return { tone: 'warning', label: 'Siap didistribusikan' };
     case 'DRAF':
@@ -93,7 +93,7 @@ export function LhppTable({
                 </Badge>
                 {item.source_file_id && (
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-                    <CheckCircle size={12} weight="fill" /> Word Terunggah
+                    <CheckCircle size={12} weight="fill" /> Berkas Terunggah
                   </span>
                 )}
               </div>
@@ -160,7 +160,7 @@ export function LhppTable({
                 {canApproveAk3
                   ? 'Periksa & Sahkan'
                   : isAdmin && item.status === 'MENUNGGU_REVIEW_ADMIN'
-                    ? 'Review LHPP'
+                    ? 'Periksa LHPP'
                     : 'Detail'}
               </Button>
               <ActionMenu
@@ -184,7 +184,7 @@ export function LhppTable({
                         },
                         handlePreviewDocx && {
                           key: 'docx',
-                          label: 'Pratinjau & Word (.docx)',
+                          label: 'Pratinjau & Unduh Word (.docx)',
                           icon: FileDoc,
                           onClick: () => handlePreviewDocx(item.id, item.lhpp_no)
                         }
@@ -278,7 +278,7 @@ export function LhppTable({
                     </Badge>
                     {item.source_file_id && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-                        <CheckCircle size={12} weight="fill" /> Word Terunggah
+                        <CheckCircle size={12} weight="fill" /> Berkas Terunggah
                       </span>
                     )}
                   </div>
@@ -291,7 +291,7 @@ export function LhppTable({
                         size="xs"
                         icon={UploadSimple}
                         onClick={() => (onOpenUpload ? onOpenUpload(item.id) : openDetail(item.id))}
-                        title="Unggah file LHPP Word (.docx) hasil penyuntingan"
+                        title="Unggah berkas LHPP (.docx atau .pdf)"
                       >
                         {item.source_file_id ? 'Ganti' : 'Unggah'}
                       </Button>
@@ -303,14 +303,14 @@ export function LhppTable({
                       onClick={() => openDetail(item.id)}
                       title={
                         canApproveAk3
-                          ? 'Periksa & sahkan dokumen LHPP sesuai kompetensi AK3 Anda'
-                          : 'Buka detail, unggah dokumen, & status QC LHPP'
+                          ? 'Periksa & sahkan dokumen LHPP sesuai kompetensi Ahli K3 Anda'
+                          : 'Buka detail dan status dokumen LHPP'
                       }
                     >
                       {canApproveAk3
                         ? 'Periksa & Sahkan'
                         : isAdmin && item.status === 'MENUNGGU_REVIEW_ADMIN'
-                          ? 'Review LHPP'
+                          ? 'Periksa LHPP'
                           : 'Detail'}
                     </Button>
                     <ActionMenu
@@ -334,7 +334,7 @@ export function LhppTable({
                               },
                               handlePreviewDocx && {
                                 key: 'docx',
-                                label: 'Pratinjau & Word (.docx)',
+                                label: 'Pratinjau & Unduh Word (.docx)',
                                 icon: FileDoc,
                                 onClick: () => handlePreviewDocx(item.id, item.lhpp_no)
                               }

@@ -45,8 +45,8 @@ export function SuperAdminDashboardView({
     <div className="space-y-5 urd-stagger">
       {/* 1. Header Ruang Kerja Super Admin */}
       <PageHeader
-        title="Ruang Kerja Administrasi Sistem & Keamanan"
-        subtitle="Kendali akses pengguna RBAC, master data riksa uji K3, dan integritas sistem."
+        title="Administrasi Sistem & Keamanan"
+        subtitle="Kelola akun, hak akses, data induk K3, dan keamanan sistem."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -111,7 +111,7 @@ export function SuperAdminDashboardView({
               to="/app/settings?tab=role_specific&subtab=backups"
               className="inline-flex items-center gap-1 min-h-9 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] bg-[#F5F5F7] dark:bg-white/[0.06] hover:bg-black/[0.06] dark:hover:bg-white/[0.12] transition-colors"
             >
-              <span>Cadangan Basis Data: <strong>{Number(m.totalBackups || 0) > 0 ? `${m.totalBackups} Arsip` : 'Belum Ada Backup'}</strong></span>
+              <span>Cadangan Basis Data: <strong>{Number(m.totalBackups || 0) > 0 ? `${m.totalBackups} Arsip` : 'Belum Ada Cadangan'}</strong></span>
               <ArrowRight size={11} weight="bold" />
             </Link>
           </div>
@@ -131,7 +131,7 @@ export function SuperAdminDashboardView({
             </div>
             <div className="flex-1 min-w-0 ms-3.5">
               <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] mb-0.5">
-                Pengguna Sistem & RBAC
+                Pengguna & Hak Akses
               </p>
               <div className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
                 {m.totalUsers ?? 0} Akun
@@ -191,13 +191,13 @@ export function SuperAdminDashboardView({
             </div>
             <div className="flex-1 min-w-0 ms-3.5">
               <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] mb-0.5">
-                Master Bidang & Ceklis
+                Bidang K3 & Ceklis
               </p>
               <div className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
                 {m.totalDomains ?? data?.systemInfo?.totalDomains ?? '-'} Bidang K3
               </div>
               <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 mt-1.5">
-                <span>Template Riksa Uji Terstruktur</span>
+                <span>Templat Pemeriksaan Aktif</span>
                 <ArrowRight size={12} weight="bold" className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
               </div>
             </div>
@@ -248,7 +248,7 @@ export function SuperAdminDashboardView({
                 <Users size={18} weight="bold" />
               </div>
               <h3 className="font-semibold text-[13px] text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                Manajemen Pengguna & RBAC
+                Manajemen Pengguna & Hak Akses
               </h3>
             </div>
             <ArrowRight size={14} weight="bold" className="text-[#86868B] group-hover:text-[#1D1D1F] dark:group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
@@ -264,7 +264,7 @@ export function SuperAdminDashboardView({
                 <ListChecks size={18} weight="bold" />
               </div>
               <h3 className="font-semibold text-[13px] text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                Master 7 Bidang K3 & Ceklis
+                Bidang K3 & Ceklis
               </h3>
             </div>
             <ArrowRight size={14} weight="bold" className="text-[#86868B] group-hover:text-[#1D1D1F] dark:group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
@@ -312,7 +312,7 @@ export function SuperAdminDashboardView({
                 <WhatsappLogo size={18} weight="bold" />
               </div>
               <h3 className="font-semibold text-[13px] text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                WhatsApp Gateway & SMTP Email
+                Integrasi WhatsApp & Email
               </h3>
             </div>
             <ArrowRight size={14} weight="bold" className="text-[#86868B] group-hover:text-[#1D1D1F] dark:group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
@@ -328,7 +328,7 @@ export function SuperAdminDashboardView({
                 <Database size={18} weight="bold" />
               </div>
               <h3 className="font-semibold text-[13px] text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                Pencadangan Database & Recovery
+                Cadangan &amp; Pemulihan Data
               </h3>
             </div>
             <ArrowRight size={14} weight="bold" className="text-[#86868B] group-hover:text-[#1D1D1F] dark:group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />

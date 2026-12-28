@@ -78,7 +78,7 @@ export function AssignmentDetailModal({
       link.remove();
       setTimeout(() => window.URL.revokeObjectURL(url), 10000);
     } catch {
-      setDownloadError('Gagal mengunduh berkas Surat Tugas. Pastikan Anda telah ditugaskan pada order ini.');
+      setDownloadError('Gagal mengunduh berkas Surat Tugas. Pastikan Anda telah ditugaskan pada Booking ini.');
     } finally {
       setDownloadingLetter(false);
     }
@@ -129,7 +129,7 @@ export function AssignmentDetailModal({
             }}
             className="w-full sm:w-auto"
           >
-            Lihat Form &amp; Unduh LHPP
+            Lihat Lembar &amp; Unduh LHPP
           </Button>
         ) : isInProgress ? (
           <Button
@@ -143,7 +143,7 @@ export function AssignmentDetailModal({
             }}
             className="w-full sm:w-auto"
           >
-            Lanjutkan Form Lapangan
+            Lanjutkan Pemeriksaan
           </Button>
         ) : (
           <Button
@@ -157,7 +157,7 @@ export function AssignmentDetailModal({
             }}
             className="w-full sm:w-auto"
           >
-            Mulai Form Lapangan
+            Mulai Pemeriksaan
           </Button>
         )}
       </div>
@@ -339,7 +339,7 @@ export function AssignmentDetailModal({
 
           <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-              Surat Tugas diterbitkan resmi oleh Kantor PT Upaya Riksa Daya untuk legitimasi di lapangan.
+              Surat Tugas resmi PT Upaya Riksa Daya untuk pelaksanaan di lapangan.
             </span>
             <div className="flex items-center gap-2 shrink-0">
               <Button

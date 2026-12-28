@@ -13,13 +13,13 @@ import { Modal } from '../../../components/ui/Modal.jsx';
 import { formatDateTime } from '../../../lib/utils/format.js';
 
 const LHPP_SECTION_TAGS = [
-  { tag: '[3.1 Foto Unit]', label: '3.1 Foto Unit' },
-  { tag: '[3.2 Foto Pemeriksaan Visual]', label: '3.2 Pemeriksaan Visual' },
-  { tag: '[3.3 Foto Uji Fungsi]', label: '3.3 Uji Fungsi' },
-  { tag: '[3.4 Foto Uji Beban]', label: '3.4 Uji Beban' },
-  { tag: '[3.5 Foto Stiker]', label: '3.5 Foto Stiker' },
-  { tag: '[1. Data Umum]', label: '1. Data Umum' },
-  { tag: '[2. Data Teknis]', label: '2. Data Teknis' }
+  { tag: '[3.1 Foto Unit]', label: 'Foto Unit' },
+  { tag: '[3.2 Foto Pemeriksaan Visual]', label: 'Pemeriksaan Visual' },
+  { tag: '[3.3 Foto Uji Fungsi]', label: 'Uji Fungsi' },
+  { tag: '[3.4 Foto Uji Beban]', label: 'Uji Beban' },
+  { tag: '[3.5 Foto Stiker]', label: 'Foto Stiker' },
+  { tag: '[1. Data Umum]', label: 'Data Umum' },
+  { tag: '[2. Data Teknis]', label: 'Data Teknis' }
 ];
 
 export function LhppPhotosSection({
@@ -65,7 +65,7 @@ export function LhppPhotosSection({
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
           <ImageIcon size={16} />
           <span>
-            Bab VIII: Lampiran Dokumentasi Foto Riksa Uji ({(detailLhpp.photos || []).length} Foto)
+            Dokumentasi Pemeriksaan ({(detailLhpp.photos || []).length} Foto)
           </span>
         </h4>
         <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -160,7 +160,7 @@ export function LhppPhotosSection({
                         className="text-[10px] font-semibold text-slate-700 dark:text-slate-300 hover:text-[#C81E1E] flex items-center gap-1 cursor-pointer"
                       >
                         <NotePencil size={12} />
-                        <span>Edit Label</span>
+                        <span>Ubah Keterangan</span>
                       </button>
                     )}
                     <button
@@ -179,13 +179,13 @@ export function LhppPhotosSection({
         </div>
       ) : (
         <div className="p-3 bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-md text-xs text-slate-500 dark:text-slate-400 text-center">
-          Belum ada foto dokumentasi terlampir. Foto dapat diunggah melalui formulir di bawah ini atau secara otomatis terintegrasi dari lembar kerja inspeksi lapangan.
+          Belum ada foto dokumentasi. Unggah di bawah ini atau melalui formulir inspeksi.
         </div>
       )}
 
       {/* Modal Zoom Foto Resolusi Penuh */}
       {enlargedPhoto && (
-        <Modal open title="Pratinjau foto" size="xl" onClose={() => setEnlargedPhoto(null)}>
+        <Modal open title="Pratinjau Foto" size="xl" onClose={() => setEnlargedPhoto(null)}>
           <img src={enlargedPhoto.url} alt={enlargedPhoto.caption} className="mx-auto max-h-[65dvh] max-w-full object-contain" />
           <p className="mt-3 break-words text-sm">{enlargedPhoto.caption}</p>
         </Modal>
@@ -212,7 +212,7 @@ export function LhppPhotosSection({
                 <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
                   {photoFile?.name}
                 </p>
-                <p className="text-[10px] text-emerald-600 font-semibold">Siap diunggah ke Bab VIII</p>
+                <p className="text-[10px] text-emerald-600 font-semibold">Siap diunggah ke Dokumentasi Pemeriksaan</p>
               </div>
               <button
                 type="button"

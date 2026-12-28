@@ -126,7 +126,7 @@ export function GlobalSearchDialog({ isOpen, onClose }) {
             aria-label="Kata kunci pencarian global"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari Booking, nomor PO/SPK, nama klien, serial alat, BAP, atau LHPP..."
+            placeholder="Cari Booking, nomor PO/SPK, klien, nomor seri alat, BAP, atau LHPP..."
             className="w-full min-w-0 border-0 bg-transparent py-1.5 text-[15px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#636366] focus:outline-hidden focus:ring-0"
           />
           {query && (
@@ -155,14 +155,14 @@ export function GlobalSearchDialog({ isOpen, onClose }) {
           {loading && (
             <div className="flex items-center justify-center py-10 text-[#6E6E73] dark:text-[#98989D] gap-2.5">
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#C81E1E] border-t-transparent" />
-              <span className="text-xs font-medium">Mencari di seluruh basis data...</span>
+              <span className="text-xs font-medium">Mencari data...</span>
             </div>
           )}
 
           {!loading && !searched && query.trim().length < 2 && (
             <div className="py-9 text-center text-[#6E6E73] dark:text-[#98989D]">
               <p className="text-xs font-medium">
-                Ketik minimal 2 karakter untuk mencari data operasional PT Upaya Riksa Daya.
+                Ketik minimal 2 karakter untuk mulai mencari.
               </p>
             </div>
           )}

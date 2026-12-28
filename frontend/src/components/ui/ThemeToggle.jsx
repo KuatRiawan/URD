@@ -27,10 +27,11 @@ export function ThemeToggle({ showLabel = false, className = '' }) {
   }, []);
 
   const options = [
-    { value: 'light', label: 'Terang (Light)', icon: Sun },
-    { value: 'dark', label: 'Gelap (Dark)', icon: Moon },
-    { value: 'system', label: 'Sistem (Auto)', icon: Desktop }
+    { value: 'light', label: 'Terang', icon: Sun },
+    { value: 'dark', label: 'Gelap', icon: Moon },
+    { value: 'system', label: 'Ikuti Sistem', icon: Desktop }
   ];
+  const themeLabel = theme === 'system' ? 'Sistem' : theme === 'dark' ? 'Gelap' : 'Terang';
 
   const CurrentIcon = resolvedTheme === 'dark' ? Moon : Sun;
 
@@ -39,7 +40,7 @@ export function ThemeToggle({ showLabel = false, className = '' }) {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label={`Ubah tema tampilan. Tema saat ini: ${theme}`}
+        aria-label={`Ubah tema tampilan. Tema saat ini: ${themeLabel}`}
         aria-expanded={open}
         aria-haspopup="true"
         className="min-h-11 sm:min-h-8.5 px-2.5 inline-flex items-center gap-1.5 rounded-[10px] border border-black/[0.08] dark:border-white/[0.09] bg-white/85 dark:bg-white/[0.05] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.09] transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"

@@ -22,7 +22,8 @@ import {
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
-import { formatDate, formatRelativeTime, ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
+import { formatDate, formatRelativeTime, ORDER_STATUS_LABELS, ROLE_LABELS, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { formatAuditAction } from '../../../lib/utils/audit.js';
 import { IndonesianRegionFields } from './IndonesianRegionFields.jsx';
 
 function formatAuditSummary(summary) {
@@ -168,8 +169,8 @@ export function ClientDetailModal({
     <Modal
       open={Boolean(detailData)}
       onClose={onClose}
-      title={`Workspace Klien: ${client.name}`}
-      subtitle={`${client.industry || 'Mitra Perusahaan'} · ${locations.length} Lokasi Site · ${contacts.length} PIC Terdaftar · ${objects.length} Objek Uji K3`}
+      title={`Detail Klien: ${client.name}`}
+      subtitle={`${client.industry || 'Mitra Perusahaan'} · ${locations.length} Lokasi · ${contacts.length} PIC Terdaftar · ${objects.length} Objek Uji K3`}
       size="xl"
       footer={
         <div className="flex w-full items-center justify-end">
@@ -179,7 +180,7 @@ export function ClientDetailModal({
             size="md"
             onClick={onClose}
           >
-            Tutup Workspace Klien
+            Tutup Detail Klien
           </Button>
         </div>
       }
@@ -209,7 +210,7 @@ export function ClientDetailModal({
             }`}
           >
             <UsersThree size={15} />
-            <span>PIC ({contacts.length}) &amp; Site ({locations.length})</span>
+            <span>PIC ({contacts.length}) &amp; Lokasi ({locations.length})</span>
           </button>
           <button
             type="button"
@@ -324,10 +325,10 @@ export function ClientDetailModal({
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
                     <ShareNetwork size={16} className="text-[#C81E1E]" weight="bold" />
-                    <span>Portal Self-Service Klien</span>
+                    <span>Portal Mandiri Klien</span>
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Tautan terproteksi token agar klien dapat memantau status pemeriksaan unit alat dan mengunduh berkas BAP/LHPP/Suket resmi.
+                    Tautan khusus agar klien dapat memantau status pemeriksaan unit alat dan mengunduh berkas BAP/LHPP/Suket resmi.
                   </p>
                 </div>
                 {canManagePortal && (
@@ -364,14 +365,14 @@ export function ClientDetailModal({
               {Array.isArray(portalTokens) && portalTokens.length > 0 && (
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Token Akses Portal Terdaftar ({portalTokens.length})
+                    Tautan Akses Portal Terdaftar ({portalTokens.length})
                   </p>
                   <div className="divide-y divide-slate-100 dark:divide-slate-800">
                     {portalTokens.slice(0, 3).map((t) => (
                       <div key={t.id} className="py-1.5 flex items-center justify-between gap-2 text-[11px]">
                         <div>
                           <span className="font-semibold text-slate-800 dark:text-slate-200">{t.label || 'Akses Portal Klien'}</span>
-                          <span className="text-slate-500 ml-2">· Berlaku s/d {formatDate(t.expires_at)}</span>
+                          <span className="text-slate-500 ml-2">· Berlaku s.d. {formatDate(t.expires_at)}</span>
                         </div>
                         <Badge tone={t.is_active ? 'success' : 'neutral'} size="sm">
                           {t.is_active ? 'Aktif' : 'Nonaktif'}
@@ -407,7 +408,7 @@ export function ClientDetailModal({
 
               {contacts.length === 0 ? (
                 <p className="text-xs text-slate-500 italic p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl">
-                  Belum ada kontak PIC terdaftar untuk perusahaan ini. Tambahkan kontak pertama pada form di bawah.
+                  Belum ada kontak PIC terdaftar untuk perusahaan ini. Tambahkan kontak pertama pada formulir di bawah.
                 </p>
               ) : (
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
@@ -428,7 +429,7 @@ export function ClientDetailModal({
                             {ct.is_reminder_recipient && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50 text-[10px] font-bold">
                                 <BellRinging size={11} weight="fill" />
-                                <span>Penerima Reminder Suket</span>
+                                <span>Penerima Pengingat Suket</span>
                               </span>
                             )}
                             <Badge tone={ct.is_active ? 'success' : 'danger'}>
@@ -438,7 +439,7 @@ export function ClientDetailModal({
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                             {ct.position || 'Staf Operasional'}
                             {ct.department ? ` · Dept: ${ct.department}` : ''}
-                            {ct.location_name ? ` · Site: ${ct.location_name}` : ''}
+                            {ct.location_name ? ` · Lokasi: ${ct.location_name}` : ''}
                           </p>
                         </div>
 
@@ -460,7 +461,7 @@ export function ClientDetailModal({
                                 onClick={() => onSetReminderRecipientContact(ct.id)}
                                 className="min-h-8 px-2.5 py-1 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/40 text-[11px] font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100 cursor-pointer transition-colors"
                               >
-                                Set Penerima Reminder
+                                Set Penerima Pengingat
                               </button>
                             )}
                             <button
@@ -488,7 +489,7 @@ export function ClientDetailModal({
                       {/* Kontak Saluran PIC */}
                       <div className="flex items-center gap-4 text-[11px] text-slate-600 dark:text-slate-400 pt-1.5 border-t border-slate-100 dark:border-slate-800">
                         <span className="font-mono">
-                          WhatsApp/Tel: <strong className="text-slate-800 dark:text-slate-200">{ct.phone || '-'}</strong>
+                          WhatsApp/Telepon: <strong className="text-slate-800 dark:text-slate-200">{ct.phone || '-'}</strong>
                         </span>
                         <span>
                           Email: <strong className="text-slate-800 dark:text-slate-200">{ct.email || '-'}</strong>
@@ -521,7 +522,7 @@ export function ClientDetailModal({
                         required
                         value={activePicForm.name}
                         onChange={(e) => handleUpdatePicForm({ ...activePicForm, name: e.target.value })}
-                        placeholder="Mis: Bpk. Bambang Sutrisno"
+                        placeholder="Contoh: Bpk. Bambang Sutrisno"
                         className="w-full min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-slate-900 dark:text-slate-100"
                       />
                     </div>
@@ -531,7 +532,7 @@ export function ClientDetailModal({
                         type="text"
                         value={activePicForm.position}
                         onChange={(e) => handleUpdatePicForm({ ...activePicForm, position: e.target.value })}
-                        placeholder="Mis: HSE Manager / Spv K3"
+                        placeholder="Contoh: Manajer K3 / Spv K3"
                         className="w-full min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-slate-900 dark:text-slate-100"
                       />
                     </div>
@@ -541,7 +542,7 @@ export function ClientDetailModal({
                         type="text"
                         value={activePicForm.department || ''}
                         onChange={(e) => handleUpdatePicForm({ ...activePicForm, department: e.target.value })}
-                        placeholder="Mis: K3 / Maintenance / GA"
+                        placeholder="Contoh: K3 / Pemeliharaan / GA"
                         className="w-full min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-slate-900 dark:text-slate-100"
                       />
                     </div>
@@ -712,7 +713,7 @@ export function ClientDetailModal({
                         onChange={(e) => setEditPicForm({ ...editPicForm, isReminderRecipient: e.target.checked })}
                         className="h-4 w-4 rounded border-slate-300 text-amber-600"
                       />
-                      <span>Penerima Reminder Suket K3</span>
+                      <span>Penerima Pengingat Suket K3</span>
                     </label>
                     <label className="flex items-center gap-2 font-semibold cursor-pointer text-slate-800 dark:text-slate-200">
                       <input
@@ -748,12 +749,12 @@ export function ClientDetailModal({
             <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
               <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                 <MapPin size={18} className="text-[#C81E1E]" weight="bold" />
-                <span>Daftar Lokasi Pabrik / Site Pelaksanaan Pemeriksaan ({locations.length})</span>
+                <span>Daftar Lokasi Pabrik / Lokasi Pelaksanaan Pemeriksaan ({locations.length})</span>
               </h3>
 
               {locations.length === 0 ? (
                 <p className="text-xs text-slate-500 italic p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl">
-                  Belum ada lokasi site/pabrik terdaftar.
+                  Belum ada lokasi pabrik atau pemeriksaan terdaftar.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -784,17 +785,17 @@ export function ClientDetailModal({
                 >
                   <p className="font-bold text-slate-900 dark:text-white text-xs uppercase tracking-wider flex items-center gap-1.5">
                     <Plus size={15} weight="bold" />
-                    <span>Tambah Lokasi Site Baru</span>
+                    <span>Tambah Lokasi Pemeriksaan Baru</span>
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block font-semibold mb-1">Alamat / Site *</label>
+                      <label className="block font-semibold mb-1">Alamat / Nama Lokasi *</label>
                       <input
                         type="text"
                         required
                         value={activeLocForm.name}
                         onChange={(e) => handleUpdateLocForm({ ...activeLocForm, name: e.target.value, address: e.target.value })}
-                        placeholder="Alamat atau nama site pemeriksaan"
+                        placeholder="Alamat atau nama lokasi pemeriksaan"
                         className="w-full min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-slate-900 dark:text-slate-100"
                       />
                     </div>
@@ -832,7 +833,7 @@ export function ClientDetailModal({
                   <span>Daftar Unit Alat K3 Terdaftar ({objects.length})</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Meliputi 7 bidang Riksa Uji K3 (PAPA, PUBT, PTP, ILPP, IPK, Elevator/Eskalator, Anchor/Lifeline).
+                  Meliputi 7 bidang Riksa Uji K3 (PAA, PUBT, PTP, ILPP, IPK, Elevator/Eskalator, Anchor/Lifeline).
                 </p>
               </div>
             </div>
@@ -852,7 +853,7 @@ export function ClientDetailModal({
                 className="min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-900 dark:text-slate-100"
               >
                 <option value="ALL">Semua Bidang K3</option>
-                <option value="PAA">PAPA (Pesawat Angkat &amp; Angkut)</option>
+                <option value="PAA">PAA (Pesawat Angkat &amp; Angkut)</option>
                 <option value="PUBT">PUBT (Bejana Tekan)</option>
                 <option value="PTP">PTP (Pesawat Tenaga &amp; Produksi)</option>
                 <option value="ILPP">ILPP (Instalasi Listrik &amp; Petir)</option>
@@ -889,10 +890,10 @@ export function ClientDetailModal({
                         )}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
-                        <span>Lokasi Site: <strong>{obj.location_name || obj.install_location || 'Kantor Pusat'}</strong></span>
+                        <span>Lokasi: <strong>{obj.location_name || obj.install_location || 'Kantor Pusat'}</strong></span>
                         {obj.suket_no && (
                           <span className="font-mono text-emerald-700 dark:text-emerald-400 font-bold">
-                            · Suket: {obj.suket_no} (s/d {formatDate(obj.suket_valid_until)})
+                            · Suket: {obj.suket_no} (s.d. {formatDate(obj.suket_valid_until)})
                           </span>
                         )}
                       </div>
@@ -945,7 +946,7 @@ export function ClientDetailModal({
                         </span>
                         <span className="font-mono text-[11px] text-slate-500">({ord.order_no})</span>
                         <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-[10px] text-slate-700 dark:text-slate-300">
-                          {ord.service_type}
+                          {SERVICE_TYPE_LABELS[ord.service_type] || ord.service_type}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
@@ -967,7 +968,7 @@ export function ClientDetailModal({
                           onClose();
                           navigate(`/app/orders?orderId=${encodeURIComponent(ord.id)}`);
                         }}
-                        title="Buka detail di modul Order"
+                        title="Buka detail di modul Booking"
                       >
                         Lihat Booking
                       </Button>
@@ -999,10 +1000,10 @@ export function ClientDetailModal({
                   <div key={log.id} className="py-2.5 flex items-start justify-between gap-3">
                     <div>
                       <p className="font-bold text-slate-900 dark:text-white">
-                        {log.action.replace(/_/g, ' ')}
+                        {formatAuditAction(log.action)}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        Oleh: <strong className="text-slate-700 dark:text-slate-300">{log.user_name || 'Sistem'}</strong> ({log.user_role || 'STAFF'}) ·{' '}
+                        Oleh: <strong className="text-slate-700 dark:text-slate-300">{log.user_name || 'Sistem'}</strong> ({ROLE_LABELS[log.user_role] || log.user_role || 'Staf'}) ·{' '}
                         {formatAuditSummary(log.summary)}
                       </p>
                     </div>

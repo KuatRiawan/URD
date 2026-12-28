@@ -40,11 +40,11 @@ const STATUS_BADGE = {
   SELESAI_DISTRIBUSI: { label: 'Selesai Distribusi', tone: 'success' },
   IN_PROGRESS: { label: 'Sedang Diuji', tone: 'warning', pulse: true },
   SEDANG_DIPERIKSA: { label: 'Sedang Diuji', tone: 'warning', pulse: true },
-  MENUNGGU_REVIEW_ADMIN: { label: 'Review Admin', tone: 'warning' },
-  MENUNGGU_PENGESAHAN_AK3: { label: 'Pengesahan AK3', tone: 'warning' },
+  MENUNGGU_REVIEW_ADMIN: { label: 'Pemeriksaan Admin', tone: 'warning' },
+  MENUNGGU_PENGESAHAN_AK3: { label: 'Pengesahan Ahli K3', tone: 'warning' },
   MENUNGGU_DISTRIBUSI_ADMIN: { label: 'Siap Distribusi', tone: 'info' },
   DISTRIBUSI_PROSES: { label: 'Dalam Distribusi', tone: 'info' },
-  REVISI_INSPECTOR: { label: 'Proses Revisi', tone: 'danger' },
+  REVISI_INSPECTOR: { label: 'Perlu Revisi', tone: 'danger' },
   DRAF: { label: 'Draf', tone: 'neutral' },
   SCHEDULED: { label: 'Terjadwal', tone: 'info' },
   TERJADWAL: { label: 'Terjadwal', tone: 'info' },
@@ -164,7 +164,7 @@ export function ClientPortalPage() {
           {data?.client && (
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
               <ShieldCheck size={16} weight="fill" />
-              <span>Akses Terautentikasi: {data.client.name}</span>
+              <span>Akses Terverifikasi: {data.client.name}</span>
             </div>
           )}
         </div>
@@ -176,7 +176,7 @@ export function ClientPortalPage() {
           <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-12 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="h-9 w-9 mx-auto rounded-full border-2 border-black/[0.08] dark:border-white/[0.10] border-t-[#C81E1E] animate-spin" />
             <p className="mt-3 text-sm font-medium text-[#6E6E73] dark:text-[#98989D]">
-              Memuat data kontrak dan dokumen pemeriksaan...
+              Memuat data Booking dan dokumen pemeriksaan...
             </p>
           </div>
         ) : error ? (
@@ -193,7 +193,7 @@ export function ClientPortalPage() {
               className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#1D1D1F] text-white text-xs font-semibold hover:bg-black/85 transition-colors"
             >
               <ArrowLeft size={14} weight="bold" />
-              <span>Ke Halaman Login Internal</span>
+              <span>Ke Halaman Masuk</span>
             </Link>
           </div>
         ) : (
@@ -204,7 +204,7 @@ export function ClientPortalPage() {
                 <div>
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C81E1E] dark:text-rose-400">
                     <Buildings size={14} weight="bold" />
-                    <span>Dasbor Klien Resmi</span>
+                    <span>Portal Klien</span>
                   </span>
                   <h2 className="mt-1 text-xl sm:text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.022em]">
                     {data.client?.name}
@@ -278,7 +278,7 @@ export function ClientPortalPage() {
                 {filteredUnits.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} align="center" className="py-10 text-[#6E6E73] dark:text-[#98989D]">
-                      Belum ada unit peralatan pada kontrak ini.
+                      Belum ada unit pada Booking ini.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -337,7 +337,7 @@ export function ClientPortalPage() {
                         <TableCell>
                           {unit.validUntil ? (
                             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                              s/d {formatDate(unit.validUntil)}
+                              s.d. {formatDate(unit.validUntil)}
                             </span>
                           ) : (
                             <span className="text-[#6E6E73] dark:text-[#98989D]">-</span>
@@ -355,7 +355,7 @@ export function ClientPortalPage() {
                                 <DownloadSimple size={12} weight="bold" aria-hidden="true" />
                               </Link>
                             ) : (
-                              <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">BAP Proses</span>
+                              <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">BAP Diproses</span>
                             )}
 
                             {lhppVerifyUrl ? (
@@ -368,7 +368,7 @@ export function ClientPortalPage() {
                                 <DownloadSimple size={12} weight="bold" aria-hidden="true" />
                               </Link>
                             ) : (
-                              <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">LHPP Proses</span>
+                              <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D] px-2">LHPP Diproses</span>
                             )}
                           </div>
                         </TableCell>

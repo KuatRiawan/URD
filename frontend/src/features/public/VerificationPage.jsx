@@ -118,7 +118,7 @@ export function VerificationPage() {
           <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-12 text-center shadow-[0_1px_2px_rgba(0,0,0,0.03),0_12px_32px_-4px_rgba(0,0,0,0.04)]">
             <div className="h-9 w-9 mx-auto rounded-full border-2 border-black/[0.08] dark:border-white/[0.10] border-t-[#C81E1E] animate-spin" />
             <p className="mt-4 text-sm font-medium text-[#6E6E73] dark:text-[#98989D]">
-              Memverifikasi keaslian dokumen di basis data resmi...
+              Memverifikasi keaslian dokumen...
             </p>
           </div>
         ) : error || !data?.verified ? (
@@ -229,7 +229,7 @@ export function VerificationPage() {
                     Diuji / Terbit: {formatDate(examDate)}
                   </p>
                   <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">
-                    Berlaku s/d: {validUntil ? formatDate(validUntil) : '-'}
+                    Berlaku s.d.: {validUntil ? formatDate(validUntil) : '-'}
                   </p>
                 </div>
               </div>

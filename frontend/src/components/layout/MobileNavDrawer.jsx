@@ -376,7 +376,7 @@ export function MobileNavDrawer({
             className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-black/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#1E222D] text-xs font-semibold text-[#C81E1E] dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
           >
             <SignOut size={16} weight="bold" aria-hidden="true" />
-            <span>Keluar dari Sistem</span>
+            <span>Keluar</span>
           </button>
         </div>
       </div>

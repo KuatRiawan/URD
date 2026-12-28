@@ -245,8 +245,8 @@ function LayoutShell() {
   const handleLogout = async () => {
     setUserMenuOpen(false);
     const ok = await confirm({
-      title: 'Keluar dari Sistem',
-      message: 'Sesi Anda akan diakhiri dan Anda perlu masuk kembali untuk melanjutkan pekerjaan.',
+      title: 'Keluar dari Sistem?',
+      message: 'Anda perlu masuk kembali untuk melanjutkan sesi.',
       confirmLabel: 'Ya, Keluar',
       tone: 'danger'
     });

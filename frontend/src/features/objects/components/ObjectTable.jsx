@@ -78,7 +78,7 @@ export function ObjectTable({
                   <span className="text-slate-500 dark:text-slate-400">Suket K3:</span>
                   {obj.active_suket_no ? (
                     <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-right">
-                      {obj.active_suket_no} (s/d {formatDate(obj.active_suket_valid_until)})
+                      {obj.active_suket_no} (s.d. {formatDate(obj.active_suket_valid_until)})
                     </span>
                   ) : (
                     <span className="text-slate-400 dark:text-slate-500">Belum ada Suket aktif</span>
@@ -115,7 +115,7 @@ export function ObjectTable({
                   items={[
                     {
                       key: 'qr',
-                      label: 'Tampilkan QR Code',
+                      label: 'Tampilkan Kode QR',
                       icon: QrCode,
                       onClick: () => openQr(obj.id)
                     }
@@ -182,7 +182,7 @@ export function ObjectTable({
                           {obj.active_suket_no}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          s/d {formatDate(obj.active_suket_valid_until)}
+                          s.d. {formatDate(obj.active_suket_valid_until)}
                         </p>
                       </div>
                     ) : (
@@ -215,7 +215,7 @@ export function ObjectTable({
                         items={[
                           {
                             key: 'qr',
-                            label: 'Tampilkan QR Code',
+                            label: 'Tampilkan Kode QR',
                             icon: QrCode,
                             onClick: () => openQr(obj.id)
                           }

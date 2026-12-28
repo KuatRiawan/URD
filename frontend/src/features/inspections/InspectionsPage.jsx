@@ -305,11 +305,11 @@ export function InspectionsPage() {
     <div className="space-y-4 sm:space-y-6 pb-8">
       {/* Header Halaman */}
       <PageHeader
-        title={isPimpinan ? 'Monitoring Pengujian Lapangan & Checklist K3' : 'Form Inspeksi Lapangan & Checklist K3'}
+        title={isPimpinan ? 'Pemantauan Inspeksi Lapangan' : 'Inspeksi Lapangan'}
         subtitle={
           isPimpinan
-            ? 'Pemantauan progres pengisian lembar pemeriksaan teknis unit alat K3, temuan lapangan, dan status pengiriman ke QC.'
-            : 'Lembar pemeriksaan teknis unit alat K3, pencatatan temuan ketidakpatuhan, dan berita acara lapangan.'
+            ? 'Pantau progres pemeriksaan lapangan dan pengajuan dokumen.'
+            : 'Kelola lembar pemeriksaan lapangan dan dokumentasi unit.'
         }
         actions={
           isInspector ? (
@@ -386,7 +386,7 @@ export function InspectionsPage() {
 
 
       {loading ? (
-        <LoadingState label="Memuat daftar form inspeksi dan data lapangan..." />
+        <LoadingState label="Memuat daftar formulir inspeksi..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={loadData} />
       ) : activeTab === 'worksheets' ? (
@@ -409,15 +409,15 @@ export function InspectionsPage() {
               />
             </div>
             <select
-              aria-label="Filter status form inspeksi"
+              aria-label="Filter status formulir inspeksi"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E]"
             >
-              <option value="ALL">Semua Status Form</option>
-              <option value="TERKIRIM">TERKIRIM (Siap Tinjau QC)</option>
-              <option value="REVISI">DALAM REVISI (Dikembalikan ke Inspector)</option>
-              <option value="DRAF">DRAF (Proses Pengujian Lapangan)</option>
+              <option value="ALL">Semua Status</option>
+              <option value="TERKIRIM">Terkirim</option>
+              <option value="REVISI">Dalam Revisi</option>
+              <option value="DRAF">Draf</option>
             </select>
           </div>
 

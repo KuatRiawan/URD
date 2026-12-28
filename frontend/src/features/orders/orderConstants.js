@@ -38,7 +38,7 @@ export const ACTIVITY_STATUS_LABELS = {
 
 export const SCHEDULE_STATUS_LABELS = {
   BELUM_DIUSULKAN: 'Jadwal Belum Diajukan',
-  DIUSULKAN: 'Menunggu Persetujuan Manager',
+  DIUSULKAN: 'Menunggu Persetujuan Pimpinan',
   DISETUJUI: 'Jadwal Disetujui',
   DITOLAK: 'Jadwal Ditolak'
 };
@@ -47,7 +47,7 @@ export const PO_WIZARD_STEPS = [
   'Info Booking',
   'Data Klien & PIC',
   'Unit Alat K3',
-  'Review & Simpan'
+  'Tinjau & Simpan'
 ];
 
 export const INSPECTION_TYPE_OPTIONS = [

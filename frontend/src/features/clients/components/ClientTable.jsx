@@ -67,7 +67,7 @@ export function ClientTable({
               <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-500 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1">
                   <Buildings size={13} />
-                  <span>{c.location_count || 0} Lokasi Site</span>
+                  <span>{c.location_count || 0} Lokasi</span>
                 </span>
                 <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
                   <Cube size={13} />
@@ -115,7 +115,7 @@ export function ClientTable({
             <tr>
               <TableCell isHeader className="min-w-[230px]">Perusahaan Klien</TableCell>
               <TableCell isHeader className="min-w-[170px]">Industri &amp; NPWP</TableCell>
-              <TableCell isHeader className="w-[170px] whitespace-nowrap">Site &amp; Objek Uji</TableCell>
+              <TableCell isHeader className="w-[170px] whitespace-nowrap">Lokasi &amp; Objek Uji</TableCell>
               <TableCell isHeader className="w-[110px]">Status</TableCell>
               <TableCell isHeader align="right" className="w-[120px]">Aksi</TableCell>
             </tr>
@@ -144,7 +144,7 @@ export function ClientTable({
                   )}
                 </TableCell>
                 <TableCell className="text-xs whitespace-nowrap tabular-nums">
-                  <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{c.location_count || 0}</span> Site ·{' '}
+                  <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{c.location_count || 0}</span> Lokasi ·{' '}
                   <span className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{c.object_count || 0}</span> Unit
                 </TableCell>
                 <TableCell>

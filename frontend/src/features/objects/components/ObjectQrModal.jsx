@@ -89,7 +89,7 @@ export function ObjectQrModal({ qrModal, onClose }) {
         </div>
         <div>
           <p className="font-bold text-sm text-slate-900 dark:text-white">{qrModal.object.name}</p>
-          <p className="font-mono text-slate-500 dark:text-slate-400 mt-0.5">S/N: {qrModal.object.serial_number}</p>
+          <p className="font-mono text-slate-500 dark:text-slate-400 mt-0.5">SN: {qrModal.object.serial_number}</p>
         </div>
         <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed px-2">
           Pindai menggunakan perangkat staf atau kamera HP untuk membuka data riwayat alat ini.

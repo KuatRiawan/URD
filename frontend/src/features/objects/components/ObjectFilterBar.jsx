@@ -81,7 +81,7 @@ export function ObjectFilterBar({
             className="h-9 inline-flex items-center justify-center gap-1 px-3 rounded-xl border border-black/[0.08] dark:border-white/[0.10] bg-[#F5F5F7] dark:bg-white/[0.05] text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white cursor-pointer shrink-0"
           >
             <X size={13} weight="bold" />
-            <span>Reset</span>
+            <span>Atur Ulang</span>
           </button>
         )}
       </div>

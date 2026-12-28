@@ -239,7 +239,7 @@ export function DashboardPage() {
     return list.filter(matchesSearch);
   }, [fieldTab, categorizedUnits, assignedUnits, matchesSearch]);
 
-  if (loading && !data) return <LoadingState message="Memuat ringkasan operasional PT Upaya Riksa Daya..." />;
+  if (loading && !data) return <LoadingState message="Memuat dasbor..." />;
   if (error && !data) return <ErrorState message={error} onRetry={() => loadSummary()} />;
   if (!data) return null;
 
@@ -251,9 +251,9 @@ export function DashboardPage() {
       className="mb-4 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs text-amber-950 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2"
     >
       <span>
-        <strong>Mode Offline:</strong> Menampilkan data terakhir di perangkat (
+        <strong>Mode Offline:</strong> Menampilkan data tersimpan (
         {new Date(offlineCachedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB).
-        Draf &amp; foto inspeksi tetap tersimpan dan otomatis tersinkronisasi saat internet kembali.
+        Draf dan foto akan tersinkronisasi saat koneksi kembali.
       </span>
     </div>
   ) : null;

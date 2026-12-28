@@ -38,8 +38,8 @@ import { operationalActivities } from '../../../lib/utils/audit.js';
 const ACTION_LABELS = {
   LOGIN: 'Masuk ke sistem',
   AUTH_LOGIN: 'Masuk ke sistem',
-  LOGOUT: 'Keluar Sesi Pengguna',
-  AUTH_LOGOUT: 'Keluar Sesi Pengguna',
+  LOGOUT: 'Keluar dari Sistem',
+  AUTH_LOGOUT: 'Keluar dari Sistem',
   USER_UPDATE_PROFILE: 'Pembaruan Profil Pengguna',
   USER_CHANGE_PASSWORD: 'Perubahan Kata Sandi Akun',
   CREATE_ORDER: 'Pendaftaran Booking Baru',
@@ -49,7 +49,7 @@ const ACTION_LABELS = {
   SCHEDULE_CREATE: 'Penjadwalan Riksa Uji Lapangan',
   ORDER_ASSIGN_INSPECTORS: 'Penugasan / Perubahan Ahli K3',
   ORDER_ACTIVITY_ASSIGN: 'Penugasan / Perubahan Ahli K3',
-  INSPECTION_SUBMIT: 'Pengiriman Checklist Hasil Uji',
+  INSPECTION_SUBMIT: 'Pengiriman Daftar Periksa Hasil Uji',
   LHPP_REVIEW: 'Tinjauan QC Dokumen LHPP',
   LHPP_PUBLISH: 'Pengesahan Dokumen LHPP',
   BAP_FINALIZE: 'Finalisasi Berita Acara (BAP)',
@@ -89,7 +89,7 @@ function formatActivitySummary(act) {
     }
     const details = [];
     if (summary.poNumber || summary.po_number) details.push(`No. dokumen: ${summary.poNumber || summary.po_number}`);
-    if (summary.orderNo || summary.order_no) details.push(`Order: ${summary.orderNo || summary.order_no}`);
+    if (summary.orderNo || summary.order_no) details.push(`Booking: ${summary.orderNo || summary.order_no}`);
     if (summary.clientName || summary.client_name) details.push(`Klien: ${summary.clientName || summary.client_name}`);
     if (summary.fullName || summary.full_name) details.push(`Nama: ${summary.fullName || summary.full_name}`);
     if (summary.email) details.push(`Akun: ${summary.email}`);
@@ -98,14 +98,7 @@ function formatActivitySummary(act) {
     if (details.length > 0) {
       return details.join(' · ');
     }
-    try {
-      const fallbackParts = Object.entries(summary)
-        .filter(([, val]) => typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean')
-        .map(([key, val]) => `${key}: ${String(val)}`);
-      return fallbackParts.join(' · ');
-    } catch {
-      return '';
-    }
+    return '';
   }
   return String(summary);
 }
@@ -220,7 +213,7 @@ export function ExecutiveDashboardView({
     <div className="space-y-5">
       {/* 1. Executive Header */}
       <PageHeader
-        title="Monitoring Lapangan & Operasional K3"
+        title="Pemantauan Lapangan & Operasional K3"
         subtitle="Pantau jadwal tim, progres riksa uji per unit, beban kerja Ahli K3, dan status dokumen."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -343,7 +336,7 @@ export function ExecutiveDashboardView({
               </div>
               <div className="mt-2 flex items-center justify-between gap-1 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] whitespace-nowrap truncate">
                 <span className="truncate">
-                  <span className="tabular-nums">{m.lhppWaitingReview || 0}</span> review ·{' '}
+                  <span className="tabular-nums">{m.lhppWaitingReview || 0}</span> diperiksa ·{' '}
                   <span className="tabular-nums">{m.lhppPublished || 0}</span> terbit
                 </span>
                 <ArrowRight size={12} weight="bold" className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
@@ -480,19 +473,19 @@ export function ExecutiveDashboardView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center gap-2">
                 <Wrench size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
-                <span>Jalur Siklus Operasional Unit &amp; Dokumen</span>
+                <span>Alur Operasional Unit &amp; Dokumen</span>
               </h2>
               <span className="text-xs font-medium text-[#6E6E73] dark:text-[#98989D] tabular-nums">
-                Total {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)} Order
+                Total {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)} Booking
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
               {[
-                { label: 'Order Baru', count: m.newOrders || 0, link: '/app/orders?status=ORDER_BARU', accent: 'neutral' },
+                { label: 'Booking Baru', count: m.newOrders || 0, link: '/app/orders?status=ORDER_BARU', accent: 'neutral' },
                 { label: 'Antrean', count: m.waitingInspectionUnits || 0, link: '/app/schedule', accent: 'neutral' },
                 { label: 'Proses BAP', count: m.bapDraft ?? m.documentPipeline?.bap_draft ?? 0, link: '/app/bap?status=DRAF', accent: 'blue' },
-                { label: 'Review', count: m.lhppWaitingReview || 0, link: '/app/lhpp?status=MENUNGGU_REVIEW_ADMIN', accent: 'amber' },
+                { label: 'Tinjauan', count: m.lhppWaitingReview || 0, link: '/app/lhpp?status=MENUNGGU_REVIEW_ADMIN', accent: 'amber' },
                 { label: 'Revisi', count: m.revisionUnits || 0, link: '/app/lhpp?status=REVISI_INSPECTOR', accent: Number(m.revisionUnits || 0) > 0 ? 'amber' : 'neutral' },
                 { label: 'LHPP Terbit', count: m.lhppPublished || 0, link: '/app/lhpp?view=monitoring', accent: 'emerald' },
                 { label: 'Suket K3', count: m.suketPublished || m.documentPipeline?.suket_published || 0, link: '/app/suket?status=TERBIT', accent: 'indigo' },
@@ -704,7 +697,7 @@ export function ExecutiveDashboardView({
                         to="/app/lhpp?view=monitoring"
                         className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline inline-flex items-center gap-1"
                       >
-                        <span>Lihat Semua di Monitoring LHPP</span>
+                        <span>Lihat Semua di Pemantauan LHPP</span>
                         <ArrowRight size={12} weight="bold" />
                       </Link>
                     </div>
@@ -727,7 +720,7 @@ export function ExecutiveDashboardView({
                     </h2>
                     <div className="flex items-center gap-3 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-full bg-[#C81E1E]" /> Total Order
+                        <span className="h-2 w-2 rounded-full bg-[#C81E1E]" /> Total Booking
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Selesai
@@ -737,23 +730,26 @@ export function ExecutiveDashboardView({
 
                   {/* Period Segmented Switcher */}
                   <div className="inline-flex rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-white/[0.04] p-0.5 text-xs font-medium self-start sm:self-center">
-                    {['7D', '30D', '90D', '1Y'].map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => {
-                          setPeriod(p);
-                          if (loadSummary) loadSummary(false, p);
-                        }}
-                        className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                          period === p
-                            ? 'bg-[#C81E1E] text-white font-semibold'
-                            : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
-                        }`}
-                      >
-                        {p}
-                      </button>
-                    ))}
+                    {['7D', '30D', '90D', '1Y'].map((p) => {
+                      const pLabel = { '7D': '7 Hr', '30D': '30 Hr', '90D': '90 Hr', '1Y': '1 Thn' }[p];
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => {
+                            setPeriod(p);
+                            if (loadSummary) loadSummary(false, p);
+                          }}
+                          className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                            period === p
+                              ? 'bg-[#C81E1E] text-white font-semibold'
+                              : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
+                          }`}
+                        >
+                          {pLabel}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -766,7 +762,7 @@ export function ExecutiveDashboardView({
                   <div className="grid grid-cols-3 gap-4 pt-4 mt-4 border-t border-black/[0.06] dark:border-white/[0.07]">
                     <div>
                       <p className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                        Rata-Rata Siklus SLA
+                        Rata-Rata Waktu Penyelesaian
                       </p>
                       <p className="text-base font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-0.5">
                         {m.avgCompletionHours ? `${m.avgCompletionHours} Jam` : 'Belum tercatat'}
@@ -782,7 +778,7 @@ export function ExecutiveDashboardView({
                     </div>
                     <div>
                       <p className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">
-                        Total Volume Order
+                        Total Volume Booking
                       </p>
                       <p className="text-base font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-0.5">
                         {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)}
@@ -797,7 +793,7 @@ export function ExecutiveDashboardView({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-sm font-bold text-amber-950 dark:text-amber-100">
-                        Antrean Pengesahan LHPP (AK3 Spesialis)
+                        Antrean Pengesahan LHPP (Ahli K3 Spesialis)
                       </h2>
                       <p className="text-xs text-amber-800 dark:text-amber-300">
                         LHPP lolos QC Admin yang ditugaskan kepada Anda sesuai kompetensi aktif.
@@ -878,7 +874,7 @@ export function ExecutiveDashboardView({
                               </p>
                               <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5 tabular-nums truncate">
                                 {completed} selesai
-                                {avgDays !== null && avgDays !== undefined ? ` · Rata2 ${avgDays} hr` : ''}
+                                {avgDays !== null && avgDays !== undefined ? ` · Rata-rata ${avgDays} hari` : ''}
                               </p>
                             </div>
                           </div>
@@ -985,12 +981,12 @@ export function ExecutiveDashboardView({
 
             <div className="flex flex-wrap items-center gap-2">
               <select
-                aria-label="Filter status order"
+                aria-label="Filter status Booking"
                 value={orderStatusFilter}
                 onChange={(e) => setOrderStatusFilter(e.target.value)}
                 className="flex-1 sm:flex-initial min-w-0 h-9 px-3 text-xs rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer"
               >
-                <option value="">Semua Status Order</option>
+                <option value="">Semua Status Booking</option>
                 {Object.entries(ORDER_STATUS_LABELS).map(([key, label]) => (
                   <option key={key} value={key}>
                     {label}
@@ -1016,7 +1012,7 @@ export function ExecutiveDashboardView({
                     <th className="py-3 px-3 sm:px-4">Booking &amp; Klien</th>
                     <th className="py-3 px-3 sm:px-4">Progres Unit Alat</th>
                     <th className="hidden lg:table-cell py-3 px-4">Tanggal Masuk</th>
-                    <th className="hidden sm:table-cell py-3 px-4">Status Order</th>
+                    <th className="hidden sm:table-cell py-3 px-4">Status Booking</th>
                     <th className="py-3 px-3 sm:px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
@@ -1024,7 +1020,7 @@ export function ExecutiveDashboardView({
                   {filteredOrders.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-[#6E6E73] dark:text-[#98989D]">
-                        Tidak ada order yang cocok dengan filter pencarian.
+                        Tidak ada Booking yang cocok dengan filter pencarian.
                       </td>
                     </tr>
                   ) : (
@@ -1137,7 +1133,7 @@ export function ExecutiveDashboardView({
               className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] text-xs font-semibold hover:bg-[#F5F5F7] dark:hover:bg-white/[0.06] transition-colors shrink-0"
             >
               <CalendarCheck size={14} weight="bold" />
-              <span>Monitoring Jadwal Tim</span>
+              <span>Pemantauan Jadwal Tim</span>
             </Link>
           </div>
 
@@ -1187,7 +1183,7 @@ export function ExecutiveDashboardView({
                                 <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] flex items-center gap-2 mt-0.5 tabular-nums">
                                   {validSkp !== null && <span>{validSkp} SKP Aktif</span>}
                                   {durInfo?.avgDurationDays !== null && durInfo?.avgDurationDays !== undefined && (
-                                    <span>· Rata2 {durInfo.avgDurationDays} hr</span>
+                                    <span>· Rata-rata {durInfo.avgDurationDays} hari</span>
                                   )}
                                 </div>
                               </div>
@@ -1393,7 +1389,6 @@ export function ExecutiveDashboardView({
                 const actorName = typeof act.user_name === 'string' && act.user_name ? act.user_name : 'Sistem';
                 const actorRole =
                   typeof act.user_role === 'string' && act.user_role ? ROLE_LABELS[act.user_role] || act.user_role : '-';
-                const entityName = typeof act.entity === 'string' && act.entity ? act.entity : 'SISTEM';
                 return (
                   <div key={act.id} className="py-3 first:pt-0 last:pb-0 flex items-start gap-3.5">
                     <div className="h-8 w-8 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] flex items-center justify-center text-[#6E6E73] dark:text-[#98989D] shrink-0 mt-0.5">
@@ -1412,8 +1407,7 @@ export function ExecutiveDashboardView({
                         <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5">{detailText}</p>
                       )}
                       <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5">
-                        Pelaku: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{actorName}</strong> ({actorRole}) · Entitas:{' '}
-                        <span className="font-mono text-[10px]">{entityName}</span>
+                        Pelaku: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{actorName}</strong> ({actorRole})
                       </p>
                     </div>
                   </div>

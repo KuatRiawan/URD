@@ -13,7 +13,7 @@ const SECTIONS = [
     items: [
       'Data identitas & akun personel internal PT Upaya Riksa Daya (URD): nama lengkap, alamat email kerja, nomor telepon, peran akses, nomor SKP/kompetensi Ahli K3, dan gambar tanda tangan digital untuk pengesahan BAP/LHPP.',
       'Data kontak klien & Penanggung Jawab (PIC) pada Booking dengan dokumen PO/SPK, lokasi unit, jadwal pemeriksaan, Berita Acara Pemeriksaan (BAP), dan Laporan Hasil Pemeriksaan dan Pengujian (LHPP).',
-      'Dokumentasi foto lapangan beserta keterangan unit peralatan K3 serta rekaman log aktivitas (audit trail, alamat IP, dan X-Request-Id) guna keamanan sistem dan pembuktian layanan.'
+      'Dokumentasi foto lapangan beserta keterangan unit peralatan K3 serta rekaman log aktivitas (jejak audit dan alamat IP) guna keamanan sistem dan pembuktian layanan.'
     ]
   },
   {
@@ -23,7 +23,7 @@ const SECTIONS = [
     items: [
       'Pelaksanaan kewajiban perjanjian jasa riksa uji K3 antara klien dan PT Upaya Riksa Daya (mulai dari penerimaan Booking, penjadwalan, inspeksi lapangan, penerbitan BAP/LHPP, hingga distribusi arsip).',
       'Pemenuhan kewajiban hukum di bidang Keselamatan dan Kesehatan Kerja (K3) serta ketelusuran dokumen pemeriksaan resmi.',
-      'Kepentingan sah pengendali data untuk pengamanan sistem informasi, pencegahan akses tidak sah (RBAC/audit log), dan pengingat masa berlaku pemeriksaan berkala.'
+      'Kepentingan sah pengendali data untuk pengamanan sistem informasi, pencegahan akses tidak sah melalui pembatasan peran dan jejak audit, dan pengingat masa berlaku pemeriksaan berkala.'
     ]
   },
   {
@@ -31,9 +31,9 @@ const SECTIONS = [
     icon: ShieldCheck,
     title: '3. Pembatasan Akses & Pengungkapan Data',
     items: [
-      'Akses data pada aplikasi dibatasi secara ketat berdasarkan peran (Marketing, Admin Kantor, Inspector/Ahli K3, Pimpinan/Manager, dan Admin Sistem) melalui mekanisme otorisasi server.',
-      'Berkas pribadi, tanda tangan Inspector, dan dokumen LHPP hanya dapat diakses oleh pihak berwenang; tautan Portal Klien menggunakan token unik berbatas waktu dengan cakupan terbatas pada perusahaan klien terkait.',
-      'Data tidak dijual atau dibagikan untuk kepentingan pemasaran pihak ketiga. Pengiriman notifikasi melalui penyedia SMTP atau gateway WhatsApp hanya dilakukan sebatas pesan operasional bila diaktifkan.'
+      'Akses data pada aplikasi dibatasi secara ketat berdasarkan peran (Marketing, Admin Kantor, Inspector, Pimpinan / Manager, dan Admin Sistem).',
+      'Berkas pribadi, tanda tangan Inspector, dan dokumen LHPP hanya dapat diakses oleh pihak berwenang; tautan Portal Klien menggunakan kode akses unik berbatas waktu dengan cakupan terbatas pada perusahaan klien terkait.',
+      'Data tidak dijual atau dibagikan untuk kepentingan pemasaran pihak ketiga. Pengiriman notifikasi melalui layanan email atau WhatsApp resmi hanya dilakukan sebatas pesan operasional bila diaktifkan.'
     ]
   },
   {
@@ -41,8 +41,8 @@ const SECTIONS = [
     icon: ClockCounterClockwise,
     title: '4. Penyimpanan, Keamanan, dan Retensi Data',
     items: [
-      'Sistem hanya menggunakan cookie sesi autentikasi esensial (HttpOnly) untuk menjaga keamanan login dan tidak menggunakan pelacak iklan pihak ketiga.',
-      'Kata sandi disimpan menggunakan hashing kriptografis satu arah, dan setiap perubahan data kritikal dicatat pada jejak audit terproteksi.',
+      'Sistem hanya menggunakan kuki sesi esensial untuk menjaga keamanan akses masuk dan tidak menggunakan pelacak iklan pihak ketiga.',
+      'Kata sandi disimpan dalam bentuk terenkripsi satu arah, dan setiap perubahan data penting dicatat pada jejak audit terproteksi.',
       'Permintaan penghapusan data pribadi diproses sesuai ketentuan UU PDP; namun data yang melekat pada arsip BAP, LHPP, Suket K3, atau catatan audit tetap disimpan minimal 5 (lima) tahun sejak tanggal penerbitan dokumen sesuai kebutuhan pembuktian hukum, kontrak, dan kepatuhan K3.'
     ]
   },
@@ -107,7 +107,7 @@ export function PrivacyNoticePage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-xs font-semibold hover:bg-black/[0.03] dark:hover:bg-white/[0.06] transition-colors"
             >
               <ArrowLeft size={14} weight="bold" aria-hidden="true" />
-              <span>Kembali ke Login</span>
+              <span>Kembali ke Halaman Masuk</span>
             </Link>
           )}
         </div>
@@ -192,7 +192,7 @@ export function PrivacyNoticePage() {
               </a>
             </li>
             <li>
-              <span className="text-[#6E6E73] dark:text-[#98989D]">Website: </span>
+              <span className="text-[#6E6E73] dark:text-[#98989D]">Situs Web: </span>
               <a
                 href="https://upayariksadaya.com"
                 target="_blank"

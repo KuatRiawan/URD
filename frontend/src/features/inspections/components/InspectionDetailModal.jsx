@@ -120,7 +120,7 @@ export function InspectionDetailModal({
     setLhppPreview({
       open: false,
       blob: null,
-      title: `Pratinjau Dokumen LHPP (8 Bab): ${inspection.object_name} (${inspection.serial_number || inspection.order_no})`,
+      title: `Pratinjau Dokumen LHPP: ${inspection.object_name} (${inspection.serial_number || inspection.order_no})`,
       filename,
       loading: true
     });
@@ -141,7 +141,7 @@ export function InspectionDetailModal({
       setLhppPreview({
         open: true,
         blob,
-        title: `Pratinjau Dokumen LHPP (8 Bab): ${inspection.object_name} (${inspection.serial_number || inspection.order_no})`,
+        title: `Pratinjau Dokumen LHPP: ${inspection.object_name} (${inspection.serial_number || inspection.order_no})`,
         filename: responseFilename(response, filename),
         loading: false
       });
@@ -178,9 +178,9 @@ export function InspectionDetailModal({
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      toast('Dokumen LHPP (.docx) 8 bab berhasil diunduh.', 'success');
+      toast('Dokumen LHPP (.docx) berhasil diunduh.', 'success');
     } catch (err) {
-      const msg = await extractBlobErrorMessage(err, 'Gagal mengunduh file LHPP Word (.docx).');
+      const msg = await extractBlobErrorMessage(err, 'Gagal mengunduh berkas LHPP (.docx).');
       setError(msg);
       toast(msg, 'error');
     } finally {
@@ -217,7 +217,7 @@ export function InspectionDetailModal({
               setFormStep(1);
             }}
           >
-            Data umum
+            Data Umum
           </Button>
         )}
         {isInspector && isDraftStatus && (
@@ -239,7 +239,7 @@ export function InspectionDetailModal({
         <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline font-medium">
           {lastSavedAt
             ? `Tersimpan ${lastSavedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
-            : 'Autosave aktif'}
+            : 'Simpan otomatis aktif'}
         </span>
       </div>
 
@@ -320,7 +320,7 @@ export function InspectionDetailModal({
     <Modal
       open={Boolean(inspectionId)}
       onClose={onClose}
-      title={`Form lapangan · ${inspection.order_no}`}
+      title={`Formulir Lapangan · ${inspection.order_no}`}
       size="xl"
       closeOnBackdrop={false}
       closeOnEscape={false}
@@ -483,7 +483,7 @@ export function InspectionDetailModal({
       filename={lhppPreview.filename}
       onDownload={handleDownloadLhppDocx}
       downloadLabel="Unduh Word (.docx)"
-      downloadTitle="Unduh Dokumen LHPP Microsoft Word (.docx) 8 Bab lengkap"
+      downloadTitle="Unduh dokumen LHPP (.docx)"
       downloading={downloadingDocx}
     />
     </>

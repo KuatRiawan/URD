@@ -234,7 +234,7 @@ export function OrdersPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={isPimpinan ? 'Monitoring Booking & Pemeriksaan' : 'Booking & Pemeriksaan'}
+        title={isPimpinan ? 'Pemantauan Booking & Pemeriksaan' : 'Booking & Pemeriksaan'}
         subtitle={
           total > 0
             ? `${total} Booking terdaftar`

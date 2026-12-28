@@ -64,7 +64,7 @@ export function ObjectCsvModal({
             onChange={(e) => setCsvClientId(e.target.value)}
             className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 px-3 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-slate-400"
           >
-            <option value="">-- Pilih Klien --</option>
+            <option value="">Pilih klien</option>
             {clients.map((cl) => (
               <option key={cl.id} value={cl.id}>
                 {cl.name}

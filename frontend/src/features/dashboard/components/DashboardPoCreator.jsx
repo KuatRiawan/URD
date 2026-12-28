@@ -12,7 +12,7 @@ export function DashboardPoCreator({ open, onClose }) {
   const toast = useToast();
   const orderManagement = useOrderManagement(user?.role, {
     onOrderCreated: (createdOrder) => {
-      toast('Booking tersimpan. Lanjut atur jadwal dan tugaskan Inspector.', 'success');
+      toast('Booking tersimpan. Lanjutkan penjadwalan dan penugasan Inspector.', 'success');
       orderManagement.setCreateOpen(false);
       onClose();
       if (createdOrder?.id) {

@@ -41,7 +41,7 @@ export function CsvImportModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={csvTargetOrderId ? 'Impor Tambahan Unit via CSV ke Booking' : 'Impor CSV Unit ke Form Booking'}
+      title={csvTargetOrderId ? 'Impor Tambahan Unit via CSV ke Booking' : 'Impor CSV Unit ke Formulir Booking'}
       size="lg"
       closeOnBackdrop={!submitting}
       closeOnEscape={!submitting}

@@ -247,7 +247,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
                 Penyimpanan &amp; Sinkronisasi
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Pusat data offline-first &amp; antrean lokal URD
+                Kelola draf lokal dan antrean sinkronisasi
               </p>
             </div>
           </div>
@@ -328,7 +328,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
                 <p className="text-xs mt-2 leading-relaxed opacity-90">
                   {online
                     ? 'Koneksi ke server PT Upaya Riksa Daya aktif. Semua draf dan foto dapat disinkronkan langsung.'
-                    : 'Pemeriksaan tetap dapat berjalan normal. Hasil ceklis, catatan kelayakan, dan foto disimpan aman di IndexedDB perangkat ini.'}
+                    : 'Pemeriksaan tetap berjalan normal. Hasil dan foto disimpan sementara di perangkat ini.'}
                 </p>
               </div>
 
@@ -393,7 +393,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
                     <FileText size={15} weight="bold" className="text-[#C81E1E]" />
                     <span>Draf Formulir Lokal ({summary.pendingDraftsCount})</span>
                   </h3>
-                  <span className="text-[10px] text-slate-400">IndexedDB</span>
+                  <span className="text-[10px] text-slate-400">Penyimpanan Lokal</span>
                 </div>
 
                 {summary.drafts.length === 0 ? (
@@ -402,14 +402,14 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {summary.drafts.map((d) => (
+                    {summary.drafts.map((d, idx) => (
                       <div
                         key={d.inspectionId}
                         className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-xs flex items-center justify-between gap-3 shadow-2xs"
                       >
                         <div className="min-w-0">
-                          <div className="font-mono font-bold text-slate-900 dark:text-white truncate">
-                            ID: {d.inspectionId.slice(0, 14)}...
+                          <div className="font-bold text-slate-900 dark:text-white truncate">
+                            Draf Pemeriksaan #{idx + 1}
                           </div>
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
                             Tersimpan: {d.updatedAt ? formatDateTime(d.updatedAt) : 'Baru saja'}
@@ -506,7 +506,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                    Log Riwayat Sinkronisasi
+                    Riwayat Sinkronisasi
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Catatan sinkronisasi otomatis &amp; manual
@@ -567,7 +567,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
                             Draf: <b>{log.syncedDrafts || 0}</b> &bull; Foto: <b>{log.syncedPhotos || 0}</b>
                           </span>
                           <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                            {log.trigger || 'AUTO'}
+                            {log.trigger === 'MANUAL' ? 'Manual' : log.trigger === 'SUBMIT' ? 'Pengiriman' : 'Otomatis'}
                           </span>
                         </div>
 
@@ -596,7 +596,7 @@ export function OfflineSyncDrawer({ isOpen, open, onClose, onSyncComplete, onSyn
                   Manajemen Draf &amp; Cadangan Darurat
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Inspeksi data mentah isian ceklis yang tersimpan di memori browser ini.
+                  Lihat atau unduh cadangan draf lokal di perangkat ini.
                 </p>
               </div>
 

@@ -245,7 +245,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
         onClick={() => triggerUpload('gallery', catId)}
         className="w-full sm:w-auto text-xs sm:text-sm min-w-0"
       >
-        Pilih dari galeri
+        Pilih dari Galeri
       </Button>
     </div>
   );
@@ -449,10 +449,10 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            Foto lapangan · Bab VIII LHPP
+            Dokumentasi Pemeriksaan
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Kelompokkan foto ke kategori sendiri dan isi keterangan secara manual.
+            Kelompokkan foto berdasarkan kategori dan tambahkan keterangan.
           </p>
         </div>
         <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
@@ -492,7 +492,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
       {!readOnly && sortedCategories.length > 0 && (
         <div className="space-y-1">
           <label htmlFor="inspection-photo-category" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Kategori default unggah berikutnya
+            Kategori bawaan unggahan berikutnya
           </label>
           <select
             id="inspection-photo-category"
@@ -595,7 +595,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
                   <button
                     type="button"
                     onClick={() => onDismissUploadItem && onDismissUploadItem(item.tempId)}
-                    aria-label="Tutup error unggah"
+                    aria-label="Tutup pesan gagal unggah"
                     className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
                   >
                     <X size={14} />
@@ -804,7 +804,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
       {enlargedPhoto && (
         <Modal
           open
-          title="Pratinjau foto"
+          title="Pratinjau Foto"
           size="xl"
           closeAriaLabel="Tutup pratinjau foto"
           onClose={() => setEnlargedPhoto(null)}

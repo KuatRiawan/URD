@@ -6,7 +6,7 @@ import {
 import { StatusBadge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { TableWrapper, TableHead, TableBody, TableRow, TableCell } from '../../../components/ui/TableWrapper.jsx';
-import { formatDate, formatDateTime, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { formatDate, formatDateTime, LHPP_STATUS_LABELS, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 
 export function InspectorUnitTable({
   units,
@@ -70,12 +70,12 @@ export function InspectorUnitTable({
                 <StatusBadge status={u.unit_status} />
                 {u.bap_no && (
                   <div className="mt-1 font-mono text-[11px] font-bold text-[#C81E1E] dark:text-rose-400">
-                    BAP: {u.bap_no} ({u.bap_status})
+                    BAP: {u.bap_no} ({u.bap_status === 'FINAL' ? 'Final' : u.bap_status === 'REVISI' ? 'Revisi' : 'Draf'})
                   </div>
                 )}
                 {u.lhpp_no && (
                   <div className="mt-0.5 font-mono text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                    LHPP: {u.lhpp_no} ({u.lhpp_status})
+                    LHPP: {u.lhpp_no} ({LHPP_STATUS_LABELS[u.lhpp_status] || u.lhpp_status})
                   </div>
                 )}
               </TableCell>

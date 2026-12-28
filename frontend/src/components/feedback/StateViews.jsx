@@ -8,7 +8,7 @@ import {
 import { Button } from '../ui/Button.jsx';
 
 export function LoadingState({ message, label, compact = false }) {
-  const text = label || message || 'Memuat data operasional...';
+  const text = label || message || 'Memuat data...';
   return (
     <div
       role="status"
@@ -37,7 +37,7 @@ export function LoadingState({ message, label, compact = false }) {
 
 export function ErrorState({
   title = 'Gagal Memuat Data',
-  message = 'Terjadi gangguan komunikasi dengan server. Silakan muat ulang atau periksa koneksi Anda.',
+  message = 'Gagal terhubung ke server. Periksa koneksi Anda lalu coba lagi.',
   onRetry
 }) {
   return (
@@ -70,7 +70,7 @@ export const ErrorBanner = ErrorState;
 
 export function EmptyState({
   title = 'Belum Ada Data',
-  description = 'Data yang Anda cari belum tersedia atau tidak cocok dengan filter pencarian.',
+  description = 'Data belum tersedia atau tidak sesuai dengan pencarian.',
   action,
   actionLabel,
   onAction,

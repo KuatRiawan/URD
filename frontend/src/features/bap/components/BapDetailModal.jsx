@@ -199,7 +199,7 @@ export function BapDetailModal({
       footer={
         <div className="flex w-full items-center justify-between gap-3 flex-wrap">
           <div className="text-xs text-slate-500 dark:text-slate-400">
-            Status: <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedBap.status}</span> · Versi #{selectedBap.version || 1}
+            Status: <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedBap.status === 'FINAL' ? 'Final' : selectedBap.status === 'REVISI' ? 'Revisi' : 'Draf'}</span> · Versi #{selectedBap.version || 1}
           </div>
           <Button variant="secondary" size="md" onClick={onClose}>
             Tutup
@@ -226,7 +226,7 @@ export function BapDetailModal({
                 {selectedBap.status === 'FINAL'
                   ? 'BAP Sudah Final'
                   : readyToFinalize
-                    ? 'Siap Difinalisasi (Kedua Tanda Tangan & Kesimpulan Lengkap)'
+                    ? 'Siap Difinalisasi'
                     : isPicSigned && isInspectorSigned && !hasConclusion
                       ? 'Menunggu Hasil Riksa Uji (Kesimpulan)'
                       : !isInspectorSigned
@@ -238,7 +238,7 @@ export function BapDetailModal({
                   ? 'Dokumen BAP sudah terkunci dan siap diunduh atau didistribusikan.'
                   : readyToFinalize
                     ? canFinalize
-                      ? 'Gunakan tombol Finalisasi & Kunci Berita Acara Riksa Uji untuk mengunci BAP.'
+                      ? 'Klik Finalisasi & Kunci BAP di bagian bawah untuk mengunci dokumen.'
                       : 'TTD Inspector & PIC sudah masuk.'
                     : isPicSigned && isInspectorSigned && !hasConclusion
                       ? 'Tetapkan hasil riksa uji & simpan perubahan sebelum finalisasi.'
@@ -297,7 +297,7 @@ export function BapDetailModal({
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge variant={selectedBap.status === 'FINAL' ? 'success' : selectedBap.status === 'REVISI' ? 'warning' : 'neutral'}>
-                  {selectedBap.status}
+                  {selectedBap.status === 'FINAL' ? 'Final' : selectedBap.status === 'REVISI' ? 'Revisi' : 'Draf'}
                 </Badge>
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                   1 Unit = 1 BAP
@@ -415,7 +415,7 @@ export function BapDetailModal({
                     </div>
                     <div>
                       <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
-                        Nomor Seri (Serial Number) *
+                        Nomor Seri *
                       </label>
                       <input
                         type="text"
@@ -926,7 +926,7 @@ export function BapDetailModal({
                       onClick: () => handleDownloadBatchPoPdf(selectedBap.order_id, selectedBap.po_number || selectedBap.order_no)
                     },
                     selectedBap.lhpp_id && {
-                      label: `Buka Dokumen LHPP (${selectedBap.lhpp_status || 'DRAF'})`,
+                      label: `Buka Dokumen LHPP (${selectedBap.lhpp_status === 'FINAL' ? 'Final' : selectedBap.lhpp_status === 'TERBIT' ? 'Terbit' : selectedBap.lhpp_status === 'MENUNGGU_REVIEW_ADMIN' ? 'Menunggu Pemeriksaan Admin' : selectedBap.lhpp_status === 'MENUNGGU_PENGESAHAN_AK3' ? 'Menunggu Pengesahan Ahli K3' : selectedBap.lhpp_status === 'REVISI_INSPECTOR' ? 'Revisi Inspector' : 'Draf'})`,
                       icon: SealCheck,
                       onClick: () => {
                         onClose();
@@ -951,7 +951,7 @@ export function BapDetailModal({
                   onClick={handleFinalizeBap}
                   className="w-full justify-center text-xs"
                 >
-                  Finalisasi &amp; Kunci Berita Acara Riksa Uji (BAP)
+                  Finalisasi &amp; Kunci BAP
                 </Button>
                 {!readyToFinalize && (
                   <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
@@ -1021,7 +1021,7 @@ export function BapDetailModal({
                   >
                     <div className="min-w-0 flex-1">
                       <span className="font-bold text-slate-900 dark:text-white">
-                        Versi #{rev.version} · {rev.action}
+                        Versi #{rev.version} · {({ CREATED: 'Dibuat', UPDATED: 'Diperbarui', SIGNED: 'Ditandatangani', FINALIZED: 'Difinalisasi', REOPENED: 'Dibuka Kembali' })[rev.action] || rev.action}
                       </span>
                       {rev.reason && (
                         <span className="text-slate-600 dark:text-slate-400 ml-1">

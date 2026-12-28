@@ -76,7 +76,7 @@ export function StartInspectionModal({
         disabled={submitting || !startForm.orderId || !startForm.objectId || !startForm.templateVersionId}
         loading={submitting}
       >
-        Buka Form Inspeksi
+        Buka Formulir Inspeksi
       </Button>
     </div>
   );
@@ -85,15 +85,15 @@ export function StartInspectionModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Mulai Lembar Kerja Inspeksi Lapangan"
-      subtitle="Pilih order, objek uji K3 yang ditugaskan, dan template checklist riksa uji"
+      title="Mulai Inspeksi Lapangan"
+      subtitle="Pilih Booking, objek uji K3, dan template pemeriksaan"
       size="md"
       footer={footerActions}
     >
       <form id="start-inspection-form" onSubmit={onSubmit} className="space-y-4">
         <div>
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            Order Pemeriksaan *
+            Booking Pemeriksaan *
           </label>
           <select
             required
@@ -101,7 +101,7 @@ export function StartInspectionModal({
             onChange={(e) => onSelectOrder(e.target.value)}
             className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
           >
-            <option value="">Pilih Order...</option>
+            <option value="">Pilih Booking...</option>
             {orders.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.order_no} ({o.client_name})
@@ -112,7 +112,7 @@ export function StartInspectionModal({
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-            Objek Uji K3 dalam Order *
+            Objek Uji K3 dalam Booking *
           </label>
           <select
             required
@@ -123,9 +123,9 @@ export function StartInspectionModal({
           >
             <option value="">
               {!startForm.orderId
-                ? 'Pilih Order terlebih dahulu...'
+                ? 'Pilih Booking terlebih dahulu...'
                 : orderObjects.length === 0
-                ? 'Tidak ada objek uji dalam order ini'
+                ? 'Tidak ada objek uji dalam Booking ini'
                 : 'Pilih Objek Uji...'}
             </option>
             {orderObjects.map((obj) => (

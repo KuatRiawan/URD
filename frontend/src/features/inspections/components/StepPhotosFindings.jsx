@@ -17,7 +17,7 @@ export const PHOTO_CATEGORIES = [
   {
     key: 'FOTO_UNIT',
     tag: '[8.1 Foto Unit]',
-    label: '8.1 Foto Unit',
+    label: 'Foto Unit',
     subtitle: 'Tampak depan, tampak samping, tampak belakang, dan keseluruhan unit',
     matcher: (p) => {
       const cat = String(p.doc_category || p.docCategory || '').toUpperCase();
@@ -29,7 +29,7 @@ export const PHOTO_CATEGORIES = [
   {
     key: 'FOTO_VISUAL',
     tag: '[8.2 Foto Pemeriksaan Visual]',
-    label: '8.2 Foto Pemeriksaan Visual',
+    label: 'Pemeriksaan Visual',
     subtitle: 'Kondisi fisik komponen, struktur, mast/garpu, sasis, panel, atau bagian utama',
     matcher: (p) => {
       const cat = String(p.doc_category || p.docCategory || '').toUpperCase();
@@ -41,7 +41,7 @@ export const PHOTO_CATEGORIES = [
   {
     key: 'FOTO_FUNGSI',
     tag: '[8.3 Foto Uji Fungsi]',
-    label: '8.3 Foto Uji Fungsi',
+    label: 'Uji Fungsi',
     subtitle: 'Pengujian operasional, instrumen, tuas/panel kontrol, dan alat pengaman',
     matcher: (p) => {
       const cat = String(p.doc_category || p.docCategory || '').toUpperCase();
@@ -53,7 +53,7 @@ export const PHOTO_CATEGORIES = [
   {
     key: 'FOTO_BEBAN',
     tag: '[8.4 Foto Uji Beban]',
-    label: '8.4 Foto Uji Beban / Pengujian Teknis',
+    label: 'Uji Beban / Pengujian Teknis',
     subtitle: 'Pengujian beban kerja aman, defleksi, pengukuran alat ukur, atau NDT',
     matcher: (p) => {
       const cat = String(p.doc_category || p.docCategory || '').toUpperCase();
@@ -65,8 +65,8 @@ export const PHOTO_CATEGORIES = [
   {
     key: 'FOTO_STIKER',
     tag: '[8.5 Foto Stiker]',
-    label: '8.5 Foto Stiker',
-    subtitle: 'Nameplate spesifikasi unit, stiker riksa uji K3, dan identifikasi alat',
+    label: 'Foto Stiker',
+    subtitle: 'Spesifikasi unit, stiker riksa uji K3, dan identifikasi alat',
     matcher: (p) => {
       const cat = String(p.doc_category || p.docCategory || '').toUpperCase();
       if (cat) return cat === 'FOTO_STIKER';
@@ -153,22 +153,22 @@ export function StepPhotosFindings({
 
   return (
     <div className="space-y-5">
-      {/* HEADER SECTION BAB VIII */}
+      {/* Header Dokumentasi Pemeriksaan */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/60 text-[#C81E1E] dark:text-red-400 flex items-center justify-center font-bold text-base shrink-0">
-              VIII
+              <Camera size={20} weight="bold" aria-hidden="true" />
             </div>
             <div>
               <h3 className="font-bold text-base text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
-                <span>DOKUMENTASI FOTO (BAB VIII LHPP)</span>
+                <span>Dokumentasi Pemeriksaan</span>
                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                   Total {photos.length} Foto
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Unggah foto sesuai kategori resmi template LHPP. Foto otomatis disusun sesuai urutan dan kategori ke BAB VIII dokumen Word (.docx).
+                Unggah foto sesuai kategori. Foto disusun otomatis ke bagian Dokumentasi Pemeriksaan pada dokumen Word (.docx).
               </p>
             </div>
           </div>

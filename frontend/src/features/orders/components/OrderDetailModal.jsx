@@ -424,7 +424,7 @@ export function OrderDetailModal({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400 block">
-                      Order: {activeOrder.order_no}
+                      Booking: {activeOrder.order_no}
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400 block mt-0.5">
                       Tanggal dokumen: {formatDate(activeOrder.po_date || activeOrder.requested_date)}
@@ -446,7 +446,7 @@ export function OrderDetailModal({
                         size="sm"
                         items={[
                           {
-                            label: editingPo ? 'Tutup Edit Booking' : 'Ubah Data Booking',
+                            label: editingPo ? 'Tutup Ubah Booking' : 'Ubah Data Booking',
                             icon: Pencil,
                             onClick: () => setEditingPo((current) => !current)
                           },
@@ -465,7 +465,7 @@ export function OrderDetailModal({
                 {(activeOrder.location_name || activeOrder.location_address || activeOrder.contact_name || activeOrder.contact_phone) && (
                   <div className="rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <div className="min-w-0">
-                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Lokasi Site</span>
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Lokasi Pemeriksaan</span>
                       <span className="font-medium text-slate-800 dark:text-slate-200 block break-words">
                         {[activeOrder.location_name, activeOrder.location_address, activeOrder.location_city].filter(Boolean).join(', ') || '-'}
                       </span>
@@ -481,7 +481,7 @@ export function OrderDetailModal({
                             href={`tel:${activeOrder.contact_phone}`}
                             className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                           >
-                            Telp: {activeOrder.contact_phone}
+                            Telepon: {activeOrder.contact_phone}
                           </a>
                           <a
                             href={`https://wa.me/${String(activeOrder.contact_phone).replace(/\D/g, '').replace(/^0/, '62')}`}
@@ -630,7 +630,7 @@ export function OrderDetailModal({
                         <option value="PEMERIKSAAN_BERKALA">Pemeriksaan Berkala (Rutin)</option>
                         <option value="PEMERIKSAAN_KHUSUS">Pemeriksaan Khusus</option>
                         <option value="PERPANJANGAN">Perpanjangan Suket K3</option>
-                        <option value="PEMERIKSAAN_ULANG">Pemeriksaan Ulang / Re-audit</option>
+                        <option value="PEMERIKSAAN_ULANG">Pemeriksaan Ulang</option>
                       </select>
                     </div>
                     <div>
@@ -881,7 +881,7 @@ export function OrderDetailModal({
                       className="h-8 px-3 inline-flex items-center gap-1.5 rounded-xl bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a11616] cursor-pointer shadow-2xs transition-colors"
                     >
                       <Plus size={14} weight="bold" />
-                      <span>{addingUnits ? 'Tutup Form Unit' : 'Tambah Unit Alat'}</span>
+                      <span>{addingUnits ? 'Tutup Formulir Unit' : 'Tambah Unit Alat'}</span>
                     </button>
                   )}
                 </div>
@@ -903,7 +903,7 @@ export function OrderDetailModal({
                               : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                           }`}
                         >
-                          Daftar Unit Baru
+                          Tambah Unit Baru
                         </button>
                         <button
                           type="button"
@@ -965,7 +965,7 @@ export function OrderDetailModal({
                           </label>
                           <input
                             type="text"
-                            placeholder="Kosongkan jika auto-generate"
+                            placeholder="Kosongkan untuk nomor otomatis"
                             value={inlineUnit.serialNumber}
                             onChange={(e) =>
                               setInlineUnit({ ...inlineUnit, serialNumber: e.target.value })
@@ -975,7 +975,7 @@ export function OrderDetailModal({
                         </div>
                         <div>
                           <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                            Kapasitas / Kapasitas Kerja
+                            Kapasitas Kerja
                           </label>
                           <input
                             type="text"
@@ -1371,7 +1371,7 @@ export function OrderDetailModal({
                         </div>
                         {scheduleConflicts.map((c, i) => (
                           <p key={i}>
-                            {c.inspector_name} telah terjadwal pada order <strong>{c.order_no}</strong> rentang {formatDateTime(c.start_at)} - {formatDateTime(c.end_at)}.
+                            {c.inspector_name} telah terjadwal pada Booking <strong>{c.order_no}</strong> rentang {formatDateTime(c.start_at)} - {formatDateTime(c.end_at)}.
                           </p>
                         ))}
                       </div>
@@ -1442,7 +1442,7 @@ export function OrderDetailModal({
                     <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-800 dark:text-slate-200 flex items-start gap-2.5 shadow-2xs">
                       <Info size={18} weight="bold" className="shrink-0 mt-0.5 text-[#C81E1E]" />
                       <div className="space-y-1">
-                        <span className="font-bold">Mode Pengawasan Manajemen (Monitoring)</span>
+                        <span className="font-bold">Mode Pemantauan Pimpinan</span>
                         <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
                           Penjadwalan per unit dan penugasan Inspector dikelola oleh <strong>Marketing</strong>. Pimpinan memantau beban penugasan, kesiapan tim, dan target tanggal pemeriksaan.
                         </p>
@@ -1488,7 +1488,7 @@ export function OrderDetailModal({
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-slate-600 dark:text-slate-400">Menunggu verifikasi SKP dan penugasan oleh Admin Kantor.</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-400">Belum ada Inspector yang ditugaskan.</p>
                       );
                     })()}
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-700 space-y-1">
@@ -1534,7 +1534,7 @@ export function OrderDetailModal({
                             if (st === 'DIBATALKAN') {
                               const ok = await confirm({
                                 title: 'Batalkan Booking Pemeriksaan?',
-                                message: 'Booking yang dibatalkan akan menghentikan seluruh proses riksa uji pada order ini. Pastikan catatan alasan pembatalan sudah diisi.',
+                                message: 'Booking yang dibatalkan akan menghentikan seluruh proses riksa uji pada Booking ini. Pastikan catatan alasan pembatalan sudah diisi.',
                                 confirmLabel: 'Ya, Batalkan Booking',
                                 tone: 'danger'
                               });
@@ -1580,12 +1580,12 @@ export function OrderDetailModal({
                     {detailData.revisions.map((revision) => (
                       <li key={revision.id} className="border-l-2 border-slate-200 pl-3 dark:border-slate-700">
                         <p className="text-sm font-bold text-slate-900 dark:text-white">Versi {revision.version} · {revision.reason}</p>
-                        <p className="text-xs text-slate-500">{formatDateTime(revision.created_at)} · {revision.actor_name || 'Sistem'} · {(revision.snapshot?.units || []).length} unit pada snapshot</p>
+                        <p className="text-xs text-slate-500">{formatDateTime(revision.created_at)} · {revision.actor_name || 'Sistem'} · {(revision.snapshot?.units || []).length} unit tersimpan</p>
                       </li>
                     ))}
                   </ol>
                 ) : (
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">Belum ada snapshot revisi untuk Booking ini.</p>
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">Belum ada riwayat revisi untuk Booking ini.</p>
                 )}
               </section>
             </div>

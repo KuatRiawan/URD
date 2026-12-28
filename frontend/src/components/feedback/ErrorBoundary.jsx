@@ -27,7 +27,7 @@ export class ErrorBoundary extends React.Component {
           <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#151821] border border-black/[0.08] dark:border-white/[0.10] p-6 text-center shadow-sm space-y-4">
             <h1 className="text-base font-bold">Terjadi Kendala Tampilan</h1>
             <p className="text-xs text-[#6E6E73] dark:text-[#98989D] leading-relaxed">
-              Aplikasi mengalami kesalahan tak terduga saat memuat halaman. Data yang sudah disimpan di server tetap aman.
+              Halaman gagal dimuat karena kendala teknis. Data yang sudah tersimpan tetap aman.
             </p>
             <button
               type="button"

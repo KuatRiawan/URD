@@ -33,7 +33,7 @@ function getItemBadge(type) {
       };
     case 'LHPP_REVIEW':
       return {
-        label: 'Review LHPP',
+        label: 'Pemeriksaan LHPP',
         className: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20'
       };
     case 'LHPP_REVISION':
@@ -43,7 +43,7 @@ function getItemBadge(type) {
       };
     case 'LHPP_AK3_APPROVAL':
       return {
-        label: 'Pengesahan AK3',
+        label: 'Pengesahan Ahli K3',
         className: 'bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-500/20'
       };
     case 'SUKET_EXPIRING':
@@ -111,7 +111,7 @@ export function WorkQueueWidget({ summary }) {
           <span role="alert">Antrean gagal dimuat. {error}</span>
           <button type="button" className="ml-auto shrink-0 rounded-lg border border-current px-3 py-2 font-semibold"
             onClick={() => { setLoading(true); setRetry(value => value + 1); }}>
-            Coba lagi
+            Coba Lagi
           </button>
         </div>
       </div>
@@ -124,9 +124,9 @@ export function WorkQueueWidget({ summary }) {
         <div className="flex items-center gap-3">
           <CheckCircle size={22} weight="fill" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
           <div>
-            <p className="text-xs font-bold leading-tight">Seluruh Pekerjaan Terkendali</p>
+            <p className="text-xs font-bold leading-tight">Tidak Ada Antrean Mendesak</p>
             <p className="text-[11px] text-emerald-700 dark:text-emerald-400/90 mt-0.5">
-              Tidak ada antrean darurat yang membutuhkan tindakan segera saat ini.
+              Semua tugas prioritas telah ditangani.
             </p>
           </div>
         </div>

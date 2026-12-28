@@ -152,7 +152,7 @@ Bidang Pemeriksaan dan Pengujian K3`;
         await logShareAction('NATIVE_APP', 'Aplikasi Perangkat', 'Dibagikan via ringkasan teks');
         toast('Ringkasan BAP berhasil dibagikan.', 'success');
       } else {
-        toast('Fitur berbagi berkas langsung tidak didukung browser ini. Gunakan opsi WhatsApp atau Salin Teks.', 'warning');
+        toast('Peramban ini tidak mendukung berbagi berkas langsung. Gunakan WhatsApp atau Salin Ringkasan.', 'warning');
       }
     } catch (err) {
       if (err.name !== 'AbortError') {
@@ -170,10 +170,10 @@ Bidang Pemeriksaan dan Pengujian K3`;
       await navigator.clipboard.writeText(shareMessageText);
       setCopied(true);
       await logShareAction('COPY_SUMMARY', 'Clipboard', 'Disalin ke papan klip');
-      toast('Teks ringkasan Berita Acara Riksa Uji berhasil disalin ke clipboard.', 'success');
+      toast('Ringkasan BAP berhasil disalin.', 'success');
       setTimeout(() => setCopied(false), 3000);
     } catch {
-      toast('Gagal menyalin teks ke clipboard.', 'error');
+      toast('Gagal menyalin teks.', 'error');
     }
   };
 
@@ -312,7 +312,7 @@ Bidang Pemeriksaan dan Pengujian K3`;
           {/* Pratinjau Teks Pesan Resmi */}
           <div className="pt-2">
             <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-              Pratinjau Pesan Resmi Pengantar Dokumen BAP:
+              Pratinjau Pesan:
             </span>
             <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed max-h-36 overflow-y-auto">
               {shareMessageText}

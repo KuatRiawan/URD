@@ -67,14 +67,14 @@ export function StepDataUmum({
     { key: 'install_location', label: 'Lokasi Unit', placeholder: 'Area / gedung penempatan unit' },
     { key: 'equipment_type', label: 'Jenis Pesawat / Alat', placeholder: 'Contoh: Forklift' },
     { key: 'serial_number', label: 'Nomor Seri Unit', placeholder: 'Nomor seri pada nameplate', mono: true },
-    { key: 'brand_model', label: 'Merk / Model', placeholder: 'Contoh: TCM / FG30C3' },
+    { key: 'brand_model', label: 'Merek / Model', placeholder: 'Contoh: TCM / FG30C3' },
     { key: 'manufacture_year', label: 'Tahun', placeholder: 'Tahun pembuatan', mono: true },
     { key: 'capacity', label: 'Kapasitas Angkat', placeholder: 'Contoh: 3000 kg' },
-    { key: 'standard_used', label: 'Standard yang dipakai', placeholder: 'Regulasi acuan K3' },
+    { key: 'standard_used', label: 'Standar Acuan', placeholder: 'Regulasi acuan K3' },
     { key: 'usage_purpose', label: 'Digunakan untuk', placeholder: 'Contoh: Mengangkat dan Memindahkan Material' },
-    { key: 'inspection_date', label: 'Tanggal diperiksa', type: 'date' },
+    { key: 'inspection_date', label: 'Tanggal Pemeriksaan', type: 'date' },
     { key: 'inspection_type', label: 'Jenis Pemeriksaan', placeholder: 'Pertama / Berkala / Khusus' },
-    { key: 'previous_permit_no', label: 'Nomor Ijin Pemakai', placeholder: 'Nomor suket / izin sebelumnya', mono: true },
+    { key: 'previous_permit_no', label: 'Nomor Izin Pemakai', placeholder: 'Nomor Suket / izin sebelumnya', mono: true },
     { key: 'inspected_by', label: 'Diperiksa Oleh', placeholder: 'PT UPAYA RIKSA DAYA' }
   ];
 
@@ -106,7 +106,7 @@ export function StepDataUmum({
       <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            I. DATA UMUM (BAB I LHPP)
+            Data Umum
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Data dari Booking. Perubahan hanya berlaku untuk LHPP ini.
@@ -114,7 +114,7 @@ export function StepDataUmum({
         </div>
         {modifiedCount > 0 && (
           <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-            {modifiedCount} field disesuaikan
+            {modifiedCount} kolom diubah
           </span>
         )}
       </div>
