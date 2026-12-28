@@ -3,7 +3,7 @@
 - **Proyek:** PT Upaya Riksa Daya (URD) — Digitalisasi Dokumen Riksa Uji K3 & Pengingat Berkala
 - **Branch aktif:** `feature/uiux-final-audit` (dibuat dari `develop` baseline `c95bbe3`; `main` tetap utuh di `c2e23c8`)
 - **Tanggal audit:** 28 Desember 2026
-- **Status tahap:** **COMPLETED lokal (siap tinjau menuju Staging/UAT — BUKAN pernyataan production-ready)**
+- **Status tahap:** **COMPLETED lokal (Stage 6 + Stage 6.1 Gap Closure — siap tinjau menuju Staging/UAT, BUKAN production-ready)**
 - **Bahasa antarmuka:** Indonesia
 - **Pendekatan:** Clean enterprise SaaS, macOS-inspired desktop, iOS-inspired mobile, tanpa redesign besar dan tanpa mengubah workflow bisnis, state machine, API contract, permission backend, maupun skema database.
 
@@ -16,12 +16,12 @@ Stage 6 memeriksa seluruh antarmuka, komponen bersama, alur interaksi, dark mode
 | Metrik | Hasil | Status |
 |---|---:|---|
 | File frontend diperbaiki | **58 file** (+ **1 file test regresi baru**) | FIXED |
-| Temuan P0 (Critical) ditemukan & diperbaiki | **8 / 8** | FIXED |
-| Temuan P1–P3 utama ditemukan & diperbaiki | **27+ perbaikan lintas modul** (termasuk 2 defect visual dari inspeksi screenshot AFTER & 1 runtime bug `useDialogFocus` dari Vitest) | FIXED |
-| Frontend tests (`npm run test:frontend`) | **31/31 file, 121/121 test** (`0` uncaught error) | PASS |
+| Temuan P0 (Critical) ditemukan & diperbaiki | **9 / 9** *(+`UIUX-31` pada Stage 6.1)* | FIXED |
+| Temuan P1–P3 utama ditemukan & diperbaiki | **28+ perbaikan lintas modul** *(+`UIUX-32` pada Stage 6.1, 2 defect visual screenshot AFTER, & 1 runtime bug `useDialogFocus`)* | FIXED |
+| Frontend tests (`npm run test:frontend`) | **31/31 file, 123/123 test** (`0` uncaught error) | PASS |
 | Backend tests (`npm run test:backend`) | **35/35 file, 352/352 test** | PASS |
 | ESLint (`npm run lint`) | **0 error, 0 warning** | PASS |
-| Vite production build (`npm run build`) | **PASS** (`35.53s`, `dist/` bersih) | PASS |
+| Vite production build (`npm run build`) | **PASS** (`25.46s`, `dist/` bersih) | PASS |
 | Live Chrome matrix checks (9 viewport) | **300/300** (`0` overflow `> 1px`) | PASS |
 | Broken images / nested tables / unlabeled icon buttons | **0 / 0 / 0** | PASS |
 | Interactive Chrome RBAC & header assertions | **6/6 PASS** | PASS |
@@ -82,6 +82,8 @@ Ringkasan role yang diaudit:
 | `UIUX-28` | **P2** | Super Admin / `DocumentNumberingSection`, `ReminderTemplatesSection`, `SuperAdminConsole`, `IdCardTab`, `AuditLogPage`, `UserTable`, `UserDetailDrawer`, `SuperAdminDashboardView` | Tombol simpan format penomoran tetap aktif saat invalid; tab pengingat tidak wrap & kurang dark hover; `SuperAdminConsole` lupa `revokeObjectURL`; `IdCardTab` tidak meng-escape `fullName` di `document.write`; kartu mobile `AuditLogPage` bukan `<button>`; nested `<Link><Button>` di `SuperAdminDashboardView`; alias badge `INSPECTOR`/`MANAGER` belum ada di `UserTable`; 13 class `py-0.2` tidak valid. |
 | `UIUX-29` | **P2** | Public / `VerificationPage.jsx` | Evaluasi `isLayak` belum mencakup label status bahasa Indonesia/final terbaru. |
 | `UIUX-30` | **P2** | Shared / `NotificationsPage.jsx` & `ThemeToggle.jsx` & `MobileBottomNav.jsx` | `ThemeToggle` tidak menutup dengan `Escape`; `MobileBottomNav` belum sembunyi pada `/app/inspections?inspectionId=...`; `NotificationsPage` kurang `busyId`/`markingAll` guard dan target sentuh 44px. |
+| `UIUX-31` | **P0** | Public / `VerificationPage.jsx`, `router.jsx`, `Badge.jsx`, `ClientPortalPage.jsx` *(Stage 6.1)* | Endpoint lama `/public/verify/:code` (404), mismatch response mapping backend `/api/v1/verify/:code`, belum ada route alias `/verify/:code`, label `TERBIT_RESMI`/`FINAL_RESMI`, serta `doneCount` & `CONCLUSION_LABELS` di `ClientPortalPage`. |
+| `UIUX-32` | **P1** | AK3 Manager / `LhppPage.jsx`, `LhppTable.jsx`, `LhppDetailModal.jsx` *(Stage 6.1)* | Pengesah AK3 yang ditunjuk (`specialist_ak3_id === user.id`) hanya melihat tombol sekunder `Detail` tanpa CTA primer `Periksa & Sahkan` dan tanpa filter cepat `Antrean Pengesahan AK3`; alert berkas kosong di `LhppDetailModal.jsx:572` kurang `dark:text-rose-400`. |
 
 ---
 
@@ -249,10 +251,12 @@ Sumber: [audit-after.json](stage6-evidence/after/audit-after.json) (`300` pemeri
 
 ## 15. Status Akhir Setiap Temuan
 
+*(Laporan penutupan celah lengkap Stage 6.1 termasuk uji interaktif `InspectionDetailModal`, `StepDocumentation`, `DocxPreviewModal`, `PdfPreviewModal`, `/portal/:token`, `/verifikasi/:code`, `/verify/:code`, dan Manager WITH vs WITHOUT SKP tersedia di [STAGE_6_1_GAP_CLOSURE_REPORT.md](STAGE_6_1_GAP_CLOSURE_REPORT.md).)*
+
 | Kelompok ID | Status Akhir |
 |---|---|
-| `UIUX-01` s.d. `UIUX-08` (P0) | **FIXED** & terverifikasi (test BE/FE + Chrome) |
-| `UIUX-09` s.d. `UIUX-21` (P1) | **FIXED** & terverifikasi (`UIUX-10`, `UIUX-15`, `UIUX-16` diverifikasi ulang di `stage6_verify_final3.mjs`) |
+| `UIUX-01` s.d. `UIUX-08`, `UIUX-31` (P0) | **FIXED** & terverifikasi (test BE/FE + Live Chrome) |
+| `UIUX-09` s.d. `UIUX-21`, `UIUX-32` (P1) | **FIXED** & terverifikasi (termasuk `stage6_verify_final3.mjs` & `stage6_1_e2e_gap_closure.mjs`) |
 | `UIUX-22` s.d. `UIUX-30` (P2) | **FIXED** & terverifikasi (lint + build + FE tests + Chrome matrix) |
 | 3 catatan P3 kecil & 11 legacy unimported files | **DEFERRED** (didokumentasikan, tidak mengganggu fungsionalitas) |
-| Fisik HP, kamera asli, WA/SMTP live, PG 16 prod | **NOT TESTED** |
+| Kamera/galeri & perangkat HP/tablet fisik Android/iOS, WA/SMTP live, PG 16 prod | **NOT TESTED** |

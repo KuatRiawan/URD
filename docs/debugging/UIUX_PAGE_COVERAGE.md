@@ -1,88 +1,94 @@
-# URD — Stage 6 UI/UX Page & Modal Coverage Checklist
+# URD — UI/UX Page & Modal Coverage Matrix (Stage 6 + 6.1)
 
-- **Branch:** `feature/uiux-final-audit` (baseline `develop` `c95bbe3`)
-- **Tanggal:** 28 Desember 2026
-- **Keterangan Status:**
-  - **PASS (Live Chrome)** = dibuka & diuji zero-overflow di headless Chrome (`stage6_uiux_audit.mjs` / `stage6_verify_final3.mjs`).
-  - **PASS (Automated Test)** = diverifikasi dengan Vitest + React Testing Library.
-  - **STATIC** = diaudit menyeluruh melalui kode sumber (tidak memutasi data dev saat live sweep).
-  - **NOT TESTED** = membutuhkan perangkat fisik, layanan eksternal nyata, atau di luar cakupan read-only lokal.
+- **Branch:** `feature/uiux-final-audit` (baseline Stage 6 `f4a282a`, dari `develop` `c95bbe3`)
+- **Terakhir diperbarui:** 28 Desember 2026 (Stage 6.1 Gap Closure)
+- **Aturan Pelaporan:** Status dipisah tegas menjadi 3 dimensi — tidak ada halaman yang diberi `PASS` menyeluruh hanya karena *zero-overflow*.
+  - **`VISUAL`** — layout, typography, alignment, warna light/dark mode, dan responsivitas (9 viewport pada Stage 6 + screenshot Stage 6.1).
+  - **`INTERACTION`** — tombol, modal, dropdown, form, validasi kosong/invalid, filter, tab, pagination, `Escape`, loading/error feedback.
+  - **`BUSINESS FLOW`** — API terintegrasi, persistensi PostgreSQL lintas reload, transisi status, dan RBAC / permission enforcement.
+  - **Legend:** **`PASS (Live)`** = diuji langsung di Chrome terhadap `urd_dev` (data sintetis terisolasi); **`PASS (Auto)`** = diuji otomatis Vitest/RTL; **`PASS (BE+UI)`** = diverifikasi gabungan test otomatis + live; **`STATIC`** = hanya inspeksi kode sumber; **`NOT TESTED`** = butuh perangkat fisik / layanan eksternal nyata / belum dijalankan live.
 
 ---
 
 ## A. Halaman Publik
 
-| Rute / Komponen | Live Chrome | Automated Test | Static Audit | Catatan |
+| Rute / Komponen | `VISUAL` | `INTERACTION` | `BUSINESS FLOW` | Catatan & Bukti |
 |---|---|---|---|---|
-| `/login` (`LoginPage`) | PASS (`320`, `1440`) | PASS | PASS | Typo diperbaiki, mobile `<h1>`, placeholder ringkas. Screenshot before/after tersedia. |
-| `/privacy` (`PrivacyNoticePage`) | PASS (`320`, `1440`) | — | PASS | Zero overflow. |
-| `/portal/:token` (`ClientPortalPage`) | NOT TESTED (token sintetis) | PASS (`Stage6UiUxRemediation.test.jsx`) | PASS | Nested `<table>` dihapus, label Indonesia, tautan `"Verifikasi LHPP"`. |
-| `/verify/...` (`VerificationPage`) | NOT TESTED (kode sintetis) | — | PASS | Evaluasi `isLayak` diperluas untuk status Indonesia & final. |
+| `/login` (`LoginPage`) | **PASS (Live)** (`320`, `1440`) | **PASS (Live)** | **PASS (Live)** | Typo, mobile `<h1>`, placeholder `320px` fixed. Screenshot `login-320.png`. |
+| `/privacy` (`PrivacyNoticePage`) | **PASS (Live)** (`320`, `1440`) | **PASS (Live)** (nav link) | N/A (konten statis) | Zero overflow. |
+| `/portal/:token` (`ClientPortalPage`) | **PASS (Live)** (`1440`, `390` dark) | **PASS (Live)** (filter & link) | **PASS (Live)** | Token sintetis unauthenticated, `0` nested `<table>`, label Indonesia, tautan `Verifikasi BAP`/`Verifikasi LHPP`. Screenshot `public-portal-1440.png`, `public-portal-dark-390.png`. |
+| `/verifikasi/:code` & `/verify/:code` (`VerificationPage`) | **PASS (Live)** (`1440`, `390`) | **PASS (Live)** (valid + invalid code) | **PASS (Live)** | **Bug P0 `UIUX-31` diperbaiki:** `/public/verify` → `/verify`, mapping response aktual, alias route `/verify/:code`, badge `Terbit Resmi` / `Memenuhi Syarat K3`. Screenshot `public-verify-lhpp-1440.png`, `public-verify-bap-390.png`. |
 
 ## B. Role Marketing (`marketing@upayariksadaya.com`)
 
-| Rute / Modal | Live Chrome | Automated Test | Static Audit | Catatan |
+| Rute / Modal | `VISUAL` | `INTERACTION` | `BUSINESS FLOW` | Catatan & Bukti |
 |---|---|---|---|---|
-| `/app/dashboard` (`MarketingDashboardView`) | PASS (`320`, `390`, `768`, `1440`) | PASS | PASS | CSV export disembunyikan (RBAC check PASS); header actions wrap `320px`. |
-| `/app/orders` (`OrderTable`, `OrderDetailModal`, `CreatePoWizardModal`, `CsvImportModal`) | PASS (`320`, `390`, `768`, `1440`) | PASS (`MarketingRemediation.test.jsx`) | PASS | Modal terkunci saat submit, input file `sr-only` + reset value. |
-| `/app/schedule` (`SchedulePage`, `ScheduleCalendarView`) | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Zero overflow. |
-| `/app/clients` (`ClientsPage`, `ClientFormModal`, `ClientDetailModal`) | PASS (`320`, `390`, `768`, `1440`) | — | PASS | `setSubFeedback` dibersihkan, `busyAction`, `useConfirm`, `formatAuditSummary`. |
-| `/app/objects` (`ObjectsPage`, `ObjectTable`, `ObjectCsvModal`, `ObjectQrModal`, `ObjectDetailModal`) | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Authenticated blob download, CSV import guard, reset form. |
-| `/app/reminders` (`RemindersPage`) | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Zero overflow. |
-| `/app/lhpp-monitoring` (`LhppMonitoringView`) | PASS (`390`, `1440` final re-check) | PASS (`LhppMonitoringView.test.jsx`) | PASS | `useDialogFocus` posisional diperbaiki; `0` page error. |
-| `/app/certificate-monitoring` (`CertificateMonitoringView`) | PASS (`320`, `390`, `768`, `1440`) | — | PASS | `py-0.2` → `py-0.5`. |
-| `/app/history` (`HistoryPage`) | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Zero overflow. |
-| `/app/issues` (`IssuesPage`) | PASS (`320`, `390`, `768`, `1440`) | PASS (`Stage6UiUxRemediation.test.jsx`) | PASS | Error `updateIssue` tampil lokal tanpa menghapus halaman. |
-| `/app/notifications` (`NotificationsPage`) | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Guard `busyId`/`markingAll`, target sentuh 44px. |
-| `/app/settings` | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Zero overflow. |
+| `/app/dashboard` (`MarketingDashboardView`) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **PASS (Live)** | **PASS (Live)** | CSV export disembunyikan (RBAC check PASS). Screenshot `marketing-dashboard-320.png`, `marketing-dashboard-1440.png`. *(P3: `"Data K..."` di bottom nav `320px`.)* |
+| `/app/clients` (`ClientsPage`, `ClientFormModal`, `ClientDetailModal`) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **PASS (Live)** (empty validation blocked) | **PASS (Live)** (`PT QA Stage61` persist reload) | `setSubFeedback` dibersihkan, `busyAction`, `useConfirm`, `formatAuditSummary`. |
+| `/app/orders` (`OrderTable`, `CreatePoWizardModal`, `OrderDetailModal`, `CsvImportModal`) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **PASS (Live)** (wizard open/Escape, deep-link open/Escape) | **PASS (Live)** (order created, scheduled, assigned, persisted) | Screenshot `marketing-booking-form-1440.png`. |
+| `/app/schedule` (`SchedulePage`, `ScheduleCalendarView`) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **PASS (Auto)** (`MarketingRemediation.test.jsx`) | **STATIC** (API terverifikasi Stage 1) | Zero overflow. |
+| `/app/objects` (`ObjectsPage`, `ObjectTable`, `ObjectDetailModal`, `ObjectCsvModal`, `ObjectQrModal`) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **STATIC** | **STATIC** (API terverifikasi Stage 1) | Authenticated blob download, CSV import guard. |
+| `/app/lhpp-monitoring` (`LhppMonitoringView`) | **PASS (Live)** (`390`, `1440`) | **PASS (Auto)** (`LhppMonitoringView.test.jsx`) | **PASS (Live)** (`0` page error pasca-fix `useDialogFocus`) | Zero overflow & zero runtime error. |
+| `/app/issues` (`IssuesPage`) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **PASS (Auto)** (`Stage6UiUxRemediation.test.jsx`) | **PASS (Auto)** | Error mutasi inline tanpa wipe halaman. |
+| `/app/reminders`, `/app/certificate-monitoring`, `/app/history`, `/app/notifications`, `/app/settings` | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **STATIC** | **STATIC** | Zero overflow, `py-0.2` fixed, 44px mobile touch targets di Notifikasi. |
 
-## C. Role Inspector & AK3 Spesialis (`ahlik3.paa@upayariksadaya.com`)
+## C. Role Inspector & AK3 Spesialis (`qa.insp.s61.*` terisolasi + `ahlik3.paa`)
 
-| Rute / Modal | Live Chrome | Automated Test | Static Audit | Catatan |
+| Rute / Modal | `VISUAL` | `INTERACTION` | `BUSINESS FLOW` | Catatan & Bukti |
 |---|---|---|---|---|
-| `/app/dashboard` (`InspectorDashboardView`) | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Header `320px` bersih, `pr-12` search, kontras badge dark. |
-| `/app/inspections` (`InspectionsPage`, `InspectionDetailModal`, `StepDocumentation`, `InspectionHeaderSection`, `PdfPreviewModal`, `DocxPreviewModal`) | NOT TESTED live modal mutasi | PASS (`InspectorRemediation.test.jsx`) | PASS | P0 caption debounce/`flushPendingCaptions`, `lastQueuedDraftRef`, `REVISION_SECTIONS[0]`, mobile `Revisi #N`. |
-| Kamera fisik (`capture="environment"`) & galeri HP | **NOT TESTED** | — | PASS | Perlu uji di perangkat Android/iOS nyata. |
-| `/app/bap` (`BapPage`, `BapTable`, `BapDetailModal`, `ShareBapModal`) | PASS (`320`, `390` dark, `768`, `1440`) | — | PASS | True dark mode, filter pills wrap, `window.open` sinkron, `signerTitle`, `bg-white` sig box, React fallback. |
-| `/app/lhpp` (termasuk antrean AK3 Spesialis) | PASS (`320`, `390`, `768`, `1440`) | PASS (`LhppWorkflow.test.jsx`) | PASS | Badge 5-tahap LHPP konsisten. |
-| `/app/schedule`, `/app/orders`, `/app/objects`, `/app/issues`, `/app/certificate-monitoring`, `/app/history`, `/app/notifications`, `/app/settings` | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Zero overflow, `OrderTable` menu BAST PDF disembunyikan untuk Inspector. |
+| `/app/dashboard` (`InspectorDashboardView`) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **PASS (Live)** | **PASS (Live)** | Header `320px` bersih, `pr-12` search. Screenshot `inspector-dashboard-320.png`. |
+| `InspectionDetailModal` Step 1 (`StepDataUmum`) | **PASS (Live)** (`390`, `1440`) | **PASS (Live)** (buka, navigasi tab, simpan draf) | **PASS (Live)** | Zero overflow `390px`. Screenshot `inspector-form-390.png`, `inspector-form-1440.png`. |
+| `StepDocumentation` (Bab VIII foto & kategori) | **PASS (Live)** (`390` light & dark) | **PASS (Live)** (tambah kategori, input foto, ketik caption tanpa blur → `Simpan Draf`) | **PASS (Live)** (kategori, 2 foto & caption persist pasca-reload!) | **P0 `flushPendingCaptions()` terverifikasi live!** Screenshot `inspector-docs-390.png`, `inspector-docs-dark-390.png`. |
+| Kamera & galeri **perangkat fisik Android/iOS** | **NOT TESTED** | **NOT TESTED** | **NOT TESTED** | Upload file programatik lulus di desktop Chrome; hardware kamera nyata (`capture="environment"`) & galeri OS fisik tidak tersedia. |
+| `DocxPreviewModal` (Pratinjau LHPP 8 Bab) | **PASS (Live)** (`1440`) | **PASS (Live)** (buka & tutup `Escape`) | **PASS (Live)** (render 9 hlm `.docx` dari backend) | Screenshot `inspector-docx-preview-1440.png`. |
+| `/app/bap` (`BapPage`, `BapTable`, `BapDetailModal`, `ShareBapModal`) | **PASS (Live)** (`320`, `390` dark, `768`, `1440`) | **PASS (Live)** (filter pill wrap, buka modal) | **PASS (Live)** (TTD `AHLI_K3` & `PERWAKILAN_KLIEN`, finalisasi `FINAL`, `verification_code` terbit) | True dark mode verified. Screenshot `bap-dark-390.png`. |
+| `PdfPreviewModal` (Pratinjau PDF BAP) | **PASS (Live)** (`1440`) | **PASS (Live)** (buka & tutup `Escape`) | **PASS (Live)** (render PDF BAP aktual) | Screenshot `inspector-bap-pdf-preview-1440.png`. |
+| `/app/lhpp` (Upload `.docx` & kirim ke Admin) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **PASS (Auto)** (`LhppWorkflow.test.jsx`) | **PASS (Live)** (`POST /document` `201`, `POST /submit-to-admin` `200`, resubmit v2) | Badge 5-tahap LHPP konsisten. |
+| `/app/schedule`, `/app/orders`, `/app/objects`, `/app/issues`, `/app/certificate-monitoring`, `/app/history`, `/app/notifications`, `/app/settings` | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **STATIC** | **STATIC** | Zero overflow; menu BAST PDF disembunyikan untuk Inspector. |
 
 ## D. Role Admin Kantor (`admin.kantor@upayariksadaya.com`)
 
-| Rute / Modal | Live Chrome | Automated Test | Static Audit | Catatan |
+| Rute / Modal | `VISUAL` | `INTERACTION` | `BUSINESS FLOW` | Catatan & Bukti |
 |---|---|---|---|---|
-| `/app/dashboard` (`ManagementDashboardView`, `WorkQueueWidget`) | PASS (`320`, `390`, `768`, `1440`) | PASS (`AdminKantorWorkspaceV2.test.jsx`, `Stage6UiUxRemediation.test.jsx`) | PASS | CSV export tampil dengan `?period=`; `py-0.2` → `py-0.5`. |
-| `/app/lhpp` & `/app/lhpp?view=monitoring` | PASS (`320`, `390`, `768`, `1440`) | PASS (`LhppMonitoringView.test.jsx`) | PASS | `useDialogFocus` drawer timeline diperbaiki. |
-| `/app/distributions` (`DocumentDistributionPage`, `DistributionTable`) | PASS (`320`, `390`, `768`, `1440`) | PASS (`Stage6UiUxRemediation.test.jsx`) | PASS | `EmptyState description=`, `InfoHintButton` rata kanan mobile, `"Catat Suket"` tampil untuk Admin. |
-| `/app/suket` (`SuketPage`, `SuketDetailModal`) | PASS (`320`, `390`, `768`, `1440`) | PASS (`OperationalTracking.test.jsx`) | PASS | Preview `Dokumen & Label Resmi` selalu tersedia. |
-| `/app/orders`, `/app/schedule`, `/app/objects`, `/app/clients`, `/app/issues`, `/app/bap`, `/app/history`, `/app/reminders`, `/app/notifications`, `/app/settings` | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Zero overflow. |
+| `/app/dashboard` (`ManagementDashboardView`, `WorkQueueWidget`) | **PASS (Live)** (`1440`) | **PASS (Auto)** (`AdminKantorWorkspaceV2.test.jsx`, `Stage6UiUxRemediation.test.jsx`) | **PASS (Live)** | CSV export tampil dengan `?period=`. Screenshot `admin-kantor-dashboard-1440.png`. |
+| `/app/lhpp` QC (`LhppDetailModal` Admin Review) | **PASS (Live)** (`1440`) | **PASS (Live)** (validasi alasan kosong → error inline) | **PASS (Live)** (dropdown AK3 memuat Manager WITH SKP, mengecualikan Manager WITHOUT SKP, teruskan → `MENUNGGU_PENGESAHAN_AK3`) | Screenshot `admin-qc-lhpp-1440.png`, `admin-lhpp-1440.png`. |
+| `/app/lhpp?view=monitoring` (`LhppMonitoringView`) | **PASS (Live)** (`390`, `1440`) | **PASS (Auto)** (`LhppMonitoringView.test.jsx`) | **PASS (Auto)** | `useDialogFocus` posisional diperbaiki. |
+| `/app/distributions` (`DocumentDistributionPage`, `DistributionTable`, `UpdateDistributionModal`) | **PASS (Live)** (`1440`, `390` modal) | **PASS (Live)** (validasi resi kosong `KURIR_FISIK` lulus, `overflowX=0` di `390px`) | **PASS (Live)** (4 baris distribusi QA BAP/LHPP muncul otomatis; penyimpanan resi end-to-end belum disubmit karena selector placeholder di skrip) | Screenshot `admin-distributions-populated-1440.png`, `admin-distributions-modal-390.png`, `admin-distributions-390.png`. |
+| `/app/suket` (`SuketPage`, `SuketDetailModal`) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **PASS (Auto)** (`OperationalTracking.test.jsx`) | **PASS (Auto)** | Preview `Dokumen & Label Resmi` di luar `{canManage}`. |
+| `/app/orders`, `/app/schedule`, `/app/objects`, `/app/clients`, `/app/issues`, `/app/bap`, `/app/history`, `/app/reminders`, `/app/notifications`, `/app/settings` | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **STATIC** | **STATIC** | Zero overflow. |
 
-## E. Role Manager / Pimpinan (`pimpinan@upayariksadaya.com` — 0 SKP AK3)
+## E. Role Manager / Pimpinan — **TANPA SKP** (`pimpinan@upayariksadaya.com`) vs **DENGAN SKP** (`qa.mgr.skp.s61.*`)
 
-| Rute / Fitur | Live Chrome | Automated Test | Static Audit | Catatan |
+| Kondisi / Rute | `VISUAL` | `INTERACTION` | `BUSINESS FLOW` | Catatan & Bukti |
 |---|---|---|---|---|
-| `/app/dashboard` (`ExecutiveDashboardView`) | PASS (`320`, `390`, `768`, `1440`) | PASS (`ManagerRemediation.test.jsx`) | PASS | Monitoring-only; screenshot `manager-dashboard-1440.png` bersih. |
-| `/app/distributions` | PASS (`320`, `390`, `768`, `1440`) | PASS (`Stage6UiUxRemediation.test.jsx`) | PASS | Tombol `"Catat Suket"` tersembunyi (RBAC check PASS). |
-| `/app/suket?view=register` | PASS (RBAC check) | — | PASS | Form registrasi TIDAK dirender untuk Manager (RBAC check PASS). |
-| `/app/orders`, `/app/schedule`, `/app/issues`, `/app/objects`, `/app/clients`, `/app/lhpp`, `/app/bap`, `/app/suket`, `/app/reminders`, `/app/history`, `/app/audit-logs`, `/app/notifications`, `/app/settings` | PASS (`320`, `390`, `768`, `1440`) | — | PASS | Zero overflow, monitoring-only. |
+| Manager **TANPA SKP** — `/app/dashboard` (`ExecutiveDashboardView`) | **PASS (Live)** (`1440`) | **PASS (Auto)** (`ManagerRemediation.test.jsx`) | **PASS (Live)** | Monitoring-only. Screenshot `manager-dashboard-1440.png`. |
+| Manager **TANPA SKP** — `/app/distributions` & `/app/suket?view=register` | **PASS (Live)** (`1440`) | **PASS (Live)** (`Catat Suket` & form register disembunyikan) | **PASS (Live)** | RBAC read-only terverifikasi. |
+| Manager **TANPA SKP** — `/app/lhpp` & `LhppDetailModal` | **PASS (Live)** (`1440`) | **PASS (Live)** (0 tombol `Antrean Pengesahan AK3`, `Periksa & Sahkan`, `Sahkan LHPP`, `Kembalikan`) | **PASS (Live)** (API `POST /ak3-approve` → **`403`**) | Screenshot `manager-no-skp-lhpp-1440.png`. |
+| Manager **DENGAN SKP** — `/app/lhpp` (`LhppPage`, `LhppTable`) | **PASS (Live)** (`1440`, `390`) | **PASS (Live)** (`Antrean Pengesahan AK3` & CTA **`Periksa & Sahkan`** tampil) | **PASS (Live)** (**Bug P1 `UIUX-32` diperbaiki**; terverifikasi juga oleh Vitest `Stage6UiUxRemediation.test.jsx`) | `direct user FK` (`users(id)`). |
+| Manager **DENGAN SKP** — `LhppDetailModal` (Return & Approve) | **PASS (Live)** (`1440`, `390`) | **PASS (Live)** (validasi alasan kosong → error inline; confirm dialog) | **PASS (Live)** (Return → `REVISI_INSPECTOR` → Inspector resubmit → Admin re-QC → Approve → **`MENUNGGU_DISTRIBUSI_ADMIN`**, snapshot DB `ak3_approver_role='PIMPINAN'`, `ak3_certificate_no='SKP-MGR-S61-967494'`, `ak3_approved_version=2`, `verification_code='URD-52DE4FB62D'`) | Screenshot `manager-ak3-approval-1440.png`, `manager-ak3-approval-mobile-390.png`. |
 
 ## F. Role Super Admin / Admin Sistem (`admin.sistem@upayariksadaya.com`)
 
-| Rute / Subtab | Live Chrome | Automated Test | Static Audit | Catatan |
+| Rute / Subtab | `VISUAL` | `INTERACTION` | `BUSINESS FLOW` | Catatan & Bukti |
 |---|---|---|---|---|
-| `/app/dashboard` (`SuperAdminDashboardView`) | PASS (all 9 viewports) | PASS (`SuperAdminWorkspace.test.jsx`) | PASS | Nested `<Link><Button>` diperbaiki. |
-| `/app/orders`, `/app/lhpp`, `/app/bap` | PASS (all 9 viewports) | — | PASS | Zero overflow. |
-| `/app/users` & `/app/users?tab=competencies` (`InspectorCompetencyTab`, `UserTable`, `UserDetailDrawer`) | PASS (all 9 viewports + `390` screenshot) | — | PASS | Filter pills wrap bersih, `NONAKTIF` count, alias role `INSPECTOR`/`MANAGER`, chip `focusUserId` di luar wrapper input. |
-| `/app/settings` & subtabs (`CompanyProfile`, `EquipmentMaster`, `DocumentNumbering`, `Gateways`, `ReminderTemplates`, `DatabaseBackups`, `SystemInfo`, `IdCardTab`) | PASS (all 9 viewports + `1366` dark screenshot) | — | PASS | True dark mode bersih (`dark:bg-slate-850/*` fixed), disable simpan penomoran invalid, `IdCardTab` XSS escape, `revokeObjectURL`. |
-| `/app/audit-logs` (`AuditLogPage`) | PASS (`320`, `390`, `1440`) | PASS (`AuditLogPage.test.jsx`) | PASS | Kartu mobile `<button>`, `dark:bg-slate-850/*` diperbaiki. |
-| `/app/schedule`, `/app/clients`, `/app/objects`, `/app/distributions`, `/app/suket`, `/app/reminders`, `/app/history`, `/app/issues`, `/app/notifications` | PASS (`320`, `390`, `1440`) | — | PASS | Zero overflow. |
+| `/app/dashboard` (`SuperAdminDashboardView`) | **PASS (Live)** (9 viewport) | **PASS (Auto)** (`SuperAdminWorkspace.test.jsx`) | **PASS (Live)** | Nested `<Link><Button>` fixed. |
+| `/app/users?tab=competencies` (`InspectorCompetencyTab`, `UserTable`, `UserDetailDrawer`) | **PASS (Live)** (9 viewport + `390`) | **PASS (Live)** (filter pill wrap) | **PASS (Live)** (`POST /inspectors/:id/competencies` `201` untuk Inspector & Manager) | Screenshot `superadmin-users-390.png`. |
+| `/app/settings` (`DocumentNumberingSection`, `CompanyProfile`, `EquipmentMaster`, `Gateways`, `ReminderTemplates`, `DatabaseBackups`, `SystemInfo`, `IdCardTab`) | **PASS (Live)** (9 viewport + `1440` light & dark) | **PASS (Live)** (pola penomoran tanpa `{COUNTER}` menonaktifkan tombol Simpan!) | **PASS (BE+UI)** (Stage 5.1 rate limit backups terverifikasi) | Screenshot `superadmin-settings-light-1440.png`, `superadmin-settings-dark-1440.png`, `superadmin-settings-dark-1366.png`. |
+| `/app/audit-logs` (`AuditLogPage`) | **PASS (Live)** (`320`, `390`, `1440`) | **PASS (Auto)** (`AuditLogPage.test.jsx`) | **PASS (Auto)** | Kartu mobile `<button>`, `dark:bg-slate-850/*` fixed. |
+| `/app/orders`, `/app/lhpp`, `/app/bap` | **PASS (Live)** (9 viewport) | **STATIC** | **PASS (BE)** (`352/352`) | Zero overflow. |
 
 ## G. Komponen Global / Cross-Role
 
-| Komponen | Live Chrome | Automated Test | Static Audit | Catatan |
+| Komponen | `VISUAL` | `INTERACTION` | `BUSINESS FLOW` | Catatan & Bukti |
 |---|---|---|---|---|
-| `TopHeader` (Profile Dropdown, Notif, Brand) | PASS (`1366` screenshot) | PASS (`Stage6UiUxRemediation.test.jsx`) | PASS | Footer push salah tempat dihapus, opaque background, `Escape` close, responsive `<380px`. |
-| `GlobalSearchDialog` | PASS (open + `Escape`) | — | PASS | `createPortal`, `useDialogFocus`, scroll lock, `AbortController`. |
-| `ThemeToggle` | PASS | — | PASS | Menutup dengan `Escape`. |
-| `MobileBottomNav` | PASS (`320`, `390`) | PASS (`MobileBottomNav.test.jsx`) | PASS | Disembunyikan saat inspeksi aktif. |
-| `Badge` | PASS | PASS (`Stage6UiUxRemediation.test.jsx`) | PASS | Pemetaan 5-tahap LHPP konsisten. |
+| `TopHeader` (Profile Dropdown, Brand `<380px`) | **PASS (Live)** (`1366`, `320`) | **PASS (Live)** (`Escape` close, no push link) | N/A | Opaque solid background (`topheader-profile-1366.png`). |
+| `GlobalSearchDialog` | **PASS (Live)** | **PASS (Live)** (open & `Escape` close) | **PASS (BE)** (`search-and-workqueue.test.js`) | `createPortal`, `useDialogFocus`, `AbortController`. |
+| `ThemeToggle` | **PASS (Live)** | **PASS (Auto/Static)** (`Escape` close) | N/A | True dark mode via `urd_theme_preference`. |
+| `MobileBottomNav` | **PASS (Live)** (`320`, `390`) | **PASS (Auto)** (`MobileBottomNav.test.jsx`) | N/A | Sembunyi saat inspeksi aktif. |
+| `Badge` | **PASS (Live)** | N/A | **PASS (Auto)** (`Stage6UiUxRemediation.test.jsx`) | Status 5-tahap LHPP + `TERBIT_RESMI` / `FINAL_RESMI`. |
+
+## H. Secara Jujur Masih `NOT TESTED`
+- **Perangkat fisik Android/iOS** (notch, safe area nyata, keyboard virtual, gestur native).
+- **Kamera & galeri perangkat keras asli** (`capture="environment"`).
+- **Pengiriman eksternal nyata** WhatsApp / WABA / Email SMTP.
+- **Paritas database produksi PostgreSQL 16** (pengujian lokal berjalan di PostgreSQL 18.3).

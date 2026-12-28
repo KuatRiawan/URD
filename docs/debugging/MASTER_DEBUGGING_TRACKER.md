@@ -13,7 +13,7 @@
 | 3 | **Admin Kantor** | **COMPLETED lokal** *(A01/A06 diperbarui di Stage 5)* | 12 | 12 perubahan lokal | 335 BE, 104 FE, lint, build, alur API dan Chrome. Keputusan A01/A06 diselaraskan pada Stage 5 | [ADMIN_DEBUG_REPORT.md](ADMIN_DEBUG_REPORT.md) |
 | 4 | **Manager (`PIMPINAN`/`MANAGER`)** | **COMPLETED lokal** | 16 | 16 | PASS (341/341 BE, 110/110 FE, Lint/Build, Live E2E 10/10, 6-Viewport 42/42; HP fisik `NOT TESTED`) | [MANAGER_DEBUG_REPORT.md](MANAGER_DEBUG_REPORT.md) |
 | 5 | **Super Admin / Admin Sistem + AK3 Competency** | **FINAL ACCEPTED lokal (Stage 5.1 PASS)** | 12 (+2 Stage 5.1) | 14 | PASS lokal (35/35 BE [352/352] terverifikasi, 30/30 FE [115/115], ESLint 0/0, Vite build PASS, Live E2E rate limiter & AK3 PASS, 0 akun QA aktif; HP fisik, produksi, WA/SMTP nyata `NOT TESTED`) | [SUPER_ADMIN_DEBUG_REPORT.md](SUPER_ADMIN_DEBUG_REPORT.md) · [STAGE_5_1_FINAL_VERIFICATION_REPORT.md](STAGE_5_1_FINAL_VERIFICATION_REPORT.md) |
-| 6 | **Full UI/UX Audit & Remediation (All Roles)** | **COMPLETED lokal** (`feature/uiux-final-audit`) | 8 P0 + 13 P1 + 9 kelompok P2 | 30 kelompok (58 file FE) | PASS lokal (31/31 FE [121/121], 35/35 BE [352/352], ESLint 0/0, Build PASS, 300/300 Chrome 9-viewport zero overflow, 6/6 RBAC/header E2E; HP fisik, kamera asli, WA/SMTP live, PG 16 prod `NOT TESTED`) | [UIUX_FINAL_AUDIT_REPORT.md](UIUX_FINAL_AUDIT_REPORT.md) · [UIUX_PAGE_COVERAGE.md](UIUX_PAGE_COVERAGE.md) |
+| 6 | **Full UI/UX Audit, Remediation & Gap Closure (All Roles)** | **COMPLETED lokal (Stage 6 + 6.1)** (`feature/uiux-final-audit`) | 9 P0 + 14 P1 + 9 kelompok P2 | 32 kelompok (62 file FE) | PASS lokal (31/31 FE [123/123], 35/35 BE [352/352], ESLint 0/0, Build PASS, 300/300 Chrome 9-viewport zero overflow, isolated-QA E2E 29/31 direct + DB snapshot `v2`/`PIMPINAN`/`URD-52DE4FB62D`, `activeQaUsers=0`; HP/kamera fisik, WA/SMTP live, PG 16 prod `NOT TESTED`) | [UIUX_FINAL_AUDIT_REPORT.md](UIUX_FINAL_AUDIT_REPORT.md) · [STAGE_6_1_GAP_CLOSURE_REPORT.md](STAGE_6_1_GAP_CLOSURE_REPORT.md) · [UIUX_PAGE_COVERAGE.md](UIUX_PAGE_COVERAGE.md) |
 
 ## Ringkasan Tahap 1 — Marketing
 
@@ -76,6 +76,21 @@
   - `npm run lint && npm run build`: **0 error / 0 warning**, Vite build **PASS** (`35.53s`).
   - Live Chrome 9-viewport audit: **300/300 checks**, **0 overflow `> 1px`**, **0 broken images**, **0 nested tables**, **0 unlabeled icon buttons**, **6/6 interactive RBAC/header checks PASS**, **0 page error** pasca-perbaikan `LhppMonitoringView`.
   - **`NOT TESTED`:** HP/tablet fisik, kamera asli, pengiriman WA/SMTP eksternal nyata, paritas PostgreSQL 16 produksi.
+
+## Ringkasan Tahap 6.1 — Gap Closure, Interactive & Business-Flow Verification
+
+- **Laporan & Bukti:** [STAGE_6_1_GAP_CLOSURE_REPORT.md](STAGE_6_1_GAP_CLOSURE_REPORT.md), matriks 3-kolom (`VISUAL` / `INTERACTION` / `BUSINESS FLOW`) pada [UIUX_PAGE_COVERAGE.md](UIUX_PAGE_COVERAGE.md), serta 16 screenshot nyata di `docs/debugging/stage6-1-evidence/`.
+- **2 Bug Baru Ditemukan & Diperbaiki:**
+  - **`UIUX-31` (P0):** `VerificationPage.jsx` diperbaiki dari `/public/verify/:code` → `/verify/:code` + normalisasi field backend aktual + alias route `/verify/:code` (`router.jsx`) + badge `TERBIT_RESMI`/`FINAL_RESMI` (`Badge.jsx`) + `doneCount` & `CONCLUSION_LABELS` (`ClientPortalPage.jsx`).
+  - **`UIUX-32` (P1):** `LhppPage.jsx` & `LhppTable.jsx` menampilkan filter **`Antrean Pengesahan AK3`** & CTA primer **`Periksa & Sahkan`** untuk pengesah AK3 yang ditunjuk (`specialist_ak3_id === user.id`, termasuk Manager WITH SKP); kontras dark mode alert berkas kosong di `LhppDetailModal.jsx` diperbaiki.
+- **Celah `NOT TESTED` yang Ditutup (Data QA Sintetis Terisolasi):**
+  - `InspectionDetailModal` (`390×844` zero overflow), `StepDocumentation` (kategori kustom, upload kamera/galeri programatik, P0 `flushPendingCaptions` persist pasca-reload), `DocxPreviewModal` (9 hlm `.docx`), `PdfPreviewModal` (PDF BAP + TTD `AHLI_K3` & `PERWAKILAN_KLIEN` + `FINAL`).
+  - **Manager TANPA SKP (`pimpinan@upayariksadaya.com`):** 0 tombol pengesahan, tidak muncul di dropdown Admin, direct API `POST /ak3-approve` → **`403`**.
+  - **Manager DENGAN SKP (`qa.mgr.skp.s61.967494`, `PAA`, direct FK `users(id)`):** Return → `REVISI_INSPECTOR` → resubmit → re-QC → Approve → **`MENUNGGU_DISTRIBUSI_ADMIN`** (`ak3_approver_role='PIMPINAN'`, `ak3_certificate_no='SKP-MGR-S61-967494'`, `ak3_approved_version=2`, `verification_code='URD-52DE4FB62D'`).
+  - **Public `/portal/:token` & `/verifikasi/:code` + `/verify/:code`:** `0` nested `<table>`, status Indonesia, validasi kode valid & invalid bersih.
+  - **Cleanup DB:** Seluruh 14 akun QA `qa.%.s61.%` diarsipkan (`activeQaUsers: 0`, `activeQaTokens: 0`).
+- **Verifikasi Regression Final:** `test:frontend` **31/31 (123/123)**, `test:backend` **35/35 (352/352)**, `lint` **0/0**, `build` **PASS (`25.46s`)**.
+- **Masih `NOT TESTED`:** Kamera & galeri perangkat fisik Android/iOS, perangkat HP/tablet fisik, pengiriman WA/SMTP eksternal nyata, paritas PostgreSQL 16 produksi, dan submit akhir resi `KURIR_FISIK` di `UpdateDistributionModal`.
 
 ## Evaluasi Tahap 3
 

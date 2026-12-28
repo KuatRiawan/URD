@@ -24,10 +24,12 @@ const KNOWN_STATUS_LABELS = {
   SESUAI: 'Sesuai',
   TIDAK_SESUAI: 'Tidak Sesuai',
   FINAL: 'Final',
+  FINAL_RESMI: 'Final Resmi',
   DRAF: 'Draf',
   DRAFT: 'Draf',
   BERKAS_DISIAPKAN: 'Berkas Disiapkan',
   TERBIT: 'Terbit',
+  TERBIT_RESMI: 'Terbit Resmi',
   SELESAI: 'Selesai',
   DIBATALKAN: 'Dibatalkan',
   DITOLAK: 'Ditolak',
@@ -135,6 +137,8 @@ export function statusTone(status) {
   switch (s) {
     case 'SELESAI':
     case 'TERBIT':
+    case 'TERBIT_RESMI':
+    case 'FINAL_RESMI':
     case 'DISETUJUI_FINAL':
     case 'AKTIF':
     case 'ACTIVE':

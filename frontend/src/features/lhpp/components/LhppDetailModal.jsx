@@ -570,7 +570,7 @@ export function LhppDetailModal({
                 <p className="text-xs">Minta Admin Sistem memperbarui SKP pengesah untuk bidang unit ini.</p>
               )}
               {!detailLhpp.source_file_name && (
-                <p role="alert" className="text-xs text-rose-700">Berkas belum tersedia. Kembalikan ke Inspector dengan catatan agar berkas diunggah.</p>
+                <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">Berkas belum tersedia. Kembalikan ke Inspector dengan catatan agar berkas diunggah.</p>
               )}
               {adminError && <p id="lhpp-admin-note-error" role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">{adminError}</p>}
               <div className="flex flex-wrap items-center justify-end gap-2">

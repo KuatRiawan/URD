@@ -15,7 +15,7 @@ import {
 import { api } from '../../lib/api/axios.js';
 import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
 import { AppVersionInfo } from '../../components/ui/AppVersionInfo.jsx';
-import { formatDate } from '../../lib/utils/format.js';
+import { CONCLUSION_LABELS, formatDate } from '../../lib/utils/format.js';
 import { TableWrapper, TableHead, TableBody, TableRow, TableCell } from '../../components/ui/TableWrapper.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import logoUrd from '../../assets/logo-urd.png';
@@ -74,7 +74,17 @@ export function ClientPortalPage() {
         const orders = (payload.orders || []).map((ord) => {
           const objs = Array.isArray(ord.objects) ? ord.objects : [];
           const doneCount = objs.filter((o) =>
-            ['COMPLETED', 'APPROVED', 'DELIVERED', 'SELESAI'].includes(o.unitStatus || o.lhppStatus)
+            [
+              'COMPLETED',
+              'APPROVED',
+              'DELIVERED',
+              'SELESAI',
+              'FINAL',
+              'TERBIT',
+              'MENUNGGU_DISTRIBUSI_ADMIN',
+              'DISTRIBUSI_PROSES',
+              'SELESAI_DISTRIBUSI'
+            ].includes(o.lhppStatus || o.unitStatus)
           ).length;
           return {
             ...ord,
@@ -320,7 +330,7 @@ export function ClientPortalPage() {
                           </Badge>
                           {unit.resultStatus && (
                             <span className="block text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 mt-1">
-                              Hasil: {unit.resultStatus}
+                              Hasil: {CONCLUSION_LABELS[unit.resultStatus] || unit.resultStatus}
                             </span>
                           )}
                         </TableCell>

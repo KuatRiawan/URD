@@ -762,9 +762,25 @@ export function LhppPage({ defaultView = 'list' }) {
               <button
                 type="button"
                 onClick={() => handleStatusChange('MENUNGGU_REVIEW_ADMIN')}
-                className="min-h-9 rounded-lg bg-[#C81E1E] px-3 text-xs font-semibold text-white"
+                className="min-h-9 rounded-lg bg-[#C81E1E] px-3 text-xs font-semibold text-white cursor-pointer"
               >
                 LHPP Perlu Review
+              </button>
+            )}
+            {activeView === 'list' &&
+              (isInspector || isPimpinan) &&
+              (items.some((i) => i.status === 'MENUNGGU_PENGESAHAN_AK3' && i.specialist_ak3_id === user?.id) ||
+                statusFilter === 'MENUNGGU_PENGESAHAN_AK3') && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleStatusChange(
+                    statusFilter === 'MENUNGGU_PENGESAHAN_AK3' ? '' : 'MENUNGGU_PENGESAHAN_AK3'
+                  )
+                }
+                className="min-h-9 rounded-lg bg-[#C81E1E] px-3 text-xs font-semibold text-white cursor-pointer"
+              >
+                Antrean Pengesahan AK3
               </button>
             )}
 
@@ -814,6 +830,7 @@ export function LhppPage({ defaultView = 'list' }) {
         <LhppTable
           items={items}
           inspectorId={isInspector ? user.id : null}
+          currentUserId={user?.id || null}
           isAdmin={canManage}
           openDetail={(id) => {
             setFocusUpload(false);

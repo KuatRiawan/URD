@@ -152,6 +152,7 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/privacy" element={<PrivacyNoticePage />} />
       <Route path="/verifikasi/:code" element={<VerificationPage />} />
+      <Route path="/verify/:code" element={<VerificationPage />} />
       <Route path="/portal/:token" element={<ClientPortalPage />} />
 
       <Route

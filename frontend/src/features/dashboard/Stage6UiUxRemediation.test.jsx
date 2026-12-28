@@ -7,6 +7,8 @@ import { Badge, statusTone } from '../../components/ui/Badge.jsx';
 import { ManagementDashboardView } from './components/ManagementDashboardView.jsx';
 import { DistributionTable } from '../distributions/components/DistributionTable.jsx';
 import { ClientPortalPage } from '../public/ClientPortalPage.jsx';
+import { VerificationPage } from '../public/VerificationPage.jsx';
+import { LhppTable } from '../lhpp/components/LhppTable.jsx';
 import { IssuesPage } from '../issues/IssuesPage.jsx';
 import { api } from '../../lib/api/axios.js';
 
@@ -267,5 +269,80 @@ describe('Stage 6 — UI/UX Audit & Remediation Regression Suite', () => {
     });
     expect(screen.getByText(/KDL-001/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Catatan tindakan/i)).toBeInTheDocument();
+  });
+
+  it('VerificationPage calls /verify/:code and renders backend documentTitle, clientName, unit, signers, and Terbit Resmi badge', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        verified: true,
+        documentType: 'BAP',
+        documentTitle: 'Berita Acara Riksa Uji (BAP)',
+        documentNo: 'BAP/URD/XII/2026/0099',
+        verificationCode: 'BAP-CODE-99',
+        clientName: 'PT Verifikasi Uji',
+        unit: { name: 'Overhead Crane 10T', serialNumber: 'OC-99', category: 'PAA - Pesawat Angkat' },
+        signers: { inspector: 'Ir. Budi', client: 'Pak Andi' },
+        inspectionDate: '2026-12-20',
+        status: 'TERBIT_RESMI'
+      }
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/verifikasi/BAP-CODE-99']}>
+        <Routes>
+          <Route path="/verifikasi/:code" element={<VerificationPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/Berita Acara Riksa Uji \(BAP\)/i)).toBeInTheDocument();
+    expect(getSpy).toHaveBeenCalledWith('/verify/BAP-CODE-99');
+    expect(screen.getByText('PT Verifikasi Uji')).toBeInTheDocument();
+    expect(screen.getByText('Overhead Crane 10T')).toBeInTheDocument();
+    expect(screen.getByText(/Terbit Resmi/i)).toBeInTheDocument();
+    expect(screen.getByText(/PIC Klien \(Pak Andi\): Tertanda/i)).toBeInTheDocument();
+  });
+
+  it('LhppTable shows Periksa & Sahkan for assigned AK3 Manager with SKP and Detail for Manager without SKP', () => {
+    const items = [
+      {
+        id: 'lhpp-ak3-99',
+        lhpp_no: 'DRAF-99',
+        status: 'MENUNGGU_PENGESAHAN_AK3',
+        specialist_ak3_id: 'mgr-skp-1',
+        object_name: 'Forklift 3 Ton',
+        category_code: 'PAA',
+        serial_number: 'FL-99',
+        client_name: 'PT Uji AK3',
+        order_no: 'ORD-99',
+        inspector_name: 'Inspector QA'
+      }
+    ];
+
+    const { unmount } = render(
+      <LhppTable
+        items={items}
+        inspectorId={null}
+        currentUserId="mgr-no-skp-1"
+        isAdmin={false}
+        openDetail={vi.fn()}
+        handlePreviewPdf={vi.fn()}
+      />
+    );
+    expect(screen.queryByRole('button', { name: /Periksa & Sahkan/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Detail/i }).length).toBeGreaterThan(0);
+    unmount();
+
+    render(
+      <LhppTable
+        items={items}
+        inspectorId={null}
+        currentUserId="mgr-skp-1"
+        isAdmin={false}
+        openDetail={vi.fn()}
+        handlePreviewPdf={vi.fn()}
+      />
+    );
+    expect(screen.getAllByRole('button', { name: /Periksa & Sahkan/i }).length).toBeGreaterThan(0);
   });
 });

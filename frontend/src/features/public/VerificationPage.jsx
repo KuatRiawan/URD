@@ -30,7 +30,7 @@ export function VerificationPage() {
     setLoading(true);
     setError('');
     api
-      .get(`/public/verify/${encodeURIComponent(code || '')}`)
+      .get(`/verify/${encodeURIComponent(code || '')}`)
       .then((res) => {
         if (!active) return;
         setData(res.data);
@@ -48,13 +48,28 @@ export function VerificationPage() {
     };
   }, [code]);
 
+  const statusValue = data?.resultStatus || data?.conclusion || data?.status;
+  const docLabel = data?.documentTitle || data?.documentLabel || data?.documentType || 'Dokumen K3 Resmi';
+  const clientName = data?.clientName || data?.client?.name || '-';
+  const unitName = data?.unit?.name || data?.equipment?.name || '-';
+  const unitCategory = data?.unit?.category || data?.equipment?.subBidang || data?.equipment?.bidang || '-';
+  const unitSerial = data?.unit?.serialNumber || data?.equipment?.serialNo || '-';
+  const inspectorName = data?.approverName || data?.signers?.inspector || data?.inspector?.name || '-';
+  const skpNumber = data?.inspector?.skpNumber || '';
+  const examDate = data?.inspectionDate || data?.dates?.examinationDate || data?.publishedAt || data?.finalizedAt || data?.issuedDate;
+  const validUntil = data?.validUntil || data?.dates?.validUntil || data?.dates?.nextInspectionDate;
+  const hasSignatures = Boolean(data?.signatures || data?.signers);
+  const inspectorSigned = Boolean(data?.signatures?.inspectorSigned || data?.signers?.inspector);
+  const clientSigned = Boolean(data?.signatures?.clientSigned || data?.signers?.client);
+  const clientPicName = data?.signatures?.clientPicName || data?.signers?.client || '-';
+
   const isLayak = [
     'LAYAK',
     'LAYAK_DENGAN_CATATAN',
     'MEMENUHI_SYARAT',
     'MEMENUHI_SYARAT_K3',
     'MEMENUHI_SYARAT_DENGAN_CATATAN'
-  ].includes(data?.resultStatus) || [
+  ].includes(statusValue) || [
     'APPROVED',
     'DELIVERED',
     'ACTIVE',
@@ -62,7 +77,9 @@ export function VerificationPage() {
     'TERBIT',
     'SELESAI',
     'SELESAI_DISTRIBUSI',
-    'MENUNGGU_DISTRIBUSI_ADMIN'
+    'MENUNGGU_DISTRIBUSI_ADMIN',
+    'TERBIT_RESMI',
+    'FINAL_RESMI'
   ].includes(data?.status);
 
   return (
@@ -133,7 +150,7 @@ export function VerificationPage() {
                     Dokumen Resmi Terverifikasi
                   </span>
                   <h2 className="text-base sm:text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.015em]">
-                    {data.documentLabel}
+                    {docLabel}
                   </h2>
                 </div>
               </div>
@@ -156,7 +173,7 @@ export function VerificationPage() {
                   <span className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] block mb-1">
                     Status Kelayakan / Dokumen
                   </span>
-                  <Badge status={data.resultStatus || data.status} tone={isLayak ? 'success' : 'warning'} size="md" />
+                  <Badge status={statusValue} tone={isLayak ? 'success' : 'warning'} size="md" />
                 </div>
               </div>
 
@@ -168,11 +185,13 @@ export function VerificationPage() {
                     <span>Perusahaan Pemilik / Klien</span>
                   </div>
                   <p className="mt-1.5 text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    {data.client?.name || '-'}
+                    {clientName}
                   </p>
-                  <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5">
-                    Nomor dokumen: {data.orderNo || '-'}
-                  </p>
+                  {data.orderNo && (
+                    <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5">
+                      Nomor dokumen: {data.orderNo}
+                    </p>
+                  )}
                 </div>
 
                 <div className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821]">
@@ -181,66 +200,66 @@ export function VerificationPage() {
                     <span>Identitas Objek / Peralatan K3</span>
                   </div>
                   <p className="mt-1.5 text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    {data.equipment?.name || '-'}
+                    {unitName}
                   </p>
                   <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5 font-mono">
-                    {data.equipment?.subBidang || data.equipment?.bidang || '-'} • SN: {data.equipment?.serialNo || '-'}
+                    {unitCategory} • SN: {unitSerial}
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821]">
                   <div className="flex items-center gap-2 text-[#6E6E73] dark:text-[#98989D] text-xs font-medium">
                     <UserCheck size={15} className="text-[#C81E1E]" />
-                    <span>Ahli K3 Pemeriksa & Penguji</span>
+                    <span>Ahli K3 Pemeriksa &amp; Penguji</span>
                   </div>
                   <p className="mt-1.5 text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    {data.inspector?.name || '-'}
+                    {inspectorName}
                   </p>
                   <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5 font-mono">
-                    No. SKP: {data.inspector?.skpNumber || '-'}
+                    {skpNumber ? `No. SKP: ${skpNumber}` : 'Otorisasi: PT Upaya Riksa Daya'}
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821]">
                   <div className="flex items-center gap-2 text-[#6E6E73] dark:text-[#98989D] text-xs font-medium">
                     <CalendarBlank size={15} className="text-[#C81E1E]" />
-                    <span>Tanggal Pemeriksaan & Masa Berlaku</span>
+                    <span>Tanggal Pemeriksaan &amp; Masa Berlaku</span>
                   </div>
                   <p className="mt-1.5 text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    Diuji: {formatDate(data.dates?.examinationDate)}
+                    Diuji / Terbit: {formatDate(examDate)}
                   </p>
                   <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">
-                    Berlaku s/d: {formatDate(data.dates?.validUntil || data.dates?.nextInspectionDate)}
+                    Berlaku s/d: {validUntil ? formatDate(validUntil) : '-'}
                   </p>
                 </div>
               </div>
 
               {/* Tanda Tangan Digital Info */}
-              {data.signatures && (
+              {hasSignatures && (
                 <div className="p-4 rounded-xl bg-[#F5F5F7] dark:bg-[#11141C] border border-black/[0.05] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2 text-[#1D1D1F] dark:text-[#F5F5F7] font-medium">
                     <FileText size={16} className="text-emerald-600 dark:text-emerald-400" />
                     <span>Status Pengesahan Tanda Tangan Digital:</span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`px-2.5 py-1 rounded-lg font-semibold ${
-                        data.signatures.inspectorSigned
+                        inspectorSigned
                           ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                           : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#6E6E73]'
                       }`}
                     >
-                      Ahli K3: {data.signatures.inspectorSigned ? 'Tertanda' : 'Belum'}
+                      Ahli K3: {inspectorSigned ? 'Tertanda' : 'Belum'}
                     </span>
                     <span
                       className={`px-2.5 py-1 rounded-lg font-semibold ${
-                        data.signatures.clientSigned
+                        clientSigned
                           ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                           : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#6E6E73]'
                       }`}
                     >
-                      PIC Klien ({data.signatures.clientPicName || '-'}):{' '}
-                      {data.signatures.clientSigned ? 'Tertanda' : 'Belum'}
+                      PIC Klien ({clientPicName}):{' '}
+                      {clientSigned ? 'Tertanda' : 'Belum'}
                     </span>
                   </div>
                 </div>

@@ -35,6 +35,7 @@ function getLhppAttention(item) {
 export function LhppTable({
   items,
   inspectorId,
+  currentUserId = null,
   isAdmin = false,
   openDetail,
   onOpenUpload,
@@ -49,6 +50,11 @@ export function LhppTable({
         {items.map((item) => {
           const attention = getLhppAttention(item);
           const canUpload = Boolean(inspectorId && inspectorId === item.inspector_id);
+          const canApproveAk3 = Boolean(
+            currentUserId &&
+              item.status === 'MENUNGGU_PENGESAHAN_AK3' &&
+              item.specialist_ak3_id === currentUserId
+          );
           return (
           <div
             key={item.id}
@@ -144,14 +150,18 @@ export function LhppTable({
                 </Button>
               )}
               <Button
-                variant="secondary"
+                variant={canApproveAk3 ? 'primary' : 'secondary'}
                 size="sm"
                 touchFriendly
                 icon={Eye}
                 onClick={() => openDetail(item.id)}
                 className="flex-1"
               >
-                {isAdmin && item.status === 'MENUNGGU_REVIEW_ADMIN' ? 'Review LHPP' : 'Detail'}
+                {canApproveAk3
+                  ? 'Periksa & Sahkan'
+                  : isAdmin && item.status === 'MENUNGGU_REVIEW_ADMIN'
+                    ? 'Review LHPP'
+                    : 'Detail'}
               </Button>
               <ActionMenu
                 label="Opsi Dokumen"
@@ -203,7 +213,12 @@ export function LhppTable({
           <TableBody>
             {items.map((item) => {
               const attention = getLhppAttention(item);
-          const canUpload = Boolean(inspectorId && inspectorId === item.inspector_id);
+              const canUpload = Boolean(inspectorId && inspectorId === item.inspector_id);
+              const canApproveAk3 = Boolean(
+                currentUserId &&
+                  item.status === 'MENUNGGU_PENGESAHAN_AK3' &&
+                  item.specialist_ak3_id === currentUserId
+              );
               return (
               <TableRow
                 key={item.id}
@@ -282,13 +297,21 @@ export function LhppTable({
                       </Button>
                     )}
                     <Button
-                      variant="secondary"
+                      variant={canApproveAk3 ? 'primary' : 'secondary'}
                       size="xs"
                       icon={Eye}
                       onClick={() => openDetail(item.id)}
-                      title="Buka detail, unggah dokumen, &amp; status QC LHPP"
+                      title={
+                        canApproveAk3
+                          ? 'Periksa & sahkan dokumen LHPP sesuai kompetensi AK3 Anda'
+                          : 'Buka detail, unggah dokumen, & status QC LHPP'
+                      }
                     >
-                      {isAdmin && item.status === 'MENUNGGU_REVIEW_ADMIN' ? 'Review LHPP' : 'Detail'}
+                      {canApproveAk3
+                        ? 'Periksa & Sahkan'
+                        : isAdmin && item.status === 'MENUNGGU_REVIEW_ADMIN'
+                          ? 'Review LHPP'
+                          : 'Detail'}
                     </Button>
                     <ActionMenu
                       label="Opsi Dokumen LHPP"
