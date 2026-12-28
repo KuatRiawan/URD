@@ -29,15 +29,50 @@ function actualDay(status, input, previous) {
   return day;
 }
 
-async function syncReport(db, row, day, req) {
+async function syncReport(db, row, day, req, previousStatus) {
   if (row.document_type !== 'LHPP' || row.target_destination === 'LAINNYA') return;
   const pending = ['PERLU_KIRIM_ULANG','SIAP_DIKIRIM'].includes(row.status);
+  const destination = row.target_destination === 'KLIEN' ? 'KLIEN' : 'DINAS';
+  const basePayload = {
+    id: row.document_id,
+    destination,
+    sentAt: day,
+    referenceNo: row.tracking_reference,
+    notes: row.notes,
+    actorId: req.user.id,
+    ip: req.ip,
+    fromQueue: true,
+    reason: req.body?.reason
+  };
+  // Izinkan pencatatan langsung DITERIMA dalam 1 langkah bila bukti serah terima sudah tersedia
+  if (row.status === 'DITERIMA' && !['DIKIRIM', 'DITERIMA'].includes(previousStatus)) {
+    await recordDispatch(db, { ...basePayload, status: 'DIKIRIM' });
+  }
   await recordDispatch(db, {
-    id: row.document_id, destination: row.target_destination === 'KLIEN' ? 'KLIEN' : 'DINAS',
-    status: pending ? 'DALAM_PROSES' : row.status, sentAt: day, referenceNo: row.tracking_reference,
-    notes: row.notes, actorId: req.user.id, ip: req.ip, fromQueue: true, reason: req.body.reason
+    ...basePayload,
+    status: pending ? 'DALAM_PROSES' : row.status
   });
 }
+
+const isoCalendarDay = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, helpers) => {
+  if (!Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value) {
+    return helpers.error('string.isoDate');
+  }
+  return value;
+});
+
+const suketIssuedSchema = Joi.object({
+  suketNo: Joi.string().trim().min(1).max(120).required(),
+  issuedDate: dispatchDay.required(),
+  validUntil: isoCalendarDay.required(),
+  issuer: Joi.string().trim().max(180).default('Dinas Tenaga Kerja / Instansi Berwenang'),
+  notes: Joi.string().trim().max(1000).allow('', null)
+}).custom((value, helpers) => {
+  if (value.validUntil < value.issuedDate) {
+    return helpers.message('Tanggal berlaku sampai tidak boleh lebih awal dari tanggal terbit.');
+  }
+  return value;
+});
 
 const createDistributionSchema = Joi.object({
   documentType: Joi.string().valid('BAP', 'LHPP').required(),
@@ -174,6 +209,19 @@ router.get('/', monitor, async (req, res, next) => {
               END AS suket_registered,
               CASE WHEN d.document_type = 'BAP' THEN d.document_no ELSE NULL END AS bap_no,
               CASE WHEN d.document_type = 'LHPP' THEN d.document_no ELSE NULL END AS lhpp_no,
+              l.source_file_id AS lhpp_source_file_id,
+              src_fa.mime_type AS lhpp_source_file_mime,
+              src_fa.original_name AS lhpp_source_file_name,
+              l.pdf_file_id AS lhpp_pdf_file_id,
+              s.id AS suket_id,
+              s.suket_no,
+              s.status AS suket_status,
+              s.submitted_date::text AS suket_submitted_date,
+              s.issued_date::text AS suket_issued_date,
+              s.valid_until::text AS suket_valid_until,
+              s.distribution_status AS suket_distribution_status,
+              s.distributed_date::text AS suket_distributed_date,
+              s.issuer AS suket_issuer,
               o.order_no, o.po_number,
               c.name AS client_name,
               t.name AS object_name, t.serial_number,
@@ -182,6 +230,16 @@ router.get('/', monitor, async (req, res, next) => {
        JOIN orders o ON o.id = d.order_id
        JOIN clients c ON c.id = o.client_id
        JOIN test_objects t ON t.id = d.object_id
+       LEFT JOIN lhpp_documents l ON d.document_type = 'LHPP' AND l.id = d.document_id
+       LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
+       LEFT JOIN LATERAL (
+         SELECT id, suket_no, status, submitted_date, issued_date, valid_until,
+                distribution_status, distributed_date, issuer
+         FROM suket_documents
+         WHERE lhpp_id = d.document_id
+         ORDER BY created_at DESC
+         LIMIT 1
+       ) s ON d.document_type = 'LHPP'
        LEFT JOIN users u ON u.id = d.dispatched_by
        ${whereSql}
        ORDER BY d.created_at DESC
@@ -270,7 +328,7 @@ router.post(
             `UPDATE document_distributions SET recipient_name=$2,dispatch_media=$3,dispatch_date=$4,
              tracking_reference=$5,status=$6,notes=$7,dispatched_by=$8,updated_at=now() WHERE id=$1 RETURNING *`,
             [queued[0].id,recipientName,dispatchMedia,day,trackingReference,status,notes,req.user.id]);
-          await syncReport(db,item,day,req);
+          await syncReport(db, item, day, req, queued[0].status);
           await recordAudit({userId:req.user.id,action:'DOCUMENT_DISTRIBUTION_CREATE',entity:'document_distributions',
             entityId:item.id,summary:{status,documentType,targetDestination},ip:req.ip},db);
           return item;
@@ -316,7 +374,28 @@ router.post(
           ]
         );
 
-        await syncReport(db, rows[0], day, req);
+        await syncReport(db, rows[0], day, req, null);
+
+        // Sinkronisasi otomatis status distribusi Suket saat paket LHPP klien dikirim/diterima
+        if (
+          rows[0].document_type === 'LHPP' &&
+          rows[0].target_destination === 'KLIEN' &&
+          ['DIKIRIM', 'DITERIMA'].includes(status)
+        ) {
+          const suketDistStatus = status === 'DITERIMA' ? 'DITERIMA_KLIEN' : 'DIKIRIM';
+          await db.query(
+            `UPDATE suket_documents
+             SET distribution_status = CASE
+                   WHEN distribution_status = 'DITERIMA_KLIEN' THEN distribution_status
+                   ELSE $2
+                 END,
+                 distributed_date = COALESCE(distributed_date, $3::date),
+                 updated_at = now()
+             WHERE lhpp_id = $1`,
+            [rows[0].document_id, suketDistStatus, day]
+          );
+        }
+
         await recordAudit(
           {
             userId: req.user.id,
@@ -417,7 +496,28 @@ router.patch(
           [status, nextRef || null, nextMedia || null, nextNotes || null, req.user.id, id, day]
         );
 
-        await syncReport(db, rows[0], day, req);
+        await syncReport(db, rows[0], day, req, existing.status);
+
+        // Sinkronisasi otomatis status distribusi Suket saat paket LHPP klien dikirim/diterima
+        if (
+          rows[0].document_type === 'LHPP' &&
+          rows[0].target_destination === 'KLIEN' &&
+          ['DIKIRIM', 'DITERIMA'].includes(status)
+        ) {
+          const suketDistStatus = status === 'DITERIMA' ? 'DITERIMA_KLIEN' : 'DIKIRIM';
+          await db.query(
+            `UPDATE suket_documents
+             SET distribution_status = CASE
+                   WHEN distribution_status = 'DITERIMA_KLIEN' THEN distribution_status
+                   ELSE $2
+                 END,
+                 distributed_date = COALESCE(distributed_date, $3::date),
+                 updated_at = now()
+             WHERE lhpp_id = $1`,
+            [rows[0].document_id, suketDistStatus, day]
+          );
+        }
+
         await recordAudit(
           {
             userId: req.user.id,
@@ -445,6 +545,160 @@ router.patch(
       });
 
       return res.json({ distribution: result });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// POST /api/v1/distributions/:id/suket-issued - Catat Suket terbit & otomatis selesaikan pengiriman Dinas
+router.post(
+  '/:id/suket-issued',
+  authorize('ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  validate(suketIssuedSchema),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { suketNo, issuedDate, validUntil, issuer, notes } = req.body;
+
+      const result = await withTransaction(async (db) => {
+        const { rows: [existing] } = await db.query(
+          'SELECT *, dispatch_date::text AS day FROM document_distributions WHERE id = $1 FOR UPDATE',
+          [id]
+        );
+        if (!existing) {
+          throw new AppError(404, 'DISTRIBUTION_NOT_FOUND', 'Catatan distribusi tidak ditemukan.');
+        }
+        if (existing.document_type !== 'LHPP' || existing.target_destination !== 'DISNAKER') {
+          throw new AppError(
+            400,
+            'INVALID_DISTRIBUTION_FOR_SUKET',
+            'Pencatatan Suket terbit hanya berlaku untuk distribusi LHPP ke Disnaker.'
+          );
+        }
+
+        await validateDistributionDocument(db, {
+          documentId: existing.document_id,
+          documentType: existing.document_type,
+          documentNo: existing.document_no,
+          orderId: existing.order_id,
+          objectId: existing.object_id
+        });
+
+        const submittedDate = existing.day || issuedDate;
+        const cleanNotes = notes ? String(notes).trim() : null;
+        const existingSuketRes = await db.query(
+          'SELECT * FROM suket_documents WHERE lhpp_id = $1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE',
+          [existing.document_id]
+        );
+
+        let suket;
+        if (existingSuketRes.rows[0]) {
+          const prevSuket = existingSuketRes.rows[0];
+          const { rows: [updatedSuket] } = await db.query(
+            `UPDATE suket_documents
+             SET suket_no = $1,
+                 status = 'TERBIT',
+                 submitted_date = COALESCE(submitted_date, $2::date),
+                 issued_date = $3::date,
+                 valid_until = $4::date,
+                 received_date = COALESCE(received_date, $3::date),
+                 issuer = $5,
+                 status_notes = COALESCE($6, status_notes),
+                 updated_at = now()
+             WHERE id = $7
+             RETURNING *`,
+            [suketNo, submittedDate, issuedDate, validUntil, issuer, cleanNotes, prevSuket.id]
+          );
+          suket = updatedSuket;
+          await db.query(
+            `INSERT INTO suket_status_history (suket_id, previous_status, new_status, note, actor_id)
+             VALUES ($1, $2, 'TERBIT', $3, $4)`,
+            [suket.id, prevSuket.status, cleanNotes || `Suket terbit dicatat dari Distribusi (${suketNo})`, req.user.id]
+          );
+        } else {
+          const { rows: [createdSuket] } = await db.query(
+            `INSERT INTO suket_documents
+               (object_id, lhpp_id, suket_no, status, submitted_date, issued_date, valid_until,
+                received_date, distribution_status, issuer, status_notes, created_by)
+             VALUES ($1, $2, $3, 'TERBIT', $4::date, $5::date, $6::date, $5::date, 'BELUM_DIKIRIM', $7, $8, $9)
+             RETURNING *`,
+            [
+              existing.object_id,
+              existing.document_id,
+              suketNo,
+              submittedDate,
+              issuedDate,
+              validUntil,
+              issuer,
+              cleanNotes || `Suket terbit dicatat dari Distribusi (${suketNo})`,
+              req.user.id
+            ]
+          );
+          suket = createdSuket;
+          await db.query(
+            `INSERT INTO suket_status_history (suket_id, previous_status, new_status, note, actor_id)
+             VALUES ($1, NULL, 'TERBIT', $2, $3)`,
+            [suket.id, cleanNotes || `Suket terbit dicatat dari Distribusi (${suketNo})`, req.user.id]
+          );
+        }
+
+        let updatedDist;
+        if (existing.status !== 'DITERIMA') {
+          const effectiveDispatchDate = existing.day || issuedDate;
+          const effectiveRef = existing.tracking_reference || suketNo;
+          const effectiveNotes = existing.notes || `Suket terbit: ${suketNo}`;
+          const { rows: [savedDist] } = await db.query(
+            `UPDATE document_distributions
+             SET status = 'DITERIMA',
+                 dispatch_date = $1::date,
+                 tracking_reference = $2,
+                 notes = $3,
+                 dispatched_by = $4,
+                 updated_at = now()
+             WHERE id = $5
+             RETURNING *,
+                       target_destination AS recipient_target,
+                       tracking_reference AS tracking_number,
+                       dispatch_date AS dispatched_at`,
+            [effectiveDispatchDate, effectiveRef, effectiveNotes, req.user.id, id]
+          );
+          updatedDist = savedDist;
+          await syncReport(db, updatedDist, effectiveDispatchDate, req, existing.status);
+        } else {
+          updatedDist = {
+            ...existing,
+            recipient_target: existing.target_destination,
+            tracking_number: existing.tracking_reference,
+            dispatched_at: existing.dispatch_date
+          };
+        }
+
+        await recordAudit(
+          {
+            userId: req.user.id,
+            action: 'DISTRIBUTION_SUKET_ISSUED',
+            entity: 'document_distributions',
+            entityId: id,
+            summary: {
+              suketId: suket.id,
+              suketNo,
+              issuedDate,
+              validUntil,
+              issuer,
+              lhppId: existing.document_id,
+              previousStatus: existing.status,
+              status: updatedDist.status
+            },
+            ip: req.ip
+          },
+          db
+        );
+
+        return { suket, distribution: updatedDist };
+      });
+
+      return res.json(result);
     } catch (err) {
       return next(err);
     }

@@ -26,22 +26,38 @@ export function UpdateDistributionModal({
   submitting,
   onSubmit
 }) {
+  const target = selectedItem?.target_destination || selectedItem?.recipient_target;
+  const isClientTarget = target === 'KLIEN';
+  const isDinasTarget = target === 'DISNAKER';
   const isLhppInitialDispatch =
     selectedItem?.document_type === 'LHPP' &&
     selectedItem?.status !== 'DIKIRIM' &&
-    selectedItem?.target_destination !== 'LAINNYA';
+    selectedItem?.target_destination !== 'LAINNYA' &&
+    !isClientTarget;
+  const canDirectClientReceipt =
+    isClientTarget &&
+    selectedItem?.status !== 'DIKIRIM' &&
+    selectedItem?.status !== 'DITERIMA';
   const isDigitalMedia = ['PORTAL', 'EMAIL', 'WHATSAPP'].includes(dispatchMedia);
   const trackingLabel =
     dispatchMedia === 'KURIR_FISIK'
       ? 'Nomor Resi / Bukti Ekspedisi (Wajib untuk Kurir)'
       : isDigitalMedia
         ? 'Nomor Resi / Referensi Pengiriman (Opsional)'
-        : 'Nomor Resi / Nama Penerima (Opsional)';
+        : 'Nomor Referensi / Nama Penerima (Opsional)';
   const trackingHelper = isDigitalMedia
-    ? 'Tidak wajib isi resi untuk pengiriman digital — cukup klik Simpan Pengiriman.'
+    ? 'Tidak wajib isi resi untuk pengiriman digital — cukup klik Simpan.'
     : dispatchMedia === 'KURIR_FISIK'
       ? 'Cantumkan nomor resi/AWB atau catatan keterangan pengiriman kurir.'
-      : 'Isi nomor referensi atau nama penerima jika tersedia.';
+      : 'Antar langsung tidak wajib nomor resi — isi nama penerima/tanda terima bila sudah diterima.';
+  const modalTitle =
+    selectedItem?.status === 'DIKIRIM'
+      ? 'Konfirmasi Penerimaan'
+      : isDinasTarget
+        ? 'Kirim LHPP ke Dinas'
+        : isClientTarget
+          ? 'Kirim Paket ke Klien'
+          : 'Catat Pengiriman';
   const modalFooter = (
     <div className="flex w-full items-center justify-end gap-2.5">
       <Button
@@ -72,7 +88,7 @@ export function UpdateDistributionModal({
       onClose={onClose}
       closeOnBackdrop={!submitting}
       closeOnEscape={!submitting}
-      title={selectedItem?.status === 'DIKIRIM' ? 'Konfirmasi Penerimaan' : 'Catat Pengiriman'}
+      title={modalTitle}
       size="md"
       footer={modalFooter}
     >
@@ -107,6 +123,24 @@ export function UpdateDistributionModal({
               <span className="font-semibold text-slate-700 dark:text-slate-200">Tahap Baru</span>
               <span className="font-bold text-blue-700 dark:text-blue-300">Dalam Pengiriman (DIKIRIM)</span>
             </div>
+          ) : canDirectClientReceipt ? (
+            <label className="flex items-start gap-2.5 rounded-lg border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                disabled={submitting}
+                checked={updateStatus === 'DITERIMA'}
+                onChange={(e) => setUpdateStatus(e.target.checked ? 'DITERIMA' : 'DIKIRIM')}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
+              />
+              <span className="text-[11px] leading-snug text-slate-700 dark:text-slate-200">
+                <strong className="block font-semibold text-slate-900 dark:text-white">
+                  Dokumen sudah langsung diterima klien
+                </strong>
+                <span className="text-slate-500 dark:text-slate-400">
+                  Centang bila serah terima sudah selesai. Wajib isi resi atau catatan penerima.
+                </span>
+              </span>
+            </label>
           ) : (
             <div>
               <label htmlFor="dist-status" className="block font-bold text-slate-800 dark:text-slate-200 mb-1">

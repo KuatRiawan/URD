@@ -233,7 +233,7 @@ export async function recordDispatch(db, { id, destination, status, sentAt, refe
 export async function prepareQueue(db, report, context, actorId) {
   for (const [target, recipient, media, required] of [
     ['KLIEN', context.client_name, 'PORTAL', report.requires_client_distribution],
-    ['DISNAKER', 'Seksi Pengawasan K3 Disnaker', 'KURIR_FISIK', report.requires_dinas_distribution]
+    ['DISNAKER', 'Seksi Pengawasan K3 Disnaker', 'LANGSUNG', report.requires_dinas_distribution]
   ]) {
     if (!required) continue;
     await db.query(

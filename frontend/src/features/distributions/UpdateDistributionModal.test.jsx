@@ -2,17 +2,20 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UpdateDistributionModal } from './components/UpdateDistributionModal.jsx';
+import { groupDistributionsByUnit } from './components/DistributionWorkflowList.jsx';
 import { DocumentDistributionPage } from './DocumentDistributionPage.jsx';
 import { DocumentNumberingSection } from '../settings/components/DocumentNumberingSection.jsx';
 
 const mockApiGet = vi.fn();
 const mockApiPatch = vi.fn();
+const mockApiPost = vi.fn();
 const mockToast = vi.fn();
 
 vi.mock('../../lib/api/axios.js', () => ({
   api: {
     get: (...args) => mockApiGet(...args),
-    patch: (...args) => mockApiPatch(...args)
+    patch: (...args) => mockApiPatch(...args),
+    post: (...args) => mockApiPost(...args)
   }
 }));
 
@@ -31,6 +34,7 @@ vi.mock('../../lib/hooks/useAutoSync.js', () => ({
 const sampleItem = {
   id: 'dist-1',
   order_id: 'ord-1',
+  object_id: 'obj-1',
   order_no: 'ORD/202612/0001',
   po_number: 'PO-QA-S62-01',
   object_name: 'Crane QA',
@@ -38,6 +42,7 @@ const sampleItem = {
   client_name: 'PT QA Stage 6.2',
   recipient_name: 'PT QA Stage 6.2',
   document_type: 'LHPP',
+  document_id: 'lhpp-1',
   document_no: 'LHPP-URD/2026/XII/0006',
   target_destination: 'KLIEN',
   status: 'SIAP_DIKIRIM',
@@ -97,7 +102,7 @@ describe('Stage 6.2 — Distribution Modal, Error Recovery & Numbering Save Read
       </MemoryRouter>
     );
 
-    const [openBtn] = await screen.findAllByRole('button', { name: /Catat Pengiriman/i });
+    const openBtn = await screen.findByRole('button', { name: /Kirim ke Klien/i });
     fireEvent.click(openBtn);
 
     fireEvent.change(screen.getByLabelText(/Tanggal kirim aktual/i), { target: { value: '2026-12-28' } });
@@ -147,7 +152,7 @@ describe('Stage 6.2 — Distribution Modal, Error Recovery & Numbering Save Read
       </MemoryRouter>
     );
 
-    const [openBtn] = await screen.findAllByRole('button', { name: /Catat Pengiriman/i });
+    const openBtn = await screen.findByRole('button', { name: /Kirim ke Klien/i });
     fireEvent.click(openBtn);
 
     const dateInput = screen.getByLabelText(/Tanggal kirim aktual/i);
@@ -163,6 +168,102 @@ describe('Stage 6.2 — Distribution Modal, Error Recovery & Numbering Save Read
     expect(mockApiPatch).toHaveBeenCalledWith('/distributions/dist-1/status', expect.objectContaining({ status: 'DIKIRIM', trackingReference: 'RESI-BUNDLE-1' }));
     expect(mockApiPatch).toHaveBeenCalledWith('/distributions/dist-2/status', expect.objectContaining({ status: 'DIKIRIM', trackingReference: 'RESI-BUNDLE-1' }));
     expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('2 dokumen berhasil diperbarui'), 'success');
+  });
+
+  it('groupDistributionsByUnit memetakan 3 tahap: NEED_DINAS -> WAITING_SUKET -> NEED_CLIENT -> COMPLETED', () => {
+    const baseDinas = {
+      id: 'd-dinas',
+      order_id: 'ord-1',
+      object_id: 'obj-1',
+      document_type: 'LHPP',
+      document_id: 'lhpp-1',
+      document_no: 'LHPP-001',
+      target_destination: 'DISNAKER',
+      status: 'SIAP_DIKIRIM'
+    };
+    const baseClient = {
+      ...baseDinas,
+      id: 'd-client',
+      target_destination: 'KLIEN',
+      status: 'SIAP_DIKIRIM'
+    };
+
+    expect(groupDistributionsByUnit([baseDinas, baseClient])[0].stage).toBe('NEED_DINAS');
+    expect(groupDistributionsByUnit([{ ...baseDinas, status: 'DIKIRIM' }, baseClient])[0].stage).toBe('WAITING_SUKET');
+    expect(groupDistributionsByUnit([{ ...baseDinas, status: 'DITERIMA', suket_status: 'TERBIT' }, baseClient])[0].stage).toBe('NEED_CLIENT');
+    expect(groupDistributionsByUnit([{ ...baseDinas, status: 'DITERIMA', suket_status: 'TERBIT' }, { ...baseClient, status: 'DITERIMA' }])[0].stage).toBe('COMPLETED');
+  });
+
+  it('alur ringkas mendukung Catat Suket Terbit langsung dari kartu unit dan checkbox diterima klien', async () => {
+    const dinasRow = {
+      ...sampleItem,
+      id: 'd-dinas',
+      target_destination: 'DISNAKER',
+      dispatch_media: 'LANGSUNG',
+      status: 'DIKIRIM'
+    };
+    mockApiGet.mockImplementation(async (url) => {
+      if (url === '/distributions/summary') {
+        return { data: { summary: { total_records: 2, ready_to_dispatch: 1, dispatched: 1, received: 0 } } };
+      }
+      return { data: { items: [dinasRow, sampleItem] } };
+    });
+    mockApiPost.mockResolvedValue({
+      data: { suket: { id: 'suket-1', suket_no: '566/TEST/2026', status: 'TERBIT' }, distribution: { ...dinasRow, status: 'DITERIMA' } }
+    });
+
+    render(
+      <MemoryRouter>
+        <DocumentDistributionPage />
+      </MemoryRouter>
+    );
+
+    const suketBtn = await screen.findByRole('button', { name: /Catat Suket Terbit/i });
+    expect(screen.getByRole('button', { name: /Print \/ Unduh LHPP/i })).toBeTruthy();
+    fireEvent.click(suketBtn);
+
+    fireEvent.change(screen.getByLabelText(/Nomor Sertifikat \/ Suket/i), { target: { value: '566/TEST/2026' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Suket Terbit/i }));
+
+    await waitFor(() => {
+      expect(mockApiPost).toHaveBeenCalledWith(
+        '/distributions/d-dinas/suket-issued',
+        expect.objectContaining({ suketNo: '566/TEST/2026' })
+      );
+    });
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Suket 566/TEST/2026 berhasil dicatat'), 'success');
+    });
+  });
+
+  it('UpdateDistributionModal menampilkan checkbox diterima langsung khusus untuk paket klien awal', () => {
+    const setUpdateStatus = vi.fn();
+    render(
+      <UpdateDistributionModal
+        open={true}
+        onClose={vi.fn()}
+        error=""
+        selectedItem={sampleItem}
+        updateStatus="DIKIRIM"
+        setUpdateStatus={setUpdateStatus}
+        dispatchMedia="LANGSUNG"
+        setDispatchMedia={vi.fn()}
+        dispatchDate="2026-12-28"
+        setDispatchDate={vi.fn()}
+        reason=""
+        setReason={vi.fn()}
+        trackingNumber=""
+        setTrackingNumber={vi.fn()}
+        dispatchNotes=""
+        setDispatchNotes={vi.fn()}
+        submitting={false}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    const checkbox = screen.getByRole('checkbox', { name: /Dokumen sudah langsung diterima klien/i });
+    fireEvent.click(checkbox);
+    expect(setUpdateStatus).toHaveBeenCalledWith('DITERIMA');
   });
 
   it('DocumentNumberingSection mengaktifkan tombol Simpan saat menerima 6 pola ter-normalisasi', () => {

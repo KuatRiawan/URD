@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowRight, ShareNetwork } from '@phosphor-icons/react';
+import { ArrowRight, ListBullets, ShareNetwork, SquaresFour } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
@@ -11,12 +11,24 @@ import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 import { DISTRIBUTION_STATUS_LABELS } from '../../lib/utils/format.js';
 import { DistributionFilterBar } from './components/DistributionFilterBar.jsx';
 import { DistributionTable } from './components/DistributionTable.jsx';
+import {
+  DistributionWorkflowList,
+  groupDistributionsByUnit
+} from './components/DistributionWorkflowList.jsx';
 import { UpdateDistributionModal } from './components/UpdateDistributionModal.jsx';
+import { RecordSuketModal } from './components/RecordSuketModal.jsx';
 import { PdfPreviewModal } from '../inspections/components/PdfPreviewModal.jsx';
+import { DocxPreviewModal } from '../inspections/components/DocxPreviewModal.jsx';
 
 function todayWibDateKey() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
 }
+
+const STATUS_TO_STAGE = {
+  SIAP_DIKIRIM: 'NEED_DINAS',
+  DIKIRIM: 'WAITING_SUKET',
+  DITERIMA: 'COMPLETED'
+};
 
 export function DocumentDistributionPage() {
   const { user } = useAuth();
@@ -48,13 +60,20 @@ export function DocumentDistributionPage() {
     }
   }, [feedback, toast]);
 
-  // Filters
+  // View Mode & Filters
+  const [viewMode, setViewMode] = useState('workflow');
+  const [stageFilter, setStageFilter] = useState(() => STATUS_TO_STAGE[urlStatus] || '');
   const [searchQuery, setSearchQuery] = useState('');
   const [targetFilter, setTargetFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState(urlStatus);
 
   useEffect(() => {
     setStatusFilter(urlStatus);
+    if (urlStatus && STATUS_TO_STAGE[urlStatus]) {
+      setStageFilter(STATUS_TO_STAGE[urlStatus]);
+    } else if (!urlStatus) {
+      setStageFilter('');
+    }
   }, [urlStatus]);
 
   const handleStatusChange = (nextStatus) => {
@@ -75,7 +94,7 @@ export function DocumentDistributionPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalError, setModalError] = useState('');
   const [updateStatus, setUpdateStatus] = useState('DIKIRIM');
-  const [dispatchMedia, setDispatchMedia] = useState('KURIR_FISIK');
+  const [dispatchMedia, setDispatchMedia] = useState('LANGSUNG');
   const [dispatchDate, setDispatchDate] = useState('');
   const [reason, setReason] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
@@ -83,6 +102,13 @@ export function DocumentDistributionPage() {
   const [applyToSiblings, setApplyToSiblings] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const submitInFlightRef = useRef(false);
+
+  // Record Suket Terbit Modal
+  const [suketUnit, setSuketUnit] = useState(null);
+  const [suketModalOpen, setSuketModalOpen] = useState(false);
+  const [suketError, setSuketError] = useState('');
+  const [suketSubmitting, setSuketSubmitting] = useState(false);
+  const suketInFlightRef = useRef(false);
 
   const siblingItems = selectedItem
     ? distributions.filter(
@@ -95,11 +121,19 @@ export function DocumentDistributionPage() {
       )
     : [];
 
-  // BAST PDF Preview Modal
-  const [bastPreviewOpen, setBastPreviewOpen] = useState(false);
-  const [bastPreviewUrl, setBastPreviewUrl] = useState(null);
-  const [bastPreviewTitle, setBastPreviewTitle] = useState('');
-  const [bastPreviewFilename, setBastPreviewFilename] = useState('');
+  // PDF Preview Modal (shared for BAST & LHPP PDF)
+  const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
+  const [pdfPreviewTitle, setPdfPreviewTitle] = useState('');
+  const [pdfPreviewFilename, setPdfPreviewFilename] = useState('');
+
+  // DOCX Preview Modal (for uploaded Word LHPP)
+  const [docxPreview, setDocxPreview] = useState({
+    open: false,
+    blob: null,
+    title: '',
+    filename: ''
+  });
 
   const loadData = useCallback(async (isRefresh = false) => {
     try {
@@ -110,9 +144,10 @@ export function DocumentDistributionPage() {
       const [listRes, summaryRes] = await Promise.all([
         api.get('/distributions', {
           params: {
+            limit: 100,
             q: searchQuery || undefined,
-            targetDestination: targetFilter || undefined,
-            status: statusFilter || undefined,
+            targetDestination: viewMode === 'table' ? (targetFilter || undefined) : undefined,
+            status: viewMode === 'table' ? (statusFilter || undefined) : undefined,
             objectId: objectIdFilter || undefined
           }
         }),
@@ -129,7 +164,7 @@ export function DocumentDistributionPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [searchQuery, targetFilter, statusFilter, objectIdFilter]);
+  }, [searchQuery, targetFilter, statusFilter, objectIdFilter, viewMode]);
 
   useEffect(() => {
     loadData();
@@ -137,7 +172,29 @@ export function DocumentDistributionPage() {
 
   useAutoSync(() => loadData(true));
 
+  const allUnits = useMemo(() => groupDistributionsByUnit(distributions), [distributions]);
+
+  const stageCounts = useMemo(() => {
+    const counts = {
+      ALL: allUnits.length,
+      NEED_DINAS: 0,
+      WAITING_SUKET: 0,
+      NEED_CLIENT: 0,
+      COMPLETED: 0
+    };
+    for (const u of allUnits) {
+      if (counts[u.stage] !== undefined) counts[u.stage] += 1;
+    }
+    return counts;
+  }, [allUnits]);
+
+  const visibleUnits = useMemo(() => {
+    if (!stageFilter) return allUnits;
+    return allUnits.filter((u) => u.stage === stageFilter);
+  }, [allUnits, stageFilter]);
+
   const openUpdateModal = (item) => {
+    const target = item.target_destination || item.recipient_target;
     setSelectedItem(item);
     setModalError('');
     setReason('');
@@ -145,11 +202,97 @@ export function DocumentDistributionPage() {
       item.dispatched_at ? String(item.dispatched_at).slice(0, 10) : todayWibDateKey()
     );
     setUpdateStatus(item.status === 'DIKIRIM' ? 'DITERIMA' : 'DIKIRIM');
-    setDispatchMedia(item.dispatch_media || 'KURIR_FISIK');
+    setDispatchMedia(
+      item.dispatch_media || (target === 'DISNAKER' ? 'LANGSUNG' : 'PORTAL')
+    );
     setTrackingNumber(item.tracking_reference || item.tracking_number || '');
     setDispatchNotes(item.notes || '');
     setApplyToSiblings(true);
     setModalOpen(true);
+  };
+
+  const handleSendToClient = (unit) => {
+    const primaryClientRow = unit.lhppClientRow || unit.bapClientRow;
+    if (!primaryClientRow) return;
+    openUpdateModal(primaryClientRow);
+  };
+
+  const handleOpenRecordSuket = (unit) => {
+    setSuketUnit(unit);
+    setSuketError('');
+    setSuketModalOpen(true);
+  };
+
+  const handleRecordSuketSubmit = async ({ suketNo, issuedDate, validUntil, issuer, notes, scanFile }) => {
+    if (!suketUnit?.dinasRow || suketSubmitting || suketInFlightRef.current) return;
+    suketInFlightRef.current = true;
+    setSuketSubmitting(true);
+    setSuketError('');
+    try {
+      const res = await api.post(`/distributions/${suketUnit.dinasRow.id}/suket-issued`, {
+        suketNo,
+        issuedDate,
+        validUntil,
+        issuer,
+        notes
+      });
+      const savedSuketId = res.data?.suket?.id;
+      if (scanFile && savedSuketId) {
+        const fd = new FormData();
+        fd.append('file', scanFile);
+        await api.post(`/suket/${savedSuketId}/scan`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+      }
+      setSuketModalOpen(false);
+      setSuketUnit(null);
+      setFeedback(`Suket ${suketNo} berhasil dicatat. Unit siap dikirim ke klien.`);
+      loadData(true);
+    } catch (err) {
+      const msg = err?.response?.data?.error?.message || 'Gagal mencatat Suket terbit.';
+      setSuketError(msg);
+      toast(msg, 'error');
+    } finally {
+      suketInFlightRef.current = false;
+      setSuketSubmitting(false);
+    }
+  };
+
+  const handlePrintLhpp = async (unit) => {
+    if (!unit?.lhppId) return;
+    const isWordUpload =
+      Boolean(unit.lhppSourceFileId) &&
+      unit.lhppSourceFileMime &&
+      !unit.lhppSourceFileMime.includes('pdf');
+    try {
+      if (isWordUpload) {
+        const res = await api.get(`/lhpp/${unit.lhppId}/uploaded-document`, {
+          responseType: 'blob'
+        });
+        const blob = new Blob([res.data], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        });
+        setDocxPreview({
+          open: true,
+          blob,
+          title: `LHPP (Word): ${unit.lhppNo || unit.object_name}`,
+          filename: unit.lhppSourceFileName || `LHPP-${(unit.lhppNo || 'Dokumen').replace(/[/\s]/g, '-')}.docx`
+        });
+        return;
+      }
+
+      const res = await api.get(`/lhpp/${unit.lhppId}/pdf`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      setPdfPreviewUrl((prev) => {
+        if (prev) window.URL.revokeObjectURL(prev);
+        return url;
+      });
+      setPdfPreviewTitle(`LHPP: ${unit.lhppNo || unit.object_name}`);
+      setPdfPreviewFilename(`LHPP-${(unit.lhppNo || unit.object_name || 'Dokumen').replace(/[/\s]/g, '-')}.pdf`);
+      setPdfPreviewOpen(true);
+    } catch (err) {
+      setError(err?.response?.data?.error?.message || 'Gagal membuka berkas LHPP untuk dicetak.');
+    }
   };
 
   const handlePreviewBast = async (orderId, refName) => {
@@ -159,19 +302,22 @@ export function DocumentDistributionPage() {
       });
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const filename = `BAST-${(refName || 'Booking').replace(/[/\s]/g, '-')}.pdf`;
-      setBastPreviewUrl(url);
-      setBastPreviewTitle(`Pratinjau BAST: ${refName || 'Booking'}`);
-      setBastPreviewFilename(filename);
-      setBastPreviewOpen(true);
+      setPdfPreviewUrl((prev) => {
+        if (prev) window.URL.revokeObjectURL(prev);
+        return url;
+      });
+      setPdfPreviewTitle(`Pratinjau BAST: ${refName || 'Booking'}`);
+      setPdfPreviewFilename(filename);
+      setPdfPreviewOpen(true);
     } catch (err) {
       setError(err?.response?.data?.error?.message || 'Gagal memuat pratinjau BAST PDF.');
     }
   };
 
-  const closeBastPreview = () => {
-    if (bastPreviewUrl) window.URL.revokeObjectURL(bastPreviewUrl);
-    setBastPreviewUrl(null);
-    setBastPreviewOpen(false);
+  const closePdfPreview = () => {
+    if (pdfPreviewUrl) window.URL.revokeObjectURL(pdfPreviewUrl);
+    setPdfPreviewUrl(null);
+    setPdfPreviewOpen(false);
   };
 
   const handleDownloadBast = async (orderId, refName) => {
@@ -252,52 +398,93 @@ export function DocumentDistributionPage() {
     }
   };
 
+  const tabs = viewMode === 'workflow'
+    ? [
+        { value: '', label: 'Semua', count: stageCounts.ALL },
+        { value: 'NEED_DINAS', label: '1. Kirim Dinas', count: stageCounts.NEED_DINAS, tone: 'amber' },
+        { value: 'WAITING_SUKET', label: '2. Tunggu Suket', count: stageCounts.WAITING_SUKET, tone: 'blue' },
+        { value: 'NEED_CLIENT', label: '3. Kirim Klien', count: stageCounts.NEED_CLIENT, tone: 'amber' },
+        { value: 'COMPLETED', label: 'Selesai', count: stageCounts.COMPLETED, tone: 'emerald' }
+      ]
+    : [
+        { value: '', label: 'Semua', count: summary.total_records || 0 },
+        { value: 'SIAP_DIKIRIM', label: 'Siap Dikirim', count: summary.ready_to_dispatch || 0, tone: 'amber' },
+        { value: 'DIKIRIM', label: 'Dalam Pengiriman', count: summary.dispatched || 0, tone: 'blue' },
+        { value: 'DITERIMA', label: 'Telah Diterima', count: summary.received || 0, tone: 'emerald' }
+      ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title={isReadOnly ? 'Monitoring Distribusi Dokumen K3' : 'Distribusi Dokumen K3'}
-        subtitle="Pelacakan pengiriman BAP dan LHPP ke klien serta Disnaker."
+        subtitle="Alur ringkas: 1. Kirim LHPP ke Dinas → 2. Catat Suket Terbit → 3. Kirim Paket ke Klien."
         actions={
-          canManageDistribution ? (
-            <div className="ml-auto sm:ml-0">
+          <div className="flex items-center gap-2 ml-auto sm:ml-0">
+            <div className="inline-flex rounded-xl border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#151821] p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('workflow')}
+                aria-pressed={viewMode === 'workflow'}
+                className={`min-h-8 px-2.5 rounded-[10px] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                  viewMode === 'workflow'
+                    ? 'bg-[#C81E1E] text-white'
+                    : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
+                }`}
+              >
+                <SquaresFour size={14} weight={viewMode === 'workflow' ? 'fill' : 'regular'} />
+                <span>Alur Ringkas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                aria-pressed={viewMode === 'table'}
+                className={`min-h-8 px-2.5 rounded-[10px] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-[#C81E1E] text-white'
+                    : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
+                }`}
+              >
+                <ListBullets size={14} weight={viewMode === 'table' ? 'bold' : 'regular'} />
+                <span>Daftar Rinci</span>
+              </button>
+            </div>
+            {canManageDistribution && (
               <InfoHintButton
-                title="Panduan Distribusi & Suket"
+                title="Alur 3 Langkah Distribusi"
                 label="Panduan Distribusi Dokumen"
                 items={[
-                  'Catat pengiriman dokumen (BAP/LHPP) beserta media dan nomor resi/bukti.',
-                  'Konfirmasi status Diterima setelah dokumen diterima klien atau Disnaker.',
-                  'Untuk LHPP ke Disnaker yang sudah dikirim, lanjutkan pencatatan di Registri Suket.'
+                  '1. Print/unduh LHPP yang sudah di-ACC AK3 lalu kirim ke Disnaker.',
+                  '2. Saat Suket/Sertifikat terbit, klik Catat Suket Terbit langsung dari kartu unit.',
+                  '3. Kirim paket dokumen ke klien (LHPP + BAP tergabung dalam 1 simpan).'
                 ]}
                 footer={
                   <Link
-                    to="/app/suket?view=register"
+                    to="/app/suket"
                     className="inline-flex items-center gap-1 font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
                   >
-                    <span>Buka Suket Belum Dicatat</span>
+                    <span>Buka Registri Suket Lengkap</span>
                     <ArrowRight size={13} weight="bold" />
                   </Link>
                 }
               />
-            </div>
-          ) : null
+            )}
+          </div>
         }
       />
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Ringkasan status distribusi">
-        {[
-          { value: '', label: 'Semua', count: summary.total_records || 0 },
-          { value: 'SIAP_DIKIRIM', label: 'Siap Dikirim', count: summary.ready_to_dispatch || 0, tone: 'amber' },
-          { value: 'DIKIRIM', label: 'Dalam Pengiriman', count: summary.dispatched || 0, tone: 'blue' },
-          { value: 'DITERIMA', label: 'Telah Diterima', count: summary.received || 0, tone: 'emerald' }
-        ].map((tab) => {
-          const active = statusFilter === tab.value;
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tahap distribusi dokumen">
+        {tabs.map((tab) => {
+          const active = (viewMode === 'workflow' ? stageFilter : statusFilter) === tab.value;
           return (
             <button
               key={tab.value || 'ALL'}
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => handleStatusChange(tab.value)}
+              onClick={() => {
+                if (viewMode === 'workflow') setStageFilter(tab.value);
+                else handleStatusChange(tab.value);
+              }}
               className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#C81E1E] border-[#C81E1E] text-white shadow-xs'
@@ -325,33 +512,67 @@ export function DocumentDistributionPage() {
         })}
       </div>
 
-      <DistributionFilterBar
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        targetFilter={targetFilter}
-        setTargetFilter={setTargetFilter}
-        statusFilter={statusFilter}
-        setStatusFilter={handleStatusChange}
-        onReset={() => {
-          setSearchQuery('');
-          setTargetFilter('');
-          setStatusFilter('');
-          setSearchParams(
-            (prev) => {
-              const next = new URLSearchParams(prev);
-              next.delete('status');
-              next.delete('objectId');
-              return next;
-            },
-            { replace: true }
-          );
-        }}
-      />
+      {viewMode === 'table' ? (
+        <DistributionFilterBar
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          targetFilter={targetFilter}
+          setTargetFilter={setTargetFilter}
+          statusFilter={statusFilter}
+          setStatusFilter={handleStatusChange}
+          onReset={() => {
+            setSearchQuery('');
+            setTargetFilter('');
+            setStatusFilter('');
+            setStageFilter('');
+            setSearchParams(
+              (prev) => {
+                const next = new URLSearchParams(prev);
+                next.delete('status');
+                next.delete('objectId');
+                return next;
+              },
+              { replace: true }
+            );
+          }}
+        />
+      ) : (
+        <div className="bg-white dark:bg-[#151821] p-3 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Cari unit distribusi"
+            placeholder="Cari klien, unit, nomor Booking/PO, LHPP, atau resi..."
+            className="w-full h-9 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] px-3 text-xs text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
+          />
+        </div>
+      )}
 
       {loading ? (
         <LoadingState message="Memuat daftar distribusi dokumen..." />
       ) : error ? (
         <ErrorBanner message={error} onRetry={() => loadData(true)} />
+      ) : viewMode === 'workflow' ? (
+        visibleUnits.length === 0 ? (
+          <EmptyState
+            icon={ShareNetwork}
+            title="Tidak Ada Unit di Tahap Ini"
+            description="Dokumen BAP dan LHPP yang telah disahkan AK3 akan otomatis muncul pada antrean 3 langkah ini."
+          />
+        ) : (
+          <DistributionWorkflowList
+            units={visibleUnits}
+            highlightObjectId={objectIdFilter}
+            canManageDistribution={canManageDistribution}
+            onPrintLhpp={handlePrintLhpp}
+            onSendToDinas={openUpdateModal}
+            onRecordSuket={handleOpenRecordSuket}
+            onSendToClient={handleSendToClient}
+            onPreviewBast={handlePreviewBast}
+            onDownloadBast={handleDownloadBast}
+          />
+        )
       ) : distributions.length === 0 ? (
         <EmptyState
           icon={ShareNetwork}
@@ -396,12 +617,32 @@ export function DocumentDistributionPage() {
         onSubmit={handleUpdateSubmit}
       />
 
+      <RecordSuketModal
+        open={suketModalOpen}
+        onClose={() => {
+          setSuketError('');
+          setSuketModalOpen(false);
+        }}
+        unit={suketUnit}
+        submitting={suketSubmitting}
+        error={suketError}
+        onSubmit={handleRecordSuketSubmit}
+      />
+
       <PdfPreviewModal
-        open={bastPreviewOpen}
-        onClose={closeBastPreview}
-        pdfUrl={bastPreviewUrl}
-        title={bastPreviewTitle}
-        filename={bastPreviewFilename}
+        open={pdfPreviewOpen}
+        onClose={closePdfPreview}
+        pdfUrl={pdfPreviewUrl}
+        title={pdfPreviewTitle}
+        filename={pdfPreviewFilename}
+      />
+
+      <DocxPreviewModal
+        open={docxPreview.open}
+        onClose={() => setDocxPreview({ open: false, blob: null, title: '', filename: '' })}
+        docxBlob={docxPreview.blob}
+        title={docxPreview.title}
+        filename={docxPreview.filename}
       />
     </div>
   );
