@@ -10,7 +10,12 @@ import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
 import { isMaskedSecret, testSmtpConnection, testWhatsAppConnection } from '../../services/notifier.js';
-import { invalidateSettingsCache, resolveWhatsAppProvider } from '../../services/system-settings-service.js';
+import {
+  DEFAULT_AUTO_NUMBERING,
+  invalidateSettingsCache,
+  normalizeAutoNumbering,
+  resolveWhatsAppProvider
+} from '../../services/system-settings-service.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/http.js';
 import { assertSafeExternalUrl, assertSafeSmtpHost } from '../../utils/network-safety.js';
@@ -197,6 +202,7 @@ function sqlLiteral(val) {
   if (val === null || val === undefined) return 'NULL';
   if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
   if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
+  if (Buffer.isBuffer(val)) return `decode('${val.toString('hex')}', 'hex')`;
   if (val instanceof Date) return `'${val.toISOString()}'`;
   if (typeof val === 'object') {
     return `'${JSON.stringify(val).replace(/'/g, "''")}'::jsonb`;
@@ -229,7 +235,7 @@ async function generateGenuineSqlDump(backupMeta) {
     `SET lock_timeout = 0;`,
     `SET client_encoding = 'UTF8';`,
     `SET standard_conforming_strings = on;`,
-    `SET session_replication_role = 'replica';`,
+    `DO $$ BEGIN SET session_replication_role = 'replica'; EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;`,
     ``
   ];
 
@@ -264,7 +270,23 @@ async function generateGenuineSqlDump(backupMeta) {
     }
   }
 
-  lines.push(`SET session_replication_role = 'origin';`);
+  const { rows: seqRows } = await query(
+    `SELECT sequencename, last_value
+     FROM pg_sequences
+     WHERE schemaname = 'public' AND last_value IS NOT NULL
+     ORDER BY sequencename ASC`
+  );
+  if (seqRows.length > 0) {
+    lines.push(`-- Restore sequence positions`);
+    for (const s of seqRows) {
+      if (/^[a-z_][a-z0-9_]*$/i.test(String(s.sequencename))) {
+        lines.push(`SELECT pg_catalog.setval('public."${s.sequencename}"', ${Number(s.last_value)}, true);`);
+      }
+    }
+    lines.push('');
+  }
+
+  lines.push(`DO $$ BEGIN SET session_replication_role = 'origin'; EXCEPTION WHEN insufficient_privilege THEN NULL; END $$;`);
   lines.push(`COMMIT;`);
   lines.push(`-- END OF URD POSTGRESQL DUMP (${totalRows} total rows exported)`);
 
@@ -392,9 +414,20 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
         continue;
       }
       settingsMap[row.key] = {
-        value: maskSensitiveSetting(row.key, row.value),
+        value:
+          row.key === 'auto_numbering'
+            ? normalizeAutoNumbering(row.value)
+            : maskSensitiveSetting(row.key, row.value),
         description: row.description,
         updatedAt: row.updated_at
+      };
+    }
+
+    if (!settingsMap.auto_numbering) {
+      settingsMap.auto_numbering = {
+        value: { ...DEFAULT_AUTO_NUMBERING },
+        description: 'Standar format penomoran otomatis dokumen resmi URD',
+        updatedAt: new Date().toISOString()
       };
     }
 
@@ -453,7 +486,10 @@ router.get('/keys/:key', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'), async (req, 
     return res.json({
       setting: {
         ...rows[0],
-        value: maskSensitiveSetting(key, rows[0].value)
+        value:
+          key === 'auto_numbering'
+            ? normalizeAutoNumbering(rows[0].value)
+            : maskSensitiveSetting(key, rows[0].value)
       }
     });
   } catch (err) {

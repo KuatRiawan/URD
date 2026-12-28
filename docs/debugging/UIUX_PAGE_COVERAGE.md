@@ -1,7 +1,7 @@
 # URD — UI/UX Page & Modal Coverage Matrix (Stage 6 + 6.1)
 
 - **Branch:** `feature/uiux-final-audit` (baseline Stage 6 `f4a282a`, dari `develop` `c95bbe3`)
-- **Terakhir diperbarui:** 28 Desember 2026 (Stage 6.1 Gap Closure)
+- **Terakhir diperbarui:** 28 Desember 2026 (Stage 6.2 Final Operational Validation)
 - **Aturan Pelaporan:** Status dipisah tegas menjadi 3 dimensi — tidak ada halaman yang diberi `PASS` menyeluruh hanya karena *zero-overflow*.
   - **`VISUAL`** — layout, typography, alignment, warna light/dark mode, dan responsivitas (9 viewport pada Stage 6 + screenshot Stage 6.1).
   - **`INTERACTION`** — tombol, modal, dropdown, form, validasi kosong/invalid, filter, tab, pagination, `Escape`, loading/error feedback.
@@ -53,7 +53,7 @@
 | `/app/dashboard` (`ManagementDashboardView`, `WorkQueueWidget`) | **PASS (Live)** (`1440`) | **PASS (Auto)** (`AdminKantorWorkspaceV2.test.jsx`, `Stage6UiUxRemediation.test.jsx`) | **PASS (Live)** | CSV export tampil dengan `?period=`. Screenshot `admin-kantor-dashboard-1440.png`. |
 | `/app/lhpp` QC (`LhppDetailModal` Admin Review) | **PASS (Live)** (`1440`) | **PASS (Live)** (validasi alasan kosong → error inline) | **PASS (Live)** (dropdown AK3 memuat Manager WITH SKP, mengecualikan Manager WITHOUT SKP, teruskan → `MENUNGGU_PENGESAHAN_AK3`) | Screenshot `admin-qc-lhpp-1440.png`, `admin-lhpp-1440.png`. |
 | `/app/lhpp?view=monitoring` (`LhppMonitoringView`) | **PASS (Live)** (`390`, `1440`) | **PASS (Auto)** (`LhppMonitoringView.test.jsx`) | **PASS (Auto)** | `useDialogFocus` posisional diperbaiki. |
-| `/app/distributions` (`DocumentDistributionPage`, `DistributionTable`, `UpdateDistributionModal`) | **PASS (Live)** (`1440`, `390` modal) | **PASS (Live)** (validasi resi kosong `KURIR_FISIK` lulus, `overflowX=0` di `390px`) | **PASS (Live)** (4 baris distribusi QA BAP/LHPP muncul otomatis; penyimpanan resi end-to-end belum disubmit karena selector placeholder di skrip) | Screenshot `admin-distributions-populated-1440.png`, `admin-distributions-modal-390.png`, `admin-distributions-390.png`. |
+| `/app/distributions` (`DocumentDistributionPage`, `DistributionTable`, `UpdateDistributionModal`) | **PASS (Live)** (`1440`, `390` modal) | **PASS (Live)** (resi kosong `KURIR_FISIK` ditolak, HTTP `500` recovery + nilai input utuh, double-click hanya 1 `PATCH` via `submitInFlightRef`, modal terkunci saat `submitting`, `overflowX=0` di `390px`) | **PASS (Live)** (`DIKIRIM` + `RESI-QA-S62-20261228` persist pasca-reload, `document_distributions` & `lhpp_documents` sinkron, `audit_logs` `DOCUMENT_DISTRIBUTION_UPDATE` lengkap 10 field, 409 duplikat & 400 resi kosong terverifikasi otomatis) | Screenshot `stage6-2-evidence/01-dist-before.png` s.d. `06-dist-after-reload.png`. |
 | `/app/suket` (`SuketPage`, `SuketDetailModal`) | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **PASS (Auto)** (`OperationalTracking.test.jsx`) | **PASS (Auto)** | Preview `Dokumen & Label Resmi` di luar `{canManage}`. |
 | `/app/orders`, `/app/schedule`, `/app/objects`, `/app/clients`, `/app/issues`, `/app/bap`, `/app/history`, `/app/reminders`, `/app/notifications`, `/app/settings` | **PASS (Live)** (`320`, `390`, `768`, `1440`) | **STATIC** | **STATIC** | Zero overflow. |
 
@@ -73,7 +73,7 @@
 |---|---|---|---|---|
 | `/app/dashboard` (`SuperAdminDashboardView`) | **PASS (Live)** (9 viewport) | **PASS (Auto)** (`SuperAdminWorkspace.test.jsx`) | **PASS (Live)** | Nested `<Link><Button>` fixed. |
 | `/app/users?tab=competencies` (`InspectorCompetencyTab`, `UserTable`, `UserDetailDrawer`) | **PASS (Live)** (9 viewport + `390`) | **PASS (Live)** (filter pill wrap) | **PASS (Live)** (`POST /inspectors/:id/competencies` `201` untuk Inspector & Manager) | Screenshot `superadmin-users-390.png`. |
-| `/app/settings` (`DocumentNumberingSection`, `CompanyProfile`, `EquipmentMaster`, `Gateways`, `ReminderTemplates`, `DatabaseBackups`, `SystemInfo`, `IdCardTab`) | **PASS (Live)** (9 viewport + `1440` light & dark) | **PASS (Live)** (pola penomoran tanpa `{COUNTER}` menonaktifkan tombol Simpan!) | **PASS (BE+UI)** (Stage 5.1 rate limit backups terverifikasi) | Screenshot `superadmin-settings-light-1440.png`, `superadmin-settings-dark-1440.png`, `superadmin-settings-dark-1366.png`. |
+| `/app/settings` (`DocumentNumberingSection`, `CompanyProfile`, `EquipmentMaster`, `Gateways`, `ReminderTemplates`, `DatabaseBackups`, `SystemInfo`, `IdCardTab`) | **PASS (Live)** (9 viewport + `1440` light & dark) | **PASS (Live)** (6/6 badge `Pola Valid`, `0` warning `{COUNTER}`, tombol Simpan aktif setelah normalisasi `auto_numbering`) | **PASS (BE+UI)** (Stage 5.1 rate limit backups + Stage 6.2 normalisasi legacy `auto_numbering` + backup SQL dump `setval` & SHA-256) | Screenshot `07-settings-numbering-fixed.png`, `superadmin-settings-light-1440.png`, `superadmin-settings-dark-1440.png`. |
 | `/app/audit-logs` (`AuditLogPage`) | **PASS (Live)** (`320`, `390`, `1440`) | **PASS (Auto)** (`AuditLogPage.test.jsx`) | **PASS (Auto)** | Kartu mobile `<button>`, `dark:bg-slate-850/*` fixed. |
 | `/app/orders`, `/app/lhpp`, `/app/bap` | **PASS (Live)** (9 viewport) | **STATIC** | **PASS (BE)** (`352/352`) | Zero overflow. |
 

@@ -2437,9 +2437,16 @@ router.get('/:id/bast.pdf', authorize('ADMIN_SISTEM','ADMIN_KANTOR','PIMPINAN','
     const order = orderRes.rows[0];
 
     const unitRows = await listBastUnits(id);
+    const counterMatch = String(order.order_no || '').match(/(\d+)\s*$/);
+    const seqCounter = counterMatch ? Number(counterMatch[1]) : 1;
+    const bastNo = await formatDocumentNumber('bast', {
+      counter: seqCounter,
+      date: order.po_date || order.created_at || new Date()
+    }).catch(() => undefined);
 
     const bastBuffer = await generateBastPdfBuffer({
       id: order.id,
+      bast_no: bastNo,
       order_no: order.order_no,
       po_number: order.po_number,
       client_name: order.client_name,

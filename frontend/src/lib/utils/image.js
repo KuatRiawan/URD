@@ -3,10 +3,15 @@
 async function decodeImageSource(file) {
   if (typeof createImageBitmap === 'function') {
     try {
-      const bitmap = await createImageBitmap(file);
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
       return { source: bitmap, width: bitmap.width, height: bitmap.height, cleanup: () => bitmap.close?.() };
     } catch {
-      // Fallback ke elemen Image jika createImageBitmap gagal di perangkat seluler tertentu
+      try {
+        const bitmap = await createImageBitmap(file);
+        return { source: bitmap, width: bitmap.width, height: bitmap.height, cleanup: () => bitmap.close?.() };
+      } catch {
+        // Fallback ke elemen Image jika createImageBitmap gagal di perangkat seluler tertentu
+      }
     }
   }
   return new Promise((resolve, reject) => {

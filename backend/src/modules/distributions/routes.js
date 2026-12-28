@@ -10,6 +10,7 @@ import { validate } from '../../middleware/validate.js';
 import { query, withTransaction } from '../../database/pool.js';
 import { recordAudit } from '../../services/audit.js';
 import { generateBastPdfBuffer } from '../../services/pdf-generator.js';
+import { formatDocumentNumber } from '../../services/system-settings-service.js';
 import { AppError } from '../../utils/http.js';
 
 const router = Router();
@@ -423,7 +424,18 @@ router.patch(
             action: 'DOCUMENT_DISTRIBUTION_UPDATE',
             entity: 'document_distributions',
             entityId: id,
-            summary: { status, trackingReference },
+            summary: {
+              previousStatus: existing.status,
+              status,
+              documentType: existing.document_type,
+              documentNo: existing.document_no,
+              targetDestination: existing.target_destination,
+              recipientName: existing.recipient_name,
+              dispatchMedia: nextMedia,
+              dispatchDate: day,
+              trackingReference: nextRef,
+              notes: nextNotes
+            },
             ip: req.ip
           },
           db
@@ -473,9 +485,16 @@ router.get(
 
       // Ambil seluruh unit di PO beserta nomor LHPP, BAP, dan Suket tanpa duplikasi baris
       const unitRows = await listBastUnits(orderId);
+      const counterMatch = String(order.order_no || '').match(/(\d+)\s*$/);
+      const seqCounter = counterMatch ? Number(counterMatch[1]) : 1;
+      const bastNo = await formatDocumentNumber('bast', {
+        counter: seqCounter,
+        date: order.po_date || order.created_at || new Date()
+      }).catch(() => undefined);
 
       const bastBuffer = await generateBastPdfBuffer({
         id: order.id,
+        bast_no: bastNo,
         order_no: order.order_no,
         po_number: order.po_number,
         client_name: order.client_name,

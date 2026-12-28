@@ -16,7 +16,7 @@ const DEFAULT_COMPANY_PROFILE = {
   director_name: 'Direktur PT Upaya Riksa Daya'
 };
 
-const DEFAULT_AUTO_NUMBERING = {
+export const DEFAULT_AUTO_NUMBERING = {
   order_prefix: 'PO-URD/{YEAR}/{MONTH}/{COUNTER}',
   assignment_prefix: 'ST-URD/{YEAR}/{ROMAN_MONTH}/{COUNTER}',
   bap_prefix: 'BAP/URD/{ROMAN_MONTH}/{YEAR}/{COUNTER}',
@@ -24,6 +24,68 @@ const DEFAULT_AUTO_NUMBERING = {
   suket_prefix: '566/{COUNTER}/DTKT/{YEAR}',
   bast_prefix: 'BAST-URD/{YEAR}/{MONTH}/{COUNTER}'
 };
+
+const LEGACY_PATTERN_KEY_MAP = {
+  order_prefix: 'po_pattern',
+  assignment_prefix: 'assignment_pattern',
+  bap_prefix: 'bap_pattern',
+  lhpp_prefix: 'lhpp_pattern',
+  suket_prefix: 'suket_pattern',
+  bast_prefix: 'bast_pattern'
+};
+
+const LEGACY_PREFIX_KEY_MAP = {
+  order_prefix: 'po_prefix'
+};
+
+function convertLegacyTokens(rawPattern) {
+  return String(rawPattern || '')
+    .trim()
+    .replace(/\{YYYY\}/g, '{YEAR}')
+    .replace(/\{MM\}/g, '{MONTH}')
+    .replace(/\{CAT\}/g, '{BIDANG_CODE}')
+    .replace(/\{SEQ(?::\d+)?\}/g, '{COUNTER}');
+}
+
+function hasCounterToken(pattern) {
+  const s = String(pattern || '').trim();
+  return s.length >= 5 && (s.includes('{COUNTER}') || s.includes('{SEQ}'));
+}
+
+export function normalizeAutoNumbering(stored) {
+  const src = stored && typeof stored === 'object' ? stored : {};
+  const result = { ...DEFAULT_AUTO_NUMBERING };
+
+  for (const field of Object.keys(DEFAULT_AUTO_NUMBERING)) {
+    const rawCanonical = typeof src[field] === 'string' ? src[field].trim() : '';
+    const convertedCanonical = convertLegacyTokens(rawCanonical);
+    if (hasCounterToken(convertedCanonical)) {
+      result[field] = convertedCanonical;
+      continue;
+    }
+
+    const legacyPatternKey = LEGACY_PATTERN_KEY_MAP[field];
+    const rawLegacyPattern = legacyPatternKey && typeof src[legacyPatternKey] === 'string'
+      ? src[legacyPatternKey].trim()
+      : '';
+    const convertedLegacyPattern = convertLegacyTokens(rawLegacyPattern);
+    if (hasCounterToken(convertedLegacyPattern)) {
+      result[field] = convertedLegacyPattern;
+      continue;
+    }
+
+    const legacyPrefixKey = LEGACY_PREFIX_KEY_MAP[field];
+    const barePrefix = rawCanonical || (legacyPrefixKey && typeof src[legacyPrefixKey] === 'string' ? src[legacyPrefixKey].trim() : '');
+    if (barePrefix) {
+      const cleaned = barePrefix.replace(/\/+$/, '');
+      result[field] = `${cleaned}/{YEAR}/{ROMAN_MONTH}/{COUNTER}`;
+    } else {
+      result[field] = DEFAULT_AUTO_NUMBERING[field];
+    }
+  }
+
+  return result;
+}
 
 let cachedSettings = null;
 let lastCacheTime = 0;

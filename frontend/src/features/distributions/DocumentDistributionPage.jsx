@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowRight, ShareNetwork } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
@@ -71,6 +71,7 @@ export function DocumentDistributionPage() {
   const [trackingNumber, setTrackingNumber] = useState('');
   const [dispatchNotes, setDispatchNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submitInFlightRef = useRef(false);
 
   // BAST PDF Preview Modal
   const [bastPreviewOpen, setBastPreviewOpen] = useState(false);
@@ -110,6 +111,7 @@ export function DocumentDistributionPage() {
 
   const openUpdateModal = (item) => {
     setSelectedItem(item);
+    setModalError('');
     setReason('');
     setDispatchDate(['DIKIRIM', 'DITERIMA'].includes(item.status) ? (item.dispatched_at || '').slice(0, 10) : '');
     setUpdateStatus(item.status === 'DIKIRIM' ? 'DITERIMA' : 'DIKIRIM');
@@ -161,7 +163,7 @@ export function DocumentDistributionPage() {
 
   const handleUpdateSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedItem) return;
+    if (!selectedItem || submitting || submitInFlightRef.current) return;
 
     const cleanRef = trackingNumber.trim();
     const cleanNotes = dispatchNotes.trim();
@@ -175,6 +177,7 @@ export function DocumentDistributionPage() {
       return;
     }
 
+    submitInFlightRef.current = true;
     try {
       setSubmitting(true);
       await api.patch(`/distributions/${selectedItem.id}/status`, {
@@ -196,6 +199,7 @@ export function DocumentDistributionPage() {
       setModalError(msg);
       toast(msg, 'error');
     } finally {
+      submitInFlightRef.current = false;
       setSubmitting(false);
     }
   };

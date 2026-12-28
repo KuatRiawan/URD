@@ -29,6 +29,7 @@ export function UpdateDistributionModal({
         type="button"
         variant="secondary"
         size="md"
+        disabled={submitting}
         onClick={onClose}
       >
         Batal
@@ -50,6 +51,8 @@ export function UpdateDistributionModal({
     <Modal
       open={open}
       onClose={onClose}
+      closeOnBackdrop={!submitting}
+      closeOnEscape={!submitting}
       title={selectedItem?.status === 'DIKIRIM' ? 'Konfirmasi Penerimaan' : 'Catat Pengiriman'}
       size="md"
       footer={modalFooter}
@@ -86,9 +89,10 @@ export function UpdateDistributionModal({
             </label>
             <select
               id="dist-status"
+              disabled={submitting}
               value={updateStatus}
               onChange={(e) => setUpdateStatus(e.target.value)}
-              className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-brand-500"
+              className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
             >
               <option value="DIKIRIM">Dalam Pengiriman (DIKIRIM)</option>
               <option value="DITERIMA" disabled={selectedItem.document_type === 'LHPP' && selectedItem.status !== 'DIKIRIM' && selectedItem.target_destination !== 'LAINNYA'}>Telah Diterima (DITERIMA)</option>
@@ -105,7 +109,8 @@ export function UpdateDistributionModal({
               </label>
               <input
                 id="dist-date"
-                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-brand-500"
+                disabled={submitting}
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
                 type="date"
                 required
                 value={dispatchDate}
@@ -121,7 +126,8 @@ export function UpdateDistributionModal({
               </label>
               <input
                 id="dist-reason"
-                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-brand-500"
+                disabled={submitting}
+                className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
                 required
                 maxLength={500}
                 value={reason}
@@ -135,9 +141,10 @@ export function UpdateDistributionModal({
             </label>
             <select
               id="dist-media"
+              disabled={submitting}
               value={dispatchMedia}
               onChange={(e) => setDispatchMedia(e.target.value)}
-              className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-brand-500"
+              className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
             >
               {DISPATCH_MEDIA_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -153,11 +160,12 @@ export function UpdateDistributionModal({
             </label>
             <input
               id="dist-tracking"
+              disabled={submitting}
               type="text"
               value={trackingNumber}
               onChange={(e) => setTrackingNumber(e.target.value)}
               placeholder="Contoh: JNE-0291823901 atau Surat Jalan No. 102"
-              className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
+              className="w-full min-h-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
             />
           </div>
 
@@ -167,11 +175,12 @@ export function UpdateDistributionModal({
             </label>
             <textarea
               id="dist-notes"
+              disabled={submitting}
               rows={3}
               value={dispatchNotes}
               onChange={(e) => setDispatchNotes(e.target.value)}
               placeholder="Nama penerima paket, foto tanda terima, atau keterangan serah terima..."
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
             />
           </div>
         </form>

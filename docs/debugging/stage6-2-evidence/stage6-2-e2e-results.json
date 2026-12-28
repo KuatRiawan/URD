@@ -1,0 +1,56 @@
+{
+  "openedModal": true,
+  "emptyValidationAlert": "Pengiriman via Kurir Fisik wajib mencantumkan nomor resi/AWB atau keterangan pengiriman.",
+  "api500Alert": "Simulasi server sibuk (HTTP 500) Stage 6.2",
+  "preservedTrackingAfter500": "RESI-QA-S62-20261228",
+  "patchRequestCountOnDoubleClick": 1,
+  "persistedAfterReloadInUi": true,
+  "dbDist": {
+    "status": "DIKIRIM",
+    "tracking_reference": "RESI-QA-S62-20261228",
+    "dispatch_media": "KURIR_FISIK",
+    "dispatch_date": "2026-12-28",
+    "recipient_name": "PT QA Stage61 967494",
+    "notes": "Uji distribusi Stage 6.2"
+  },
+  "dbLhpp": {
+    "client_distribution_status": "DIKIRIM",
+    "client_reference_no": "RESI-QA-S62-20261228",
+    "dinas_distribution_status": "BELUM_DIKIRIM",
+    "client_sent_at": "2026-12-28",
+    "dinas_sent_at": null
+  },
+  "dbAudit": {
+    "action": "DOCUMENT_DISTRIBUTION_UPDATE",
+    "summary": {
+      "notes": "Uji distribusi Stage 6.2",
+      "status": "DIKIRIM",
+      "documentNo": "LHPP-URD/2026/XII/0006",
+      "dispatchDate": "2026-12-28",
+      "documentType": "LHPP",
+      "dispatchMedia": "KURIR_FISIK",
+      "recipientName": "PT QA Stage61 967494",
+      "previousStatus": "SIAP_DIKIRIM",
+      "targetDestination": "KLIEN",
+      "trackingReference": "RESI-QA-S62-20261228"
+    },
+    "created_at": "2026-12-28T03:07:39.423Z"
+  },
+  "clickedSettingsTab": "Format Nomor Dokumen",
+  "numberingStats": {
+    "warnings": 0,
+    "validBadges": 6,
+    "saveEnabled": true,
+    "inputs": {
+      "pattern-order_prefix": "PO-URD-{YEAR}-{COUNTER}",
+      "pattern-assignment_prefix": "ST-URD/{YEAR}/{ROMAN_MONTH}/{COUNTER}",
+      "pattern-bap_prefix": "BAP-URD-{YEAR}{MONTH}-{COUNTER}",
+      "pattern-lhpp_prefix": "LHPP-URD-{BIDANG_CODE}-{YEAR}-{COUNTER}",
+      "pattern-suket_prefix": "560/URD/SUKET-K3/{YEAR}/{COUNTER}",
+      "pattern-bast_prefix": "BAST-URD/{YEAR}/{MONTH}/{COUNTER}"
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "unexpectedHttpErrors": []
+}

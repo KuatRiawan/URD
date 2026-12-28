@@ -47,17 +47,19 @@ export function buildReminderMessage(group, { templates = null, companyProfile =
     templates?.[stageKey]?.body ||
     templates?.[group.stage]?.whatsapp_body ||
     templates?.[group.stage]?.body ||
+    templates?.[`${stageKey}_message`] ||
     null;
 
   if (stageTpl && typeof stageTpl === 'string' && stageTpl.trim()) {
     return stageTpl
       .replace(/\{pic_name\}|\{CONTACT_NAME\}/g, firstUnit.contact_name || 'PIC K3')
-      .replace(/\{client_name\}|\{CLIENT_NAME\}/g, firstUnit.client_name || '')
+      .replace(/\{client_name\}|\{CLIENT_NAME\}|\{COMPANY_NAME\}/g, firstUnit.client_name || '')
       .replace(/\{days_remaining\}|\{DAYS_REMAINING\}/g, String(firstUnit.days_remaining ?? ''))
       .replace(/\{units\}|\{UNIT_LIST\}/g, units)
       .replace(/\{object_name\}|\{OBJECT_NAME\}/g, firstUnit.object_name || '')
+      .replace(/\{serial_number\}|\{SERIAL_NUMBER\}/g, firstUnit.serial_number || '-')
       .replace(/\{valid_until\}|\{VALID_UNTIL\}/g, formatDateId(firstUnit.valid_until))
-      .replace(/\{company_name\}|\{COMPANY_NAME\}/g, companyName)
+      .replace(/\{company_name\}/g, companyName)
       .replace(/\{company_phone\}/g, companyPhone)
       .replace(/\{company_email\}/g, companyEmail);
   }
@@ -174,7 +176,15 @@ export async function dispatchClientReminders() {
       done.filter((row) => row.completed === group.units.length).map((row) => row.channel)
     );
     const message = buildReminderMessage(group, { templates: reminderTemplates, companyProfile });
-    const subject = `Pengingat Perpanjangan Riksa Uji K3: ${firstUnit.client_name}`;
+    const stageKey = String(group.stage || '').toLowerCase();
+    const rawSubject = reminderTemplates?.[`${stageKey}_subject`];
+    const subject =
+      rawSubject && typeof rawSubject === 'string' && rawSubject.trim()
+        ? rawSubject
+            .replace(/\{client_name\}|\{CLIENT_NAME\}|\{COMPANY_NAME\}/g, firstUnit.client_name || '')
+            .replace(/\{object_name\}|\{OBJECT_NAME\}/g, firstUnit.object_name || '')
+            .replace(/\{valid_until\}|\{VALID_UNTIL\}/g, formatDateId(firstUnit.valid_until))
+        : `Pengingat Perpanjangan Riksa Uji K3: ${firstUnit.client_name}`;
 
     const idempPrefix = `${firstUnit.client_name}:${firstUnit.valid_until}:${group.stage}`;
     const attempts = [

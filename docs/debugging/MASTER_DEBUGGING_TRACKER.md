@@ -13,7 +13,7 @@
 | 3 | **Admin Kantor** | **COMPLETED lokal** *(A01/A06 diperbarui di Stage 5)* | 12 | 12 perubahan lokal | 335 BE, 104 FE, lint, build, alur API dan Chrome. Keputusan A01/A06 diselaraskan pada Stage 5 | [ADMIN_DEBUG_REPORT.md](ADMIN_DEBUG_REPORT.md) |
 | 4 | **Manager (`PIMPINAN`/`MANAGER`)** | **COMPLETED lokal** | 16 | 16 | PASS (341/341 BE, 110/110 FE, Lint/Build, Live E2E 10/10, 6-Viewport 42/42; HP fisik `NOT TESTED`) | [MANAGER_DEBUG_REPORT.md](MANAGER_DEBUG_REPORT.md) |
 | 5 | **Super Admin / Admin Sistem + AK3 Competency** | **FINAL ACCEPTED lokal (Stage 5.1 PASS)** | 12 (+2 Stage 5.1) | 14 | PASS lokal (35/35 BE [352/352] terverifikasi, 30/30 FE [115/115], ESLint 0/0, Vite build PASS, Live E2E rate limiter & AK3 PASS, 0 akun QA aktif; HP fisik, produksi, WA/SMTP nyata `NOT TESTED`) | [SUPER_ADMIN_DEBUG_REPORT.md](SUPER_ADMIN_DEBUG_REPORT.md) · [STAGE_5_1_FINAL_VERIFICATION_REPORT.md](STAGE_5_1_FINAL_VERIFICATION_REPORT.md) |
-| 6 | **Full UI/UX Audit, Remediation & Gap Closure (All Roles)** | **COMPLETED lokal (Stage 6 + 6.1)** (`feature/uiux-final-audit`) | 9 P0 + 14 P1 + 9 kelompok P2 | 32 kelompok (62 file FE) | PASS lokal (31/31 FE [123/123], 35/35 BE [352/352], ESLint 0/0, Build PASS, 300/300 Chrome 9-viewport zero overflow, isolated-QA E2E 29/31 direct + DB snapshot `v2`/`PIMPINAN`/`URD-52DE4FB62D`, `activeQaUsers=0`; HP/kamera fisik, WA/SMTP live, PG 16 prod `NOT TESTED`) | [UIUX_FINAL_AUDIT_REPORT.md](UIUX_FINAL_AUDIT_REPORT.md) · [STAGE_6_1_GAP_CLOSURE_REPORT.md](STAGE_6_1_GAP_CLOSURE_REPORT.md) · [UIUX_PAGE_COVERAGE.md](UIUX_PAGE_COVERAGE.md) |
+| 6 | **Full UI/UX Audit, Remediation & Operational Readiness (All Roles)** | **COMPLETED lokal (Stage 6 + 6.1 + 6.2)** (`feature/uiux-final-audit`) | 9 P0 + 14 P1 + 9 P2 + 6 Stage 6.2 | 38 kelompok | PASS lokal (BE **36/36 [366/366]**, FE **32/32 [126/126]**, ESLint 0/0, Build PASS, Chrome E2E Stage 6.2 PASS, `active_qa_users=0`; HP fisik, WA/SMTP live, PG 16 live `NOT TESTED`; `pg_dump` restore `PARTIAL` karena 2 orphan FK legacy `assignments.assigned_by` `urd_dev`) | [UIUX_FINAL_AUDIT_REPORT.md](UIUX_FINAL_AUDIT_REPORT.md) · [STAGE_6_1_GAP_CLOSURE_REPORT.md](STAGE_6_1_GAP_CLOSURE_REPORT.md) · [STAGE_6_2_OPERATIONAL_READINESS_REPORT.md](STAGE_6_2_OPERATIONAL_READINESS_REPORT.md) · [UIUX_PAGE_COVERAGE.md](UIUX_PAGE_COVERAGE.md) |
 
 ## Ringkasan Tahap 1 — Marketing
 
@@ -91,6 +91,17 @@
   - **Cleanup DB:** Seluruh 14 akun QA `qa.%.s61.%` diarsipkan (`activeQaUsers: 0`, `activeQaTokens: 0`).
 - **Verifikasi Regression Final:** `test:frontend` **31/31 (123/123)**, `test:backend` **35/35 (352/352)**, `lint` **0/0**, `build` **PASS (`25.46s`)**.
 - **Masih `NOT TESTED`:** Kamera & galeri perangkat fisik Android/iOS, perangkat HP/tablet fisik, pengiriman WA/SMTP eksternal nyata, paritas PostgreSQL 16 produksi, dan submit akhir resi `KURIR_FISIK` di `UpdateDistributionModal`.
+
+## Ringkasan Tahap 6.2 — Final Operational Validation & Release Readiness
+
+- **Laporan & Artefak:** [STAGE_6_2_OPERATIONAL_READINESS_REPORT.md](STAGE_6_2_OPERATIONAL_READINESS_REPORT.md), [INSPECTOR_DEVICE_UAT_CHECKLIST.md](INSPECTOR_DEVICE_UAT_CHECKLIST.md), [E2E_TESTING_GUIDE.md](E2E_TESTING_GUIDE.md), serta 7 screenshot nyata di `docs/debugging/stage6-2-evidence/`.
+- **Perbaikan Utama (`S62-01` s.d. `S62-06`):**
+  - **Distribusi Dokumen P0 (`S62-01`, `S62-02`):** Menambahkan mutex sinkron `submitInFlightRef` di `DocumentDistributionPage.jsx` (menutup race double-click 2 `PATCH` → `1 PATCH`), mengunci `Batal`/backdrop/`Escape`/input saat `submitting`, membersihkan `modalError` saat modal dibuka, dan memperkaya audit `DOCUMENT_DISTRIBUTION_UPDATE` menjadi 10 field. Terverifikasi live Chrome (`DIKIRIM` + `RESI-QA-S62-20261228` persist reload, `document_distributions` + `lhpp_documents` + `audit_logs`).
+  - **Penomoran Dokumen (`S62-03`):** `normalizeAutoNumbering()` mengonversi skema legacy `auto_numbering` tanpa `{COUNTER}` pada `GET /system-settings` & `GET /keys/:key`; BAST PDF dihubungkan ke `formatDocumentNumber('bast', ...)`. Super Admin menampilkan `6/6` `Pola Valid`, `0` warning, tombol Simpan aktif. 20-way concurrency & 5-way concurrent `POST /orders` = `0` duplikat.
+  - **Reminder Templates & EXIF (`S62-04`, `S62-05`):** `client-reminders.js` mendukung skema flat `SuperAdminConsole` (`h30_subject`/`h30_message` + `{SERIAL_NUMBER}`) dan nested lama; `image.js` memakai `imageOrientation: 'from-image'`.
+  - **Hardening Backup SQL (`S62-06`):** `generateGenuineSqlDump()` menambahkan hex `Buffer`, `pg_catalog.setval()`, dan guard `insufficient_privilege` pada `session_replication_role`. Uji `pg_dump` + restore terisolasi (PG 18.3): 59/59 tabel, 10/10 row counts, 12/12 sequences cocok; temuan strict `ON_ERROR_STOP=1`: 2 orphan FK legacy `assignments.assigned_by` (`ORD/202611/0001`) + 7 orphan `inspector_competencies` di `urd_dev`.
+- **Verifikasi Final:** BE **36/36 (366/366 PASS)**, FE **32/32 (126/126 PASS)**, ESLint **0/0**, Build **PASS (`26.69s`)**, Chrome E2E **ALL PASS (`active_qa_users: 0, active_qa_tokens: 0`)**.
+- **Rekomendasi:** **READY FOR CONTROLLED STAGING / UAT** *(belum production ready; perangkat fisik Android/iOS, WA/SMTP live, PG 16 live runtime, dan pembersihan orphan FK legacy masih terbuka).*
 
 ## Evaluasi Tahap 3
 
