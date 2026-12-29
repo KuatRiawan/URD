@@ -1,22 +1,24 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   ArrowRight,
   BellRinging,
   Briefcase,
   Buildings,
+  CalendarBlank,
+  CaretLeft,
+  CaretRight,
   CheckCircle,
   ClockCountdown,
-  FileText,
   HourglassMedium,
   Plus,
-  ShieldCheck,
   TrendUp
 } from '@phosphor-icons/react';
 import { useAuth } from '../../../app/providers/AuthProvider.jsx';
+import { api } from '../../../lib/api/axios.js';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
-import { formatDateTime, ORDER_STATUS_LABELS, ROLE_LABELS } from '../../../lib/utils/format.js';
+import { formatDate, ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
 import { SplineAreaChart } from '../SplineAreaChart.jsx';
 import { IndonesiaMapWidget } from '../IndonesiaMapWidget.jsx';
 
@@ -31,78 +33,25 @@ const PERIOD_OPTIONS = [
   { value: '1Y', label: '1 tahun' }
 ];
 
-function formatActivitySummary(act) {
-  if (!act) return '-';
-  const summary = act.summary;
-  if (typeof summary === 'string' && summary.trim()) {
-    return summary;
-  }
-  if (typeof summary === 'object' && summary !== null) {
-    if (act.action === 'USER_UPDATE_PROFILE') {
-      return `Pembaruan profil: ${summary.fullName || 'Marketing'}`;
-    }
-    if (act.action === 'AUTH_LOGIN') {
-      return `Masuk ke sistem (${ROLE_LABELS[summary.role] || summary.role || 'Marketing'})`;
-    }
-    if (act.action === 'CREATE_ORDER' || act.action === 'ORDER_CREATE') {
-      return `Booking Baru: ${summary.poNumber || summary.orderNo || 'Dokumen Klien'}`;
-    }
-    if (act.action === 'ORDER_UPDATE') {
-      return `Pembaruan Booking: ${summary.poNumber || summary.orderNo || 'Dokumen Klien'}`;
-    }
-    if (act.action === 'ORDER_ADD_UNITS') {
-      return `Penambahan ${summary.addedCount || 1} unit ke Booking`;
-    }
-    if (act.action === 'ORDER_UNIT_UPDATE') {
-      return 'Pembaruan data unit pada Booking';
-    }
-    if (act.action === 'ORDER_DELETE_UNIT') {
-      return 'Penghapusan unit dari Booking';
-    }
-    if (act.action === 'ORDER_ACTIVITY_CREATE') {
-      return `Aktivitas baru (${summary.inspectionTypeCode || 'Riksa Uji'})`;
-    }
-    if (act.action === 'ORDER_ACTIVITY_SCHEDULE_PROPOSE') {
-      return `Jadwal ditetapkan: ${summary.plannedDate || '-'}`;
-    }
-    if (act.action === 'ORDER_ACTIVITY_ASSIGN') {
-      return 'Penugasan Inspector';
-    }
-    if (act.action === 'ORDER_ACTIVITY_CANCEL') {
-      return `Pembatalan aktivitas: ${summary.reason || '-'}`;
-    }
-    if (act.action === 'CLIENT_CREATE') {
-      return `Klien baru: ${summary.name || '-'}`;
-    }
-    if (act.action === 'CLIENT_UPDATE') {
-      return `Pembaruan klien: ${summary.name || '-'}`;
-    }
-    if (act.action === 'CLIENT_LOCATION_ADD') {
-      return `Lokasi baru: ${summary.name || '-'}`;
-    }
-    if (act.action === 'CLIENT_CONTACT_ADD') {
-      return `Kontak PIC baru: ${summary.name || '-'}`;
-    }
-    if (act.action === 'OBJECT_CREATE') {
-      return `Objek uji baru: ${summary.name || '-'}`;
-    }
-    if (act.action === 'UNIT_RENEWAL_ORDER_CREATE' || act.action === 'RENEWAL_ORDER_CREATE') {
-      return `Booking perpanjangan: ${summary.poNumber || summary.orderNo || '-'}`;
-    }
-    if (summary.message) return String(summary.message);
-    if (summary.note) return String(summary.note);
-    if (summary.clientName) return `Klien: ${summary.clientName}`;
-    if (summary.email) return `Autentikasi: ${summary.email}`;
-    try {
-      const parts = Object.entries(summary)
-        .filter(([, v]) => typeof v === 'string' || typeof v === 'number')
-        .map(([, v]) => String(v));
-      if (parts.length > 0) return parts.join(' · ');
-    } catch {
-      // fallback
-    }
-  }
-  return act.action ? act.action.replace(/_/g, ' ') : 'Aktivitas Operasional';
+const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const MONTH_NAMES = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+
+function toDateKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getActivityDateKey(act) {
+  const raw = act?.planned_date || act?.planned_start_at;
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(raw))) return String(raw);
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? '' : toDateKey(d);
 }
 
 export function MarketingDashboardView({
@@ -131,8 +80,80 @@ export function MarketingDashboardView({
   const metrics = data?.metrics || {};
   const recentOrders = data?.recentOrders || [];
   const urgentExpiringUnits = data?.urgentExpiringUnits || [];
-  const recentActivities = data?.recentActivities || [];
   const analytics = data?.analytics || {};
+
+  const today = useMemo(() => new Date(), []);
+  const todayKey = useMemo(() => toDateKey(today), [today]);
+  const [calendarMonth, setCalendarMonth] = useState(
+    () => new Date(today.getFullYear(), today.getMonth(), 1)
+  );
+  const [selectedDateKey, setSelectedDateKey] = useState('');
+  const [scheduledActivities, setScheduledActivities] = useState([]);
+  const [scheduleLoading, setScheduleLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setScheduleLoading(true);
+    api
+      .get('/schedules/activities')
+      .then((res) => {
+        if (active) setScheduledActivities(res.data?.items || []);
+      })
+      .catch(() => {
+        if (active) setScheduledActivities([]);
+      })
+      .finally(() => {
+        if (active) setScheduleLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activitiesByDay = useMemo(() => {
+    const map = new Map();
+    for (const item of scheduledActivities) {
+      const key = getActivityDateKey(item);
+      if (!key) continue;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(item);
+    }
+    return map;
+  }, [scheduledActivities]);
+
+  const miniCalendarCells = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const first = new Date(year, month, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const start = new Date(year, month, 1 - offset);
+    const cells = [];
+    for (let i = 0; i < 42; i += 1) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const key = toDateKey(d);
+      const dayItems = activitiesByDay.get(key) || [];
+      cells.push({
+        key,
+        day: d.getDate(),
+        inMonth: d.getMonth() === month,
+        isToday: key === todayKey,
+        count: dayItems.length,
+        hasUnassigned: dayItems.some((it) => !it.inspector_id)
+      });
+    }
+    return cells;
+  }, [calendarMonth, activitiesByDay, todayKey]);
+
+  const visibleScheduleItems = useMemo(() => {
+    if (selectedDateKey) {
+      return (activitiesByDay.get(selectedDateKey) || []).slice(0, 3);
+    }
+    const upcoming = scheduledActivities.filter((it) => {
+      const key = getActivityDateKey(it);
+      return key && key >= todayKey;
+    });
+    return (upcoming.length > 0 ? upcoming : scheduledActivities).slice(0, 3);
+  }, [selectedDateKey, activitiesByDay, scheduledActivities, todayKey]);
 
   const greetingTime = useMemo(() => {
     const hour = new Date().getHours();
@@ -487,34 +508,198 @@ export function MarketingDashboardView({
           )}
         </div>
 
-        {/* Kolom Kanan (5 Col): Aktivitas Operasional Terkini */}
+        {/* Kolom Kanan (5 Col): Pintasan Kalender Penjadwalan */}
         <div className="lg:col-span-5">
-          <div className="bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] space-y-3 h-full">
-            <div className="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <h3 className="font-semibold text-sm tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center gap-2">
-                <FileText size={16} className="text-[#C81E1E]" weight="bold" />
-                <span>Aktivitas Operasional Terkini</span>
-              </h3>
-            </div>
-            {recentActivities.length === 0 ? (
-              <p className="text-xs text-slate-400 dark:text-slate-500 py-4 text-center">
-                Belum ada aktivitas tercatat hari ini.
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                {recentActivities.slice(0, 4).map((act) => (
-                  <div key={act.id} className="py-2.5 first:pt-0 last:pb-0 space-y-0.5">
-                    <p className="font-medium text-slate-800 dark:text-slate-200 line-clamp-1">
-                      {formatActivitySummary(act)}
-                    </p>
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
-                      <span>{act.user_name || 'Marketing'}</span>
-                      <span>{formatDateTime(act.created_at)}</span>
-                    </div>
-                  </div>
-                ))}
+          <div className="bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] flex flex-col justify-between space-y-4 h-full">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+                <h3 className="font-semibold text-sm tracking-[-0.015em] text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center gap-2">
+                  <CalendarBlank size={16} className="text-[#C81E1E]" weight="bold" />
+                  <span>Kalender Penjadwalan</span>
+                </h3>
+                <Link
+                  to="/app/schedule"
+                  className="inline-flex items-center gap-1 min-h-8 text-xs font-bold text-[#C81E1E] hover:underline cursor-pointer"
+                >
+                  <span>Buka Kalender</span>
+                  <ArrowRight size={12} weight="bold" />
+                </Link>
               </div>
-            )}
+
+              {/* Navigasi Bulan Mini Kalender */}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  {MONTH_NAMES[calendarMonth.getMonth()]} {calendarMonth.getFullYear()}
+                </span>
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Bulan sebelumnya"
+                    onClick={() =>
+                      setCalendarMonth(
+                        (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
+                      )
+                    }
+                    className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                  >
+                    <CaretLeft size={13} weight="bold" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Bulan berikutnya"
+                    onClick={() =>
+                      setCalendarMonth(
+                        (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
+                      )
+                    }
+                    className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                  >
+                    <CaretRight size={13} weight="bold" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Grid Mini Kalender */}
+              <div className="grid grid-cols-7 gap-1 text-center">
+                {WEEKDAYS.map((day) => (
+                  <span
+                    key={day}
+                    className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 py-0.5"
+                  >
+                    {day}
+                  </span>
+                ))}
+                {miniCalendarCells.map((cell) => {
+                  const isSelected = selectedDateKey === cell.key;
+                  return (
+                    <button
+                      key={cell.key}
+                      type="button"
+                      aria-label={`Tanggal ${cell.key}`}
+                      onClick={() =>
+                        setSelectedDateKey((prev) => (prev === cell.key ? '' : cell.key))
+                      }
+                      className={`relative h-7 rounded-lg text-[11px] font-medium tabular-nums transition-colors cursor-pointer flex flex-col items-center justify-center ${
+                        isSelected
+                          ? 'bg-[#C81E1E] text-white font-bold'
+                          : cell.isToday
+                          ? 'bg-rose-50 dark:bg-rose-950/50 text-[#C81E1E] dark:text-rose-300 font-bold ring-1 ring-[#C81E1E]/40'
+                          : cell.inMonth
+                          ? 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          : 'text-slate-300 dark:text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                      }`}
+                    >
+                      <span>{cell.day}</span>
+                      {cell.count > 0 && (
+                        <span
+                          className={`h-1 w-1 rounded-full ${
+                            isSelected
+                              ? 'bg-white'
+                              : cell.hasUnassigned
+                              ? 'bg-[#C81E1E]'
+                              : 'bg-blue-600'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Daftar Ringkas Jadwal Terdekat / Tanggal Terpilih */}
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-slate-600 dark:text-slate-400">
+                    {selectedDateKey
+                      ? `Jadwal ${formatDate(selectedDateKey)}`
+                      : 'Jadwal Terdekat'}
+                  </span>
+                  {selectedDateKey && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDateKey('')}
+                      className="text-[11px] font-semibold text-[#C81E1E] hover:underline cursor-pointer"
+                    >
+                      Lihat Terdekat
+                    </button>
+                  )}
+                </div>
+
+                {scheduleLoading ? (
+                  <p className="text-xs text-slate-400 dark:text-slate-500 py-2 text-center">
+                    Memuat jadwal...
+                  </p>
+                ) : visibleScheduleItems.length === 0 ? (
+                  <p className="text-xs text-slate-400 dark:text-slate-500 py-2 text-center">
+                    {selectedDateKey
+                      ? 'Tidak ada jadwal pemeriksaan pada tanggal ini.'
+                      : 'Belum ada jadwal pemeriksaan tercatat.'}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {visibleScheduleItems.map((item) => {
+                      const dateKey = getActivityDateKey(item);
+                      const timeText = item.planned_start_time
+                        ? ` · ${String(item.planned_start_time).slice(0, 5)}`
+                        : '';
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() =>
+                            navigate(
+                              `/app/orders?orderId=${encodeURIComponent(item.order_id)}&activityId=${encodeURIComponent(item.id)}`
+                            )
+                          }
+                          className="w-full text-left py-2 first:pt-0 last:pb-0 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-lg px-2 -mx-2 transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                              {item.object_name || item.client_name}
+                            </span>
+                            <span className="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                              {dateKey ? formatDate(dateKey) : '-'}{timeText}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            <span className="truncate">{item.client_name}</span>
+                            <span
+                              className={`shrink-0 font-semibold ${
+                                item.inspector_name
+                                  ? 'text-blue-600 dark:text-blue-400'
+                                  : 'text-[#C81E1E] dark:text-rose-400'
+                              }`}
+                            >
+                              {item.inspector_name || 'Belum ditugaskan'}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer Pintasan Penjadwalan */}
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+              <Link
+                to="/app/orders?status=ORDER_BARU"
+                className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                Menunggu jadwal:{' '}
+                <strong className="text-slate-900 dark:text-white tabular-nums">
+                  {metrics.awaitingScheduleOrders ?? metrics.newOrders ?? 0}
+                </strong>
+              </Link>
+              <Link
+                to="/app/schedule"
+                className="inline-flex items-center gap-1 min-h-8 px-3 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold hover:bg-slate-800 dark:hover:bg-white transition-colors"
+              >
+                <span>Atur Jadwal</span>
+                <ArrowRight size={12} weight="bold" />
+              </Link>
+            </div>
           </div>
         </div>
       </div>

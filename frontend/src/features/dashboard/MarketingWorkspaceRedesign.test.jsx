@@ -77,8 +77,8 @@ describe('Marketing Workspace Redesign: Comprehensive Verification Suite', () =>
 
     // Assert KPI metrics exist
     expect(screen.getByText('42')).toBeDefined();
-    expect(screen.getByText('18')).toBeDefined();
-    expect(screen.getByText('7')).toBeDefined();
+    expect(screen.getAllByText('18').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('7').length).toBeGreaterThan(0);
     expect(screen.getByText('156')).toBeDefined();
 
     // Assert Expiring Unit is displayed
@@ -87,6 +87,12 @@ describe('Marketing Workspace Redesign: Comprehensive Verification Suite', () =>
 
     // Assert Recent Order is displayed
     expect(screen.getByText('PO-MB-001')).toBeDefined();
+
+    // Assert Kalender Penjadwalan shortcut card replaces Aktivitas Operasional Terkini
+    expect(screen.getByText('Kalender Penjadwalan')).toBeDefined();
+    expect(screen.getByRole('link', { name: /Buka Kalender/i }).getAttribute('href')).toBe('/app/schedule');
+    expect(screen.getByRole('link', { name: /Atur Jadwal/i }).getAttribute('href')).toBe('/app/schedule');
+    expect(screen.queryByText('Aktivitas Operasional Terkini')).toBeNull();
   });
 
   it('1b. MarketingDashboardView: clicking period filter buttons (7D, 30D, 90D, 1Y) updates period and calls loadSummary', () => {
