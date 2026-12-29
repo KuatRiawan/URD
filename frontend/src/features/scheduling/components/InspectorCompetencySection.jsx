@@ -60,12 +60,12 @@ export function InspectorCompetencySection({
       <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-[15px] font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
-            Lisensi Sertifikat AK3 &amp; SKP ({inspectors.length} Personel)
+            Lisensi Sertifikat Ahli K3 &amp; SKP ({inspectors.length} Personel)
           </h2>
           <p className="text-xs text-[#6E6E73] dark:text-[#98989D] mt-0.5">
             {canManage
-              ? 'Pemegang sertifikat AK3 aktif sesuai bidang berwenang mengesahkan LHPP.'
-              : 'Penambahan & penghapusan SKP dikelola oleh Admin Sistem. Pemegang sertifikat AK3 aktif berwenang mengesahkan LHPP.'}
+              ? 'Pemegang sertifikat Ahli K3 aktif sesuai bidang berwenang mengesahkan LHPP.'
+              : 'Penambahan dan penghapusan SKP dikelola oleh Admin Sistem. Pemegang sertifikat Ahli K3 aktif berwenang mengesahkan LHPP.'}
           </p>
         </div>
 
@@ -153,7 +153,7 @@ export function InspectorCompetencySection({
                             </span>
                           </div>
                           <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] flex flex-wrap items-center gap-1.5">
-                            <span>Berlaku s/d {formatDate(comp.validUntil)}</span>
+                            <span>Berlaku s.d. {formatDate(comp.validUntil)}</span>
                             <Badge tone={status.tone}>{status.label}</Badge>
                           </div>
                           {(comp.skpFileId || comp.licenseFileId) && onPreviewCompetencyFile && (
@@ -184,7 +184,7 @@ export function InspectorCompetencySection({
                                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-[#1C1F2B] border border-black/[0.08] dark:border-white/[0.12] text-[10px] font-semibold text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer"
                                 >
                                   <FilePdf size={12} weight="bold" />
-                                  <span>Lisensi AK3</span>
+                                  <span>Lisensi Ahli K3</span>
                                 </button>
                               )}
                             </div>

@@ -366,7 +366,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
                   onClick={() => handleMovePhoto(globalIdx, -1)}
                   title="Geser foto ke kiri/atas"
                   aria-label="Geser foto sebelumnya"
-                  className="min-h-[38px] min-w-[30px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                  className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
                 >
                   <ArrowLeft size={14} weight="bold" />
                 </button>
@@ -376,7 +376,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
                   onClick={() => handleMovePhoto(globalIdx, 1)}
                   title="Geser foto ke kanan/bawah"
                   aria-label="Geser foto berikutnya"
-                  className="min-h-[38px] min-w-[30px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
+                  className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
                 >
                   <ArrowRight size={14} weight="bold" />
                 </button>
@@ -394,7 +394,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
                   type="button"
                   disabled={isReplacing || submitting || !online}
                   onClick={() => replaceInputRefs.current[ph.id]?.click()}
-                  className="min-h-[38px] px-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  className="min-h-11 px-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <ArrowsClockwise size={13} className={isReplacing ? 'animate-spin' : ''} />
                   <span>{isReplacing ? 'Ganti...' : 'Ganti'}</span>
@@ -403,7 +403,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
                   type="button"
                   disabled={isReplacing || submitting || !online}
                   onClick={() => onDeletePhoto && onDeletePhoto(ph.id)}
-                  className="min-h-[38px] px-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  className="min-h-11 px-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <Trash size={13} />
                   <span>Hapus</span>

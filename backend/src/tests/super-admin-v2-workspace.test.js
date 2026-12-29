@@ -297,6 +297,26 @@ describe('Super Admin Workspace V2 Full Integration Test Suite', () => {
       expect(badRes.body.error.code).toBe('INVALID_NUMBERING_PATTERN');
     });
 
+    it('rejects unknown LHPP tokens without changing the saved numbering', async () => {
+      const url = '/api/v1/system-settings/keys/auto_numbering';
+      const auth = `Bearer ${tokens.ADMIN_SISTEM}`;
+      const initial = { lhpp_prefix: 'LHPP-URD', lhpp_pattern: 'LHPP-URD-{CAT}-{YYYY}-{SEQ:4}', bap_prefix: 'B/{COUNTER}' };
+      await pool.query("INSERT INTO system_settings (key,value) VALUES ('auto_numbering',$1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [initial]);
+      const before = await request(app).get(url).set('Authorization', auth).expect(200);
+      expect(before.body.setting.value.lhpp_prefix).toBe('LHPP-URD-{BIDANG_CODE}-{YEAR}-{COUNTER}');
+      const res = await request(app).put(url).set('Authorization', auth)
+        .send({ value: { lhpp_prefix: 'U/{BIDANG}/{COUNTER}' } }).expect(400);
+      expect(res.body.error.code).toBe('INVALID_NUMBERING_PATTERN');
+      const after = await request(app).get(url).set('Authorization', auth).expect(200);
+      expect(after.body.setting.value).toEqual(before.body.setting.value);
+      const saved = await request(app).put(url).set('Authorization', auth)
+        .send({ value: { lhpp_prefix: 'U/{BIDANG_CODE}/{SEQ}' } }).expect(200);
+      expect(saved.body.setting.value.lhpp_prefix).toBe('U/{BIDANG_CODE}/{COUNTER}');
+      expect(saved.body.setting.value.bap_prefix).toBe(initial.bap_prefix);
+      const reload = await request(app).get(url).set('Authorization', auth).expect(200);
+      expect(reload.body.setting.value).toEqual(saved.body.setting.value);
+    });
+
     it('masks gateway API keys/passwords in GET responses and scrubs secrets from audit logs', async () => {
       const saveWaRes = await request(app)
         .put('/api/v1/system-settings/keys/whatsapp_gateway')

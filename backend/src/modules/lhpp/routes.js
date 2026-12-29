@@ -1267,6 +1267,22 @@ router.post('/:id/finalize', authorize('ADMIN_KANTOR', 'ADMIN_SISTEM'), (_req, _
 async function ensureBapAfterApproval(db, cur, actorId) {
   const id = cur.id;
   if (!cur.bap_id) {
+    // Serialize per unit and reuse an existing BAP instead of consuming a new sequence number.
+    await db.query(
+      'SELECT 1 FROM order_objects WHERE order_id = $1 AND object_id = $2 FOR UPDATE',
+      [cur.order_id, cur.object_id]
+    );
+    const { rows: existingBap } = await db.query(
+      'SELECT id FROM bap_documents WHERE order_id = $1 AND object_id = $2 LIMIT 1',
+      [cur.order_id, cur.object_id]
+    );
+    if (existingBap[0]) {
+      await db.query(
+        `UPDATE bap_documents SET lhpp_id = COALESCE(lhpp_id, $1), updated_at = now() WHERE id = $2`,
+        [id, existingBap[0].id]
+      );
+      return;
+    }
     const now = new Date();
     const seqBapRes = await db.query("SELECT nextval('bap_no_seq') AS seq");
     const generatedBapNo = await formatDocumentNumber('bap', {
@@ -1853,7 +1869,7 @@ router.post(
             counter: seqRes.rows[0].seq,
             categoryCode: cur.category_code,
             date: new Date()
-          });
+          }, db);
         }
         const verificationCode =
           cur.verification_code || `URD-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;

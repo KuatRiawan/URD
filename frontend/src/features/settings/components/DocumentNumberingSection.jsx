@@ -16,24 +16,29 @@ export function DocumentNumberingSection({
   const now = new Date();
   const currentYear = String(now.getFullYear());
   const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+  const [lhppYear, lhppMonth] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(now).split('-');
   const romanMonths = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-  const currentRomanMonth = romanMonths[now.getMonth()] || 'XI';
+  const currentRomanMonth = romanMonths[now.getMonth()];
+  const lhppRomanMonth = romanMonths[Number(lhppMonth) - 1];
 
   const simulateNumber = useCallback(
-    (pattern, bidang = 'PUBT', counter = '0001') => {
+    (pattern, bidang = 'PUBT', counter = '0001', lhpp = false) => {
       if (!pattern) return '-';
-      return pattern
-        .replace(/{YEAR}/g, currentYear)
-        .replace(/{MONTH}/g, currentMonth)
-        .replace(/{ROMAN_MONTH}/g, currentRomanMonth)
+      return pattern.trim()
+        .replace(/{YEAR}/g, lhpp ? lhppYear : currentYear)
+        .replace(/{MONTH}/g, lhpp ? lhppMonth : currentMonth)
+        .replace(/{ROMAN_MONTH}/g, lhpp ? lhppRomanMonth : currentRomanMonth)
         .replace(/{BIDANG_CODE}/g, bidang)
-        .replace(/{COUNTER}/g, counter);
+        .replace(/{(?:COUNTER|SEQ)}/g, counter);
     },
-    [currentYear, currentMonth, currentRomanMonth]
+    [currentYear, currentMonth, currentRomanMonth, lhppYear, lhppMonth, lhppRomanMonth]
   );
 
-  const isPatternValid = (pattern) => {
+  const isPatternValid = (pattern, field) => {
     const str = String(pattern || '').trim();
+    if (field === 'lhpp_prefix' && /[{}]/.test(str.replace(/\{(?:YEAR|MONTH|ROMAN_MONTH|BIDANG_CODE|COUNTER|SEQ)\}/g, ''))) return false;
     return str.length >= 5 && (str.includes('{COUNTER}') || str.includes('{SEQ}'));
   };
 
@@ -42,7 +47,7 @@ export function DocumentNumberingSection({
       po: simulateNumber(numberingForm.order_prefix || 'PO-URD/{YEAR}/{MONTH}/{COUNTER}'),
       st: simulateNumber(numberingForm.assignment_prefix || 'ST-URD/{YEAR}/{ROMAN_MONTH}/{COUNTER}'),
       bap: simulateNumber(numberingForm.bap_prefix || 'BAP/URD/{ROMAN_MONTH}/{YEAR}/{COUNTER}'),
-      lhpp: simulateNumber(numberingForm.lhpp_prefix || '{COUNTER}/INSP-{BIDANG_CODE}/PJK3-URD/{ROMAN_MONTH}/{YEAR}', 'PAA'),
+      lhpp: isPatternValid(numberingForm.lhpp_prefix, 'lhpp_prefix') ? simulateNumber(numberingForm.lhpp_prefix, 'PAA', '0001', true) : '—',
       suket: simulateNumber(numberingForm.suket_prefix || '566/{COUNTER}/DTKT/{YEAR}'),
       bast: simulateNumber(numberingForm.bast_prefix || 'BAST-URD/{YEAR}/{MONTH}/{COUNTER}')
     };
@@ -115,7 +120,7 @@ export function DocumentNumberingSection({
                 { field: 'suket_prefix', label: 'Pola Nomor Registri Suket K3 Disnaker *', preview: simulatedPreviews.suket },
                 { field: 'bast_prefix', label: 'Pola Nomor Berita Acara Serah Terima (BAST) *', preview: simulatedPreviews.bast }
               ].map((item) => {
-                const valid = isPatternValid(numberingForm[item.field]);
+                const valid = isPatternValid(numberingForm[item.field], item.field);
                 return (
                   <div
                     key={item.field}
@@ -137,7 +142,7 @@ export function DocumentNumberingSection({
                       ) : (
                         <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 inline-flex items-center gap-1">
                           <WarningCircle size={12} weight="fill" />
-                          Wajib ada {'{COUNTER}'}
+                          {item.field === 'lhpp_prefix' ? 'Periksa penanda dan sertakan {COUNTER}' : 'Wajib ada {COUNTER}'}
                         </span>
                       )}
                     </div>
@@ -151,7 +156,7 @@ export function DocumentNumberingSection({
                     <div className="pt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
                       <Sparkle size={13} className="text-amber-500 shrink-0" />
                       <span>
-                        Simulasi Hasil: <strong className="font-mono text-slate-900 dark:text-slate-100">{item.preview}</strong>
+                        Simulasi Hasil: <strong className="break-all font-mono text-slate-900 dark:text-slate-100">{item.preview}</strong>
                       </span>
                     </div>
                   </div>
@@ -167,7 +172,7 @@ export function DocumentNumberingSection({
                 disabled={
                   savingKey === 'numbering' ||
                   ['order_prefix', 'assignment_prefix', 'bap_prefix', 'lhpp_prefix', 'suket_prefix', 'bast_prefix'].some(
-                    (f) => !isPatternValid(numberingForm[f])
+                    (f) => !isPatternValid(numberingForm[f], f)
                   )
                 }
                 icon={FloppyDisk}

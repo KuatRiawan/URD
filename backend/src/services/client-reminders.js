@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { query } from '../database/pool.js';
+import { pool, query } from '../database/pool.js';
 import { isValidEmail, normalizePhone, sendEmail, sendWhatsApp } from './notifier.js';
 import { getCompanyProfile, getReminderTemplates } from './system-settings-service.js';
 
@@ -80,7 +80,7 @@ export function buildReminderMessage(group, { templates = null, companyProfile =
 
 export async function loadCandidates() {
   const { rows } = await query(
-    `SELECT t.id AS object_id, t.name AS object_name, t.serial_number,
+    `SELECT t.id AS object_id, t.client_id, t.name AS object_name, t.serial_number,
             oc.code AS category_code, c.name AS client_name,
             ct.name AS contact_name,
             COALESCE(NULLIF(ct.phone, ''), NULLIF(c.phone, '')) AS phone,
@@ -141,10 +141,7 @@ async function recordAttempt({ unit, stage, channel, recipient, status, error })
 }
 
 // Idempoten: unit yang sudah TERKIRIM pada tahap dan masa berlaku yang sama tidak dikirim ulang.
-export async function dispatchClientReminders() {
-  const summary = { evaluated: 0, sent: 0, simulated: 0, failed: 0, skipped: 0 };
-  if (!env.clientRemindersEnabled) return summary;
-
+async function runClientReminders(summary) {
   const [units, reminderTemplates, companyProfile] = await Promise.all([
     loadCandidates(),
     getReminderTemplates().catch(() => ({})),
@@ -154,8 +151,8 @@ export async function dispatchClientReminders() {
   for (const unit of units) {
     const stage = resolveClientStage(unit.days_remaining);
     if (!stage) continue;
-    const key = `${unit.client_name}|${unit.valid_until}|${stage.code}`;
-    const group = groups.get(key) || { stage: stage.code, units: [] };
+    const key = `${unit.client_id}|${unit.valid_until}|${stage.code}`;
+    const group = groups.get(key) || { stage: stage.code, clientId: unit.client_id, units: [] };
     group.units.push(unit);
     groups.set(key, group);
   }
@@ -168,7 +165,7 @@ export async function dispatchClientReminders() {
        WHERE object_id = ANY($1::uuid[])
          AND valid_until = $2
          AND stage = $3
-         AND status = 'TERKIRIM'
+         AND status IN ('TERKIRIM', 'SIMULASI')
        GROUP BY channel`,
       [group.units.map((unit) => unit.object_id), firstUnit.valid_until, group.stage]
     );
@@ -186,7 +183,7 @@ export async function dispatchClientReminders() {
             .replace(/\{valid_until\}|\{VALID_UNTIL\}/g, formatDateId(firstUnit.valid_until))
         : `Pengingat Perpanjangan Riksa Uji K3: ${firstUnit.client_name}`;
 
-    const idempPrefix = `${firstUnit.client_name}:${firstUnit.valid_until}:${group.stage}`;
+    const idempPrefix = `${group.clientId || firstUnit.client_id}:${firstUnit.valid_until}:${group.stage}`;
     const attempts = [
       {
         channel: 'EMAIL',
@@ -232,4 +229,30 @@ export async function dispatchClientReminders() {
     }
   }
   return summary;
+}
+
+export async function dispatchClientReminders() {
+  const summary = { evaluated: 0, sent: 0, simulated: 0, failed: 0, skipped: 0 };
+  if (!env.clientRemindersEnabled) return summary;
+
+  // Serialize scheduler/manual dispatch across API instances to avoid duplicate messages.
+  const lockClient = await pool.connect();
+  let locked = false;
+  let discardConnection = false;
+  try {
+    const lockRes = await lockClient.query("SELECT pg_try_advisory_lock(758412301) AS locked");
+    locked = Boolean(lockRes.rows[0]?.locked);
+    if (!locked) return { ...summary, locked: true };
+    await runClientReminders(summary);
+    return summary;
+  } finally {
+    if (locked) {
+      try {
+        await lockClient.query('SELECT pg_advisory_unlock(758412301)');
+      } catch {
+        discardConnection = true;
+      }
+    }
+    lockClient.release(discardConnection ? true : undefined);
+  }
 }

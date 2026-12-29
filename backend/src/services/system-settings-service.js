@@ -1,3 +1,4 @@
+import { toJakartaDateKey } from './duration-sla.js';
 import { query } from '../database/pool.js';
 import { env } from '../config/env.js';
 
@@ -130,22 +131,25 @@ export async function getCompanyProfile() {
 
 export async function getAutoNumbering() {
   const settings = await getAllSystemSettings();
-  const stored = settings.auto_numbering;
-  if (!stored || typeof stored !== 'object') {
-    return { ...DEFAULT_AUTO_NUMBERING };
-  }
-  return {
-    ...DEFAULT_AUTO_NUMBERING,
-    ...stored
-  };
+  return normalizeAutoNumbering(settings.auto_numbering);
 }
 
-export async function formatDocumentNumber(docType, { counter, categoryCode = 'K3', date = new Date() }) {
-  const numbering = await getAutoNumbering();
+// Approval reads the same pattern as the settings screen on the transaction connection.
+// A failed lookup must abort issuance, never silently switch to the default format.
+export async function formatDocumentNumber(docType, { counter, categoryCode = 'K3', date = new Date() }, db = { query }) {
+  let numbering;
+  if (docType === 'lhpp') {
+    const { rows } = await db.query("SELECT value FROM system_settings WHERE key = 'auto_numbering'");
+    numbering = normalizeAutoNumbering(rows[0]?.value);
+  } else {
+    numbering = await getAutoNumbering();
+  }
   const d = date instanceof Date ? date : new Date(date);
-  const year = String(d.getFullYear());
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const romanMonth = ROMAN_MONTHS[d.getMonth()] || 'I';
+  const jakartaDate = toJakartaDateKey(d);
+  const [year, month] = jakartaDate
+    ? jakartaDate.split('-')
+    : [String(d.getUTCFullYear()), String(d.getUTCMonth() + 1).padStart(2, '0')];
+  const romanMonth = ROMAN_MONTHS[Number(month) - 1] || 'I';
   const paddedCounter = String(counter || 1).padStart(4, '0');
 
   let template = numbering[`${docType}_prefix`] || DEFAULT_AUTO_NUMBERING[`${docType}_prefix`];

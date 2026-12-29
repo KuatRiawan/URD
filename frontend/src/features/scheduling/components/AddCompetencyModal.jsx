@@ -41,8 +41,8 @@ export function AddCompetencyModal({
       onClose={onClose}
       title={
         selectedInspector
-          ? `Tambah SKP & Lisensi AK3: ${selectedInspector.fullName}`
-          : 'Tambah SKP & Lisensi AK3'
+          ? `Tambah SKP & Lisensi Ahli K3: ${selectedInspector.fullName}`
+          : 'Tambah SKP & Lisensi Ahli K3'
       }
       subtitle="Hanya Admin Sistem yang dapat menambahkan kompetensi untuk pengesahan LHPP."
       size="md"
@@ -59,7 +59,7 @@ export function AddCompetencyModal({
             onChange={(e) => setCompForm((prev) => ({ ...prev, categoryId: e.target.value }))}
             className="w-full h-10 rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] px-3 text-sm text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E]"
           >
-            <option value="">Pilih Bidang...</option>
+            <option value="">Pilih bidang</option>
             {categories.map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.code} ({cat.name})
@@ -147,7 +147,7 @@ export function AddCompetencyModal({
 
           <div className="rounded-xl border border-dashed border-black/[0.14] dark:border-white/[0.16] bg-[#F5F5F7]/60 dark:bg-white/[0.03] p-3 space-y-1.5">
             <label className="block text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-              Sertifikat / Lisensi AK3
+              Sertifikat / Lisensi Ahli K3
             </label>
             <label className="flex items-center gap-2 text-xs text-[#6E6E73] dark:text-[#98989D] cursor-pointer hover:text-[#C81E1E] transition-colors">
               <UploadSimple size={15} weight="bold" className="shrink-0" />

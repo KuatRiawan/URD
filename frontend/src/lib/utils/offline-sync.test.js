@@ -8,6 +8,7 @@ import {
   recordSyncLog,
   listSyncLogs,
   clearSyncLogs,
+  clearOfflineUserData,
   exportOfflineDraftJson
 } from './offline-sync.js';
 
@@ -162,6 +163,60 @@ describe('Offline Sync Utility (PT Upaya Riksa Daya)', () => {
     await clearSyncLogs();
     const logsAfterClear = await listSyncLogs();
     expect(logsAfterClear.length).toBe(0);
+  });
+
+  it('clearOfflineUserData removes offline drafts, caches, logs, and active session pointers', async () => {
+    localStorage.setItem('urd:inspection-draft:u1:insp-1', '{}');
+    localStorage.setItem('urd_offline_draft_insp-1', '{}');
+    localStorage.setItem('urd_offline_dashboard_u1', '{}');
+    localStorage.setItem('urd_offline_inspection_u1_insp-1', '{}');
+    localStorage.setItem('urd_sync_logs', '[]');
+    localStorage.setItem('urd_auth_user', '{"id":"u1"}');
+    localStorage.setItem('unrelated_key', 'keep-me');
+    sessionStorage.setItem('urd_active_inspection_id', 'insp-1');
+
+    await clearOfflineUserData();
+
+    expect(localStorage.getItem('urd:inspection-draft:u1:insp-1')).toBeNull();
+    expect(localStorage.getItem('urd_offline_draft_insp-1')).toBeNull();
+    expect(localStorage.getItem('urd_offline_dashboard_u1')).toBeNull();
+    expect(localStorage.getItem('urd_offline_inspection_u1_insp-1')).toBeNull();
+    expect(localStorage.getItem('urd_sync_logs')).toBeNull();
+    expect(sessionStorage.getItem('urd_active_inspection_id')).toBeNull();
+    expect(localStorage.getItem('unrelated_key')).toBe('keep-me');
+  });
+
+  it('waits for an in-flight sync and drains drafts enqueued while it was running', async () => {
+    await enqueueOfflineDraft('insp-inflight', { step: 1 }, userId);
+    let resolveFirstPut;
+    const firstPut = new Promise((resolve) => {
+      resolveFirstPut = resolve;
+    });
+    const api = {
+      put: vi
+        .fn()
+        .mockImplementationOnce(() => firstPut)
+        .mockResolvedValue({ data: { success: true } }),
+      post: vi.fn()
+    };
+
+    const firstSync = performAutoSync(api, 'AUTO', userId);
+    await vi.waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+
+    await enqueueOfflineDraft('insp-late', { step: 2 }, userId);
+    const secondSync = performAutoSync(api, 'AUTO', userId);
+    resolveFirstPut({ data: { success: true } });
+
+    const [firstResult, secondResult] = await Promise.all([firstSync, secondSync]);
+    expect(firstResult.syncedDrafts).toBe(1);
+    expect(secondResult.syncedDrafts).toBe(1);
+    expect(api.put).toHaveBeenCalledTimes(2);
+    expect(api.put).toHaveBeenLastCalledWith(
+      '/inspections/insp-late/draft',
+      { step: 2 },
+      expect.objectContaining({ timeout: 12000 })
+    );
+    expect((await getPendingSyncSummary(userId)).totalPending).toBe(0);
   });
 });
 

@@ -106,9 +106,9 @@ router.get('/:code', async (req, res, next) => {
        JOIN test_objects t ON t.id = s.object_id
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN clients c ON c.id = t.client_id
-       WHERE (UPPER(coalesce(s.suket_no,'')) = $1 OR UPPER(t.serial_number) = $1 OR s.id::text = $2) AND s.status = 'TERBIT'
+       WHERE UPPER(coalesce(s.suket_no, '')) = $1 AND s.status = 'TERBIT'
        LIMIT 1`,
-      [rawCode, req.params.code]
+      [rawCode]
     );
 
     if (suketRows[0]) {

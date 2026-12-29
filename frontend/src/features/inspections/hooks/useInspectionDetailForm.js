@@ -182,6 +182,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
             (row.choiceValue ||
               (row.numberValue !== '' && row.numberValue !== null && row.numberValue !== undefined) ||
               row.textValue ||
+              row.dateValue ||
               row.note)
           ) {
             mergedResults[itemId] = { ...(mergedResults[itemId] || {}), ...row };

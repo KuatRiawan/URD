@@ -19,7 +19,7 @@ import { recordActivityHistory } from '../../services/inspection-activities.js';
 import { imageUploadMiddleware, resolveAttachmentPath, saveDataUrlPng, saveUploadedFile, validateFileMagicBytes } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
 import { fetchFullBapContext } from '../bap/routes.js';
-import { fetchFullLhppContext } from '../lhpp/routes.js';
+import { fetchFullLhppContext, canAccessLhpp } from '../lhpp/routes.js';
 
 const router = Router();
 router.use(authenticate);
@@ -2989,7 +2989,11 @@ async function resolveInspectionLhppContext(inspectionId, user = null) {
     [inspectionId]
   );
   if (lhppRows[0]) {
-    return await fetchFullLhppContext({ query }, lhppRows[0].id);
+    const lhpp = await fetchFullLhppContext({ query }, lhppRows[0].id);
+    if (lhpp && user && !(await canAccessLhpp({ query }, lhpp, user))) {
+      throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses ke LHPP ini.');
+    }
+    return lhpp;
   }
 
   const detailRes = await query(

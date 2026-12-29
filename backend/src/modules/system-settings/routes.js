@@ -265,8 +265,13 @@ async function generateGenuineSqlDump(backupMeta) {
         }
       }
       lines.push('');
-    } catch {
-      tableCounts[tbl] = 0;
+    } catch (err) {
+      throw new AppError(
+        500,
+        'BACKUP_EXPORT_FAILED',
+        `Gagal mengekspor tabel ${tbl}. Backup dibatalkan agar tidak menghasilkan arsip tidak lengkap.`,
+        { table: tbl, reason: String(err?.code || 'EXPORT_ERROR') }
+      );
     }
   }
 
@@ -534,7 +539,10 @@ router.put(
                 `Pola penomoran "${field}" tidak valid. Wajib menyertakan token {COUNTER} agar nomor dokumen tetap unik.`
               );
             }
-            nextValue[field] = pat;
+            if (field === 'lhpp_prefix' && /[{}]/.test(pat.replace(/\{(?:YEAR|MONTH|ROMAN_MONTH|BIDANG_CODE|COUNTER|SEQ)\}/g, ''))) {
+              throw new AppError(400, 'INVALID_NUMBERING_PATTERN', 'Pola LHPP memuat penanda yang tidak dikenali.');
+            }
+            nextValue[field] = pat.replace(/\{SEQ\}/g, '{COUNTER}');
           }
         }
       }
@@ -584,7 +592,9 @@ router.put(
         `INSERT INTO system_settings (key, value, updated_by, updated_at)
          VALUES ($1, $2, $3, now())
          ON CONFLICT (key) DO UPDATE
-         SET value = EXCLUDED.value,
+         SET value = CASE WHEN EXCLUDED.key = 'auto_numbering'
+               THEN system_settings.value || EXCLUDED.value
+               ELSE EXCLUDED.value END,
              updated_by = EXCLUDED.updated_by,
              updated_at = now()
          RETURNING *`,
@@ -606,7 +616,7 @@ router.put(
         message: `Pengaturan ${key} berhasil diperbarui.`,
         setting: {
           ...rows[0],
-          value: maskSensitiveSetting(key, rows[0].value)
+          value: key === 'auto_numbering' ? normalizeAutoNumbering(rows[0].value) : maskSensitiveSetting(key, rows[0].value)
         }
       });
     } catch (err) {
@@ -1245,7 +1255,7 @@ router.post('/test-email', authorize('ADMIN_SISTEM'), validate(Joi.object({
     if (err instanceof AppError) return next(err);
     return res.status(400).json({
       success: false,
-      message: err.message || 'Gagal terhubung ke server SMTP.'
+      message: 'Gagal terhubung ke server SMTP. Periksa konfigurasi host, port, dan kredensial pada server.'
     });
   }
 });
@@ -1302,7 +1312,7 @@ router.post('/test-whatsapp', authorize('ADMIN_SISTEM'), validate(Joi.object({
     if (err instanceof AppError) return next(err);
     return res.status(400).json({
       success: false,
-      message: err.message || 'Gagal terhubung ke WhatsApp Gateway.'
+      message: 'Gagal terhubung ke WhatsApp Gateway. Periksa konfigurasi dan kredensial gateway pada server.'
     });
   }
 });
@@ -1326,8 +1336,8 @@ router.get('/backups', authorize('ADMIN_SISTEM'), async (_req, res, next) => {
 // 11. POST /backups - Buat SQL dump backup database relasional penuh
 router.post('/backups', authorize('ADMIN_SISTEM'), async (req, res, next) => {
   try {
-    const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-    const filename = `urd_backup_${timestamp}.sql`;
+    const timestamp = new Date().toISOString().replace(/[-:.TZ]/g, '');
+    const filename = `urd_backup_${timestamp}_${crypto.randomBytes(3).toString('hex')}.sql`;
 
     const dump = await generateGenuineSqlDump({
       filename,

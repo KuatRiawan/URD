@@ -87,7 +87,7 @@ export function ActionMenu({
 
     const handleScrollOrResize = (e) => {
       // Abaikan scroll jika terjadi di dalam menu itu sendiri
-      if (menuRef.current && menuRef.current.contains(e.target)) return;
+      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
       updatePosition();
     };
 

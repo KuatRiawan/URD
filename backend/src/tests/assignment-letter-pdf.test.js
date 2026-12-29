@@ -201,12 +201,12 @@ describe('Surat Tugas PDF Generator & Endpoint', () => {
     expect(actRes.status).toBe(201);
     const activityId = actRes.body.activity.id;
 
-    // Manager read-only (403) dan jadwal sudah langsung aktif tanpa persetujuan Manager
+    // Jalur persetujuan jadwal sudah dihapus — jadwal langsung aktif tanpa persetujuan
     const approveRes = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${activityId}/approval`)
       .set({ Authorization: `Bearer ${pimpToken}` })
       .send({ decision: 'DISETUJUI' });
-    expect(approveRes.status).toBe(403);
+    expect(approveRes.status).toBe(404);
 
     const assignRes = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${activityId}/assign`)

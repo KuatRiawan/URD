@@ -89,7 +89,7 @@ export function TopHeader({
   // Tutup popup notifikasi saat klik di luar atau tekan Escape
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (notifMenuRef.current && !notifMenuRef.current.contains(e.target)) {
+      if (notifMenuRef.current && e.target instanceof Node && !notifMenuRef.current.contains(e.target)) {
         setNotifMenuOpen(false);
       }
     };

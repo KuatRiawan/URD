@@ -6,6 +6,7 @@ import { env } from '../config/env.js';
 import { query } from '../database/pool.js';
 import {
   formatDocumentNumber,
+  normalizeAutoNumbering,
   getCompanyProfile,
   invalidateSettingsCache
 } from '../services/system-settings-service.js';
@@ -27,8 +28,12 @@ describe('Reality Audit & Product Reengineering Verification', () => {
         expiresIn: '1h'
       });
 
-    const { rows: users } = await query('SELECT id, role, full_name FROM users');
-    const asUser = users.find((u) => u.role === 'ADMIN_SISTEM');
+    const { rows: users } = await query(
+      "SELECT id, role, full_name FROM users WHERE is_active = true AND archived_at IS NULL ORDER BY created_at ASC"
+    );
+    const asUser =
+      users.find((u) => u.role === 'ADMIN_SISTEM') ||
+      users.find((u) => u.role === 'ADMIN_SISTEM');
     const akUser = users.find((u) => u.role === 'ADMIN_KANTOR');
     const mktUser = users.find((u) => u.role === 'MARKETING');
 
@@ -56,15 +61,31 @@ describe('Reality Audit & Product Reengineering Verification', () => {
       expect(bapNo).toContain('2026');
       expect(bapNo).toContain('XI');
 
-      const lhppNo = await formatDocumentNumber('lhpp', {
-        counter: 7,
-        categoryCode: 'PAA',
-        date: fixedDate
-      });
-      expect(lhppNo).toContain('0007');
-      expect(lhppNo).toContain('PAA');
-      expect(lhppNo).toContain('2026');
-      expect(lhppNo).toContain('XI');
+      const input = { counter: 7, categoryCode: 'PAA', date: fixedDate };
+      const withSettings = (value) => ({ query: async () => ({ rows: [{ value }] }) });
+      const legacy = { lhpp_prefix: 'LHPP-URD', lhpp_pattern: 'LHPP-URD-{CAT}-{YYYY}-{SEQ:4}' };
+      expect(await formatDocumentNumber('lhpp', input, withSettings(legacy))).toBe('LHPP-URD-PAA-2026-0007');
+      expect(await formatDocumentNumber('lhpp', input, withSettings({}))).toBe('0007/INSP-PAA/PJK3-URD/XI/2026');
+      const custom = { ...legacy, lhpp_prefix: 'R/{BIDANG_CODE}/{YEAR}/{MONTH}/{SEQ}' };
+      expect(await formatDocumentNumber('lhpp', input, withSettings(custom))).toBe('R/PAA/2026/11/0007');
+    });
+
+    it('uses the Jakarta calendar for LHPP at the year boundary', async () => {
+      const db = { query: async () => ({ rows: [] }) };
+      const issue = (date) => formatDocumentNumber('lhpp', { date, categoryCode: 'PAA', counter: 1 }, db);
+      expect(await issue('2026-12-31T16:59:59Z')).toBe('0001/INSP-PAA/PJK3-URD/XII/2026');
+      expect(await issue('2026-12-31T17:00:00Z')).toBe('0001/INSP-PAA/PJK3-URD/I/2027');
+    });
+
+    it('matches the saved LHPP pattern and fails closed on a numbering lookup error', async () => {
+      const { rows } = await query("SELECT value FROM system_settings WHERE key='auto_numbering'");
+      const pattern = normalizeAutoNumbering(rows[0]?.value).lhpp_prefix;
+      const input = { counter: 12345, categoryCode: 'paa', date: new Date('2026-11-15T10:00:00Z') };
+      const expected = pattern.replaceAll('{YEAR}', '2026').replaceAll('{MONTH}', '11')
+        .replaceAll('{ROMAN_MONTH}', 'XI').replaceAll('{BIDANG_CODE}', 'PAA').replaceAll('{COUNTER}', '12345');
+      expect(await formatDocumentNumber('lhpp', input)).toBe(expected);
+      await expect(formatDocumentNumber('lhpp', input, { query: async () => { throw new Error('lookup failed'); } }))
+        .rejects.toThrow('lookup failed');
     });
 
     it('memuat profil perusahaan resmi dari system_settings', async () => {

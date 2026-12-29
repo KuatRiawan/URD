@@ -265,6 +265,57 @@ export async function clearSyncLogs() {
   }
 }
 
+export async function clearOfflineUserData() {
+  const prefixes = [
+    'urd:inspection-draft:',
+    'urd_offline_draft_',
+    'urd_offline_dashboard_',
+    'urd_offline_inspection_'
+  ];
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      if (key && prefixes.some((prefix) => key.startsWith(prefix))) {
+        localStorage.removeItem(key);
+      }
+    }
+    localStorage.removeItem('urd_sync_logs');
+    sessionStorage.removeItem('urd_active_inspection_id');
+  } catch {
+    // Storage may be unavailable in restricted browsing contexts.
+  }
+  try {
+    await runDb(STORE_DRAFTS, 'readwrite', (store) => store.clear());
+  } catch {
+    // Ignore unavailable IndexedDB.
+  }
+  try {
+    await runDb(STORE_PHOTOS, 'readwrite', (store) => store.clear());
+  } catch {
+    // Ignore unavailable IndexedDB.
+  }
+  try {
+    await runDb(STORE_SYNC_LOGS, 'readwrite', (store) => store.clear());
+  } catch {
+    // Ignore unavailable IndexedDB.
+  }
+  try {
+    await new Promise((resolve) => {
+      if (typeof indexedDB === 'undefined') {
+        resolve();
+        return;
+      }
+      const request = indexedDB.deleteDatabase('urd-offline');
+      request.onsuccess = () => resolve();
+      request.onerror = () => resolve();
+      request.onblocked = () => resolve();
+    });
+  } catch {
+    // Ignore legacy queue cleanup errors.
+  }
+  signalQueueChange();
+}
+
 export async function exportOfflineDraftJson(inspectionId, userId) {
   const { drafts } = await getPendingSyncSummary(userId);
   const draft = drafts.find((d) => d.inspectionId === inspectionId);
@@ -279,9 +330,20 @@ export async function exportOfflineDraftJson(inspectionId, userId) {
 let activeSync;
 
 export async function performAutoSync(apiInstance, trigger = 'AUTO', userId, signal) {
-  if (activeSync) return activeSync;
-  activeSync = drainQueue(apiInstance, trigger, userId, signal).finally(() => { activeSync = null; });
-  return activeSync;
+  // Wait for any in-flight sync, then drain again so work enqueued mid-sync
+  // (for example a draft saved right before final submit) is also sent.
+  while (activeSync) {
+    try {
+      await activeSync;
+    } catch {
+      // The next drain reports fresh errors.
+    }
+  }
+  const run = drainQueue(apiInstance, trigger, userId, signal).finally(() => {
+    if (activeSync === run) activeSync = null;
+  });
+  activeSync = run;
+  return run;
 }
 
 async function drainQueue(apiInstance, trigger, userId, signal) {

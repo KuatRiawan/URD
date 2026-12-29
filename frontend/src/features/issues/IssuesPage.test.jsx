@@ -88,7 +88,7 @@ it('retries the evidence upload without creating a second report', async () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Laporan' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('KDL-001 sudah tersimpan');
-    fireEvent.click(await screen.findByRole('button', { name: 'Unggah ulang bukti' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Unggah Ulang Bukti' }));
     await screen.findByText(/KDL-001 tersimpan dan diteruskan/);
     expect(api.post.mock.calls.map(([url]) => url)).toEqual(['/issues', '/issues/issue-1/evidence', '/issues/issue-1/evidence']);
   } finally {

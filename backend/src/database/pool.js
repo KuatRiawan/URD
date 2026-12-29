@@ -23,8 +23,34 @@ pool.on('error', (err) => {
   );
 });
 
+const SLOW_QUERY_MS = Number(process.env.DB_SLOW_QUERY_MS || 1000);
+
+function logSlowQuery(text, durationMs) {
+  if (durationMs < SLOW_QUERY_MS) return;
+  const sqlPreview = String(typeof text === 'string' ? text : text?.text || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  console.warn(
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: 'warn',
+      service: 'urd-api',
+      event: 'db.slow_query',
+      durationMs,
+      thresholdMs: SLOW_QUERY_MS,
+      sqlPreview
+    })
+  );
+}
+
 export async function query(text, params) {
-  return pool.query(text, params);
+  const start = Date.now();
+  try {
+    return await pool.query(text, params);
+  } finally {
+    logSlowQuery(text, Date.now() - start);
+  }
 }
 
 const pendingEffects = new WeakMap();
@@ -40,6 +66,7 @@ export async function withTransaction(fn) {
   const client = await pool.connect();
   const pending = [];
   pendingEffects.set(client, pending);
+  let rollbackError = null;
   try {
     await client.query('BEGIN');
     const result = await fn(client);
@@ -47,11 +74,25 @@ export async function withTransaction(fn) {
     for (const effect of pending) setImmediate(effect);
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
+    try {
+      await client.query('ROLLBACK');
+    } catch (rbErr) {
+      rollbackError = rbErr;
+      console.error(
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          level: 'error',
+          service: 'urd-api',
+          event: 'db.rollback_failed',
+          message: String(rbErr?.message || rbErr),
+          originalError: String(err?.message || err)
+        })
+      );
+    }
     throw err;
   } finally {
     pendingEffects.delete(client);
-    client.release();
+    client.release(rollbackError || undefined);
   }
 }
 

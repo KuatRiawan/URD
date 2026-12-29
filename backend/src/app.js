@@ -53,17 +53,22 @@ app.use((req, res, next) => {
   const started = process.hrtime.bigint();
   res.on('finish', () => {
     const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
+    // Never persist bearer secrets embedded in a URL (client portal token).
+    const safePath = String(req.originalUrl || req.url || '').replace(
+      /(\/api\/v1\/portal\/access\/)[^/?#]+/i,
+      '$1:token'
+    );
     recordHttpMetric({
       statusCode: res.statusCode,
       durationMs,
-      path: req.originalUrl || req.url
+      path: safePath
     });
     if (!env.isTest) {
       const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
       logger[level]('http.request', {
         requestId,
         method: req.method,
-        path: req.originalUrl || req.url,
+        path: safePath,
         statusCode: res.statusCode,
         durationMs: Math.round(durationMs * 100) / 100,
         ip: req.ip

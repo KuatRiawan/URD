@@ -1,4 +1,5 @@
 import { clearInspectionCache } from '../../lib/utils/inspection-offline-cache.js';
+import { clearOfflineUserData } from '../../lib/utils/offline-sync.js';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, setAccessToken, setOnUnauthorized, performRefresh } from '../../lib/api/axios.js';
 
@@ -102,9 +103,11 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     try {
       await api.post('/auth/logout');
-    } finally {
-      clearSession();
+    } catch {
+      // Tetap bersihkan sesi lokal meski server sedang tidak dapat dijangkau.
     }
+    clearSession();
+    await clearOfflineUserData();
   };
 
   const updateUser = useCallback((updatedUserData) => {

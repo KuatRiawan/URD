@@ -138,7 +138,10 @@ router.patch('/:id/read', async (req, res, next) => {
        RETURNING *`,
       [req.params.id, req.user.id]
     );
-    return res.json({ notification: rows[0] || null });
+    if (!rows[0]) {
+      throw new AppError(404, 'NOTIFICATION_NOT_FOUND', 'Notifikasi tidak ditemukan.');
+    }
+    return res.json({ notification: rows[0] });
   } catch (err) {
     return next(err);
   }

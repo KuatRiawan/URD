@@ -18,7 +18,7 @@ import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 
 const TYPE_LABELS = {
   UNIT_MISMATCH: 'Identitas unit berbeda dari Booking', UNIT_UNAVAILABLE: 'Unit tidak tersedia',
-  UNSAFE_CONDITION: 'Kondisi lokasi tidak aman', CHECKLIST_GAP: 'Checklist belum mencakup kondisi',
+  UNSAFE_CONDITION: 'Kondisi lokasi tidak aman', CHECKLIST_GAP: 'Daftar periksa belum mencakup kondisi',
   MEASURING_TOOL: 'Kendala alat ukur', PIC_ABSENT: 'PIC tidak hadir',
   SIGNATURE_DECLINED: 'PIC menolak tanda tangan', NETWORK_OR_RECOVERY: 'Kendala koneksi atau pemulihan draf',
   UNIT_ADDITIONAL: 'Unit tambahan di lokasi', RESCHEDULE: 'Perlu perubahan jadwal',
@@ -292,7 +292,7 @@ export function IssuesPage() {
           className="inline-flex min-h-11 items-center font-semibold text-sm underline underline-offset-4"
           to={`/app/dashboard?inspectionId=${encodeURIComponent(searchParams.get('inspectionId'))}`}
         >
-          Kembali ke form lapangan
+          Kembali ke formulir lapangan
         </Link>
       )}
 
@@ -355,7 +355,14 @@ export function IssuesPage() {
                     )}
                   </div>
                   <h2 className="mt-1.5 text-sm sm:text-base font-bold text-slate-900 dark:text-white">{issue.title}</h2>
-                  <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">{TYPE_LABELS[issue.issue_type]} · {issue.client_name} · PO {issue.po_number || issue.order_no}</p>
+                  <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                    {[
+                      TYPE_LABELS[issue.issue_type],
+                      issue.client_name,
+                      issue.po_number ? `PO/SPK ${issue.po_number}` : null,
+                      issue.order_no ? `Booking ${issue.order_no}` : null
+                    ].filter(Boolean).join(' · ')}
+                  </p>
                   <p className="mt-1 text-[11px] text-slate-500">{issue.serial_number || 'Tanpa unit spesifik'} · Dilaporkan oleh {issue.reporter_name} · {new Date(issue.created_at).toLocaleString('id-ID')}</p>
                   <p className="mt-2.5 whitespace-pre-wrap text-xs sm:text-sm text-slate-700 dark:text-slate-200">{issue.description}</p>
                   <p className="mt-2 text-xs text-slate-500">Penanggung jawab: {issue.assignee_name || 'Belum ditentukan'}</p>
@@ -386,7 +393,7 @@ export function IssuesPage() {
         <Modal
           open
           onClose={closeReport}
-          title="Laporkan kendala lapangan"
+          title="Laporkan Kendala Lapangan"
           size="lg"
           closeOnBackdrop={!saving}
           footer={
@@ -408,7 +415,7 @@ export function IssuesPage() {
                 disabled={saving || (savedIssue && !form.evidence)}
                 loading={saving}
               >
-                {savedIssue ? 'Unggah ulang bukti' : 'Simpan Laporan'}
+                {savedIssue ? 'Unggah Ulang Bukti' : 'Simpan Laporan'}
               </Button>
             </div>
           }
@@ -485,7 +492,7 @@ function IssueDetails({ issue, canDownload, canUpdate, saving, onUpdate }) {
       <section><h3 className="text-sm font-bold text-slate-900 dark:text-white">Riwayat tindak lanjut</h3>{error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{error}</p>}{!details && !error ? <p className="mt-2 text-sm text-slate-500">Memuat riwayat...</p> : <ol className="mt-3 space-y-3">{(details?.events || []).map((event) => <li key={event.id} className="border-l-2 border-slate-200 pl-3 dark:border-slate-700"><p className="text-sm font-semibold">{event.actor_name || 'Sistem'} · {event.to_status ? STATUS_LABELS[event.to_status] : 'Bukti ditambahkan'}</p><p className="break-words text-sm text-slate-600 dark:text-slate-300">{event.event_type === 'BUKTI_DITAMBAHKAN' && event.note === 'Bukti ditambahkan: undefined' ? 'Bukti ditambahkan' : event.note}</p><time className="text-xs text-slate-500">{new Date(event.created_at).toLocaleString('id-ID')}</time></li>)}</ol>}
         {canDownload && (details?.evidence || []).length > 0 && <div className="mt-4 space-y-1">{details.evidence.map((file) => <button key={file.id} type="button" onClick={() => downloadEvidence(file)} className="block min-h-11 max-w-full break-all text-left text-sm text-red-700 underline dark:text-red-300">Unduh bukti {file.original_name}</button>)}</div>}
       </section>
-      {canUpdate && (NEXT_STATUSES[issue.status] || []).length > 0 && <form onSubmit={submit} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-950"><h3 className="text-sm font-bold text-slate-900 dark:text-white">Catat tindak lanjut</h3><label className="block text-xs font-semibold">Status baru<select required value={status} onChange={(event) => setStatus(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="">Pilih status</option>{NEXT_STATUSES[issue.status].map((value) => <option key={value} value={value}>{STATUS_LABELS[value]}</option>)}</select></label><label className="block text-xs font-semibold">Catatan tindakan *<textarea required minLength={3} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-900" /></label><button type="submit" disabled={saving || !status} className="min-h-10 rounded-lg bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900">{saving ? 'Menyimpan...' : 'Simpan tindak lanjut'}</button></form>}
+      {canUpdate && (NEXT_STATUSES[issue.status] || []).length > 0 && <form onSubmit={submit} className="space-y-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-950"><h3 className="text-sm font-bold text-slate-900 dark:text-white">Catat tindak lanjut</h3><label className="block text-xs font-semibold">Status baru<select required value={status} onChange={(event) => setStatus(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="">Pilih status</option>{NEXT_STATUSES[issue.status].map((value) => <option key={value} value={value}>{STATUS_LABELS[value]}</option>)}</select></label><label className="block text-xs font-semibold">Catatan tindakan *<textarea required minLength={3} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-900" /></label><button type="submit" disabled={saving || !status} className="min-h-10 rounded-lg bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900">{saving ? 'Menyimpan...' : 'Simpan Tindak Lanjut'}</button></form>}
       {!canUpdate && <p className="text-sm text-slate-600 dark:text-slate-300">Anda dapat memantau laporan ini. Perubahan status ditangani tim operasional.</p>}
     </div>
   );

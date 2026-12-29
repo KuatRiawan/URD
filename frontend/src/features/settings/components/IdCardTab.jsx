@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DownloadSimple, Printer, IdentificationCard, ArrowsLeftRight } from '@phosphor-icons/react';
 import urdLogo from '../../../assets/logo-urd.png';
 import { Button } from '../../../components/ui/Button.jsx';
+import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
 import { ROLE_LABELS } from '../../../lib/utils/format.js';
 
 const URD_OFFICE = {
@@ -656,6 +657,7 @@ export function IdCardVisual({ user, meData, profileForm, side = 'front', compac
 
 export function useIdCardActions({ user, meData, profileForm }) {
   const [exporting, setExporting] = useState(false);
+  const toast = useToast();
 
   const buildPayload = () => {
     const roleLabel = ROLE_LABELS[user?.role] || user?.role || 'Karyawan';
@@ -690,6 +692,11 @@ export function useIdCardActions({ user, meData, profileForm }) {
   };
 
   const handlePrint = async () => {
+    const win = window.open('', '_blank', 'width=820,height=640');
+    if (!win) {
+      toast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak ID Card.', 'error');
+      return;
+    }
     setExporting(true);
     try {
       const payload = buildPayload();
@@ -706,8 +713,7 @@ export function useIdCardActions({ user, meData, profileForm }) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
-      const win = window.open('', '_blank', 'width=820,height=640');
-      if (!win) return;
+      try { win.opener = null; } catch { /* ignore */ }
       win.document.write(`<!doctype html>
 <html lang="id">
 <head>
@@ -738,6 +744,9 @@ export function useIdCardActions({ user, meData, profileForm }) {
 </body>
 </html>`);
       win.document.close();
+    } catch {
+      try { win.close(); } catch { /* ignore */ }
+      toast('Gagal menyiapkan pratinjau cetak ID Card.', 'error');
     } finally {
       setExporting(false);
     }

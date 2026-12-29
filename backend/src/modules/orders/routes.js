@@ -228,15 +228,6 @@ const activityScheduleSchema = Joi.object({
     return value;
   }, 'activity schedule');
 
-const activityApprovalSchema = Joi.object({
-  decision: Joi.string().valid('DISETUJUI', 'DITOLAK').required(),
-  reason: Joi.string().max(500).when('decision', {
-    is: 'DITOLAK',
-    then: Joi.string().trim().min(5).required(),
-    otherwise: Joi.string().allow('', null)
-  })
-});
-
 const activityAssignSchema = Joi.object({
   inspectorId: Joi.string().uuid().required()
 });
@@ -1334,6 +1325,38 @@ router.patch(
           throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak ditemukan di dalam Booking ini.');
         }
 
+        if (b.unitStatus !== undefined && b.unitStatus !== cur[0].unit_status) {
+          const manualStatuses = ['SELESAI', 'DIBATALKAN'];
+          if (!manualStatuses.includes(b.unitStatus)) {
+            throw new AppError(
+              400,
+              'UNIT_STATUS_DERIVED',
+              'Status unit tersebut ditentukan otomatis oleh alur aktivitas, BAP, dan LHPP. Hanya pembatalan atau penyelesaian unit yang dapat dilakukan langsung.'
+            );
+          }
+          if (cur[0].unit_status === 'SELESAI' && b.unitStatus === 'DIBATALKAN') {
+            throw new AppError(
+              409,
+              'UNIT_ALREADY_COMPLETED',
+              'Unit yang sudah selesai tidak dapat dibatalkan.'
+            );
+          }
+        }
+
+        if (b.inspectorId) {
+          const { rows: inspectorRows } = await db.query(
+            "SELECT id FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR') AND is_active = true",
+            [b.inspectorId]
+          );
+          if (!inspectorRows[0]) {
+            throw new AppError(
+              400,
+              'INVALID_INSPECTOR',
+              'Petugas yang dipilih tidak ditemukan, tidak aktif, atau bukan Inspector/Ahli K3.'
+            );
+          }
+        }
+
         if (b.unitStatus === 'SELESAI') {
           const { rows: [unit] } = await db.query(
             `SELECT ${incompleteDocumentsSql} AS incomplete FROM order_objects oo WHERE oo.id=$1 FOR UPDATE`,
@@ -1745,8 +1768,31 @@ router.post(
             'Order yang telah selesai atau dibatalkan tidak dapat dijadwalkan.'
           );
         }
+        assertScheduleWithinPoValidity(order, startAt, endAt);
 
         const { rows: existing } = await db.query('SELECT * FROM schedules WHERE order_id = $1', [id]);
+
+        const { rows: activeAssignments } = await db.query(
+          `SELECT DISTINCT inspector_id FROM assignments
+           WHERE order_id = $1 AND status IN ('MENUNGGU', 'DITERIMA')`,
+          [id]
+        );
+        for (const row of activeAssignments) {
+          const conflicts = await findInspectorScheduleConflicts(db, {
+            inspectorId: row.inspector_id,
+            startAt,
+            endAt,
+            excludeOrderId: id
+          });
+          if (conflicts.length) {
+            throw new AppError(
+              409,
+              'INSPECTOR_SCHEDULE_CONFLICT',
+              'Inspector yang ditugaskan sudah memiliki jadwal yang bertabrakan pada waktu tersebut.',
+              { conflicts }
+            );
+          }
+        }
         let sched;
 
         if (existing[0]) {
@@ -2432,10 +2478,14 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
       objects: objectsRes.rows
     });
 
+    const assignmentFilename = `Surat-Tugas-${String(order.order_no || order.id)
+      .replace(/[^a-zA-Z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 120)}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="Surat-Tugas-${order.order_no.replace(/\//g, '-')}.pdf"`
+      `inline; filename="${assignmentFilename}"`
     );
     return res.send(pdfBuffer);
   } catch (err) {
@@ -2452,7 +2502,13 @@ router.get('/:id/bast.pdf', authorize('ADMIN_SISTEM','ADMIN_KANTOR','PIMPINAN','
               coalesce(ct.phone, '') AS contact_phone
        FROM orders o
        JOIN clients c ON c.id = o.client_id
-       LEFT JOIN client_contacts ct ON ct.client_id = c.id
+       LEFT JOIN LATERAL (
+         SELECT name, phone
+         FROM client_contacts
+         WHERE client_id = c.id
+         ORDER BY is_primary DESC NULLS LAST, created_at ASC
+         LIMIT 1
+       ) ct ON true
        WHERE o.id = $1`,
       [id]
     );
@@ -2483,7 +2539,10 @@ router.get('/:id/bast.pdf', authorize('ADMIN_SISTEM','ADMIN_KANTOR','PIMPINAN','
       items: unitRows
     });
 
-    const filename = `BAST-${(order.po_number || order.order_no).replace(/[/\s]/g, '-')}.pdf`;
+    const filename = `BAST-${String(order.po_number || order.order_no || order.id)
+      .replace(/[^a-zA-Z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 120)}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     return res.send(bastBuffer);
@@ -2951,99 +3010,7 @@ router.patch(
   }
 );
 
-// Manager/Pimpinan menyetujui atau menolak usulan jadwal. Wewenang ini hanya
-// untuk jadwal, bukan persetujuan teknis atau finalisasi dokumen.
-router.post(
-  '/:id/activities/:activityId/approval',
-  authorize('ADMIN_SISTEM'),
-  validate(activityApprovalSchema),
-  async (req, res, next) => {
-    try {
-      const { id, activityId } = req.params;
-      const { decision, reason } = req.body;
-
-      const updated = await withTransaction(async (db) => {
-        const cur = await loadActivityContext(db, id, activityId);
-        if (!['DIUSULKAN', 'DISETUJUI'].includes(cur.schedule_status)) {
-          throw new AppError(409, 'SCHEDULE_NOT_PROPOSED', 'Tidak ada jadwal aktif atau usulan jadwal untuk aktivitas ini.');
-        }
-        if (['SELESAI', 'DIBATALKAN'].includes(cur.status)) {
-          throw new AppError(400, 'ACTIVITY_CLOSED', 'Aktivitas yang selesai/dibatalkan tidak dapat disetujui jadwalnya.');
-        }
-
-        const nextStatus = decision === 'DISETUJUI' ? (cur.inspector_id ? 'DITUGASKAN' : 'TERJADWAL') : 'BELUM_DIJADWALKAN';
-
-        const { rows } = await db.query(
-          `UPDATE inspection_activities
-           SET schedule_status = $1,
-               rejection_reason = $2,
-               approved_by = $3,
-               approved_at = now(),
-               status = $4,
-               updated_at = now()
-           WHERE id = $5
-           RETURNING *`,
-          [decision, decision === 'DITOLAK' ? reason.trim() : null, req.user.id, nextStatus, activityId]
-        );
-
-        await recordActivityHistory(db, {
-          activityId,
-          action: decision === 'DISETUJUI' ? 'SCHEDULE_APPROVED' : 'SCHEDULE_REJECTED',
-          fromStatus: cur.status,
-          toStatus: nextStatus,
-          scheduleStatus: decision,
-          note: reason?.trim() || (decision === 'DISETUJUI' ? 'Jadwal disetujui Manager' : null),
-          snapshot: { startAt: cur.planned_start_at, endAt: cur.planned_end_at },
-          actorId: req.user.id
-        });
-
-        await syncUnitStatusFromActivities(db, {
-          orderId: id,
-          objectId: cur.object_id,
-          actorId: req.user.id
-        });
-
-        const recipients = new Set([cur.proposed_by].filter(Boolean));
-        if (cur.inspector_id) recipients.add(cur.inspector_id);
-        for (const userId of recipients) {
-          await createNotification(
-            {
-              userId,
-              type: decision === 'DISETUJUI' ? 'SCHEDULE_APPROVED' : 'SCHEDULE_REJECTED',
-              title: `Jadwal ${decision === 'DISETUJUI' ? 'Disetujui' : 'Ditolak'}: ${cur.object_name}`,
-              body:
-                decision === 'DISETUJUI'
-                  ? `Jadwal ${cur.inspection_type_name} disetujui Manager.`
-                  : `Jadwal ditolak Manager: ${reason.trim()}`,
-              link: `/app/orders?orderId=${id}`
-            },
-            db
-          );
-        }
-
-        await recordAudit(
-          {
-            userId: req.user.id,
-            action: decision === 'DISETUJUI' ? 'SCHEDULE_APPROVED' : 'SCHEDULE_REJECTED',
-            entity: 'inspection_activities',
-            entityId: activityId,
-            summary: { orderId: id, decision, reason: reason || null },
-            ip: req.ip
-          },
-          db
-        );
-
-        return rows[0];
-      });
-
-      return res.json({ activity: updated });
-    } catch (err) {
-      return next(err);
-    }
-  }
-);
-
-// Penugasan Ahli K3 untuk satu aktivitas (setelah jadwal disetujui).
+// Penugasan Inspector untuk satu aktivitas (langsung aktif tanpa tahap persetujuan jadwal).
 router.post(
   '/:id/activities/:activityId/assign',
   authorize('ADMIN_SISTEM', 'MARKETING'),

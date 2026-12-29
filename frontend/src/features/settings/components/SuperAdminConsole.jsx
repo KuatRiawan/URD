@@ -107,6 +107,7 @@ export function SuperAdminConsole() {
   });
 
   // Form Standar Penomoran
+  const [savedNumbering, setSavedNumbering] = useState(null);
   const [numberingForm, setNumberingForm] = useState({
     order_prefix: 'PO-URD/{YEAR}/{MONTH}/{COUNTER}',
     assignment_prefix: 'ST-URD/{YEAR}/{ROMAN_MONTH}/{COUNTER}',
@@ -175,7 +176,8 @@ export function SuperAdminConsole() {
         setCompanyForm((prev) => ({ ...prev, ...s.company_profile.value }));
       }
       if (s.auto_numbering?.value) {
-        setNumberingForm((prev) => ({ ...prev, ...s.auto_numbering.value }));
+        setNumberingForm(s.auto_numbering.value);
+        setSavedNumbering(s.auto_numbering.value);
       }
       if (s.document_templates?.value) {
         setDocTemplatesForm((prev) => ({ ...prev, ...s.document_templates.value }));
@@ -250,7 +252,16 @@ export function SuperAdminConsole() {
     try {
       setSavingKey('numbering');
       const key = 'auto_numbering';
-      await api.put(`/system-settings/keys/${key}`, { value: numberingForm });
+      // Preserve unrelated legacy prefixes when only one document pattern is edited.
+      const changes = Object.fromEntries(Object.entries(numberingForm)
+        .filter(([field, value]) => savedNumbering?.[field] !== value));
+      if (!Object.keys(changes).length) {
+        setFeedback({ type: 'success', message: 'Format nomor tidak berubah.' });
+        return;
+      }
+      const { data } = await api.put(`/system-settings/keys/${key}`, { value: changes });
+      setNumberingForm(data.setting.value);
+      setSavedNumbering(data.setting.value);
       setFeedback({ type: 'success', message: 'Format standar penomoran dokumen berhasil diperbarui.' });
     } catch (err) {
       setFeedback({

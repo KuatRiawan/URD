@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   Camera,
@@ -96,6 +96,12 @@ export function SettingsPage() {
   }, [passwordSuccess, toast]);
 
   const [meData, setMeData] = useState(null);
+  const profileTouchedRef = useRef(false);
+
+  const updateProfileForm = useCallback((updater) => {
+    profileTouchedRef.current = true;
+    setProfileForm(updater);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -104,14 +110,16 @@ export function SettingsPage() {
         const { data } = await api.get('/auth/me');
         if (mounted && data?.user) {
           setMeData(data.user);
-          setProfileForm({
-            fullName: data.user.fullName || '',
-            username: data.user.username || '',
-            email: data.user.email || '',
-            phone: data.user.phone || '',
-            avatarUrl: data.user.avatarUrl || '',
-            signerTitle: data.user.signerTitle || ''
-          });
+          if (!profileTouchedRef.current) {
+            setProfileForm({
+              fullName: data.user.fullName || '',
+              username: data.user.username || '',
+              email: data.user.email || '',
+              phone: data.user.phone || '',
+              avatarUrl: data.user.avatarUrl || '',
+              signerTitle: data.user.signerTitle || ''
+            });
+          }
           updateUser(data.user);
         }
       } catch {
@@ -135,7 +143,7 @@ export function SettingsPage() {
       const { data } = await api.post('/auth/avatar', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      setProfileForm((prev) => ({ ...prev, avatarUrl: data.avatarUrl }));
+      updateProfileForm((prev) => ({ ...prev, avatarUrl: data.avatarUrl }));
       updateUser(data.user);
       setPendingAvatarFile(null);
       toast('Foto profil berhasil diunggah.', 'success');
@@ -166,8 +174,17 @@ export function SettingsPage() {
         avatarUrl: profileForm.avatarUrl || null,
         signerTitle: profileForm.signerTitle || null
       });
+      profileTouchedRef.current = false;
       updateUser(data.user);
       setMeData((prev) => (prev ? { ...prev, ...data.user } : data.user));
+      setProfileForm({
+        fullName: data.user.fullName || '',
+        username: data.user.username || '',
+        email: data.user.email || '',
+        phone: data.user.phone || '',
+        avatarUrl: data.user.avatarUrl || '',
+        signerTitle: data.user.signerTitle || ''
+      });
       toast('Profil berhasil diperbarui.', 'success');
     } catch (err) {
       const msg =
@@ -183,6 +200,7 @@ export function SettingsPage() {
 
   const handleResetProfile = () => {
     const source = meData || user;
+    profileTouchedRef.current = false;
     setProfileError(null);
     setProfileForm({
       fullName: source?.fullName || '',
@@ -297,6 +315,7 @@ export function SettingsPage() {
 
   const handlePreviewCompetencyFile = async (compId, fileType, fileName) => {
     if (!user?.id || !compId) return;
+    const previewWindow = window.open('', '_blank');
     try {
       const res = await api.get(
         `/inspectors/${user.id}/competencies/${compId}/files/${fileType}`,
@@ -304,15 +323,21 @@ export function SettingsPage() {
       );
       const blob = new Blob([res.data], { type: res.headers?.['content-type'] || 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
-      const win = window.open(url, '_blank', 'noopener,noreferrer');
-      if (!win) {
+      if (previewWindow) {
+        try { previewWindow.opener = null; } catch { /* ignore */ }
+        previewWindow.location.href = url;
+      } else {
         const link = document.createElement('a');
         link.href = url;
         link.download = fileName || `${fileType}.pdf`;
+        document.body.appendChild(link);
         link.click();
+        link.remove();
+        toast('Pop-up diblokir browser. Berkas diunduh sebagai gantinya.', 'info');
       }
       setTimeout(() => window.URL.revokeObjectURL(url), 60000);
     } catch (err) {
+      try { previewWindow?.close(); } catch { /* ignore */ }
       toast(err.response?.data?.error?.message || 'Gagal membuka berkas kompetensi.', 'error');
     }
   };
@@ -445,7 +470,7 @@ export function SettingsPage() {
           user={user}
           meData={meData}
           profileForm={profileForm}
-          setProfileForm={setProfileForm}
+          setProfileForm={updateProfileForm}
           profileLoading={profileLoading}
           profileError={profileError}
           onUpdateProfile={handleUpdateProfile}

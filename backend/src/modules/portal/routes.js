@@ -5,6 +5,7 @@ import { query } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { recordAudit } from '../../services/audit.js';
+import { publishedLhppSql } from '../../services/lhpp-status.js';
 import { AppError } from '../../utils/http.js';
 
 const router = Router();
@@ -104,9 +105,9 @@ router.get('/access/:token', async (req, res, next) => {
       `SELECT t.*, c.name AS client_name, c.email AS client_email, c.phone AS client_phone, c.address AS client_address
        FROM client_portal_tokens t
        JOIN clients c ON c.id = t.client_id
-       WHERE (t.token_hash = $1 OR (t.token_hash IS NULL AND t.token = $2))
+       WHERE t.token_hash = $1
          AND t.is_active = true`,
-      [hashPortalToken(token), token]
+      [hashPortalToken(token)]
     );
     const tokenData = tokRows[0];
     if (!tokenData) {
@@ -138,20 +139,20 @@ router.get('/access/:token', async (req, res, next) => {
                   'categoryCode', oc.code,
                   'categoryName', oc.name,
                   'unitStatus', oo.unit_status,
-                  'bapNo', b.bap_no,
-                  'bapStatus', b.status,
-                  'bapVerificationCode', b.verification_code,
-                  'lhppNo', l.lhpp_no,
-                  'lhppStatus', l.status,
-                  'lhppVerificationCode', l.verification_code,
-                  'conclusion', i.conclusion
+                  'bapNo', CASE WHEN b.status = 'FINAL' THEN b.bap_no ELSE NULL END,
+                  'bapStatus', CASE WHEN b.status = 'FINAL' THEN b.status ELSE NULL END,
+                  'bapVerificationCode', CASE WHEN b.status = 'FINAL' THEN b.verification_code ELSE NULL END,
+                  'lhppNo', CASE WHEN l.status IN (${publishedLhppSql}) THEN l.lhpp_no ELSE NULL END,
+                  'lhppStatus', CASE WHEN l.status IN (${publishedLhppSql}) THEN l.status ELSE NULL END,
+                  'lhppVerificationCode', CASE WHEN l.status IN (${publishedLhppSql}) THEN l.verification_code ELSE NULL END,
+                  'conclusion', CASE WHEN b.status = 'FINAL' OR l.status IN (${publishedLhppSql}) THEN i.conclusion ELSE NULL END
                 ))
                 FROM order_objects oo
                 JOIN test_objects t ON t.id = oo.object_id
                 JOIN object_categories oc ON oc.id = t.category_id
                 LEFT JOIN inspections i ON i.order_id = oo.order_id AND i.object_id = oo.object_id
-                LEFT JOIN bap_documents b ON b.inspection_id = i.id
-                LEFT JOIN lhpp_documents l ON l.inspection_id = i.id
+                LEFT JOIN bap_documents b ON b.inspection_id = i.id AND b.status = 'FINAL'
+                LEFT JOIN lhpp_documents l ON l.inspection_id = i.id AND l.status IN (${publishedLhppSql})
                 WHERE oo.order_id = o.id),
                 '[]'::json
               ) AS objects
@@ -159,7 +160,13 @@ router.get('/access/:token', async (req, res, next) => {
        LEFT JOIN client_locations cl ON cl.id = o.location_id
        LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
        LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
-       LEFT JOIN schedules s ON s.order_id = o.id
+       LEFT JOIN LATERAL (
+         SELECT s.start_at, s.end_at
+         FROM schedules s
+         WHERE s.order_id = o.id
+         ORDER BY s.updated_at DESC NULLS LAST, s.created_at DESC
+         LIMIT 1
+       ) s ON true
        WHERE o.client_id = $1
        ORDER BY o.created_at DESC`,
       [clientId]

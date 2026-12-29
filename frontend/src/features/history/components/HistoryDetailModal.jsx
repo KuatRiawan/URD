@@ -7,8 +7,32 @@ import {
 import { Link } from 'react-router';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
-import { formatDate, formatDateTime, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { CONCLUSION_LABELS, formatDate, formatDateTime, LHPP_STATUS_LABELS, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 import { buildEmailUrl, buildWhatsAppUrl } from '../utils/historyReminder.js';
+
+const CHANNEL_LABELS = {
+  EMAIL: 'Email',
+  WHATSAPP: 'WhatsApp',
+  KURIR: 'Kurir',
+  DIRECT: 'Serah Terima Langsung',
+  AMBIL_DI_TEMPAT: 'Diambil di Kantor'
+};
+
+const SEVERITY_LABELS = {
+  KRITIS: 'Kritis',
+  TINGGI: 'Tinggi',
+  SEDANG: 'Sedang',
+  RENDAH: 'Rendah',
+  NORMAL: 'Normal'
+};
+
+const BAP_STATUS_LABELS = {
+  DRAF: 'Draf',
+  MENUNGGU_TTD: 'Menunggu Tanda Tangan',
+  FINAL: 'Final',
+  TERBIT: 'Terbit',
+  DIBATALKAN: 'Dibatalkan'
+};
 
 export function HistoryDetailModal({ selectedRecord, onClose }) {
   if (!selectedRecord) return null;
@@ -24,7 +48,7 @@ export function HistoryDetailModal({ selectedRecord, onClose }) {
     <Modal
       open={Boolean(selectedRecord)}
       onClose={onClose}
-      title="Jejak Audit &amp; Riwayat Riksa Uji"
+      title="Jejak Audit &amp; Riwayat Pemeriksaan K3"
       subtitle={`${selectedRecord.object_name} (SN: ${selectedRecord.serial_number}) · ${selectedRecord.client_name}`}
       size="lg"
       footer={
@@ -68,9 +92,10 @@ export function HistoryDetailModal({ selectedRecord, onClose }) {
             </span>
           </div>
           <div>
-            <span className="text-slate-500 dark:text-slate-400 block font-medium">2. Booking &amp; Order</span>
+            <span className="text-slate-500 dark:text-slate-400 block font-medium">2. Nomor Dokumen &amp; Booking</span>
             <span className="font-mono font-bold text-[#C81E1E] dark:text-red-400">
-              Booking: {selectedRecord.po_number || '-'} <span className="text-slate-500 font-sans font-normal">({selectedRecord.order_no})</span>
+              {selectedRecord.po_number ? `PO/SPK: ${selectedRecord.po_number}` : 'Non PO'}{' '}
+              <span className="text-slate-500 font-sans font-normal">(Booking: {selectedRecord.order_no})</span>
             </span>
           </div>
           <div>
@@ -79,7 +104,7 @@ export function HistoryDetailModal({ selectedRecord, onClose }) {
               {selectedRecord.bap_no || '-'} ·{' '}
               {selectedRecord.bap_finalized_at
                 ? formatDateTime(selectedRecord.bap_finalized_at)
-                : selectedRecord.bap_status || 'Belum final'}
+                : BAP_STATUS_LABELS[selectedRecord.bap_status] || selectedRecord.bap_status || 'Belum final'}
             </span>
           </div>
           <div>
@@ -88,7 +113,7 @@ export function HistoryDetailModal({ selectedRecord, onClose }) {
               {selectedRecord.lhpp_no || '-'} ·{' '}
               {selectedRecord.lhpp_published_at
                 ? formatDateTime(selectedRecord.lhpp_published_at)
-                : selectedRecord.lhpp_status || 'Belum terbit'}
+                : LHPP_STATUS_LABELS[selectedRecord.lhpp_status] || selectedRecord.lhpp_status || 'Belum terbit'}
             </span>
           </div>
           <div>
@@ -98,13 +123,13 @@ export function HistoryDetailModal({ selectedRecord, onClose }) {
             </span>
           </div>
           <div>
-            <span className="text-slate-500 dark:text-slate-400 block font-medium">6. Ahli K3 / Inspector</span>
+            <span className="text-slate-500 dark:text-slate-400 block font-medium">6. Inspector</span>
             <span className="font-bold text-slate-900 dark:text-slate-100">{selectedRecord.inspector_name}</span>
           </div>
           <div>
             <span className="text-slate-500 dark:text-slate-400 block font-medium">7. Kesimpulan Pemeriksaan</span>
             <span className="font-bold text-slate-900 dark:text-slate-100">
-              {selectedRecord.conclusion ? selectedRecord.conclusion.replace(/_/g, ' ') : '-'}
+              {CONCLUSION_LABELS[selectedRecord.conclusion] || (selectedRecord.conclusion ? selectedRecord.conclusion.replace(/_/g, ' ') : '-')}
             </span>
           </div>
           <div>
@@ -126,7 +151,7 @@ export function HistoryDetailModal({ selectedRecord, onClose }) {
             <span className="text-slate-500 dark:text-slate-400 block font-medium">10. Penyerahan Berkas ke Klien</span>
             <span className="font-semibold text-slate-800 dark:text-slate-200">
               {selectedRecord.deliveries?.length
-                ? `Diserahkan (${selectedRecord.deliveries[0].channel} - ${selectedRecord.deliveries[0].recipientName})`
+                ? `Diserahkan (${CHANNEL_LABELS[selectedRecord.deliveries[0].channel] || selectedRecord.deliveries[0].channel} - ${selectedRecord.deliveries[0].recipientName})`
                 : 'Belum tercatat penyerahan'}
             </span>
           </div>
@@ -185,7 +210,7 @@ export function HistoryDetailModal({ selectedRecord, onClose }) {
                   className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs space-y-1 shadow-2xs"
                 >
                   <div className="font-bold text-slate-900 dark:text-slate-100">
-                    [{f.severity}] {f.description}
+                    [{SEVERITY_LABELS[f.severity] || f.severity}] {f.description}
                   </div>
                   <div className="text-slate-600 dark:text-slate-400">Rekomendasi: {f.recommendation}</div>
                 </div>

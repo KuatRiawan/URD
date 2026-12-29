@@ -192,6 +192,7 @@ export function SchedulePage() {
   };
 
   const handlePreviewCompetencyFile = async (inspectorId, compId, fileType, fileName) => {
+    const previewWindow = window.open('', '_blank');
     try {
       const res = await api.get(
         `/inspectors/${inspectorId}/competencies/${compId}/files/${fileType}`,
@@ -199,15 +200,21 @@ export function SchedulePage() {
       );
       const blob = new Blob([res.data], { type: res.headers['content-type'] || 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
-      const win = window.open(url, '_blank', 'noopener,noreferrer');
-      if (!win) {
+      if (previewWindow) {
+        try { previewWindow.opener = null; } catch { /* ignore */ }
+        previewWindow.location.href = url;
+      } else {
         const link = document.createElement('a');
         link.href = url;
         link.download = fileName || `${fileType}.pdf`;
+        document.body.appendChild(link);
         link.click();
+        link.remove();
+        toast('Pop-up diblokir browser. Berkas diunduh sebagai gantinya.', 'info');
       }
       setTimeout(() => window.URL.revokeObjectURL(url), 60000);
     } catch (err) {
+      try { previewWindow?.close(); } catch { /* ignore */ }
       toast(
         err.response?.data?.error?.message || 'Gagal membuka berkas kompetensi.',
         'error'

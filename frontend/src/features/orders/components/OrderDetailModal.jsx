@@ -276,14 +276,17 @@ export function OrderDetailModal({
     if (!fileId) return;
     const filename =
       detailData?.order?.po_attachment_name || activeOrder?.po_attachment_name || 'Lampiran-Booking';
+    const previewWindow = window.open('', '_blank');
     try {
       const res = await api.get(`/dashboard/files/${fileId}`, { responseType: 'blob' });
       const blob = new Blob([res.data], {
         type: res.headers?.['content-type'] || 'application/octet-stream'
       });
       const url = window.URL.createObjectURL(blob);
-      const win = window.open(url, '_blank', 'noopener,noreferrer');
-      if (!win) {
+      if (previewWindow) {
+        try { previewWindow.opener = null; } catch { /* ignore */ }
+        previewWindow.location.href = url;
+      } else {
         const link = document.createElement('a');
         link.href = url;
         link.download = filename;
@@ -293,6 +296,7 @@ export function OrderDetailModal({
       }
       setTimeout(() => window.URL.revokeObjectURL(url), 60000);
     } catch (err) {
+      try { previewWindow?.close(); } catch { /* ignore */ }
       setError?.(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||

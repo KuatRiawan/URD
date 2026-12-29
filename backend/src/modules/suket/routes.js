@@ -63,6 +63,26 @@ const updateSuketSchema = Joi.object({
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function toDateKey(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+  }
+  return String(value).slice(0, 10);
+}
+
+function assertSuketDatesConsistent(issuedDate, validUntil) {
+  const issuedKey = toDateKey(issuedDate);
+  const validKey = toDateKey(validUntil);
+  if (issuedKey && validKey && validKey < issuedKey) {
+    throw new AppError(
+      400,
+      'SUKET_INVALID_VALIDITY',
+      'Tanggal masa berlaku Suket tidak boleh sebelum tanggal terbit.'
+    );
+  }
+}
+
 async function syncDinasDistributionFromSuket(
   db,
   { lhppId, status, submittedDate, issuedDate, suketNo, applicationNo, actorId, ip }
@@ -478,9 +498,14 @@ router.post(
   async (req, res, next) => {
     try {
       const b = req.body;
-      if (b.status === 'TERBIT' && !b.suketNo) {
-        throw new AppError(400, 'SUKET_NO_REQUIRED', 'Nomor Suket K3 wajib diisi saat status Terbit.');
+      if (b.status === 'TERBIT' && (!b.suketNo || !toDateKey(b.issuedDate) || !toDateKey(b.validUntil))) {
+        throw new AppError(
+          400,
+          'SUKET_TERBIT_INCOMPLETE',
+          'Nomor Suket, Tanggal Terbit, dan Tanggal Masa Berlaku wajib diisi untuk status Terbit.'
+        );
       }
+      assertSuketDatesConsistent(b.issuedDate, b.validUntil);
 
       const created = await withTransaction(async (db) => {
         if (b.lhppId) {
@@ -580,22 +605,57 @@ router.patch(
       const b = req.body;
 
       const updated = await withTransaction(async (db) => {
-        const { rows: curRows } = await db.query('SELECT * FROM suket_documents WHERE id = $1', [id]);
+        const { rows: preRows } = await db.query(
+          'SELECT id, lhpp_id FROM suket_documents WHERE id = $1',
+          [id]
+        );
+        if (!preRows[0]) throw new AppError(404, 'SUKET_NOT_FOUND', 'Data Suket K3 tidak ditemukan.');
+        // Lock order: LHPP document first, then Suket row (prevents deadlock with distribution flow).
+        if (preRows[0].lhpp_id) {
+          await db.query('SELECT id FROM lhpp_documents WHERE id = $1 FOR UPDATE', [preRows[0].lhpp_id]);
+        }
+        const { rows: curRows } = await db.query(
+          'SELECT * FROM suket_documents WHERE id = $1 FOR UPDATE',
+          [id]
+        );
         const cur = curRows[0];
         if (!cur) throw new AppError(404, 'SUKET_NOT_FOUND', 'Data Suket K3 tidak ditemukan.');
 
         const nextStatus = b.status ?? cur.status;
         const nextSuketNo = b.suketNo !== undefined ? (b.suketNo ? b.suketNo.trim() : null) : cur.suket_no;
         const nextAppNo = b.applicationNo !== undefined ? (b.applicationNo ? b.applicationNo.trim() : null) : cur.application_no;
+        const nextIssuedDate = b.issuedDate !== undefined ? b.issuedDate || null : cur.issued_date;
         const nextValidUntil = b.validUntil !== undefined ? b.validUntil || null : cur.valid_until;
 
-        if (nextStatus === 'TERBIT' && (!nextSuketNo || !nextValidUntil)) {
+        if (cur.status === 'TERBIT') {
+          if (nextStatus !== 'TERBIT') {
+            throw new AppError(
+              409,
+              'SUKET_STATUS_FINAL',
+              'Suket yang sudah berstatus Terbit tidak dapat dikembalikan ke status sebelumnya.'
+            );
+          }
+          const identityChanged =
+            nextSuketNo !== (cur.suket_no || null) ||
+            toDateKey(nextIssuedDate) !== toDateKey(cur.issued_date) ||
+            toDateKey(nextValidUntil) !== toDateKey(cur.valid_until);
+          if (identityChanged) {
+            throw new AppError(
+              409,
+              'SUKET_TERBIT_FIELDS_LOCKED',
+              'Nomor Suket, Tanggal Terbit, dan Tanggal Masa Berlaku yang sudah Terbit tidak dapat diubah.'
+            );
+          }
+        }
+
+        if (nextStatus === 'TERBIT' && (!nextSuketNo || !toDateKey(nextIssuedDate) || !toDateKey(nextValidUntil))) {
           throw new AppError(
             400,
             'SUKET_TERBIT_INCOMPLETE',
-            'Nomor Suket dan Tanggal Masa Berlaku wajib diisi untuk status Terbit.'
+            'Nomor Suket, Tanggal Terbit, dan Tanggal Masa Berlaku wajib diisi untuk status Terbit.'
           );
         }
+        assertSuketDatesConsistent(nextIssuedDate, nextValidUntil);
 
         const { rows } = await db.query(
           `UPDATE suket_documents
@@ -609,7 +669,7 @@ router.patch(
             nextAppNo,
             nextStatus,
             b.submittedDate !== undefined ? b.submittedDate || null : cur.submitted_date,
-            b.issuedDate !== undefined ? b.issuedDate || null : cur.issued_date,
+            nextIssuedDate,
             nextValidUntil,
             b.receivedDate !== undefined ? b.receivedDate || null : cur.received_date,
             b.distributedDate !== undefined ? b.distributedDate || null : cur.distributed_date,
@@ -672,19 +732,35 @@ router.post(
       const { id } = req.params;
       const uploadedFile = req.file || (req.files && req.files[0]);
       if (!uploadedFile) throw new AppError(400, 'NO_FILE', 'Berkas pindaian Suket wajib dipilih.');
-      const saved = await saveUploadedFile({
-        buffer: uploadedFile.buffer,
-        originalName: uploadedFile.originalname,
-        mimeType: uploadedFile.mimetype,
-        ownerType: 'SUKET',
-        ownerId: id,
-        caption: 'Berkas Pindaian Suket K3',
-        uploadedBy: req.user.id
+      const saved = await withTransaction(async (db) => {
+        const { rows: suketRows } = await db.query(
+          'SELECT id FROM suket_documents WHERE id = $1 FOR UPDATE',
+          [id]
+        );
+        if (!suketRows[0]) {
+          throw new AppError(404, 'SUKET_NOT_FOUND', 'Data Suket K3 tidak ditemukan.');
+        }
+        const file = await saveUploadedFile(
+          {
+            buffer: uploadedFile.buffer,
+            originalName: uploadedFile.originalname,
+            mimeType: uploadedFile.mimetype,
+            ownerType: 'SUKET',
+            ownerId: id,
+            caption: 'Berkas Pindaian Suket K3',
+            uploadedBy: req.user.id
+          },
+          db
+        );
+        const { rows: updatedRows } = await db.query(
+          'UPDATE suket_documents SET scan_file_id = $1, updated_at = now() WHERE id = $2 RETURNING id',
+          [file.id, id]
+        );
+        if (!updatedRows[0]) {
+          throw new AppError(404, 'SUKET_NOT_FOUND', 'Data Suket K3 tidak ditemukan.');
+        }
+        return file;
       });
-      await query('UPDATE suket_documents SET scan_file_id = $1, updated_at = now() WHERE id = $2', [
-        saved.id,
-        id
-      ]);
       return res.status(201).json({ file: saved });
     } catch (err) {
       return next(err);

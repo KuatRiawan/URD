@@ -445,8 +445,11 @@ describe('Admin Kantor Workspace V2 - End-to-End QC, LHPP, BAP, Suket, QR, BAST 
     expect(qrPdfRes.headers['content-type']).toContain('application/pdf');
     expect(qrPdfRes.body.length).toBeGreaterThan(800);
 
-    // Verifikasi QR publik berdasarkan ID Suket maupun Nomor Suket
-    const verifyRes = await request(app).get(`/api/v1/verify/${suket1Id}`);
+    // Verifikasi QR publik hanya menerima Nomor Suket (bukan UUID/serial)
+    const verifyByUuid = await request(app).get(`/api/v1/verify/${suket1Id}`);
+    expect(verifyByUuid.status).toBe(404);
+
+    const verifyRes = await request(app).get(`/api/v1/verify/${encodeURIComponent(suketQrToken)}`);
     expect(verifyRes.status).toBe(200);
     expect(verifyRes.body.verified).toBe(true);
     expect(verifyRes.body.documentType).toBe('SUKET');

@@ -34,9 +34,10 @@ export function DashboardPage() {
     if (activeSummary.current?.key === key) return;
     const request = { key };
     activeSummary.current = request;
+    const cacheKey = `${dashboardCacheKey}:${customPeriod}`;
     const readCachedDashboard = () => {
       try {
-        const raw = localStorage.getItem(dashboardCacheKey);
+        const raw = localStorage.getItem(cacheKey);
         return raw ? JSON.parse(raw) : null;
       } catch {
         return null;
@@ -59,7 +60,7 @@ export function DashboardPage() {
       setOfflineCachedAt(null);
       try {
         localStorage.setItem(
-          dashboardCacheKey,
+          cacheKey,
           JSON.stringify({ data: res.data, cachedAt: Date.now() })
         );
       } catch {
@@ -245,6 +246,22 @@ export function DashboardPage() {
 
   const isInspector = ['INSPECTOR', 'AHLI_K3'].includes(user?.role);
 
+  const staleErrorBanner = error ? (
+    <div
+      role="alert"
+      className="mb-4 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs text-rose-900 dark:text-rose-100 flex flex-wrap items-center justify-between gap-2"
+    >
+      <span>Gagal memperbarui data terbaru: {error}. Menampilkan data tersimpan terakhir.</span>
+      <button
+        type="button"
+        onClick={() => loadSummary(true)}
+        className="rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-rose-950 px-3 py-1.5 font-semibold text-rose-700 dark:text-rose-200 cursor-pointer"
+      >
+        Coba Lagi
+      </button>
+    </div>
+  ) : null;
+
   const offlineBanner = offlineCachedAt ? (
     <div
       role="status"
@@ -261,6 +278,7 @@ export function DashboardPage() {
   if (isInspector) {
     return (
       <>
+        {staleErrorBanner}
         {offlineBanner}
         <InspectorDashboardView
           user={user}
@@ -285,7 +303,41 @@ export function DashboardPage() {
 
   if (user?.role === 'MARKETING') {
     return (
-      <MarketingDashboardView
+      <>
+        {staleErrorBanner}
+        {offlineBanner}
+        <MarketingDashboardView
+        user={user}
+        data={data}
+        loadSummary={loadSummary}
+        refreshing={refreshing}
+        period={period}
+        setPeriod={setPeriod}
+        />
+      </>
+    );
+  }
+
+  if (user?.role === 'ADMIN_SISTEM') {
+    return (
+      <>
+        {staleErrorBanner}
+        {offlineBanner}
+        <SuperAdminDashboardView
+          user={user}
+          data={data}
+          loadSummary={loadSummary}
+          refreshing={refreshing}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {staleErrorBanner}
+      {offlineBanner}
+      <ManagementDashboardView
         user={user}
         data={data}
         loadSummary={loadSummary}
@@ -293,28 +345,6 @@ export function DashboardPage() {
         period={period}
         setPeriod={setPeriod}
       />
-    );
-  }
-
-  if (user?.role === 'ADMIN_SISTEM') {
-    return (
-      <SuperAdminDashboardView
-        user={user}
-        data={data}
-        loadSummary={loadSummary}
-        refreshing={refreshing}
-      />
-    );
-  }
-
-  return (
-    <ManagementDashboardView
-      user={user}
-      data={data}
-      loadSummary={loadSummary}
-      refreshing={refreshing}
-      period={period}
-      setPeriod={setPeriod}
-    />
+    </>
   );
 }

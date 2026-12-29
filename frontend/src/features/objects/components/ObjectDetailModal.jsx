@@ -26,12 +26,24 @@ export function ObjectDetailModal({
   const attachments = detailData.attachments || [];
 
   const handleOpenAttachment = async (att) => {
+    const previewWindow = window.open('', '_blank');
     try {
       const res = await api.get(`/dashboard/files/${att.id}`, { responseType: 'blob' });
       const url = URL.createObjectURL(res.data);
-      window.open(url, '_blank', 'noopener,noreferrer');
+      if (previewWindow) {
+        try { previewWindow.opener = null; } catch { /* ignore */ }
+        previewWindow.location.href = url;
+      } else {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = att.original_name || att.originalName || 'lampiran';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch {
+      try { previewWindow?.close(); } catch { /* ignore */ }
       toast('Gagal membuka lampiran. Periksa sesi atau koneksi Anda.', 'error');
     }
   };

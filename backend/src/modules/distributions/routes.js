@@ -11,7 +11,7 @@ import { query, withTransaction } from '../../database/pool.js';
 import { recordAudit } from '../../services/audit.js';
 import { generateBastPdfBuffer } from '../../services/pdf-generator.js';
 import { formatDocumentNumber } from '../../services/system-settings-service.js';
-import { AppError } from '../../utils/http.js';
+import { AppError, parsePagination } from '../../utils/http.js';
 
 const router = Router();
 router.use(authenticate);
@@ -137,9 +137,8 @@ async function validateDistributionDocument(db, input) {
 const monitor = authorize('ADMIN_KANTOR', 'ADMIN_SISTEM', 'PIMPINAN', 'MANAGER');
 router.get('/', monitor, async (req, res, next) => {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit || 20)));
-    const offset = (page - 1) * limit;
+    const { page, limit, offset } = parsePagination(req.query);
+
 
     const {
       orderId,
@@ -562,14 +561,14 @@ router.post(
       const { suketNo, issuedDate, validUntil, issuer, notes } = req.body;
 
       const result = await withTransaction(async (db) => {
-        const { rows: [existing] } = await db.query(
-          'SELECT *, dispatch_date::text AS day FROM document_distributions WHERE id = $1 FOR UPDATE',
+        const { rows: [pre] } = await db.query(
+          'SELECT document_type, target_destination, document_id, document_no, order_id, object_id FROM document_distributions WHERE id = $1',
           [id]
         );
-        if (!existing) {
+        if (!pre) {
           throw new AppError(404, 'DISTRIBUTION_NOT_FOUND', 'Catatan distribusi tidak ditemukan.');
         }
-        if (existing.document_type !== 'LHPP' || existing.target_destination !== 'DISNAKER') {
+        if (pre.document_type !== 'LHPP' || pre.target_destination !== 'DISNAKER') {
           throw new AppError(
             400,
             'INVALID_DISTRIBUTION_FOR_SUKET',
@@ -577,20 +576,28 @@ router.post(
           );
         }
 
+        // Lock order: LHPP document -> Suket -> distribution row (consistent with other writers).
         await validateDistributionDocument(db, {
-          documentId: existing.document_id,
-          documentType: existing.document_type,
-          documentNo: existing.document_no,
-          orderId: existing.order_id,
-          objectId: existing.object_id
+          documentId: pre.document_id,
+          documentType: pre.document_type,
+          documentNo: pre.document_no,
+          orderId: pre.order_id,
+          objectId: pre.object_id
         });
 
-        const submittedDate = existing.day || issuedDate;
         const cleanNotes = notes ? String(notes).trim() : null;
         const existingSuketRes = await db.query(
           'SELECT * FROM suket_documents WHERE lhpp_id = $1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE',
-          [existing.document_id]
+          [pre.document_id]
         );
+        const { rows: [existing] } = await db.query(
+          'SELECT *, dispatch_date::text AS day FROM document_distributions WHERE id = $1 FOR UPDATE',
+          [id]
+        );
+        if (!existing) {
+          throw new AppError(404, 'DISTRIBUTION_NOT_FOUND', 'Catatan distribusi tidak ditemukan.');
+        }
+        const submittedDate = existing.day || issuedDate;
 
         let suket;
         if (existingSuketRes.rows[0]) {
@@ -768,7 +775,10 @@ router.get(
         ip: req.ip
       });
 
-      const filename = `BAST-${(order.po_number || order.order_no).replace(/[/\s]/g, '-')}.pdf`;
+      const filename = `BAST-${String(order.po_number || order.order_no || order.id)
+        .replace(/[^a-zA-Z0-9._-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 120)}.pdf`;
       const disposition = req.query.download === '1' ? 'attachment' : 'inline';
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `${disposition}; filename="${filename}"`);
@@ -798,7 +808,8 @@ router.get(
         throw new AppError(404, 'DISTRIBUTION_NOT_FOUND', 'Distribusi tidak ditemukan.');
       }
       const dist = rows[0];
-      return res.redirect(`/api/v1/distributions/orders/${dist.order_id}/bast/pdf`);
+      const downloadQuery = req.query.download === '1' ? '?download=1' : '';
+      return res.redirect(`/api/v1/distributions/orders/${dist.order_id}/bast/pdf${downloadQuery}`);
     } catch (err) {
       return next(err);
     }

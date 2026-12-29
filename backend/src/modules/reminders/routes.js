@@ -453,6 +453,8 @@ router.post(
       const poNumberInput = req.body?.poNumber ? String(req.body.poNumber).trim() : null;
 
       const createdOrder = await withTransaction(async (db) => {
+        // Serialize renewal creation per unit so concurrent clicks return one active order.
+        await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`renewal-order:${objectId}`]);
         const { rows: objRows } = await db.query(
           `SELECT t.*, oc.default_bap_scopes,
                   latest_suket.id AS suket_id
@@ -606,6 +608,7 @@ router.post(
         );
         const suket = sRows[0];
         if (!suket) throw new AppError(404, 'SUKET_NOT_FOUND', 'Data Suket K3 tidak ditemukan.');
+        await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`renewal-order:${suket.object_id}`]);
 
         const { rows: existingRows } = await db.query(
           `SELECT o.*

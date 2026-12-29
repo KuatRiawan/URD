@@ -9,7 +9,7 @@ export function ThemeToggle({ showLabel = false, className = '' }) {
 
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+      if (dropdownRef.current && e.target instanceof Node && !dropdownRef.current.contains(e.target)) {
         setOpen(false);
       }
     };

@@ -291,18 +291,18 @@ describe('Aktivitas Pemeriksaan Mandiri, Penjadwalan Marketing & BAP Awal', () =
   it('Marketing menetapkan jadwal langsung; Manager dan Admin Kantor tidak mengubah alur jadwal', async () => {
     const berkala = (await activityByType(orderId, 'BERKALA'))[0];
 
-    // Manager murni monitoring (read-only) — dilarang melakukan mutasi persetujuan jadwal
+    // Jalur persetujuan jadwal sudah dihapus — jadwal langsung aktif tanpa approval
     const managerAttempt = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${berkala.id}/approval`)
       .set(auth(pimpinanToken))
       .send({ decision: 'DISETUJUI' });
-    expect(managerAttempt.status).toBe(403);
+    expect(managerAttempt.status).toBe(404);
 
     const noReason = await request(app)
       .post(`/api/v1/orders/${orderId}/activities/${berkala.id}/approval`)
       .set(auth(adminKantorToken))
       .send({ decision: 'DITOLAK', reason: 'Admin Kantor tidak mengelola jadwal aktivitas' });
-    expect(noReason.status).toBe(403);
+    expect(noReason.status).toBe(404);
 
     const khusus = (await activityByType(orderId, 'KHUSUS'))[0];
     expect(khusus.schedule_status).toBe('DISETUJUI');
@@ -319,7 +319,7 @@ describe('Aktivitas Pemeriksaan Mandiri, Penjadwalan Marketing & BAP Awal', () =
       .post(`/api/v1/orders/${orderId}/activities/${khusus.id}/approval`)
       .set(auth(inspectorToken))
       .send({ decision: 'DISETUJUI' });
-    expect(inspectorAttempt.status).toBe(403);
+    expect(inspectorAttempt.status).toBe(404);
 
     // Manager tidak memiliki wewenang teknis/dokumen.
     const statusAttempt = await request(app)

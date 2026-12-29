@@ -61,3 +61,15 @@ Detail log tersedia pada [backup_restore_verify.txt](file:///Users/mac/Project/U
    - **Kesimpulan Operasional:** Skrip verifikasi berhasil mencegah database development yang kotor dipromosikan ke staging/produksi. Lingkungan staging/produksi wajib dimulai dari migrasi bersih (`001`–`041`), bukan klon `urd_dev`.
 2. **Uji terhadap `urd_test` (Database Hasil Migrasi & Seed Bersih):** **PASS (100% Parity)**
    - Backup terenkripsi + SHA-256 (`OK`) → restore ke DB terisolasi `urd_restore_verify_*` → **0 kesalahan**, `43` migrasi, `156` foreign keys, `182` indexes, `0` referensi FK yatim, **100% kecocokan jumlah baris** (`users=10`, `clients=5`, `orders=6`, `test_objects=10`, `inspections=9`, `bap=9`, `lhpp=1`, `audit_logs=80`), dan ekstraksi sampel arsip `uploads` berhasil sebelum DB sementara dihapus otomatis.
+
+---
+
+## 5. Batasan Backup SQL dari Konsol Super Admin (`POST /api/v1/system-settings/backups`)
+
+Fitur unduh backup di konsol Super Admin bukan pengganti mekanisme DR utama (`scripts/backup-urd.sh`). Batasannya:
+
+1. **Bukan dump DDL lengkap.** Berkas hanya memuat komentar metadata dan `INSERT ... ON CONFLICT DO NOTHING` + `setval` sequence. Objek skema (tabel, constraint, index, view, trigger, function, tipe enum, ekstensi) tidak dibuat ulang oleh berkas ini; pemulihan wajib memakai database kosong yang sudah menjalankan seluruh migrasi `001`–terbaru terlebih dahulu.
+2. **Redaksi kredensial parsial.** Nilai `smtp_configuration` dan `whatsapp_gateway` pada `system_settings` disamarkan pada dump. Kredensial gateway harus diisi ulang dari secret manager saat restore; jika tidak, fitur pengiriman email/WhatsApp tidak akan berfungsi.
+3. **Data sensitif tetap ada.** Tabel `users` diekspor dengan `password_hash` (bcrypt) agar pemulihan akun tetap mungkin; tabel lain memuat data klien dan dokumen operasional. Berkas dump dari endpoint ini tidak dienkripsi di aplikasi dan harus disimpan di media terenkripsi dengan akses terbatas, lalu dihapus setelah selesai.
+4. **Kegagalan ekspor tidak boleh menghasilkan arsip parsial.** Jika satu tabel gagal diekspor, endpoint mengembalikan `500 BACKUP_EXPORT_FAILED` dan tidak menyimpan arsip.
+5. **Verifikasi restore.** Backup produksi tetap wajib melalui `scripts/backup-urd.sh` + `scripts/restore-verify.sh` pada database terisolasi sebelum dinyatakan layak DR.

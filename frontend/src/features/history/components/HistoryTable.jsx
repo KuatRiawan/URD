@@ -106,7 +106,7 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                   )}
                   {!item.bap_id && !item.lhpp_id && (
                     <span className="text-[11px] text-[#86868B]">
-                      {effectiveValidity ? `Berlaku s/d ${formatDate(effectiveValidity)}` : 'Belum ada dokumen'}
+                      {effectiveValidity ? `Berlaku s.d. ${formatDate(effectiveValidity)}` : 'Belum ada dokumen'}
                     </span>
                   )}
                 </div>
@@ -198,7 +198,7 @@ export function HistoryTable({ items, downloadPdf, onSelectRecord }) {
                           Berlaku: <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">{formatDate(effectiveValidity)}</strong>
                         </>
                       ) : (
-                        <span className="text-[#86868B] dark:text-[#8E8E93]">Belum ada tgl berlaku</span>
+                        <span className="text-[#86868B] dark:text-[#8E8E93]">Belum ada tanggal berlaku</span>
                       )}
                     </div>
                   </TableCell>

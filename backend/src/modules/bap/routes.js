@@ -527,12 +527,14 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
         throw new AppError(400, 'OBJECT_REQUIRED', 'Unit alat wajib dipilih untuk menyiapkan BAP.');
       }
 
+      // Serialize BAP preparation per order unit (prevents duplicate BAP and wasted sequence numbers).
       const { rows: unitRows } = await db.query(
         `SELECT t.id, t.name, t.category_id, oc.code AS category_code, oo.scope_items, oo.inspector_id AS unit_inspector_id, oc.default_bap_scopes
          FROM order_objects oo
          JOIN test_objects t ON t.id = oo.object_id
          JOIN object_categories oc ON oc.id = t.category_id
-         WHERE oo.order_id = $1 AND oo.object_id = $2`,
+         WHERE oo.order_id = $1 AND oo.object_id = $2
+         FOR UPDATE OF oo`,
         [orderId, resolvedObjectId]
       );
       const unit = unitRows[0];
@@ -972,8 +974,12 @@ router.post(
         let file;
         if (req.body.useSavedSignature && !dataUrl) {
           const targetInspectorId = cur.inspector_id;
-          if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role) && targetInspectorId !== req.user.id) {
-            throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat menggunakan tanda tangan tersimpan milik Anda sendiri.');
+          if (targetInspectorId !== req.user.id) {
+            throw new AppError(
+              403,
+              'FORBIDDEN',
+              'Tanda tangan tersimpan hanya dapat digunakan langsung oleh Inspector yang bersangkutan.'
+            );
           }
           const userRes = await db.query(
             'SELECT signature_file_id FROM users WHERE id = $1',

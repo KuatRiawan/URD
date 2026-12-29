@@ -315,6 +315,21 @@ describe('Super Admin Workspace Redesign Test Suite', () => {
       expect(screen.getAllByText(/Simulasi Hasil:/i).length).toBeGreaterThan(0);
     });
 
+    it('previews a legacy counter and blocks unknown LHPP tokens', () => {
+      const form = Object.fromEntries(['order', 'assignment', 'bap', 'lhpp', 'suket', 'bast']
+        .map((key) => [key + '_prefix', '{COUNTER}']));
+      const section = (pattern) => <DocumentNumberingSection
+        numberingForm={{ ...form, lhpp_prefix: pattern }}
+        setNumberingForm={vi.fn()} handleSaveNumbering={vi.fn()} savingKey="" />;
+      const { rerender } = render(section(' LHPP-{BIDANG_CODE}-{SEQ} '));
+      expect(screen.getByText('LHPP-PAA-0001')).toBeVisible();
+      const save = screen.getByRole('button', { name: 'Simpan Format Nomor Dokumen' });
+      expect(save).toBeEnabled();
+      rerender(section('LHPP-{BIDANG}-{COUNTER}'));
+      expect(save).toBeDisabled();
+      expect(screen.queryByText('LHPP-PAA-0001')).not.toBeInTheDocument();
+    });
+
     it('DatabaseBackupsSection displays authentic PostgreSQL snapshot capabilities and DR runbook', () => {
       const mockBackups = [
         {

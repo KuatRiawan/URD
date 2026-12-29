@@ -282,7 +282,7 @@ describe('Executive Management Workspace Redesign Tests', () => {
       />
     );
 
-    expect(screen.getByText(/Lisensi Sertifikat AK3 & SKP/i)).toBeDefined();
+    expect(screen.getByText(/Lisensi Sertifikat Ahli K3 & SKP/i)).toBeDefined();
     expect(screen.getByText('Aktif')).toBeDefined();
     expect(screen.getByText(/Segera Habis/i)).toBeDefined();
     expect(screen.getByText('Kedaluwarsa')).toBeDefined();

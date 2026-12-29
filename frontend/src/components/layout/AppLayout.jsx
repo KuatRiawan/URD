@@ -5,7 +5,7 @@ import { prefetchCoreRoutes } from '../../app/router.jsx';
 import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
 import { AppVersionInfo } from '../ui/AppVersionInfo.jsx';
 import { api } from '../../lib/api/axios.js';
-import { setupAutoSyncListener } from '../../lib/utils/offline-sync.js';
+import { getPendingSyncSummary, setupAutoSyncListener } from '../../lib/utils/offline-sync.js';
 import { ErrorBoundary } from '../feedback/ErrorBoundary.jsx';
 import { FeedbackProvider, useConfirm } from '../ui/FeedbackProvider.jsx';
 import { GlobalSearchDialog } from '../search/GlobalSearchDialog.jsx';
@@ -67,7 +67,7 @@ function LayoutShell() {
   // Close profile dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+      if (userMenuRef.current && e.target instanceof Node && !userMenuRef.current.contains(e.target)) {
         setUserMenuOpen(false);
       }
     };
@@ -244,15 +244,22 @@ function LayoutShell() {
 
   const handleLogout = async () => {
     setUserMenuOpen(false);
+    const pending = await getPendingSyncSummary(user?.id).catch(() => ({ totalPending: 0 }));
     const ok = await confirm({
       title: 'Keluar dari Sistem?',
-      message: 'Anda perlu masuk kembali untuk melanjutkan sesi.',
+      message:
+        pending.totalPending > 0
+          ? `Masih ada ${pending.totalPending} data offline yang belum tersinkron. Keluar akan menghapus data offline di perangkat ini.`
+          : 'Anda perlu masuk kembali untuk melanjutkan sesi. Data offline di perangkat ini akan dibersihkan.',
       confirmLabel: 'Ya, Keluar',
       tone: 'danger'
     });
     if (!ok) return;
-    await logout();
-    navigate('/login', { replace: true });
+    try {
+      await logout();
+    } finally {
+      navigate('/login', { replace: true });
+    }
   };
 
   const sidebarWidthClass = collapsed ? 'lg:w-[76px]' : 'lg:w-[252px]';
