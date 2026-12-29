@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import {
   CalendarPlus,
   Check,
@@ -28,6 +29,7 @@ import {
   ORDER_STATUS_LABELS,
   SERVICE_TYPE_LABELS
 } from '../../../lib/utils/format.js';
+import { formatDateRange } from '../../../lib/utils/schedule-helpers.js';
 import { STATUS_TONE, UNIT_STATUS_LABELS } from '../orderConstants.js';
 import { InspectionActivitiesSection } from './InspectionActivitiesSection.jsx';
 
@@ -75,7 +77,6 @@ export function OrderDetailModal({
 }) {
   const { confirm } = useFeedback();
   const [activeTab, setActiveTab] = useState('UNITS');
-  const [showScheduleInline, setShowScheduleInline] = useState(false);
   const [showActivityHistory, setShowActivityHistory] = useState(false);
   const [activityHistory, setActivityHistory] = useState([]);
   const [activityHistoryLoading, setActivityHistoryLoading] = useState(false);
@@ -91,7 +92,6 @@ export function OrderDetailModal({
   const isInspectorRole = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
 
   useEffect(() => {
-    setShowScheduleInline(Boolean(initialActivityId));
     if (initialActivityId && user?.role !== 'MARKETING') {
       setActiveTab('SCHEDULE');
       setShowPerUnitActivities(true);
@@ -778,96 +778,42 @@ export function OrderDetailModal({
                 </div>
               </div>
 
-              {user?.role === 'MARKETING' && (
-                <section className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">Jadwal &amp; Penugasan</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Pilih unit, atur jadwal, lalu tugaskan Inspector.
-                      </p>
+              {user?.role === 'MARKETING' && (() => {
+                const activeActs = (detailData?.activities || []).filter((a) => a.status !== 'DIBATALKAN');
+                const scheduledActs = activeActs.filter((a) => a.planned_date || a.planned_start_at);
+                const firstAct = scheduledActs[0] || null;
+                const teamNames = [...new Set(
+                  scheduledActs.flatMap((a) =>
+                    Array.isArray(a.team_inspectors) && a.team_inspectors.length > 0
+                      ? a.team_inspectors.map((m) => m.fullName || m.full_name).filter(Boolean)
+                      : a.inspector_name ? [a.inspector_name] : []
+                  )
+                )];
+                const scheduleQuery = encodeURIComponent(activeOrder.po_number || activeOrder.order_no || '');
+                return (
+                  <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 text-xs space-y-0.5">
+                      <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                        Jadwal Pemeriksaan
+                      </span>
+                      <span className="text-slate-500 dark:text-slate-400 block">
+                        {firstAct
+                          ? `${formatDateRange(firstAct.planned_date || firstAct.planned_start_at, firstAct.planned_end_date)}${teamNames.length > 0 ? ` · Tim: ${teamNames.join(', ')}` : ' · Inspector belum ditentukan (?)'}`
+                          : 'Belum dijadwalkan'}
+                      </span>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {!['SELESAI', 'DIBATALKAN'].includes(activeOrder.status) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowScheduleInline((visible) => !visible);
-                            setShowActivityHistory(false);
-                          }}
-                          aria-expanded={showScheduleInline}
-                          className="min-h-10 inline-flex items-center gap-1.5 px-3 rounded-xl bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a11616] cursor-pointer"
-                        >
-                          <CalendarPlus size={15} />
-                          {showScheduleInline ? 'Tutup Jadwal' : 'Jadwalkan Inspeksi'}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (showActivityHistory) {
-                            setShowActivityHistory(false);
-                            return;
-                          }
-                          loadActivityHistory();
-                        }}
-                        aria-expanded={showActivityHistory}
-                        className="min-h-10 inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                    {!['SELESAI', 'DIBATALKAN'].includes(activeOrder.status) && (
+                      <Link
+                        to={`/app/schedule?q=${scheduleQuery}`}
+                        className="min-h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a11616] transition-colors shrink-0"
                       >
-                        <ClockCounterClockwise size={15} />
-                        Riwayat Jadwal
-                      </button>
-                    </div>
+                        <CalendarPlus size={14} weight="bold" aria-hidden="true" />
+                        <span>Atur di Papan Agenda</span>
+                      </Link>
+                    )}
                   </div>
-
-                  {showScheduleInline && (
-                    <InspectionActivitiesSection
-                      order={activeOrder}
-                      startAdding={!initialActivityId && !detailData?.activities?.length && !['SELESAI', 'DIBATALKAN'].includes(activeOrder.status)}
-                      units={detailData?.objects || []}
-                      activities={detailData?.activities || []}
-                      inspectors={inspectors}
-                      user={user}
-                      initialActivityId={initialActivityId}
-                      onReload={handleReloadOrder}
-                    />
-                  )}
-
-                  {showActivityHistory && (
-                    <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-3" aria-live="polite">
-                      <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                        Riwayat Perubahan Jadwal
-                      </h5>
-                      {activityHistoryError && (
-                        <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
-                          {activityHistoryError}
-                        </p>
-                      )}
-                      {activityHistoryLoading ? (
-                        <p className="text-xs text-slate-500">Memuat riwayat…</p>
-                      ) : activityHistory.length ? (
-                        <ol className="space-y-3">
-                          {activityHistory.map((entry) => (
-                            <li key={entry.id} className="border-l-2 border-slate-200 dark:border-slate-700 pl-3">
-                              <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                                {activityHistoryLabel(entry.action)} · {entry.object_name} · {entry.inspection_type_name}
-                              </p>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {formatDateTime(entry.created_at)} · {entry.actor_name || 'Sistem'}
-                                {entry.note ? ` · ${entry.note}` : ''}
-                              </p>
-                            </li>
-                          ))}
-                        </ol>
-                      ) : !activityHistoryError && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Belum ada riwayat perubahan jadwal.
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </section>
-              )}
+                );
+              })()}
 
               {/* Daftar unit alat pada Booking */}
               <div className="space-y-3">
@@ -961,20 +907,6 @@ export function OrderDetailModal({
                             value={inlineUnit.name}
                             onChange={(e) => setInlineUnit({ ...inlineUnit, name: e.target.value })}
                             className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-semibold mb-1 text-slate-800 dark:text-slate-200">
-                            Nomor Seri (Serial Number)
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="Kosongkan untuk nomor otomatis"
-                            value={inlineUnit.serialNumber}
-                            onChange={(e) =>
-                              setInlineUnit({ ...inlineUnit, serialNumber: e.target.value })
-                            }
-                            className="w-full h-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 font-mono text-xs text-slate-900 dark:text-slate-100"
                           />
                         </div>
                         <div>
@@ -1590,6 +1522,60 @@ export function OrderDetailModal({
                   </ol>
                 ) : (
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">Belum ada riwayat revisi untuk Booking ini.</p>
+                )}
+              </section>
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800 space-y-3" aria-live="polite">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Riwayat Perubahan Jadwal
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showActivityHistory) {
+                        setShowActivityHistory(false);
+                        return;
+                      }
+                      loadActivityHistory();
+                    }}
+                    aria-expanded={showActivityHistory}
+                    className="min-h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                  >
+                    <ClockCounterClockwise size={14} aria-hidden="true" />
+                    <span>{showActivityHistory ? 'Sembunyikan' : 'Riwayat Jadwal'}</span>
+                  </button>
+                </div>
+
+                {showActivityHistory && (
+                  <>
+                    {activityHistoryError && (
+                      <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
+                        {activityHistoryError}
+                      </p>
+                    )}
+                    {activityHistoryLoading ? (
+                      <p className="text-xs text-slate-500">Memuat riwayat…</p>
+                    ) : activityHistory.length ? (
+                      <ol className="space-y-3">
+                        {activityHistory.map((entry) => (
+                          <li key={entry.id} className="border-l-2 border-slate-200 dark:border-slate-700 pl-3">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                              {activityHistoryLabel(entry.action)} · {entry.object_name} · {entry.inspection_type_name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {formatDateTime(entry.created_at)} · {entry.actor_name || 'Sistem'}
+                              {entry.note ? ` · ${entry.note}` : ''}
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : !activityHistoryError && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Belum ada riwayat perubahan jadwal.
+                      </p>
+                    )}
+                  </>
                 )}
               </section>
             </div>

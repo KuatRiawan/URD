@@ -3901,18 +3901,54 @@ export async function generateAssignmentLetterPdfBuffer(data) {
       doc.y += 6;
 
       const unitCols = [
-        { label: 'No', width: 24, align: 'center' },
-        { label: 'Bidang', width: 44, align: 'center' },
-        { label: 'Nama Peralatan', width: 145 },
-        { label: 'Merk / Tipe', width: 102 },
-        { label: 'No. Seri', width: 84 },
-        { label: 'Kapasitas / Lokasi', width: 92 }
+        { label: 'No', width: 26, align: 'center' },
+        { label: 'Bidang', width: 46, align: 'center' },
+        { label: 'Nama Peralatan', width: 170 },
+        { label: 'Merk / Tipe', width: 105 },
+        { label: 'Kapasitas / Lokasi', width: 96 },
+        { label: 'Qty', width: 48, align: 'center' }
       ];
 
       doc.y = drawTableHeader(unitCols, doc.y);
 
       const unitRows = Array.isArray(data.objects) ? data.objects : [];
-      if (unitRows.length === 0) {
+      const groupedUnits = [];
+      const groupIndexMap = new Map();
+      let totalQty = 0;
+
+      for (const o of unitRows) {
+        const catCode = dashText(o.category_code, o.category_name, 'K3');
+        const rawBaseName = String(o.name || o.object_name || '-').trim() || '-';
+        const baseName = rawBaseName.replace(/\s*\(Unit\s*#\d+\)\s*$/i, '').trim() || rawBaseName;
+        const typeSub = o.equipment_subtype_name || o.equipment_type_name;
+        const equipDesc =
+          hasReportValue(typeSub) && typeSub !== baseName ? `${baseName}\n${typeSub}` : baseName;
+        const brandModel =
+          [o.brand || o.manufacturer, o.model].filter((v) => hasReportValue(v)).join(' ') || '-';
+        const rawCap = hasReportValue(o.capacity)
+          ? `${o.capacity}${hasReportValue(o.capacity_unit) && !/[a-zA-Z]/.test(String(o.capacity)) ? ` ${o.capacity_unit}` : ''}`
+          : '-';
+        const capLocCol = [
+          hasReportValue(o.manufacture_year) ? `${rawCap} (${o.manufacture_year})` : rawCap,
+          hasReportValue(o.install_location) ? o.install_location : null
+        ]
+          .filter(Boolean)
+          .join('\n');
+        const itemQty = Math.max(1, Number(o.quantity || 1));
+        totalQty += itemQty;
+
+        const key = [catCode, equipDesc, brandModel, capLocCol]
+          .map((part) => String(part || '').trim().toLowerCase())
+          .join('|');
+        if (groupIndexMap.has(key)) {
+          groupedUnits[groupIndexMap.get(key)].qty += itemQty;
+        } else {
+          groupIndexMap.set(key, groupedUnits.length);
+          groupedUnits.push({ catCode, equipDesc, brandModel, capLocCol, qty: itemQty });
+        }
+      }
+
+      if (groupedUnits.length === 0) {
         const emptyY = doc.y;
         doc
           .font('Helvetica-Oblique')
@@ -3924,32 +3960,15 @@ export async function generateAssignmentLetterPdfBuffer(data) {
         doc.moveTo(LEFT, emptyY + 24).lineTo(RIGHT, emptyY + 24).lineWidth(0.5).strokeColor('#E5E7EB').stroke();
         doc.y = emptyY + 24;
       } else {
-        unitRows.forEach((o, idx) => {
-          const catCode = dashText(o.category_code, o.category_name, 'K3');
-          const baseName = o.name || o.object_name || '-';
-          const typeSub = o.equipment_subtype_name || o.equipment_type_name;
-          const equipDesc =
-            hasReportValue(typeSub) && typeSub !== baseName ? `${baseName}\n${typeSub}` : baseName;
-
-          const brandModel =
-            [o.brand || o.manufacturer, o.model].filter((v) => hasReportValue(v)).join(' ') || '-';
-          const serialStr = dashText(o.serial_number);
-          const rawCap = hasReportValue(o.capacity)
-            ? `${o.capacity}${hasReportValue(o.capacity_unit) && !/[a-zA-Z]/.test(String(o.capacity)) ? ` ${o.capacity_unit}` : ''}`
-            : '-';
-          const capLocCol = [
-            hasReportValue(o.manufacture_year) ? `${rawCap} (${o.manufacture_year})` : rawCap,
-            hasReportValue(o.install_location) ? o.install_location : null
-          ]
-            .filter(Boolean)
-            .join('\n');
+        groupedUnits.forEach((row, idx) => {
+          const qtyStr = `${row.qty} Unit`;
 
           doc.font('Helvetica').fontSize(8.1);
           const heights = [
-            doc.heightOfString(equipDesc, { width: unitCols[2].width - 10 }),
-            doc.heightOfString(brandModel, { width: unitCols[3].width - 10 }),
-            doc.heightOfString(serialStr, { width: unitCols[4].width - 10 }),
-            doc.heightOfString(capLocCol, { width: unitCols[5].width - 10 })
+            doc.heightOfString(row.equipDesc, { width: unitCols[2].width - 10 }),
+            doc.heightOfString(row.brandModel, { width: unitCols[3].width - 10 }),
+            doc.heightOfString(row.capLocCol, { width: unitCols[4].width - 10 }),
+            doc.heightOfString(qtyStr, { width: unitCols[5].width - 10 })
           ];
           const rowH = Math.max(22, Math.ceil(Math.max(...heights)) + 10);
 
@@ -3959,12 +3978,12 @@ export async function generateAssignmentLetterPdfBuffer(data) {
 
           const ry = doc.y;
           let x = LEFT;
-          const vals = [String(idx + 1), catCode, equipDesc, brandModel, serialStr, capLocCol];
+          const vals = [String(idx + 1), row.catCode, row.equipDesc, row.brandModel, row.capLocCol, qtyStr];
           unitCols.forEach((col, cIdx) => {
             doc
-              .font(cIdx === 2 ? 'Helvetica-Bold' : 'Helvetica')
+              .font(cIdx === 2 || cIdx === 5 ? 'Helvetica-Bold' : 'Helvetica')
               .fontSize(8.1)
-              .fillColor(cIdx === 2 ? '#111827' : '#374151')
+              .fillColor(cIdx === 2 || cIdx === 5 ? '#111827' : '#374151')
               .text(vals[cIdx], x + 5, ry + 5, {
                 width: col.width - 10,
                 align: col.align || 'left'
@@ -3974,6 +3993,25 @@ export async function generateAssignmentLetterPdfBuffer(data) {
           doc.moveTo(LEFT, ry + rowH).lineTo(RIGHT, ry + rowH).lineWidth(0.5).strokeColor('#E5E7EB').stroke();
           doc.y = ry + rowH;
         });
+
+        const totalRowH = 22;
+        if (ensureSpace(totalRowH)) {
+          doc.y = drawTableHeader(unitCols, doc.y);
+        }
+        const ty = doc.y;
+        doc.rect(LEFT, ty, CONTENT_WIDTH, totalRowH).fill('#F9FAFB');
+        doc.moveTo(LEFT, ty + totalRowH).lineTo(RIGHT, ty + totalRowH).lineWidth(0.7).strokeColor('#9CA3AF').stroke();
+        const labelW = CONTENT_WIDTH - unitCols[5].width;
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(8.3)
+          .fillColor('#111827')
+          .text('Total', LEFT + 5, ty + 6, { width: labelW - 10, align: 'right' })
+          .text(`${totalQty} Unit`, LEFT + labelW + 5, ty + 6, {
+            width: unitCols[5].width - 10,
+            align: 'center'
+          });
+        doc.y = ty + totalRowH;
       }
 
       doc.y += 14;

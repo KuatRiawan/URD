@@ -14,7 +14,9 @@ import {
 import { api } from '../../../lib/api/axios.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
-import { BAP_STATUS_LABELS, formatDate, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
+import { BAP_STATUS_LABELS, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
+import { formatDateRange } from '../../../lib/utils/schedule-helpers.js';
+import { BatchScheduleModal } from '../../scheduling/components/BatchScheduleModal.jsx';
 import { ACTIVITY_STATUS_LABELS, SCHEDULE_STATUS_LABELS } from '../orderConstants.js';
 
 const INSPECTION_STATUS_LABELS = {
@@ -70,6 +72,7 @@ export function InspectionActivitiesSection({
   const [assignInspectorId, setAssignInspectorId] = useState('');
   const [cancelling, setCancelling] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
+  const [batchOpen, setBatchOpen] = useState(false);
 
   useEffect(() => {
     if (!initialActivityId) return;
@@ -112,7 +115,8 @@ export function InspectionActivitiesSection({
 
   const visibleActivities = useMemo(() => {
     if (!isInspector) return activities;
-    return activities.filter((activity) => activity.inspector_id === user?.id);
+    return activities.filter(activity => activity.inspector_id === user?.id ||
+      (!activity.inspector_id && activity.team_inspectors?.some(member => (member.inspectorId || member.id) === user?.id)));
   }, [activities, isInspector, user?.id]);
 
   const run = async (key, fn, message) => {
@@ -125,6 +129,7 @@ export function InspectionActivitiesSection({
       return true;
     } catch (err) {
       setError(err.response?.data?.error?.message || err.message || 'Tindakan gagal diproses.');
+      if (isInspector && [403, 409].includes(err.response?.status)) await onReload?.();
       return false;
     } finally {
       setBusy('');
@@ -261,19 +266,33 @@ export function InspectionActivitiesSection({
             Aktivitas Pemeriksaan ({visibleActivities.length})
           </h4>
         </div>
-        {!(startAdding && adding) && canManage && order.status !== 'SELESAI' && order.status !== 'DIBATALKAN' && (
-          <button
-            type="button"
-            onClick={() => {
-              setAdding((v) => !v);
-              setError('');
-              loadTypes();
-            }}
-            className="h-9 px-3 inline-flex items-center gap-1.5 rounded-xl bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a11616] cursor-pointer"
-          >
-            <Plus size={14} weight="bold" />
-            <span>{adding ? 'Tutup' : 'Tambah Aktivitas'}</span>
-          </button>
+        {canManage && order.status !== 'SELESAI' && order.status !== 'DIBATALKAN' && (
+          <div className="flex flex-wrap items-center gap-2">
+            {selectable.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setBatchOpen(true)}
+                className="h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-[#C81E1E] text-[#C81E1E] dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/30 text-xs font-bold hover:bg-rose-100 cursor-pointer"
+              >
+                <CalendarPlus size={14} weight="bold" />
+                <span>Jadwalkan Massal</span>
+              </button>
+            )}
+            {!(startAdding && adding) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAdding((v) => !v);
+                  setError('');
+                  loadTypes();
+                }}
+                className="h-9 px-3 inline-flex items-center gap-1.5 rounded-xl bg-[#C81E1E] text-white text-xs font-bold hover:bg-[#a11616] cursor-pointer"
+              >
+                <Plus size={14} weight="bold" />
+                <span>{adding ? 'Tutup' : 'Tambah Aktivitas'}</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -383,6 +402,7 @@ export function InspectionActivitiesSection({
             const hasSchedule = Boolean(activity.planned_date || activity.planned_start_at);
             const closed = ['SELESAI', 'DIBATALKAN'].includes(activity.status);
             const hasDraft = activity.inspection_status === 'DRAF';
+            const shared = !activity.inspector_id && activity.team_inspectors?.length > 1;
             return (
               <div
                 key={activityId}
@@ -410,10 +430,22 @@ export function InspectionActivitiesSection({
                     </p>
                     <p className="text-xs text-slate-700 dark:text-slate-300">
                       {hasSchedule
-                        ? `${formatDate(activity.planned_date || activity.planned_start_at)}${activity.planned_start_time ? ` · ${String(activity.planned_start_time).slice(0, 5)}` : ''}`
+                        ? `${formatDateRange(activity.planned_date || activity.planned_start_at, activity.planned_end_date)}${activity.planned_start_time ? ` · ${String(activity.planned_start_time).slice(0, 5)}` : ''}`
                         : 'Belum dijadwalkan'}
-                      {' · '}Inspector: {activity.inspector_name || 'Belum ditugaskan'}
+                      {activity.confirmation_status === 'TENTATIF' ? ' · Tentatif (?)' : ''}
+                      {' · '}Inspector:{' '}
+                      {Array.isArray(activity.team_inspectors) && activity.team_inspectors.length > 0
+                        ? activity.team_inspectors.map((m) => m.fullName || m.full_name).join(', ')
+                        : activity.inspector_name || 'Belum ditugaskan'}
                     </p>
+                    {shared && isInspector && !closed && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        Memulai pemeriksaan atau menyiapkan BAP menjadikan Anda penanggung jawab unit ini.
+                      </p>
+                    )}
+                    {activity.inspector_name && activity.team_inspectors?.length > 1 && (
+                      <p className="text-xs font-semibold">Penanggung jawab unit: {activity.inspector_name}</p>
+                    )}
                     {activity.rejection_reason && (
                       <p className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
                         Alasan penolakan Pimpinan: {activity.rejection_reason}
@@ -448,7 +480,7 @@ export function InspectionActivitiesSection({
                 )}
 
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
-                  {canManage && !closed && activity.status !== 'SEDANG_DIPERIKSA' && (
+                  {canManage && !closed && !activity.field_work_started && activity.status !== 'SEDANG_DIPERIKSA' && (
                     <button
                       type="button"
                       onClick={() => (scheduleEditor === activityId ? setScheduleEditor(null) : openScheduleEditor(activity))}
@@ -461,7 +493,7 @@ export function InspectionActivitiesSection({
 
                   {/* Role Manager/Pimpinan bersifat murni monitoring lapangan tanpa aksi persetujuan jadwal */}
 
-                  {canAssign && hasSchedule && !closed && (
+                  {canAssign && hasSchedule && !closed && !activity.field_work_started && (
                     <button
                       type="button"
                       onClick={() => {
@@ -472,7 +504,7 @@ export function InspectionActivitiesSection({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-xl text-xs font-bold border border-blue-300 dark:border-blue-900/60 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 cursor-pointer"
                     >
                       <UserCheck size={13} />
-                      <span>{activity.inspector_id ? 'Ganti Inspector' : 'Tugaskan Inspector'}</span>
+                      <span>{shared ? 'Ubah Penugasan' : activity.inspector_id ? 'Ganti Inspector' : 'Tugaskan Inspector'}</span>
                     </button>
                   )}
 
@@ -638,6 +670,18 @@ export function InspectionActivitiesSection({
             );
           })}
         </div>
+      )}
+
+      {canManage && (
+        <BatchScheduleModal
+          open={batchOpen}
+          onClose={() => setBatchOpen(false)}
+          order={order}
+          units={units}
+          activities={activities}
+          inspectors={inspectors}
+          onSaved={onReload}
+        />
       )}
     </div>
   );

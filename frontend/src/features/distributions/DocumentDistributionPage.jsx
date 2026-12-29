@@ -3,11 +3,12 @@ import { Link, useSearchParams } from 'react-router';
 import { ArrowRight, ListBullets, ShareNetwork, SquaresFour } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
-import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
+import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
 import { api } from '../../lib/api/axios.js';
 import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
+import { useClientPagination } from '../../lib/hooks/useClientPagination.js';
 import { DISTRIBUTION_STATUS_LABELS } from '../../lib/utils/format.js';
 import { DistributionFilterBar } from './components/DistributionFilterBar.jsx';
 import { DistributionTable } from './components/DistributionTable.jsx';
@@ -192,6 +193,10 @@ export function DocumentDistributionPage() {
     if (!stageFilter) return allUnits;
     return allUnits.filter((u) => u.stage === stageFilter);
   }, [allUnits, stageFilter]);
+
+  const paginationResetKey = `${viewMode}|${stageFilter}|${statusFilter}|${targetFilter}|${searchQuery}|${objectIdFilter}`;
+  const workflowPagination = useClientPagination(visibleUnits, 15, paginationResetKey);
+  const tablePagination = useClientPagination(distributions, 15, paginationResetKey);
 
   const openUpdateModal = (item) => {
     const target = item.target_destination || item.recipient_target;
@@ -473,7 +478,7 @@ export function DocumentDistributionPage() {
         }
       />
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tahap distribusi klien">
+      <div className="lg:hidden flex flex-wrap gap-2" role="tablist" aria-label="Tahap distribusi klien">
         {tabs.map((tab) => {
           const active = (viewMode === 'workflow' ? stageFilter : statusFilter) === tab.value;
           return (
@@ -562,16 +567,25 @@ export function DocumentDistributionPage() {
             description="Setelah Suket diterbitkan di menu Suket Disnaker, paket pengiriman klien akan muncul di sini."
           />
         ) : (
-          <DistributionWorkflowList
-            units={visibleUnits}
-            highlightObjectId={objectIdFilter}
-            canManageDistribution={canManageDistribution}
-            onPrintLhpp={handlePrintLhpp}
-            onEditSuketValidity={handleOpenEditSuketValidity}
-            onSendToClient={handleSendToClient}
-            onPreviewBast={handlePreviewBast}
-            onDownloadBast={handleDownloadBast}
-          />
+          <div className="space-y-3">
+            <DistributionWorkflowList
+              units={workflowPagination.paginatedItems}
+              highlightObjectId={objectIdFilter}
+              canManageDistribution={canManageDistribution}
+              onPrintLhpp={handlePrintLhpp}
+              onEditSuketValidity={handleOpenEditSuketValidity}
+              onSendToClient={handleSendToClient}
+              onPreviewBast={handlePreviewBast}
+              onDownloadBast={handleDownloadBast}
+            />
+            <PaginationBar
+              page={workflowPagination.page}
+              limit={workflowPagination.limit}
+              total={workflowPagination.total}
+              onPageChange={workflowPagination.setPage}
+              itemLabel="paket"
+            />
+          </div>
         )
       ) : distributions.length === 0 ? (
         <EmptyState
@@ -580,14 +594,23 @@ export function DocumentDistributionPage() {
           description="Dokumen BAP dan LHPP yang telah difinalisasi akan otomatis masuk ke dalam antrean distribusi resmi ini."
         />
       ) : (
-        <DistributionTable
-          distributions={distributions}
-          highlightObjectId={objectIdFilter}
-          canManageDistribution={canManageDistribution}
-          onOpenUpdateModal={openUpdateModal}
-          onPreviewBast={handlePreviewBast}
-          onDownloadBast={handleDownloadBast}
-        />
+        <div className="space-y-3">
+          <DistributionTable
+            distributions={tablePagination.paginatedItems}
+            highlightObjectId={objectIdFilter}
+            canManageDistribution={canManageDistribution}
+            onOpenUpdateModal={openUpdateModal}
+            onPreviewBast={handlePreviewBast}
+            onDownloadBast={handleDownloadBast}
+          />
+          <PaginationBar
+            page={tablePagination.page}
+            limit={tablePagination.limit}
+            total={tablePagination.total}
+            onPageChange={tablePagination.setPage}
+            itemLabel="distribusi"
+          />
+        </div>
       )}
 
       <UpdateDistributionModal

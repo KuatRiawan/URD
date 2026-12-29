@@ -1,11 +1,15 @@
 import { PaperPlaneTilt } from '@phosphor-icons/react';
+import { PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Notice } from '../../../components/ui/Notice.jsx';
+import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { formatDate } from '../../../lib/utils/format.js';
 
 export function ClientDispatchSection({ channels, clientLog }) {
+  const pagination = useClientPagination(clientLog, 15);
   return (
-    <section className="bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
+    <div className="space-y-3">
+      <section className="bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
       <div className="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <PaperPlaneTilt size={18} className="text-[#C81E1E]" weight="bold" />
@@ -44,7 +48,7 @@ export function ClientDispatchSection({ channels, clientLog }) {
         <>
           {/* Tampilan Mobile: Kartu Log Pengiriman */}
           <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800 p-3 sm:p-4 space-y-3">
-            {clientLog.map((row) => (
+            {pagination.paginatedItems.map((row) => (
               <div
                 key={row.id}
                 className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-2.5"
@@ -116,7 +120,7 @@ export function ClientDispatchSection({ channels, clientLog }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                {clientLog.map((row) => (
+                {pagination.paginatedItems.map((row) => (
                   <tr key={row.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                     <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{formatDate(row.updated_at)}</td>
                     <td className="py-3 px-4">
@@ -159,6 +163,16 @@ export function ClientDispatchSection({ channels, clientLog }) {
           </div>
         </>
       )}
-    </section>
+      </section>
+      {pagination.total > 0 && (
+        <PaginationBar
+          page={pagination.page}
+          limit={pagination.limit}
+          total={pagination.total}
+          onPageChange={pagination.setPage}
+          itemLabel="riwayat"
+        />
+      )}
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter, MemoryRouter } from 'react-router';
 import { LhppMonitoringView } from './components/LhppMonitoringView.jsx';
 import { api } from '../../lib/api/axios.js';
 
@@ -180,5 +180,25 @@ describe('LhppMonitoringView Component', () => {
         })
       );
     });
+  });
+
+  it('reads ?status= from sidebar submenu URL and removes duplicate in-page stage tab bar', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/lhpp-monitoring?status=MENUNGGU_REVIEW_ADMIN']}>
+        <LhppMonitoringView onOpenDetail={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith(
+        '/lhpp/monitoring',
+        expect.objectContaining({
+          params: expect.objectContaining({ status: 'MENUNGGU_REVIEW_ADMIN' })
+        })
+      );
+    });
+
+    expect(screen.getByRole('heading', { name: 'Pemeriksaan Admin' })).toBeDefined();
+    expect(screen.queryByRole('group', { name: 'Tahap LHPP' })).toBeNull();
   });
 });

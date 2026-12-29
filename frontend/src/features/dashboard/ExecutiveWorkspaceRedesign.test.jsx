@@ -250,7 +250,8 @@ describe('Executive Management Workspace Redesign Tests', () => {
     expect(screen.getByText('Semua')).toBeDefined();
     expect(screen.getByText('Sudah Ditugaskan')).toBeDefined();
     expect(screen.getByText('Belum Ditugaskan')).toBeDefined();
-    expect(screen.getByText('2')).toBeDefined();
+    expect(screen.getByRole('button', { name: /Semua\s*2/i })).toBeDefined();
+    expect(screen.getByText('Hal. 1 / 1')).toBeDefined();
     expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(2);
   });
 

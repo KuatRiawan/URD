@@ -15,10 +15,10 @@ import { generateBapPdfBuffer, generateLhppPdfBuffer, generateRecommendationLett
 import { generateBapDocxBuffer, generateLhppDocxBuffer } from '../../services/docx-generator.js';
 import { formatDocumentNumber } from '../../services/system-settings-service.js';
 import { BAP_SCOPE_CATALOG, syncOrderUnitStatus } from '../../services/workflow.js';
-import { recordActivityHistory } from '../../services/inspection-activities.js';
+import { recordActivityHistory, hasActivityTeams } from '../../services/inspection-activities.js';
 import { imageUploadMiddleware, resolveAttachmentPath, saveDataUrlPng, saveUploadedFile, validateFileMagicBytes } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
-import { fetchFullBapContext } from '../bap/routes.js';
+import { canAccessBap, fetchFullBapContext } from '../bap/routes.js';
 import { fetchFullLhppContext, canAccessLhpp } from '../lhpp/routes.js';
 
 const router = Router();
@@ -105,9 +105,38 @@ const saveDraftSchema = Joi.object({
 });
 
 async function saveGeneralData(db, id, body = {}) {
-  const data = body.generalData ?? body.objectAttributes;
+  const incoming = body.generalData ?? body.objectAttributes;
+  const data = incoming && typeof incoming === 'object' && !Array.isArray(incoming) ? { ...incoming } : incoming;
   if (!data) return;
   if (typeof data !== 'object' || Array.isArray(data)) throw new AppError(400, 'INVALID_GENERAL_DATA', 'Data Umum harus berupa objek.');
+  if (data.serial_number != null) {
+    if (typeof data.serial_number !== 'string' || data.serial_number.trim().length > 120) {
+      throw new AppError(400, 'INVALID_SERIAL', 'Nomor seri harus berupa teks hingga 120 karakter.');
+    }
+    data.serial_number = data.serial_number.trim();
+    if (!data.serial_number || data.serial_number === '-') {
+      data.serial_number = null;
+    } else {
+      // Dua anggota tim bisa memilih baris berbeda untuk alat fisik yang sama.
+      const { rows: [unit] } = await db.query(
+        'SELECT order_id, object_id FROM inspections WHERE id = $1', [id]
+      );
+      // Serialize only serial checks, independently of the order and inspection row locks.
+      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))', [unit.order_id]);
+      const duplicate = await db.query(
+        `SELECT 1 FROM order_objects oo JOIN test_objects t ON t.id = oo.object_id
+         LEFT JOIN inspections i ON i.order_id = oo.order_id AND i.object_id = oo.object_id
+         LEFT JOIN inspection_activities ia ON ia.id = i.activity_id
+         WHERE oo.order_id = $1 AND oo.object_id <> $2 AND oo.unit_status <> 'DIBATALKAN'
+           AND ia.status IS DISTINCT FROM 'DIBATALKAN'
+           AND lower(coalesce(nullif(nullif(btrim(i.general_data->>'serial_number'), ''), '-'), btrim(t.serial_number))) = lower($3)
+         LIMIT 1`, [unit.order_id, unit.object_id, data.serial_number]
+      );
+      if (duplicate.rowCount) {
+        throw new AppError(409, 'DUPLICATE_UNIT_SERIAL', 'Nomor seri ini sudah digunakan unit lain di Booking yang sama. Periksa kembali pelat alat dan unit yang Anda pilih.');
+      }
+    }
+  }
   // Tanggal Bab I juga menjadi sumber SLA, termasuk inspeksi yang dibuat oleh BAP.
   const hasDate = Object.hasOwn(data, 'inspection_date');
   const date = data.inspection_date || null;
@@ -197,23 +226,23 @@ function resolveFactualIdentityPrefill(item, ctx, seenAddressRef) {
   if (label === 'pemilik' || label.includes('perusahaan pemilik') || label.includes('nama perusahaan')) {
     textVal = ctx.client_name || null;
   } else if (label === 'pemakai' || label.includes('perusahaan pemakai')) {
-    textVal = ctx.client_name || null;
+    textVal = ctx.location_name || null;
   } else if (label === 'alamat' || label.includes('alamat')) {
     if (seenAddressRef.count === 0 && !label.includes('pemakai')) {
       seenAddressRef.count += 1;
-      textVal = ctx.client_address || ctx.location_address || null;
+      textVal = ctx.client_address || null;
     } else {
       seenAddressRef.count += 1;
-      textVal = ctx.location_address || ctx.client_address || null;
+      textVal = ctx.location_address || null;
     }
   } else if (label.includes('pengurus') || label.includes('penanggung')) {
     textVal = ctx.contact_name || null;
   } else if (label.includes('lokasi unit') || label === 'lokasi') {
-    textVal = ctx.install_location || ctx.location_name || null;
+    textVal = ctx.install_location || null;
   } else if (label.includes('jenis pesawat') || label.includes('jenis bejana') || label.includes('jenis unit')) {
     textVal = ctx.object_name || ctx.equipment_type_name || null;
   } else if (label.includes('nomor seri') || label.includes('no. seri')) {
-    textVal = ctx.serial_number || null;
+    textVal = ctx.serial_number === '-' ? null : ctx.serial_number || null;
   } else if (label.includes('merk') || label.includes('model')) {
     const bm = [ctx.brand, ctx.model].filter(Boolean).join(' / ');
     textVal = bm || null;
@@ -832,11 +861,7 @@ router.get('/', async (req, res, next) => {
 
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       params.push(req.user.id);
-      conds.push(`(i.inspector_id = $${params.length} OR EXISTS (
-        SELECT 1 FROM order_objects oo_own
-        WHERE oo_own.order_id = i.order_id AND oo_own.object_id = i.object_id
-          AND oo_own.inspector_id = $${params.length}
-      ))`);
+      conds.push(`i.inspector_id = $${params.length}`);
     }
     if (status) {
       params.push(status);
@@ -853,7 +878,7 @@ router.get('/', async (req, res, next) => {
     if (q) {
       params.push(`%${q}%`);
       conds.push(
-        `(o.order_no ILIKE $${params.length} OR coalesce(o.po_number, '') ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR coalesce(t.serial_number, '') ILIKE $${params.length} OR u.full_name ILIKE $${params.length})`
+        `(o.order_no ILIKE $${params.length} OR coalesce(o.po_number, '') ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR coalesce(i.general_data->>'serial_number', '') ILIKE $${params.length} OR coalesce(t.serial_number, '') ILIKE $${params.length} OR u.full_name ILIKE $${params.length})`
       );
     }
 
@@ -873,7 +898,7 @@ router.get('/', async (req, res, next) => {
     params.push(limit, offset);
     const { rows } = await query(
       `SELECT i.*, o.order_no, o.po_number, o.valid_from, o.valid_until, c.name AS client_name,
-              t.name AS object_name, t.serial_number,
+              t.name AS object_name, COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
               oc.code AS category_code, oc.name AS category_name,
               u.full_name AS inspector_name,
               tv.is_validated AS template_is_validated,
@@ -968,17 +993,35 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
   try {
     const { templateVersionId } = req.body;
     let { orderId, objectId } = req.body;
-    const { activityId } = req.body;
+    let { activityId } = req.body;
 
     const inspection = await withTransaction(async (db) => {
+      // Urutan kunci sama dengan penjadwalan massal dan persiapan BAP.
+      if (activityId) {
+        await db.query('SELECT id FROM orders WHERE id = (SELECT order_id FROM inspection_activities WHERE id = $1) FOR UPDATE', [activityId]);
+      } else if (orderId && objectId) {
+        await db.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [orderId]);
+        const { rows } = await db.query(
+          `SELECT id, status FROM inspection_activities WHERE order_id = $1 AND object_id = $2
+           AND status <> 'DIBATALKAN' ORDER BY sequence_no DESC`,
+          [orderId, objectId]
+        );
+        const active = rows.filter(row => row.status !== 'SELESAI');
+        if (active.length > 1) {
+          throw new AppError(409, 'ACTIVITY_REQUIRED', 'Pilih aktivitas pemeriksaan untuk unit ini.');
+        }
+        activityId = (active[0] || rows[0])?.id;
+      }
       let activity = null;
+      let claimedFromTeam = false;
       if (activityId) {
         const { rows: actRows } = await db.query(
           `SELECT ia.*, o.order_no, o.po_number, t.name AS object_name
            FROM inspection_activities ia
            JOIN orders o ON o.id = ia.order_id
            JOIN test_objects t ON t.id = ia.object_id
-           WHERE ia.id = $1`,
+           WHERE ia.id = $1
+           FOR UPDATE OF ia`,
           [activityId]
         );
         activity = actRows[0];
@@ -986,22 +1029,44 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
         if (activity.status === 'DIBATALKAN') {
           throw new AppError(400, 'ACTIVITY_CANCELLED', 'Aktivitas pemeriksaan ini telah dibatalkan.');
         }
-        if (orderId && activity.order_id !== orderId) {
+        if ((orderId && activity.order_id !== orderId) || (objectId && objectId !== activity.object_id)) {
           throw new AppError(400, 'ACTIVITY_MISMATCH', 'Aktivitas bukan bagian dari Booking yang dipilih.');
         }
         orderId = activity.order_id;
         objectId = activity.object_id;
 
+        if (activity.inspector_id && activity.inspector_id !== req.user.id) {
+          const { rows: ownerRows } = await db.query('SELECT full_name FROM users WHERE id = $1', [activity.inspector_id]);
+          const ownerName = ownerRows[0]?.full_name || 'Ahli K3 lain';
+          throw new AppError(403, 'FORBIDDEN', `Aktivitas ini sedang/sudah ditangani oleh ${ownerName}.`);
+        }
+
+        const { rows: teamRows } = await db.query(
+          `SELECT 1 FROM inspection_activity_inspectors
+           WHERE activity_id = $1 AND inspector_id = $2
+           LIMIT 1`,
+          [activityId, req.user.id]
+        );
+        const { rows: anyTeamRows } = await db.query(
+          `SELECT 1 FROM inspection_activity_inspectors WHERE activity_id = $1 LIMIT 1`,
+          [activityId]
+        );
         const { rows: ownAssignment } = await db.query(
           `SELECT 1 FROM assignments
            WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA') LIMIT 1`,
           [orderId, req.user.id]
         );
-        if (activity.inspector_id !== req.user.id && !ownAssignment[0]) {
-          throw new AppError(403, 'FORBIDDEN', 'Aktivitas ini tidak ditugaskan kepada Anda.');
-        }
-        if (activity.inspector_id && activity.inspector_id !== req.user.id) {
-          throw new AppError(403, 'FORBIDDEN', 'Aktivitas ini ditugaskan kepada Ahli K3 lain.');
+        if (activity.inspector_id !== req.user.id) {
+          if (anyTeamRows[0]) {
+            if (!teamRows[0]) {
+              throw new AppError(403, 'FORBIDDEN', 'Aktivitas ini tidak ditugaskan kepada Anda.');
+            }
+            claimedFromTeam = true;
+          } else if (!ownAssignment[0] || await hasActivityTeams(db, orderId)) {
+            throw new AppError(403, 'FORBIDDEN', 'Aktivitas ini tidak ditugaskan kepada Anda.');
+          } else {
+            claimedFromTeam = true;
+          }
         }
       }
 
@@ -1010,6 +1075,9 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
       }
 
       if (!activity) {
+        if (await hasActivityTeams(db, orderId)) {
+          throw new AppError(403, 'FORBIDDEN', 'Unit ini belum ditugaskan kepada Anda.');
+        }
         // Pastikan Ahli K3 ditugaskan ke order ini
         const { rows: asgRows } = await db.query(
           `SELECT * FROM assignments
@@ -1028,7 +1096,7 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
       const { rows: objRows } = await db.query(
         `SELECT t.*, oo.inspector_id AS unit_inspector_id FROM order_objects oo
          JOIN test_objects t ON t.id = oo.object_id
-         WHERE oo.order_id = $1 AND oo.object_id = $2`,
+         WHERE oo.order_id = $1 AND oo.object_id = $2 FOR UPDATE OF oo`,
         [orderId, objectId]
       );
       const obj = objRows[0];
@@ -1106,12 +1174,36 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
              WHERE id = $2`,
             [req.user.id, activityId]
           );
+          if (claimedFromTeam) {
+            await db.query(
+              `UPDATE order_objects SET inspector_id = $1, updated_at = now()
+               WHERE order_id = $2 AND object_id = $3 AND inspector_id IS NULL`,
+              [req.user.id, orderId, objectId]
+            );
+            const { rows: claimUserRows } = await db.query(
+              'SELECT full_name, signer_title, signature_file_id FROM users WHERE id = $1',
+              [req.user.id]
+            );
+            const claimUser = claimUserRows[0];
+            if (claimUser) {
+              await db.query(
+                `UPDATE bap_documents
+                 SET inspector_signer_name = $1,
+                     inspector_signer_title = $2,
+                     inspector_signature_file_id = $3,
+                     inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
+                     updated_at = now()
+                 WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'`,
+                [claimUser.full_name, claimUser.signer_title || 'Ahli K3 Spesialis', claimUser.signature_file_id || null, orderId, objectId]
+              );
+            }
+          }
           await recordActivityHistory(db, {
             activityId,
             action: 'INSPECTION_STARTED',
             fromStatus: activity.status,
             toStatus: 'SEDANG_DIPERIKSA',
-            note: 'Pemeriksaan lapangan dimulai',
+            note: claimedFromTeam ? 'Pemeriksaan lapangan dimulai dan unit diklaim oleh anggota tim' : 'Pemeriksaan lapangan dimulai',
             actorId: req.user.id
           });
         }
@@ -1198,12 +1290,31 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
            WHERE id = $2`,
           [req.user.id, activityId]
         );
+        if (claimedFromTeam) {
+          const { rows: claimUserRows } = await db.query(
+            'SELECT full_name, signer_title, signature_file_id FROM users WHERE id = $1',
+            [req.user.id]
+          );
+          const claimUser = claimUserRows[0];
+          if (claimUser) {
+            await db.query(
+              `UPDATE bap_documents
+               SET inspector_signer_name = $1,
+                   inspector_signer_title = $2,
+                   inspector_signature_file_id = $3,
+                   inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
+                   updated_at = now()
+               WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'`,
+              [claimUser.full_name, claimUser.signer_title || 'Ahli K3 Spesialis', claimUser.signature_file_id || null, orderId, objectId]
+            );
+          }
+        }
         await recordActivityHistory(db, {
           activityId,
           action: 'INSPECTION_STARTED',
           fromStatus: activity.status,
           toStatus: 'SEDANG_DIPERIKSA',
-          note: 'Pemeriksaan lapangan dimulai',
+          note: claimedFromTeam ? 'Pemeriksaan lapangan dimulai dan unit diklaim oleh anggota tim' : 'Pemeriksaan lapangan dimulai',
           actorId: req.user.id
         });
       }
@@ -1330,14 +1441,7 @@ router.get('/:id', async (req, res, next) => {
     if (!insp) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Data inspeksi tidak ditemukan.');
 
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role) && insp.inspector_id !== req.user.id) {
-      const { rows: unitAssigned } = await query(
-        `SELECT 1 FROM order_objects
-         WHERE order_id = $1 AND object_id = $2 AND inspector_id = $3`,
-        [insp.order_id, insp.object_id, req.user.id]
-      );
-      if (!unitAssigned[0]) {
-        throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses pada form inspeksi ini.');
-      }
+      throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses pada form inspeksi ini.');
     }
 
     const [items, results, findings, docCategories, photos, signatures, revisions] = await Promise.all([
@@ -1437,14 +1541,7 @@ router.get('/:id/recommendation-letter.pdf', async (req, res, next) => {
     if (!insp) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Data inspeksi tidak ditemukan.');
 
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role) && insp.inspector_id !== req.user.id) {
-      const { rows: unitAssigned } = await query(
-        `SELECT 1 FROM order_objects
-         WHERE order_id = $1 AND object_id = $2 AND inspector_id = $3`,
-        [insp.order_id, insp.object_id, req.user.id]
-      );
-      if (!unitAssigned[0]) {
-        throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses pada form inspeksi ini.');
-      }
+      throw new AppError(403, 'FORBIDDEN', 'Anda tidak memiliki akses pada form inspeksi ini.');
     }
 
     const { rows: findings } = await query(
@@ -1507,7 +1604,7 @@ async function assertEditableInspection(db, id, user) {
   return insp;
 }
 
-async function assertInspectionOwnership(db, insp, user) {
+async function assertInspectionOwnership(_db, insp, user) {
   if (user.role === 'ADMIN_SISTEM') return;
   if (!['AHLI_K3', 'INSPECTOR'].includes(user.role)) {
     throw new AppError(
@@ -1517,14 +1614,6 @@ async function assertInspectionOwnership(db, insp, user) {
     );
   }
   if (insp.inspector_id === user.id) return;
-
-  // Inspector lain hanya dapat mengakses jika tercatat sebagai pemeriksa yang ditugaskan pada unit ini.
-  const { rows: unitAssigned } = await db.query(
-    `SELECT 1 FROM order_objects
-     WHERE order_id = $1 AND object_id = $2 AND inspector_id = $3`,
-    [insp.order_id, insp.object_id, user.id]
-  );
-  if (unitAssigned[0]) return;
 
   throw new AppError(
     403,
@@ -2395,15 +2484,15 @@ router.post(
           await db.query(
             `UPDATE bap_documents
              SET inspector_signer_name = $1, inspector_signer_title = $2, inspector_signature_file_id = $3, inspector_signed_at = now(), updated_at = now()
-             WHERE (inspection_id = $4 OR (order_id = $5 AND object_id = $6)) AND status <> 'FINAL'`,
-            [signerName.trim(), signerTitle || 'Ahli K3 Pemeriksa', file.id, id, curInsp.order_id, curInsp.object_id]
+             WHERE inspection_id = $4 AND status <> 'FINAL'`,
+            [signerName.trim(), signerTitle || 'Ahli K3 Pemeriksa', file.id, id]
           );
         } else {
           await db.query(
             `UPDATE bap_documents
              SET client_signer_name = $1, client_signer_title = $2, client_signature_file_id = $3, client_signed_at = now(), updated_at = now()
-             WHERE (inspection_id = $4 OR (order_id = $5 AND object_id = $6)) AND status <> 'FINAL'`,
-            [signerName.trim(), signerTitle || 'Pemilik Alat / Perwakilan Klien', file.id, id, curInsp.order_id, curInsp.object_id]
+             WHERE inspection_id = $4 AND status <> 'FINAL'`,
+            [signerName.trim(), signerTitle || 'Pemilik Alat / Perwakilan Klien', file.id, id]
           );
         }
 
@@ -2939,7 +3028,11 @@ async function resolveInspectionBapContextForRead(db, inspectionId, currentUser)
   if (!curBap[0]) {
     throw new AppError(404, 'BAP_NOT_FOUND', 'Dokumen BAP belum tersedia untuk unit pemeriksaan ini.');
   }
-  return fetchFullBapContext(db, curBap[0].id);
+  const bap = await fetchFullBapContext(db, curBap[0].id);
+  if (bap && !(await canAccessBap(db, bap, currentUser))) {
+    throw new AppError(403, 'FORBIDDEN', 'BAP ini milik Inspector lain.');
+  }
+  return bap;
 }
 
 // M3-15: Unduh Pratinjau / File BAP PDF langsung dari form inspeksi (read-only, tanpa side-effect insert)
@@ -3089,8 +3182,8 @@ async function resolveInspectionLhppContext(inspectionId, user = null) {
     ...insp,
     client_name: gd.owner_name !== undefined ? gd.owner_name : insp.client_name,
     client_address: gd.owner_address !== undefined ? gd.owner_address : insp.client_address,
-    user_name: gd.user_name !== undefined ? gd.user_name : (insp.location_name || insp.client_name),
-    user_address: gd.user_address !== undefined ? gd.user_address : (insp.location_address || insp.client_address),
+    user_name: gd.user_name !== undefined ? gd.user_name : (insp.location_name || '-'),
+    user_address: gd.user_address !== undefined ? gd.user_address : (insp.location_address || '-'),
     pic_name: gd.pic_name !== undefined ? gd.pic_name : (insp.contact_name || null),
     install_location: gd.install_location !== undefined ? gd.install_location : insp.install_location,
     equipment_type_override: gd.equipment_type !== undefined ? gd.equipment_type : null,

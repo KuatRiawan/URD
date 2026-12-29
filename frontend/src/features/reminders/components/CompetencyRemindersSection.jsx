@@ -1,5 +1,6 @@
 import { Certificate } from '@phosphor-icons/react';
-import { EmptyState } from '../../../components/feedback/StateViews.jsx';
+import { EmptyState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import {
   TableWrapper,
@@ -11,6 +12,7 @@ import {
 import { formatDate } from '../../../lib/utils/format.js';
 
 export function CompetencyRemindersSection({ competencyItems }) {
+  const pagination = useClientPagination(competencyItems, 15);
   return (
     <section className="space-y-3">
       <div className="flex items-center gap-2">
@@ -29,7 +31,7 @@ export function CompetencyRemindersSection({ competencyItems }) {
         <>
           {/* Tampilan Mobile: Kartu Responsif */}
           <div className="md:hidden space-y-3">
-            {competencyItems.map((comp) => (
+            {pagination.paginatedItems.map((comp) => (
               <div
                 key={comp.id}
                 className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5"
@@ -79,7 +81,7 @@ export function CompetencyRemindersSection({ competencyItems }) {
                 </tr>
               </TableHead>
               <TableBody>
-                {competencyItems.map((comp) => (
+                {pagination.paginatedItems.map((comp) => (
                   <TableRow key={comp.id}>
                     <TableCell className="text-xs">
                       <Badge tone="warning">
@@ -102,6 +104,13 @@ export function CompetencyRemindersSection({ competencyItems }) {
               </TableBody>
             </TableWrapper>
           </div>
+          <PaginationBar
+            page={pagination.page}
+            limit={pagination.limit}
+            total={pagination.total}
+            onPageChange={pagination.setPage}
+            itemLabel="SKP"
+          />
         </>
       )}
     </section>

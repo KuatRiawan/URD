@@ -63,7 +63,7 @@ export function StepPoReview({
             })}
             {createForm.units.map((u, i) => (
               <div key={i} className="text-slate-700 dark:text-slate-300">
-                • <strong>{u.name}</strong> (SN: {u.serialNumber || '-'}) · Kapasitas: {u.capacity || '-'} · Jumlah: {u.quantity} unit
+                • <strong>{u.name}</strong> · Kapasitas: {u.capacity || '-'} · Jumlah: {u.quantity} unit
               </div>
             ))}
           </div>

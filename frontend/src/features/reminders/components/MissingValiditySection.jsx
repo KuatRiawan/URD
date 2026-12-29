@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CalendarPlus, MagnifyingGlass } from '@phosphor-icons/react';
-import { EmptyState } from '../../../components/feedback/StateViews.jsx';
+import { EmptyState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import {
@@ -29,6 +30,8 @@ export function MissingValiditySection({
         (u.category_code || '').toLowerCase().includes(q)
     );
   }, [missingValidityItems, search]);
+
+  const pagination = useClientPagination(filteredItems, 15, search);
 
   return (
     <section className="space-y-3.5">
@@ -67,7 +70,7 @@ export function MissingValiditySection({
         <>
           {/* Tampilan Mobile: Kartu Responsif */}
           <div className="md:hidden space-y-3">
-            {filteredItems.map((u) => (
+            {pagination.paginatedItems.map((u) => (
               <div
                 key={u.object_id}
                 className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3"
@@ -131,7 +134,7 @@ export function MissingValiditySection({
                 </tr>
               </TableHead>
               <TableBody>
-                {filteredItems.map((u) => (
+                {pagination.paginatedItems.map((u) => (
                   <TableRow key={u.object_id}>
                     <TableCell className="text-xs">
                       <div className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">{u.object_name}</div>
@@ -167,6 +170,13 @@ export function MissingValiditySection({
               </TableBody>
             </TableWrapper>
           </div>
+          <PaginationBar
+            page={pagination.page}
+            limit={pagination.limit}
+            total={pagination.total}
+            onPageChange={pagination.setPage}
+            itemLabel="unit"
+          />
         </>
       )}
     </section>

@@ -93,6 +93,8 @@ describe('Marketing Workspace Redesign: Comprehensive Verification Suite', () =>
     expect(screen.getByRole('link', { name: /Buka Kalender/i }).getAttribute('href')).toBe('/app/schedule');
     expect(screen.getByRole('link', { name: /Atur Jadwal/i }).getAttribute('href')).toBe('/app/schedule');
     expect(screen.queryByText('Aktivitas Operasional Terkini')).toBeNull();
+    expect(screen.queryByText(/Siklus Pengingat Klien/i)).toBeNull();
+    expect(screen.queryByText(/Konversi Perpanjangan/i)).toBeNull();
   });
 
   it('1b. MarketingDashboardView: clicking period filter buttons (7D, 30D, 90D, 1Y) updates period and calls loadSummary', () => {

@@ -23,6 +23,8 @@ import {
 } from '@phosphor-icons/react';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
+import { PaginationBar } from '../../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { SplineAreaChart } from '../SplineAreaChart.jsx';
 import { IndonesiaMapWidget } from '../IndonesiaMapWidget.jsx';
 import { WorkQueueWidget } from '../WorkQueueWidget.jsx';
@@ -208,6 +210,13 @@ export function ExecutiveDashboardView({
   }, [workloadList, inspectorFilter]);
 
   const fieldSummary = data?.fieldOperations?.summary || null;
+  const fieldUnitsPagination = useClientPagination(filteredFieldUnits, 10, fieldUnitFilter);
+  const ordersPagination = useClientPagination(
+    filteredOrders,
+    15,
+    `${orderSearch}|${orderStatusFilter}`
+  );
+  const workloadPagination = useClientPagination(filteredWorkload, 15, inspectorFilter);
 
   return (
     <div className="space-y-5">
@@ -604,7 +613,7 @@ export function ExecutiveDashboardView({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-                        {filteredFieldUnits.slice(0, 8).map((u, idx) => {
+                        {fieldUnitsPagination.paginatedItems.map((u, idx) => {
                           const sla = u.inspectorDuration || u.duration || null;
                           const poCode = u.poNumber || u.po_number || u.orderNo || u.order_no || '-';
                           const client = u.clientName || u.client_name || '-';
@@ -654,7 +663,7 @@ export function ExecutiveDashboardView({
 
                   {/* Mobile Card List */}
                   <div className="md:hidden divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-                    {filteredFieldUnits.slice(0, 6).map((u, idx) => {
+                    {fieldUnitsPagination.paginatedItems.map((u, idx) => {
                       const sla = u.inspectorDuration || u.duration || null;
                       const poCode = u.poNumber || u.po_number || u.orderNo || u.order_no || '-';
                       const client = u.clientName || u.client_name || '-';
@@ -688,11 +697,15 @@ export function ExecutiveDashboardView({
                     })}
                   </div>
 
-                  {filteredFieldUnits.length > 8 && (
-                    <div className="px-4 sm:px-5 py-2.5 border-t border-black/[0.05] dark:border-white/[0.06] bg-[#F5F5F7]/40 dark:bg-white/[0.02] flex items-center justify-between text-xs">
-                      <span className="text-[#6E6E73] dark:text-[#98989D] tabular-nums">
-                        Menampilkan 8 dari {filteredFieldUnits.length} unit lapangan
-                      </span>
+                  <div className="px-4 sm:px-5 py-3 border-t border-black/[0.05] dark:border-white/[0.06] space-y-2.5">
+                    <PaginationBar
+                      page={fieldUnitsPagination.page}
+                      limit={fieldUnitsPagination.limit}
+                      total={fieldUnitsPagination.total}
+                      onPageChange={fieldUnitsPagination.setPage}
+                      itemLabel="aktivitas"
+                    />
+                    <div className="flex justify-end text-xs">
                       <Link
                         to="/app/lhpp?view=monitoring"
                         className="font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline inline-flex items-center gap-1"
@@ -701,7 +714,7 @@ export function ExecutiveDashboardView({
                         <ArrowRight size={12} weight="bold" />
                       </Link>
                     </div>
-                  )}
+                  </div>
                 </>
               )}
             </section>
@@ -1024,7 +1037,7 @@ export function ExecutiveDashboardView({
                       </td>
                     </tr>
                   ) : (
-                    filteredOrders.map((ord) => {
+                    ordersPagination.paginatedItems.map((ord) => {
                       const totalUnits = Number(ord.unitProgress?.totalUnits ?? ord.object_count ?? 0);
                       const completedUnits = Number(
                         ord.unitProgress?.completed ?? ord.completed_units ?? (ord.status === 'SELESAI' ? totalUnits : 0)
@@ -1097,6 +1110,15 @@ export function ExecutiveDashboardView({
               </table>
             </div>
           </div>
+          {ordersPagination.total > 0 && (
+            <PaginationBar
+              page={ordersPagination.page}
+              limit={ordersPagination.limit}
+              total={ordersPagination.total}
+              onPageChange={ordersPagination.setPage}
+              itemLabel="Booking"
+            />
+          )}
         </div>
       )}
 
@@ -1159,7 +1181,7 @@ export function ExecutiveDashboardView({
                       </td>
                     </tr>
                   ) : (
-                    filteredWorkload.map((insp) => {
+                    workloadPagination.paginatedItems.map((insp) => {
                       const active = Number(insp.active_assignments ?? insp.activeOrders ?? 0);
                       const assignedUnits = Number(insp.assigned_units ?? insp.totalUnitsAssigned ?? active);
                       const drafts = Number(insp.draft_inspections ?? 0);
@@ -1228,6 +1250,15 @@ export function ExecutiveDashboardView({
               </table>
             </div>
           </div>
+          {workloadPagination.total > 0 && (
+            <PaginationBar
+              page={workloadPagination.page}
+              limit={workloadPagination.limit}
+              total={workloadPagination.total}
+              onPageChange={workloadPagination.setPage}
+              itemLabel="personel"
+            />
+          )}
         </div>
       )}
 

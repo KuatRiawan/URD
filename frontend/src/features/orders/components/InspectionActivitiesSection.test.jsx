@@ -31,6 +31,20 @@ describe('InspectionActivitiesSection', () => {
     api.post.mockResolvedValue({ data: {} });
   });
 
+  it('shows only available team units and this Inspector’s own units', () => {
+    const team = [{ id: 'a', fullName: 'Inspector A' }, { id: 'b', fullName: 'Inspector B' }];
+    render(<MemoryRouter><InspectionActivitiesSection
+      order={{ id: 'booking-1', status: 'DITUGASKAN' }} user={{ id: 'a', role: 'INSPECTOR' }}
+      activities={[null, 'a', 'b'].map((owner, idx) => ({
+        id: String(idx), object_id: String(idx), object_name: 'Unit ' + idx,
+        inspector_id: owner, team_inspectors: team, planned_date: '2027-01-12', status: 'DITUGASKAN'
+      }))}
+    /></MemoryRouter>);
+    expect(screen.getAllByRole('button', { name: 'Mulai Pemeriksaan' })).toHaveLength(2);
+    expect(screen.getByText(/menjadikan Anda penanggung jawab/)).toBeInTheDocument();
+    expect(screen.queryByText(/Unit 2/)).not.toBeInTheDocument();
+  });
+
   it('lets Marketing create a unit-level activity with date and optional start time only', async () => {
     render(
       <MemoryRouter>

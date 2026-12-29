@@ -16,11 +16,11 @@ describe('URD Business Workflow & Role Separation Tests', () => {
     }
   ];
 
-  it('OrderDetailModal: exposes schedule and history actions in the Marketing Booking detail page', async () => {
-    const types = vi.spyOn(api, 'get').mockResolvedValueOnce({ data: { items: [] } });
+  it('OrderDetailModal: directs Marketing to Papan Agenda instead of duplicating inline scheduling forms', () => {
     const activeOrder = {
       id: 'ord-1',
       order_no: 'ORD/202611/0001',
+      po_number: 'PO-AGENDA-01',
       status: 'ORDER_BARU',
       requested_date: '2026-11-10'
     };
@@ -28,7 +28,8 @@ describe('URD Business Workflow & Role Separation Tests', () => {
       order: activeOrder,
       schedule: null,
       assignments: [],
-      objects: []
+      objects: [],
+      activities: []
     };
 
     render(
@@ -60,19 +61,17 @@ describe('URD Business Workflow & Role Separation Tests', () => {
     );
 
     expect(screen.queryByText(/Jadwal & Tim K3/i)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Jadwalkan Inspeksi' }));
-    expect(await screen.findByRole('button', { name: 'Simpan Aktivitas' })).toBeDefined();
-
-    expect(types).toHaveBeenCalledWith('/equipment-types/inspection-types');
-    types.mockRestore();
-
-    // Marketing must not see the legacy global scheduling and assignment forms.
+    expect(screen.queryByRole('button', { name: 'Jadwalkan Inspeksi' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Jadwalkan Massal' })).toBeNull();
+    expect(screen.queryByText(/Simpan Aktivitas/i)).toBeNull();
     expect(screen.queryByText(/Simpan Jadwal Inspeksi/i)).toBeNull();
     expect(screen.queryByText(/Simpan Penugasan Ahli K3/i)).toBeNull();
-    expect(screen.queryByText(/waktu selesai/i)).toBeNull();
+
+    const agendaLink = screen.getByRole('link', { name: 'Atur di Papan Agenda' });
+    expect(agendaLink.getAttribute('href')).toBe('/app/schedule?q=PO-AGENDA-01');
   });
 
-  it('OrderDetailModal: loads schedule history from the same Booking detail page', async () => {
+  it('OrderDetailModal: loads schedule history from the Status & Riwayat tab', async () => {
     const historySpy = vi.spyOn(api, 'get').mockResolvedValueOnce({
       data: {
         items: [{
@@ -94,6 +93,7 @@ describe('URD Business Workflow & Role Separation Tests', () => {
           onClose={vi.fn()}
           activeOrder={{ id: 'ord-1', order_no: 'ORD/202612/0001', status: 'ORDER_BARU' }}
           detailData={{ order: {}, schedule: null, assignments: [], objects: [] }}
+          canManage={true}
           user={{ role: 'MARKETING' }}
           inspectors={sampleInspectors}
           scheduleConflicts={[]}
@@ -112,6 +112,7 @@ describe('URD Business Workflow & Role Separation Tests', () => {
       </BrowserRouter>
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'Status & Riwayat' }));
     fireEvent.click(screen.getByRole('button', { name: 'Riwayat Jadwal' }));
     expect(await screen.findByText('Jadwal ditetapkan · Forklift · Berkala')).toBeDefined();
     await waitFor(() => expect(historySpy).toHaveBeenCalledWith('/orders/ord-1/activity-history'));

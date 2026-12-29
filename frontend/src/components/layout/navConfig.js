@@ -43,9 +43,11 @@ export const EXECUTIVE_DASHBOARD_SUBMENUS = [
 ];
 
 export const SCHEDULE_SUBMENUS = [
-  { to: '/app/schedule', label: 'Semua Agenda', isDefault: true },
-  { to: '/app/schedule?status=ASSIGNED', label: 'Sudah Ditugaskan' },
+  { to: '/app/schedule', label: 'Agenda Aktif', isDefault: true },
+  { to: '/app/schedule?status=UNSCHEDULED', label: 'Belum Dijadwalkan' },
   { to: '/app/schedule?status=UNASSIGNED', label: 'Belum Ditugaskan' },
+  { to: '/app/schedule?status=ASSIGNED', label: 'Sudah Ditugaskan' },
+  { to: '/app/schedule?status=DONE', label: 'Selesai' },
   { to: '/app/schedule?tab=skp', label: 'Lisensi & SKP Ahli K3' }
 ];
 
@@ -59,6 +61,24 @@ export const LHPP_SUBMENUS = [
   { to: '/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3', label: 'Menunggu Pengesahan Ahli K3' },
   { to: '/app/lhpp?status=MENUNGGU_DISTRIBUSI_ADMIN', label: 'Menunggu Distribusi Admin' },
   { to: '/app/lhpp?status=SELESAI_DISTRIBUSI', label: 'Distribusi Selesai' }
+];
+
+export const LHPP_MONITORING_SUBMENUS = [
+  { to: '/app/lhpp-monitoring', label: 'Semua LHPP', isDefault: true },
+  { to: '/app/lhpp-monitoring?status=DRAF', label: 'Draf' },
+  { to: '/app/lhpp-monitoring?status=REVISI_INSPECTOR', label: 'Revisi Inspector' },
+  { to: '/app/lhpp-monitoring?status=MENUNGGU_REVIEW_ADMIN', label: 'Pemeriksaan Admin' },
+  { to: '/app/lhpp-monitoring?status=MENUNGGU_PENGESAHAN_AK3', label: 'Pengesahan Ahli K3' },
+  { to: '/app/lhpp-monitoring?status=MENUNGGU_DISTRIBUSI_ADMIN', label: 'Menunggu Distribusi' }
+];
+
+export const CERTIFICATE_MONITORING_SUBMENUS = [
+  { to: '/app/certificate-monitoring', label: 'Semua Sertifikat', isDefault: true },
+  { to: '/app/certificate-monitoring?status=BERKAS_DISIAPKAN', label: 'Berkas Disiapkan' },
+  { to: '/app/certificate-monitoring?status=DIAJUKAN', label: 'Diajukan' },
+  { to: '/app/certificate-monitoring?status=DALAM_PROSES', label: 'Diproses Disnaker' },
+  { to: '/app/certificate-monitoring?status=PERLU_PERBAIKAN', label: 'Perlu Perbaikan' },
+  { to: '/app/certificate-monitoring?status=TERBIT', label: 'Sertifikat Terbit' }
 ];
 
 export const BAP_SUBMENUS = [
@@ -206,11 +226,13 @@ export function attachSubmenus(item, role) {
       (!['AHLI_K3', 'INSPECTOR'].includes(role) || submenu.isDefault)
     ),
     '/app/lhpp': LHPP_SUBMENUS,
+    '/app/lhpp-monitoring': LHPP_MONITORING_SUBMENUS,
     '/app/bap': BAP_SUBMENUS,
     '/app/distributions': DISTRIBUTION_SUBMENUS,
     '/app/suket': ['ADMIN_KANTOR', 'ADMIN_SISTEM'].includes(role)
       ? SUKET_SUBMENUS
       : SUKET_SUBMENUS.filter((submenu) => !submenu.to.includes('view=register')),
+    '/app/certificate-monitoring': CERTIFICATE_MONITORING_SUBMENUS,
     '/app/reminders':
       role === 'MARKETING'
         ? REMINDER_SUBMENUS.filter((s) => !s.to.includes('tab=skp'))

@@ -6,7 +6,8 @@ import {
   MagnifyingGlass,
   UsersThree
 } from '@phosphor-icons/react';
-import { EmptyState } from '../../../components/feedback/StateViews.jsx';
+import { EmptyState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { ACTIVITY_STATUS_LABELS } from '../../orders/orderConstants.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
@@ -110,6 +111,12 @@ export function ScheduleAgendaSection({
     });
   }, [schedules, filterStatus, searchQuery]);
 
+  const listPagination = useClientPagination(
+    filteredSchedules,
+    15,
+    `${filterStatus}|${searchQuery}`
+  );
+
   const filterPills = [
     { key: 'ALL', label: 'Semua', count: stats.total },
     { key: 'ASSIGNED', label: 'Sudah Ditugaskan', count: stats.assigned },
@@ -117,7 +124,8 @@ export function ScheduleAgendaSection({
   ];
 
   return (
-    <section className="bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
+    <div className="space-y-3">
+      <section className="bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
       {/* Filter Pills & Pencarian */}
       <div className="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
@@ -225,7 +233,7 @@ export function ScheduleAgendaSection({
         <>
           {/* Mobile Cards */}
           <div className="md:hidden divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-            {filteredSchedules.map((sch) => {
+            {listPagination.paginatedItems.map((sch) => {
               const activeAsgs = (sch.assignments || []).filter(
                 (a) => !['DIBATALKAN', 'DITOLAK'].includes(a.status)
               );
@@ -332,7 +340,7 @@ export function ScheduleAgendaSection({
                 </tr>
               </TableHead>
               <TableBody>
-                {filteredSchedules.map((sch) => {
+                {listPagination.paginatedItems.map((sch) => {
                   const activeAsgs = (sch.assignments || []).filter(
                     (a) => !['DIBATALKAN', 'DITOLAK'].includes(a.status)
                   );
@@ -421,6 +429,16 @@ export function ScheduleAgendaSection({
           </div>
         </>
       )}
-    </section>
+      </section>
+      {viewMode === 'list' && listPagination.total > 0 && (
+        <PaginationBar
+          page={listPagination.page}
+          limit={listPagination.limit}
+          total={listPagination.total}
+          onPageChange={listPagination.setPage}
+          itemLabel="jadwal"
+        />
+      )}
+    </div>
   );
 }

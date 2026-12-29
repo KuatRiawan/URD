@@ -122,6 +122,11 @@ export function InspectorUnitCard({
           <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug tracking-tight">
             {u.object_name}
           </h3>
+          {u.team_available && (
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Tersedia untuk tim. Pilih Mulai untuk menangani BAP dan LHPP unit ini.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1">
             <span>
               SN: <strong className="font-mono text-slate-800 dark:text-slate-200">{u.serial_number || '-'}</strong>
@@ -296,7 +301,7 @@ export function InspectorUnitCard({
               onClick={() => (onOpenInspection ? onOpenInspection(u) : null)}
               className="flex-1 sm:flex-initial"
             >
-              Mulai
+              {u.team_available ? 'Mulai unit' : 'Mulai'}
             </Button>
           )}
         </div>

@@ -3,7 +3,7 @@ import Joi from 'joi';
 import { query } from '../../database/pool.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
-import { findInspectorScheduleConflicts } from '../../services/inspection-activities.js';
+import { assignDisambiguatedInitials, findInspectorScheduleConflicts } from '../../services/inspection-activities.js';
 import { AppError } from '../../utils/http.js';
 
 const router = Router();
@@ -79,11 +79,17 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING',
 
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       params.push(req.user.id);
-      conds.push(`ia.inspector_id = $${params.length}`);
+      conds.push(`(
+        ia.inspector_id = $${params.length}
+        OR (ia.inspector_id IS NULL AND EXISTS (
+          SELECT 1 FROM inspection_activity_inspectors iai
+          WHERE iai.activity_id = ia.id AND iai.inspector_id = $${params.length}
+        ))
+      )`);
     }
     if (from) {
       params.push(from);
-      conds.push(`COALESCE(ia.planned_date, (ia.planned_start_at AT TIME ZONE 'Asia/Jakarta')::date) >= $${params.length}::date`);
+      conds.push(`COALESCE(ia.planned_end_date, ia.planned_date, (ia.planned_start_at AT TIME ZONE 'Asia/Jakarta')::date) >= $${params.length}::date`);
     }
     if (to) {
       params.push(to);
@@ -93,7 +99,10 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING',
     const { rows } = await query(
       `SELECT ia.id, ia.order_id, ia.object_id, ia.inspection_type_code, ia.inspector_id,
               it.name AS inspection_type_name,
-              ia.planned_start_at, ia.planned_end_at, ia.planned_date::text AS planned_date, ia.planned_start_time, ia.status,
+              ia.planned_start_at, ia.planned_end_at,
+              ia.planned_date::text AS planned_date,
+              ia.planned_end_date::text AS planned_end_date,
+              ia.planned_start_time, ia.confirmation_status, ia.status, ia.notes,
               o.order_no, o.po_number, o.status AS order_status, o.service_type,
               c.name AS client_name,
               cl.name AS location_name,
@@ -102,8 +111,25 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING',
                                  WHEN '32' THEN 'Jawa Barat'
                                  WHEN '36' THEN 'Banten'
                                  ELSE p.name END, '')) AS location_city,
+              cc.name AS contact_name, cc.phone AS contact_phone,
               t.name AS object_name, t.serial_number, t.install_location,
-              oc.name AS category_name, u.full_name AS inspector_name
+              oc.code AS category_code, oc.name AS category_name,
+              u.full_name AS inspector_name,
+              COALESCE(
+                (SELECT json_agg(json_build_object(
+                  'id', u_t.id,
+                  'inspectorId', u_t.id,
+                  'fullName', u_t.full_name
+                ) ORDER BY u_t.full_name ASC)
+                FROM inspection_activity_inspectors iai
+                JOIN users u_t ON u_t.id = iai.inspector_id
+                WHERE iai.activity_id = ia.id),
+                CASE WHEN ia.inspector_id IS NOT NULL THEN json_build_array(json_build_object(
+                  'id', ia.inspector_id,
+                  'inspectorId', ia.inspector_id,
+                  'fullName', u.full_name
+                )) ELSE '[]'::json END
+              ) AS team_inspectors
        FROM inspection_activities ia
        JOIN orders o ON o.id = ia.order_id
        JOIN clients c ON c.id = o.client_id
@@ -111,6 +137,7 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING',
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN inspection_types it ON it.code = ia.inspection_type_code
        LEFT JOIN client_locations cl ON cl.id = o.location_id
+       LEFT JOIN client_contacts cc ON cc.id = o.contact_id
        LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
        LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
        LEFT JOIN users u ON u.id = ia.inspector_id
@@ -123,6 +150,219 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING',
     return next(err);
   }
 });
+
+// Papan Agenda Riksa Uji terkelompok per kunjungan / PO (mirip papan agenda operasional Marketing).
+router.get(
+  '/board',
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING', 'PIMPINAN', 'MANAGER'),
+  async (req, res, next) => {
+    try {
+      const from = req.query.from ? String(req.query.from).slice(0, 10) : null;
+      const to = req.query.to ? String(req.query.to).slice(0, 10) : null;
+
+      const { rows } = await query(
+        `SELECT o.id AS order_id, o.order_no, o.po_number, o.booking_document_type,
+                o.status AS order_status, o.service_type, o.notes AS order_notes,
+                c.id AS client_id, c.name AS client_name,
+                cl.name AS location_name,
+                concat_ws(', ', NULLIF(COALESCE(r.name, cl.city), ''),
+                  NULLIF(CASE p.id WHEN '31' THEN 'DKI Jakarta'
+                                   WHEN '32' THEN 'Jawa Barat'
+                                   WHEN '36' THEN 'Banten'
+                                   ELSE p.name END, '')) AS location_city,
+                cc.name AS contact_name, cc.phone AS contact_phone,
+                oo.object_id, oo.unit_status,
+                t.name AS object_name, t.serial_number,
+                oc.code AS category_code, oc.name AS category_name,
+                ia.id AS activity_id, ia.status AS activity_status,
+                ia.planned_date::text AS planned_date,
+                ia.planned_end_date::text AS planned_end_date,
+                ia.planned_start_time::text AS planned_start_time,
+                ia.confirmation_status, ia.notes AS activity_notes,
+                ia.inspector_id AS primary_inspector_id,
+                u_prim.full_name AS primary_inspector_name,
+                COALESCE(
+                  (SELECT json_agg(json_build_object(
+                    'id', u_t.id,
+                    'fullName', u_t.full_name
+                  ) ORDER BY u_t.full_name ASC)
+                  FROM inspection_activity_inspectors iai
+                  JOIN users u_t ON u_t.id = iai.inspector_id
+                  WHERE iai.activity_id = ia.id),
+                  CASE WHEN ia.inspector_id IS NOT NULL THEN json_build_array(json_build_object(
+                    'id', ia.inspector_id,
+                    'fullName', u_prim.full_name
+                  )) ELSE '[]'::json END
+                ) AS team_inspectors
+         FROM order_objects oo
+         JOIN orders o ON o.id = oo.order_id
+         JOIN clients c ON c.id = o.client_id
+         JOIN test_objects t ON t.id = oo.object_id
+         JOIN object_categories oc ON oc.id = t.category_id
+         LEFT JOIN client_locations cl ON cl.id = o.location_id
+         LEFT JOIN client_contacts cc ON cc.id = o.contact_id
+         LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
+         LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
+         LEFT JOIN inspection_activities ia
+           ON ia.order_object_id = oo.id AND ia.status <> 'DIBATALKAN'
+         LEFT JOIN users u_prim ON u_prim.id = ia.inspector_id
+         WHERE o.status <> 'DIBATALKAN'
+           AND oo.unit_status <> 'DIBATALKAN'
+         ORDER BY ia.planned_date ASC NULLS LAST, o.created_at DESC, t.name ASC`
+      );
+
+      // Disambiguate inspector initials globally across all board rows for consistency
+      const allInspectorMap = new Map();
+      for (const row of rows) {
+        const team = Array.isArray(row.team_inspectors) ? row.team_inspectors : [];
+        for (const member of team) {
+          if (member?.id && !allInspectorMap.has(member.id)) {
+            allInspectorMap.set(member.id, { id: member.id, fullName: member.fullName });
+          }
+        }
+      }
+      const inspectorInitialMap = new Map(
+        assignDisambiguatedInitials([...allInspectorMap.values()]).map((item) => [item.id, item])
+      );
+
+      const groups = new Map();
+      for (const row of rows) {
+        const isScheduled = Boolean(row.planned_date);
+        if (!isScheduled) {
+          if (row.order_status === 'SELESAI' || row.unit_status === 'SELESAI') {
+            continue;
+          }
+        } else {
+          const endDate = row.planned_end_date || row.planned_date;
+          if (from && endDate < from) continue;
+          if (to && row.planned_date > to) continue;
+        }
+
+        const team = isScheduled && Array.isArray(row.team_inspectors) ? row.team_inspectors : [];
+        const sortedTeamIds = [...new Set(team.map((m) => m.id).filter(Boolean))].sort();
+        const startTime = row.planned_start_time ? String(row.planned_start_time).slice(0, 5) : null;
+        const confStatus = isScheduled ? (row.confirmation_status || 'CONFIRMED') : 'UNSCHEDULED';
+
+        const groupKey = isScheduled
+          ? `${row.order_id}|${row.planned_date}|${row.planned_end_date || ''}|${startTime || ''}|${confStatus}|${sortedTeamIds.join(',')}`
+          : `${row.order_id}|UNSCHEDULED`;
+
+        if (!groups.has(groupKey)) {
+          groups.set(groupKey, {
+            groupKey,
+            orderId: row.order_id,
+            orderNo: row.order_no,
+            poNumber: row.po_number,
+            bookingDocumentType: row.booking_document_type,
+            orderStatus: row.order_status,
+            serviceType: row.service_type,
+            clientId: row.client_id,
+            clientName: row.client_name,
+            locationName: row.location_name,
+            locationCity: row.location_city,
+            contactName: row.contact_name,
+            contactPhone: row.contact_phone,
+            plannedDate: row.planned_date || null,
+            plannedEndDate: row.planned_end_date || null,
+            plannedStartTime: startTime,
+            rawConfirmationStatus: confStatus,
+            notes: row.activity_notes || row.order_notes || null,
+            inspectors: sortedTeamIds
+              .map((id) => inspectorInitialMap.get(id))
+              .filter(Boolean),
+            objectIdsSet: new Set(),
+            activityIdsSet: new Set(),
+            completedUnits: 0,
+            unitSummaryMap: new Map(),
+            unitStates: []
+          });
+        }
+
+        const group = groups.get(groupKey);
+        if (!group.objectIdsSet.has(row.object_id)) {
+          group.objectIdsSet.add(row.object_id);
+          const isDone = row.unit_status === 'SELESAI' || row.activity_status === 'SELESAI';
+          if (isDone) group.completedUnits += 1;
+          group.unitStates.push(isDone);
+          const normalizedName = String(row.object_name || '').replace(/\s*\(Unit\s*#\d+\)\s*$/i, '').trim() || row.object_name;
+          const unitKey = `${row.category_code}|${normalizedName.toLowerCase()}`;
+          if (!group.unitSummaryMap.has(unitKey)) {
+            group.unitSummaryMap.set(unitKey, {
+              name: normalizedName,
+              categoryCode: row.category_code,
+              count: 0,
+              objectIds: []
+            });
+          }
+          const summaryEntry = group.unitSummaryMap.get(unitKey);
+          summaryEntry.count += 1;
+          summaryEntry.objectIds.push(row.object_id);
+        }
+        if (row.activity_id) {
+          group.activityIdsSet.add(row.activity_id);
+        }
+      }
+
+      const items = [...groups.values()].map((g) => {
+        const totalUnits = g.objectIdsSet.size;
+        const allDone = totalUnits > 0 && g.unitStates.every(Boolean);
+        const confirmationStatus = allDone ? 'DONE' : g.rawConfirmationStatus;
+        return {
+          groupKey: g.groupKey,
+          orderId: g.orderId,
+          orderNo: g.orderNo,
+          poNumber: g.poNumber,
+          bookingDocumentType: g.bookingDocumentType,
+          orderStatus: g.orderStatus,
+          serviceType: g.serviceType,
+          clientId: g.clientId,
+          clientName: g.clientName,
+          locationName: g.locationName,
+          locationCity: g.locationCity,
+          contactName: g.contactName,
+          contactPhone: g.contactPhone,
+          plannedDate: g.plannedDate,
+          plannedEndDate: g.plannedEndDate,
+          plannedStartTime: g.plannedStartTime,
+          confirmationStatus,
+          notes: g.notes,
+          inspectors: g.inspectors,
+          unitSummaries: [...g.unitSummaryMap.values()],
+          totalUnits,
+          completedUnits: g.completedUnits,
+          objectIds: [...g.objectIdsSet],
+          activityIds: [...g.activityIdsSet]
+        };
+      });
+
+      items.sort((a, b) => {
+        const rank = (x) => (x.confirmationStatus === 'DONE' ? 2 : x.plannedDate ? 0 : 1);
+        const diff = rank(a) - rank(b);
+        if (diff !== 0) return diff;
+        if (a.plannedDate && b.plannedDate && a.plannedDate !== b.plannedDate) {
+          return a.plannedDate.localeCompare(b.plannedDate);
+        }
+        if ((a.plannedStartTime || '') !== (b.plannedStartTime || '')) {
+          return (a.plannedStartTime || '99:99').localeCompare(b.plannedStartTime || '99:99');
+        }
+        return (a.clientName || '').localeCompare(b.clientName || '');
+      });
+
+      const summary = {
+        totalVisits: items.length,
+        unscheduledCount: items.filter((it) => it.confirmationStatus === 'UNSCHEDULED').length,
+        unassignedCount: items.filter((it) => it.plannedDate && it.confirmationStatus !== 'DONE' && it.inspectors.length === 0).length,
+        tentativeCount: items.filter((it) => it.confirmationStatus === 'TENTATIF').length,
+        confirmedCount: items.filter((it) => it.confirmationStatus === 'CONFIRMED').length,
+        doneCount: items.filter((it) => it.confirmationStatus === 'DONE').length
+      };
+
+      return res.json({ items, summary });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
 
 router.get('/', async (req, res, next) => {
   try {

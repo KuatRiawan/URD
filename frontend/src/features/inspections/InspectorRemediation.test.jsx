@@ -16,6 +16,18 @@ vi.mock('../../components/ui/FeedbackProvider.jsx', () => ({
 }));
 
 describe('Inspector Remediation Frontend Verification', () => {
+  it('menampilkan tanda kosong tanpa menjadikannya isi nomor seri atau menyalin alamat pemilik ke pemakai', () => {
+    const update = vi.fn();
+    render(<StepDataUmum inspection={{ serial_number: '-', client_address: 'Alamat pemilik' }} setDraftGeneralData={update} />);
+    const serial = screen.getByLabelText('Nomor Seri Unit');
+    expect(serial).toHaveValue('');
+    expect(serial).toHaveAttribute('placeholder', '-');
+    expect(screen.getByLabelText('Alamat (Pemakai)')).toHaveValue('');
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.change(serial, { target: { value: 'SN-18' } });
+    expect(update.mock.calls[0][0]({})).toEqual({ serial_number: 'SN-18' });
+  });
+
   it('StepDataUmum sets null when resetting modified field so backend strips override', () => {
     const setDraftGeneralData = vi.fn();
     render(

@@ -83,7 +83,7 @@ export function RemindersPage() {
       const [res, chRes, logRes] = await Promise.all([
         api.get('/reminders', { params: { days: daysWindow } }),
         api.get('/reminders/client-channels').catch(() => ({ data: null })),
-        api.get('/reminders/client-log', { params: { limit: 15 } }).catch(() => ({ data: null }))
+        api.get('/reminders/client-log', { params: { limit: 100 } }).catch(() => ({ data: null }))
       ]);
       setChannels(chRes.data || null);
       setClientLog(logRes.data?.items || []);

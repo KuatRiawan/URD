@@ -167,20 +167,6 @@ export function StepPoUnits({
           </div>
 
           <div>
-            <label htmlFor="booking-unit-serialNumber" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Nomor Seri / Tag Unit (Opsional)
-            </label>
-            <input
-              type="text"
-              id="booking-unit-serialNumber"
-              value={newUnitRow.serialNumber}
-              onChange={(e) => setNewUnitRow({ ...newUnitRow, serialNumber: e.target.value })}
-              placeholder="Contoh: CR-2024-001"
-              className="w-full h-10 px-3 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-slate-400"
-            />
-          </div>
-
-          <div>
             <label htmlFor="booking-unit-capacity" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Kapasitas / Beban Maksimal
             </label>
@@ -242,10 +228,7 @@ export function StepPoUnits({
                 className="flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 shadow-2xs"
               >
                 <div>
-                  <span className="font-bold text-slate-900 dark:text-white">{u.name}</span> · SN:{' '}
-                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                    {u.serialNumber || '-'}
-                  </span>{' '}
+                  <span className="font-bold text-slate-900 dark:text-white">{u.name}</span>{' '}
                   · Kapasitas: {u.capacity || '-'} · Lokasi: {u.installLocation || '-'} ·{' '}
                   <strong className="text-[#C81E1E]">{u.quantity} Unit</strong>
                 </div>

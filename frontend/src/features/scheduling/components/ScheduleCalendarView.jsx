@@ -9,6 +9,11 @@ import {
   ORDER_STATUS_LABELS,
   SERVICE_TYPE_LABELS
 } from '../../../lib/utils/format.js';
+import {
+  expandDateRangeKeys,
+  formatDateRange,
+  groupSchedulesByVisit
+} from '../../../lib/utils/schedule-helpers.js';
 
 const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const MONTH_NAMES = [
@@ -36,23 +41,8 @@ function toDateKey(date) {
 function getScheduleDates(sch) {
   const dateValue = sch?.planned_date || sch?.planned_start_at || sch?.start_at;
   if (!dateValue) return [];
-  const start = new Date(/^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? `${dateValue}T00:00:00` : dateValue);
-  if (Number.isNaN(start.getTime())) return [];
-  const end = sch.end_at ? new Date(sch.end_at) : start;
-  const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  const endDay = Number.isNaN(end.getTime())
-    ? startDay
-    : new Date(end.getFullYear(), end.getMonth(), end.getDate());
-
-  const keys = [];
-  const cursor = new Date(startDay);
-  let guard = 0;
-  while (cursor <= endDay && guard < 14) {
-    keys.push(toDateKey(cursor));
-    cursor.setDate(cursor.getDate() + 1);
-    guard += 1;
-  }
-  return keys;
+  const endValue = sch?.planned_end_date || sch?.end_at || dateValue;
+  return expandDateRangeKeys(dateValue, endValue, 31);
 }
 
 export function ScheduleCalendarView({
@@ -69,10 +59,16 @@ export function ScheduleCalendarView({
     () => new Date(today.getFullYear(), today.getMonth(), 1)
   );
   const [selectedDayKey, setSelectedDayKey] = useState(todayKey);
+  const [expandedVisits, setExpandedVisits] = useState(() => new Set());
+
+  const groupedSchedules = useMemo(
+    () => groupSchedulesByVisit(schedules),
+    [schedules]
+  );
 
   const eventsByDay = useMemo(() => {
     const map = new Map();
-    for (const sch of schedules) {
+    for (const sch of groupedSchedules) {
       const keys = getScheduleDates(sch);
       for (const key of keys) {
         if (!map.has(key)) map.set(key, []);
@@ -80,7 +76,7 @@ export function ScheduleCalendarView({
       }
     }
     return map;
-  }, [schedules]);
+  }, [groupedSchedules]);
 
   const calendarCells = useMemo(() => {
     const year = viewMonth.getFullYear();
@@ -106,6 +102,19 @@ export function ScheduleCalendarView({
   }, [viewMonth, eventsByDay, todayKey]);
 
   const selectedDayEvents = eventsByDay.get(selectedDayKey) || [];
+  const selectedDayTotalUnits = selectedDayEvents.reduce(
+    (sum, sch) => sum + (sch.isGroupedVisit ? Number(sch.totalUnits || 1) : 1),
+    0
+  );
+
+  const toggleVisitExpand = (visitId) => {
+    setExpandedVisits((prev) => {
+      const next = new Set(prev);
+      if (next.has(visitId)) next.delete(visitId);
+      else next.add(visitId);
+      return next;
+    });
+  };
 
   const goPrevMonth = () => {
     const next = new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1);
@@ -125,7 +134,10 @@ export function ScheduleCalendarView({
   };
   const getEventTime = (schedule) => {
     if (schedule.planned_date || schedule.activityId) {
-      const date = formatDate(schedule.planned_date || schedule.planned_start_at || schedule.start_at);
+      const date = formatDateRange(
+        schedule.planned_date || schedule.planned_start_at || schedule.start_at,
+        schedule.planned_end_date
+      );
       const time = schedule.planned_start_time
         ? ` · ${String(schedule.planned_start_time).slice(0, 5)}`
         : '';
@@ -239,12 +251,25 @@ export function ScheduleCalendarView({
                       (a) => !['DIBATALKAN', 'DITOLAK'].includes(a.status)
                     );
                     const unassigned = activeAsgs.length === 0;
+                    const isMulti = Boolean(sch.isGroupedVisit && sch.totalUnits > 1);
+                    const timeLabel = sch.planned_start_time
+                      ? `${String(sch.planned_start_time).slice(0, 5)} `
+                      : '';
+                    const pillLabel = isMulti
+                      ? `${timeLabel}${sch.client_name || sch.order_no} (${sch.totalUnits} unit)`
+                      : `${timeLabel}${sch.object_name || sch.client_name || sch.order_no}`;
+                    const pillTitle = isMulti
+                      ? `${sch.client_name} · ${sch.unitSummaryText} (${sch.order_no})`
+                      : `${sch.object_name || sch.client_name}${sch.planned_start_time ? ` · ${String(sch.planned_start_time).slice(0, 5)}` : ''} (${sch.order_no})`;
+                    const pillAria = isMulti
+                      ? `Detail jadwal ${sch.client_name} ${sch.totalUnits} unit ${sch.order_no}`
+                      : `Detail jadwal ${sch.object_name || sch.client_name} ${sch.order_no}`;
                     return (
                       <button
                         key={sch.id}
                         type="button"
-                        title={`${sch.object_name || sch.client_name}${sch.planned_start_time ? ` · ${String(sch.planned_start_time).slice(0, 5)}` : ''} (${sch.order_no})`}
-                        aria-label={`Detail jadwal ${sch.object_name || sch.client_name} ${sch.order_no}`}
+                        title={pillTitle}
+                        aria-label={pillAria}
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectSchedule?.(sch);
@@ -255,8 +280,7 @@ export function ScheduleCalendarView({
                             : 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
                         }`}
                       >
-                        {sch.planned_start_time ? `${String(sch.planned_start_time).slice(0, 5)} ` : ''}
-                        {sch.object_name || sch.client_name || sch.order_no}
+                        {pillLabel}
                       </button>
                     );
                   })}
@@ -276,7 +300,11 @@ export function ScheduleCalendarView({
       <div className="rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-[#FAFAFC] dark:bg-[#1B1F2A]/60 p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
-            Jadwal Tanggal {formatDate(selectedDayKey)} ({selectedDayEvents.length})
+            Jadwal Tanggal {formatDate(selectedDayKey)} (
+            {selectedDayTotalUnits > selectedDayEvents.length
+              ? `${selectedDayEvents.length} kunjungan · ${selectedDayTotalUnits} unit`
+              : selectedDayEvents.length}
+            )
           </h4>
         </div>
 
@@ -327,11 +355,60 @@ export function ScheduleCalendarView({
                       <MapPin size={13} className="shrink-0" />
                       <span>
                         {sch.location_name || 'Lokasi Utama'}
-                        {sch.location_city ? ` · ${sch.location_city}` : ''} ·{' '}
-                        {sch.object_name ? `${sch.object_name} · ${sch.inspection_type_name || sch.service_type}` : SERVICE_TYPE_LABELS[sch.service_type] || sch.service_type}
+                        {sch.location_city ? ` · ${sch.location_city}` : ''}
+                        {!sch.isGroupedVisit && (
+                          <>
+                            {' · '}
+                            {sch.object_name
+                              ? `${sch.object_name} · ${sch.inspection_type_name || sch.service_type}`
+                              : SERVICE_TYPE_LABELS[sch.service_type] || sch.service_type}
+                          </>
+                        )}
                       </span>
                     </div>
                   </div>
+
+                  {sch.isGroupedVisit && Array.isArray(sch.unitSummaries) && sch.unitSummaries.length > 0 && (() => {
+                    const MAX_UNITS = 4;
+                    const expanded = expandedVisits.has(sch.id);
+                    const shownUnits = expanded ? sch.unitSummaries : sch.unitSummaries.slice(0, MAX_UNITS);
+                    const hiddenCount = sch.unitSummaries.length - MAX_UNITS;
+                    return (
+                      <div className="rounded-lg bg-[#F5F5F7]/80 dark:bg-white/[0.04] px-3 py-2 space-y-1 text-xs">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
+                          <span>Unit Pemeriksaan</span>
+                          <span className="font-mono font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums">
+                            Total {sch.totalUnits} unit
+                          </span>
+                        </div>
+                        <div className="space-y-0.5">
+                          {shownUnits.map((unit) => (
+                            <div
+                              key={`${unit.categoryCode}-${unit.name}-${unit.inspectionTypeName}`}
+                              className="flex items-center justify-between gap-2 text-[11px]"
+                            >
+                              <span className="text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                                {unit.name}
+                                {unit.inspectionTypeName ? ` · ${unit.inspectionTypeName}` : ''}
+                              </span>
+                              <span className="font-mono font-bold text-[#6E6E73] dark:text-[#98989D] tabular-nums shrink-0">
+                                ×{unit.count}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        {hiddenCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => toggleVisitExpand(sch.id)}
+                            className="text-[11px] font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline cursor-pointer"
+                          >
+                            {expanded ? 'Ringkas' : `+${hiddenCount} jenis lainnya`}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className="pt-2 border-t border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1">

@@ -19,8 +19,15 @@ import { api } from '../../../lib/api/axios.js';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
 import { formatDate, ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
+import {
+  expandDateRangeKeys,
+  formatDateRange,
+  getInspectorInitials,
+  groupSchedulesByVisit
+} from '../../../lib/utils/schedule-helpers.js';
 import { SplineAreaChart } from '../SplineAreaChart.jsx';
 import { IndonesiaMapWidget } from '../IndonesiaMapWidget.jsx';
+import { ScheduleActivityDetailModal } from '../../scheduling/components/ScheduleActivityDetailModal.jsx';
 
 const DashboardPoCreator = lazy(() =>
   import('./DashboardPoCreator.jsx').then((module) => ({ default: module.DashboardPoCreator }))
@@ -63,6 +70,7 @@ export function MarketingDashboardView({
   const { user } = useAuth();
   const navigate = useNavigate();
   const [poModalOpen, setPoModalOpen] = useState(false);
+  const [selectedSchedule, setSelectedSchedule] = useState(null);
   const [internalPeriod, setInternalPeriod] = useState(period || '30D');
 
   const activePeriod = period || internalPeriod;
@@ -110,16 +118,24 @@ export function MarketingDashboardView({
     };
   }, []);
 
+  const groupedScheduledActivities = useMemo(
+    () => groupSchedulesByVisit(scheduledActivities),
+    [scheduledActivities]
+  );
+
   const activitiesByDay = useMemo(() => {
     const map = new Map();
-    for (const item of scheduledActivities) {
-      const key = getActivityDateKey(item);
-      if (!key) continue;
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(item);
+    for (const item of groupedScheduledActivities) {
+      const startKey = getActivityDateKey(item);
+      if (!startKey) continue;
+      const keys = expandDateRangeKeys(startKey, item.planned_end_date || startKey, 31);
+      for (const key of keys) {
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(item);
+      }
     }
     return map;
-  }, [scheduledActivities]);
+  }, [groupedScheduledActivities]);
 
   const miniCalendarCells = useMemo(() => {
     const year = calendarMonth.getFullYear();
@@ -138,7 +154,11 @@ export function MarketingDashboardView({
         inMonth: d.getMonth() === month,
         isToday: key === todayKey,
         count: dayItems.length,
-        hasUnassigned: dayItems.some((it) => !it.inspector_id)
+        hasUnassigned: dayItems.some(
+          (it) =>
+            !it.inspector_id &&
+            !(Array.isArray(it.team_inspectors) && it.team_inspectors.length > 0)
+        )
       });
     }
     return cells;
@@ -148,12 +168,12 @@ export function MarketingDashboardView({
     if (selectedDateKey) {
       return (activitiesByDay.get(selectedDateKey) || []).slice(0, 3);
     }
-    const upcoming = scheduledActivities.filter((it) => {
+    const upcoming = groupedScheduledActivities.filter((it) => {
       const key = getActivityDateKey(it);
       return key && key >= todayKey;
     });
-    return (upcoming.length > 0 ? upcoming : scheduledActivities).slice(0, 3);
-  }, [selectedDateKey, activitiesByDay, scheduledActivities, todayKey]);
+    return (upcoming.length > 0 ? upcoming : groupedScheduledActivities).slice(0, 3);
+  }, [selectedDateKey, activitiesByDay, groupedScheduledActivities, todayKey]);
 
   const greetingTime = useMemo(() => {
     const hour = new Date().getHours();
@@ -270,44 +290,6 @@ export function MarketingDashboardView({
             </span>
           </div>
         </button>
-      </div>
-
-      {/* Ringkasan Siklus Pengingat & Kinerja Konversi */}
-      <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] px-5 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="font-bold text-slate-800 dark:text-slate-200">
-            Siklus Pengingat Klien:
-          </span>
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-red-500" />
-              <span>H-7: <strong>{metrics.remindersH7 ?? 0}</strong></span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <span>H-14: <strong>{metrics.remindersH14 ?? 0}</strong></span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-blue-500" />
-              <span>H-30: <strong>{metrics.remindersH30 ?? 0}</strong></span>
-            </span>
-          </div>
-          <span className="hidden md:inline text-slate-300 dark:text-slate-700">·</span>
-          <span className="text-slate-600 dark:text-slate-400">
-            Tindak Lanjut Tertunda: <strong className="text-amber-600 dark:text-amber-400">{metrics.pendingFollowupsCount ?? 0}</strong>
-          </span>
-          <span className="hidden md:inline text-slate-300 dark:text-slate-700">·</span>
-          <span className="text-slate-600 dark:text-slate-400">
-            Konversi Perpanjangan: <strong className="text-emerald-600 dark:text-emerald-400">{metrics.renewedClientsCount ?? 0} Klien</strong>
-          </span>
-        </div>
-        <Link
-          to="/app/reminders"
-          className="inline-flex items-center gap-1 min-h-9 text-xs font-bold text-[#C81E1E] hover:underline cursor-pointer self-start md:self-center"
-        >
-          <span>Pusat Pengingat</span>
-          <ArrowRight size={13} weight="bold" />
-        </Link>
       </div>
 
       {/* Grid Analisis Volume Booking & Booking Terbaru */}
@@ -642,35 +624,43 @@ export function MarketingDashboardView({
                       const timeText = item.planned_start_time
                         ? ` · ${String(item.planned_start_time).slice(0, 5)}`
                         : '';
+                      const team = Array.isArray(item.team_inspectors) && item.team_inspectors.length > 0
+                        ? item.team_inspectors
+                        : item.inspector_name
+                          ? [{ fullName: item.inspector_name }]
+                          : [];
+                      const teamLabel = team.length > 1
+                        ? team.map((m) => getInspectorInitials(m.fullName || m.full_name)).join(', ')
+                        : team[0]?.fullName || team[0]?.full_name || 'Belum ditugaskan';
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() =>
-                            navigate(
-                              `/app/orders?orderId=${encodeURIComponent(item.order_id)}&activityId=${encodeURIComponent(item.id)}`
-                            )
-                          }
+                          onClick={() => setSelectedSchedule(item)}
                           className="w-full text-left py-2 first:pt-0 last:pb-0 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-lg px-2 -mx-2 transition-colors cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-                              {item.object_name || item.client_name}
+                              {item.isGroupedVisit
+                                ? `${item.client_name} (${item.totalUnits} unit)`
+                                : (item.object_name || item.client_name)}
                             </span>
                             <span className="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 shrink-0">
-                              {dateKey ? formatDate(dateKey) : '-'}{timeText}
+                              {dateKey ? formatDateRange(dateKey, item.planned_end_date) : '-'}{timeText}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                            <span className="truncate">{item.client_name}</span>
+                            <span className="truncate">
+                              {item.isGroupedVisit ? item.unitSummaryText : item.client_name}
+                            </span>
                             <span
                               className={`shrink-0 font-semibold ${
-                                item.inspector_name
+                                team.length > 0
                                   ? 'text-blue-600 dark:text-blue-400'
                                   : 'text-[#C81E1E] dark:text-rose-400'
                               }`}
                             >
-                              {item.inspector_name || 'Belum ditugaskan'}
+                              {teamLabel}
                             </span>
                           </div>
                         </button>
@@ -708,6 +698,12 @@ export function MarketingDashboardView({
       <section aria-label="Sebaran Wilayah Objek Uji K3">
         <IndonesiaMapWidget regions={analytics?.regionalMapping || []} />
       </section>
+
+      {/* Modal Detail Kegiatan dari Kalender */}
+      <ScheduleActivityDetailModal
+        schedule={selectedSchedule}
+        onClose={() => setSelectedSchedule(null)}
+      />
 
       {/* Modal Pembuatan PO dari Dashboard */}
       {poModalOpen && (

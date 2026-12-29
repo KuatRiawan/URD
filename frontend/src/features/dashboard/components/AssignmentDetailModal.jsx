@@ -187,6 +187,11 @@ export function AssignmentDetailModal({
             <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
               {u.object_name}
             </h2>
+            {u.team_available && (
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                Setelah Anda mulai, hanya Anda yang dapat mengisi pemeriksaan, BAP, dan LHPP unit ini.
+              </p>
+            )}
           </div>
           <div className="flex flex-col items-start sm:items-end gap-1 shrink-0">
             <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Status Pelaksanaan</span>

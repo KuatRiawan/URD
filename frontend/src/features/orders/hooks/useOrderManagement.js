@@ -216,8 +216,6 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
       setError('Nama jenis alat wajib diisi saat menambah unit baru di Booking.');
       return;
     }
-    const resolvedSerial =
-      newUnitRow.serialNumber?.trim() || `SN-PO-${Date.now().toString().slice(-6)}`;
     setError('');
     setCreateForm((prev) => ({
       ...prev,
@@ -227,7 +225,7 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
           categoryId: Number(newUnitRow.categoryId || categories[0]?.id || 1),
           name: newUnitRow.name.trim(),
           manufacturer: newUnitRow.manufacturer?.trim() || '',
-          serialNumber: resolvedSerial,
+          serialNumber: '-',
           capacity: newUnitRow.capacity?.trim() || '',
           installLocation: newUnitRow.installLocation?.trim() || '',
           quantity: Math.max(1, Number(newUnitRow.quantity || 1)),
@@ -323,14 +321,9 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
         categoryId: Number(newUnitRow.categoryId || categories[0]?.id || 1),
         name: newUnitRow.name.trim(),
         manufacturer: newUnitRow.manufacturer?.trim() || '',
-        serialNumber:
-          newUnitRow.serialNumber?.trim() || `SN-PO-${Date.now().toString().slice(-6)}`,
+        serialNumber: '-',
         capacity: newUnitRow.capacity?.trim() || '',
-        installLocation:
-          newUnitRow.installLocation?.trim() ||
-          createForm.locationName?.trim() ||
-          createForm.locationAddress?.trim() ||
-          '',
+        installLocation: newUnitRow.installLocation?.trim() || '',
         quantity: Math.max(1, Number(newUnitRow.quantity || 1)),
         attributes: newUnitRow.attributes || {}
       });
@@ -639,8 +632,8 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
         rowErrors.push(`Baris ${i + 1}: Kode kategori "${catCode || '-'}" tidak valid`);
         continue;
       }
-      if (!name || !serialNo) {
-        rowErrors.push(`Baris ${i + 1}: Nama unit dan nomor seri wajib diisi`);
+      if (!name) {
+        rowErrors.push(`Baris ${i + 1}: Nama unit wajib diisi`);
         continue;
       }
       const parsedYear = year ? Number(year) : null;
@@ -654,7 +647,7 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
         brand: brand || '',
         manufacturer: brand || '',
         model: model || '',
-        serialNumber: serialNo,
+        serialNumber: serialNo || '-',
         manufactureYear: parsedYear,
         capacity: capacity || '',
         installLocation: installLocation || '',

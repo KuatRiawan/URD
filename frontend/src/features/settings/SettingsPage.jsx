@@ -442,7 +442,7 @@ export function SettingsPage() {
       )}
 
       {/* Tab Navigasi dengan Ikon & Garis Bawah */}
-      <div className="border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
+      <div className="lg:hidden border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
         {tabItems.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;

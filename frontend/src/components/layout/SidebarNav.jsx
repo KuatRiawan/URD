@@ -77,6 +77,76 @@ export function SidebarLogout({ collapsed = false, onLogout }) {
 
 export const UserCard = SidebarLogout;
 
+function normalizePendingCount(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value > 0 ? Math.floor(value) : 0;
+  }
+  return value ? true : 0;
+}
+
+function getParentPendingValue(item, pendingDots) {
+  const direct = normalizePendingCount(pendingDots[item.to]);
+  if (direct !== 0) return direct;
+
+  if (!Array.isArray(item.submenus) || item.submenus.length === 0) return 0;
+
+  let sum = 0;
+  let hasBool = false;
+  for (const sub of item.submenus) {
+    const subVal = normalizePendingCount(pendingDots[sub.to]);
+    if (typeof subVal === 'number') sum += subVal;
+    else if (subVal === true) hasBool = true;
+
+    if (Array.isArray(sub.submenus)) {
+      for (const nested of sub.submenus) {
+        const nestedVal = normalizePendingCount(pendingDots[nested.to]);
+        if (typeof nestedVal === 'number') sum += nestedVal;
+        else if (nestedVal === true) hasBool = true;
+      }
+    }
+  }
+  if (sum > 0) return sum;
+  return hasBool ? true : 0;
+}
+
+function PendingBadge({ value, active = false, small = false, collapsed = false }) {
+  const normalized = normalizePendingCount(value);
+  if (!normalized) return null;
+
+  if (typeof normalized === 'number') {
+    const display = normalized > 99 ? '99+' : String(normalized);
+    return (
+      <span
+        title={`${normalized} perlu ditindaklanjuti`}
+        aria-label={`${normalized} pekerjaan menunggu`}
+        className={`inline-flex items-center justify-center rounded-full font-bold tabular-nums leading-none shrink-0 ${
+          collapsed
+            ? 'absolute top-1 right-1 min-w-[16px] h-[16px] px-1 text-[9px] ring-2 ring-white dark:ring-[#151821]'
+            : small
+              ? 'min-w-[17px] h-[17px] px-1 text-[9.5px] ml-1.5'
+              : 'min-w-[18px] h-[18px] px-1.5 text-[10px]'
+        } ${
+          active
+            ? 'bg-white text-[#C81E1E]'
+            : 'bg-[#C81E1E] text-white'
+        }`}
+      >
+        {display}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      title="Perlu ditindaklanjuti"
+      aria-label="Ada pekerjaan menunggu"
+      className={`rounded-full shrink-0 ${small ? 'h-1.5 w-1.5 ml-1.5' : 'h-2 w-2'} ${
+        collapsed ? 'absolute top-2 right-2' : ''
+      } ${active ? 'bg-white' : 'bg-[#C81E1E]'}`}
+    />
+  );
+}
+
 export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots = {} }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -159,15 +229,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
             {group.items.map((item) => {
               const Icon = item.icon;
               const hasSubmenus = Array.isArray(item.submenus) && item.submenus.length > 0;
-              const hasChildPendingWork =
-                hasSubmenus &&
-                item.submenus.some(
-                  (sub) =>
-                    Boolean(pendingDots[sub.to]) ||
-                    (Array.isArray(sub.submenus) &&
-                      sub.submenus.some((nested) => Boolean(pendingDots[nested.to])))
-                );
-              const hasPendingWork = Boolean(pendingDots[item.to]) || hasChildPendingWork;
+              const parentPendingValue = getParentPendingValue(item, pendingDots);
 
               // Menu dengan Submenu Expandable (seperti PO & Order Masuk)
               if (hasSubmenus && !collapsed) {
@@ -221,15 +283,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {hasPendingWork && (
-                          <span
-                            title="Perlu ditindaklanjuti"
-                            aria-label="Ada pekerjaan menunggu"
-                            className={`h-2 w-2 rounded-full shrink-0 ${
-                              isParentActive ? 'bg-white' : 'bg-[#C81E1E]'
-                            }`}
-                          />
-                        )}
+                        <PendingBadge value={parentPendingValue} active={isParentActive} />
                         <CaretDown
                           size={14}
                           weight="bold"
@@ -331,7 +385,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                                   >
                                     {sub.submenus.map((nested) => {
                                       const isNestedActive = activeNestedTo === nested.to;
-                                      const hasNestedPending = Boolean(pendingDots[nested.to]);
+                                      const nestedPendingValue = normalizePendingCount(pendingDots[nested.to]);
                                       return (
                                         <Link
                                           key={nested.to}
@@ -347,15 +401,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                                           }`}
                                         >
                                           <span className="whitespace-normal break-words text-left leading-snug">{nested.label}</span>
-                                          {hasNestedPending && (
-                                            <span
-                                              title="Perlu ditindaklanjuti"
-                                              aria-label="Ada pekerjaan menunggu"
-                                              className={`h-1.5 w-1.5 rounded-full shrink-0 ml-1.5 ${
-                                                isNestedActive ? 'bg-white' : 'bg-[#C81E1E]'
-                                              }`}
-                                            />
-                                          )}
+                                          <PendingBadge value={nestedPendingValue} active={isNestedActive} small />
                                         </Link>
                                       );
                                     })}
@@ -365,7 +411,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                             );
                           }
 
-                          const hasSubPending = Boolean(pendingDots[sub.to]);
+                          const subPendingValue = sub.isDefault && sub.to === item.to ? 0 : normalizePendingCount(pendingDots[sub.to]);
                           return (
                             <Link
                               key={sub.to}
@@ -381,15 +427,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                               }`}
                             >
                               <span className="whitespace-normal break-words text-left leading-snug">{sub.label}</span>
-                              {hasSubPending && (
-                                <span
-                                  title="Perlu ditindaklanjuti"
-                                  aria-label="Ada pekerjaan menunggu"
-                                  className={`h-1.5 w-1.5 rounded-full shrink-0 ml-1.5 ${
-                                    isSubActive ? 'bg-white' : 'bg-[#C81E1E]'
-                                  }`}
-                                />
-                              )}
+                              <PendingBadge value={subPendingValue} active={isSubActive} small />
                             </Link>
                           );
                         })}
@@ -434,15 +472,7 @@ export function SidebarNav({ items, collapsed = false, onNavigate, pendingDots =
                           }
                         />
                         {!collapsed && <span className="whitespace-normal break-words text-left leading-snug flex-1">{item.label}</span>}
-                        {hasPendingWork && (
-                          <span
-                            title="Perlu ditindaklanjuti"
-                            aria-label="Ada pekerjaan menunggu"
-                            className={`h-2 w-2 rounded-full shrink-0 ${
-                              collapsed ? 'absolute top-2 right-2' : ''
-                            } ${activeState ? 'bg-white' : 'bg-[#C81E1E]'}`}
-                          />
-                        )}
+                        <PendingBadge value={parentPendingValue} active={activeState} collapsed={collapsed} />
                       </>
                     );
                   }}

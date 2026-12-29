@@ -17,6 +17,8 @@ import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
 import { AppVersionInfo } from '../../components/ui/AppVersionInfo.jsx';
 import { CONCLUSION_LABELS, formatDate } from '../../lib/utils/format.js';
 import { TableWrapper, TableHead, TableBody, TableRow, TableCell } from '../../components/ui/TableWrapper.jsx';
+import { PaginationBar } from '../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../lib/hooks/useClientPagination.js';
 import { Badge } from '../../components/ui/Badge.jsx';
 import logoUrd from '../../assets/logo-urd.png';
 
@@ -140,6 +142,8 @@ export function ClientPortalPage() {
     selectedOrderId === 'ALL'
       ? data?.units || []
       : (data?.units || []).filter((u) => u.orderId === selectedOrderId);
+
+  const unitPagination = useClientPagination(filteredUnits, 15, selectedOrderId);
 
   return (
     <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0D11] text-[#1D1D1F] dark:text-[#F5F5F7] flex flex-col justify-between">
@@ -275,14 +279,14 @@ export function ClientPortalPage() {
                 </tr>
               </TableHead>
               <TableBody>
-                {filteredUnits.length === 0 ? (
+                {unitPagination.total === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} align="center" className="py-10 text-[#6E6E73] dark:text-[#98989D]">
                       Belum ada unit pada Booking ini.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredUnits.map((unit) => {
+                  unitPagination.paginatedItems.map((unit) => {
                     const badge = STATUS_BADGE[unit.status] || { label: unit.status || 'Menunggu Jadwal', tone: 'neutral' };
                     const bapVerifyUrl = unit.bap?.code
                       ? `/verifikasi/${encodeURIComponent(unit.bap.code)}`
@@ -378,6 +382,15 @@ export function ClientPortalPage() {
                 )}
               </TableBody>
             </TableWrapper>
+            {unitPagination.total > 0 && (
+              <PaginationBar
+                page={unitPagination.page}
+                limit={unitPagination.limit}
+                total={unitPagination.total}
+                onPageChange={unitPagination.setPage}
+                itemLabel="unit"
+              />
+            )}
           </>
         )}
       </main>

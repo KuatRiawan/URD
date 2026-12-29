@@ -33,6 +33,68 @@ export const DEFAULT_BAP_SCOPES = [
   'Uji Fungsi'
 ];
 
+const HONORIFIC_PREFIXES = new Set([
+  'ir', 'dr', 'drs', 'dra', 'prof', 'h', 'hj', 'kh', 'st', 'mt', 'se', 'sh', 'skm', 'amk', 'amd'
+]);
+
+const DEGREE_SUFFIXES = new Set([
+  'st', 'mt', 'se', 'sh', 'si', 'skm', 'skom', 'ssi', 'spd', 'mm', 'mh', 'msi', 'mkes',
+  'msc', 'meng', 'mba', 'phd', 'amk', 'amd', 'amdt', 'str', 'strk', 'strt', 'ipp'
+]);
+
+export function computeInspectorInitials(fullName) {
+  const cleaned = String(fullName || '')
+    .split(',')[0]
+    .replace(/\./g, ' ')
+    .trim();
+  if (!cleaned) return '?';
+  const tokens = cleaned
+    .split(/\s+/)
+    .map((t) => t.replace(/[^A-Za-z]/g, ''))
+    .filter(Boolean);
+  let startIdx = 0;
+  while (startIdx < tokens.length - 1 && HONORIFIC_PREFIXES.has(tokens[startIdx].toLowerCase())) {
+    startIdx += 1;
+  }
+  const core = tokens.slice(startIdx).filter((t, i, arr) => {
+    if (i === 0 || arr.length <= 1) return true;
+    return !DEGREE_SUFFIXES.has(t.toLowerCase());
+  });
+  const usable = core.length ? core : tokens;
+  if (usable.length === 1) {
+    return usable[0].slice(0, 2).toUpperCase();
+  }
+  return `${usable[0][0]}${usable[1][0]}`.toUpperCase();
+}
+
+export function assignDisambiguatedInitials(inspectors = []) {
+  const baseCounts = new Map();
+  const mapped = inspectors.map((insp) => {
+    const base = computeInspectorInitials(insp.fullName || insp.full_name || '');
+    baseCounts.set(base, (baseCounts.get(base) || 0) + 1);
+    return { ...insp, base };
+  });
+  return mapped.map(({ base, ...insp }) => {
+    if ((baseCounts.get(base) || 0) <= 1) {
+      return { ...insp, initials: base };
+    }
+    const tokens = String(insp.fullName || insp.full_name || '')
+      .split(',')[0]
+      .replace(/\./g, ' ')
+      .trim()
+      .split(/\s+/)
+      .map((t) => t.replace(/[^A-Za-z]/g, ''))
+      .filter(Boolean);
+    const stripped = tokens.filter((t, idx) => idx === tokens.length - 1 || !HONORIFIC_PREFIXES.has(t.toLowerCase()));
+    const initials = stripped.length >= 3
+      ? `${stripped[0][0]}${stripped[1][0]}${stripped[2][0]}`.toUpperCase()
+      : stripped.length === 2
+        ? `${stripped[0][0]}${stripped[1].slice(0, 2)}`.toUpperCase()
+        : (stripped[0] || base).slice(0, 3).toUpperCase();
+    return { ...insp, initials };
+  });
+}
+
 export async function recordActivityHistory(
   db,
   { activityId, action, fromStatus = null, toStatus = null, scheduleStatus = null, note = null, snapshot = {}, actorId = null }
@@ -123,6 +185,7 @@ export async function findInspectorScheduleConflicts(
     startAt,
     endAt,
     plannedDate = null,
+    plannedEndDate = null,
     plannedStartTime = null,
     excludeActivityId = null,
     excludeOrderId = null
@@ -135,7 +198,8 @@ export async function findInspectorScheduleConflicts(
     excludeActivityId || null,
     excludeOrderId || null,
     plannedDate || null,
-    plannedStartTime || null
+    plannedStartTime || null,
+    plannedEndDate || plannedDate || null
   ];
   const { rows } = await db.query(
     `SELECT 'AKTIVITAS' AS source, ia.id AS activity_id, ia.order_id,
@@ -144,11 +208,17 @@ export async function findInspectorScheduleConflicts(
               ia.planned_start_at,
               (ia.planned_date + COALESCE(ia.planned_start_time, TIME '00:00')) AT TIME ZONE 'Asia/Jakarta'
             ) AS start_at,
-            ia.planned_end_at AS end_at, ia.planned_date, ia.planned_start_time
+            ia.planned_end_at AS end_at, ia.planned_date, ia.planned_end_date, ia.planned_start_time
      FROM inspection_activities ia
      JOIN orders o ON o.id = ia.order_id
      JOIN clients c ON c.id = o.client_id
-     WHERE ia.inspector_id = $1
+     WHERE (
+         ia.inspector_id = $1
+         OR EXISTS (
+           SELECT 1 FROM inspection_activity_inspectors iai
+           WHERE iai.activity_id = ia.id AND iai.inspector_id = $1
+         )
+       )
        AND ia.status NOT IN ('DIBATALKAN', 'SELESAI')
        AND ($4::uuid IS NULL OR ia.id <> $4::uuid)
        AND ($5::uuid IS NULL OR ia.order_id <> $5::uuid)
@@ -158,12 +228,16 @@ export async function findInspectorScheduleConflicts(
           AND tstzrange(ia.planned_start_at, ia.planned_end_at) && tstzrange($2::timestamptz, $3::timestamptz))
          OR ($2::timestamptz IS NOT NULL AND ia.planned_start_at = $2::timestamptz)
          OR ($6::date IS NOT NULL AND $7::time IS NOT NULL
-             AND ia.planned_date = $6::date AND ia.planned_start_time = $7::time)
+             AND ia.planned_date IS NOT NULL
+             AND ia.planned_start_time = $7::time
+             AND daterange(ia.planned_date, COALESCE(ia.planned_end_date, ia.planned_date), '[]')
+                 && daterange($6::date, COALESCE($8::date, $6::date), '[]'))
        )
      UNION ALL
      SELECT 'ORDER' AS source, NULL AS activity_id, a.order_id,
             o.order_no, o.po_number, c.name AS client_name,
             s.start_at, s.end_at, NULL::date AS planned_date,
+            NULL::date AS planned_end_date,
             NULL::time AS planned_start_time
      FROM assignments a
      JOIN orders o ON o.id = a.order_id
@@ -178,10 +252,27 @@ export async function findInspectorScheduleConflicts(
           AND tstzrange(s.start_at, s.end_at) && tstzrange($2::timestamptz, $3::timestamptz))
          OR ($2::timestamptz IS NOT NULL AND s.start_at = $2::timestamptz)
          OR ($6::date IS NOT NULL AND $7::time IS NOT NULL
-             AND (s.start_at AT TIME ZONE 'Asia/Jakarta')::date = $6::date
+             AND (s.start_at AT TIME ZONE 'Asia/Jakarta')::date
+                 BETWEEN $6::date AND COALESCE($8::date, $6::date)
              AND (s.start_at AT TIME ZONE 'Asia/Jakarta')::time = $7::time)
        )`,
     params
   );
   return rows;
+}
+
+// Penugasan lama di tingkat Booking hanya berlaku sebelum ada tim per aktivitas.
+export const legacyOrderAssignmentSql = `NOT EXISTS (
+  SELECT 1 FROM inspection_activities scoped
+  JOIN inspection_activity_inspectors team ON team.activity_id = scoped.id
+  WHERE scoped.order_id = oo.order_id AND scoped.status <> 'DIBATALKAN'
+)`;
+
+export async function hasActivityTeams(db, orderId) {
+  const result = await db.query(
+    `SELECT 1 FROM inspection_activities ia JOIN inspection_activity_inspectors member
+       ON member.activity_id = ia.id WHERE ia.order_id = $1 AND ia.status <> 'DIBATALKAN' LIMIT 1`,
+    [orderId]
+  );
+  return result.rowCount > 0;
 }

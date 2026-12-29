@@ -256,7 +256,7 @@ export function UsersPage() {
 
 
       {/* Navigasi Tab Halaman */}
-      <div className="border-b border-black/[0.08] dark:border-white/[0.08] grid grid-cols-3 sm:flex items-center gap-1">
+      <div className="lg:hidden border-b border-black/[0.08] dark:border-white/[0.08] grid grid-cols-3 sm:flex items-center gap-1">
         {[
           { key: 'users', label: 'Pengguna', icon: Users },
           { key: 'competencies', label: 'SKP & Sertifikat', icon: Certificate },

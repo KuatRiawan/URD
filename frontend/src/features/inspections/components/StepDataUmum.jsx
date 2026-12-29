@@ -22,7 +22,7 @@ export function StepDataUmum({
   const gd = draftGeneralData || {};
   const todayIso = new Date().toISOString().slice(0, 10);
   const domainKey = String(inspection.domain_code || inspection.category_code || '').toUpperCase();
-  const defaultBrandModel = [inspection.brand || inspection.manufacturer, inspection.model].filter(Boolean).join(' / ');
+  const defaultBrandModel = [inspection.brand || inspection.manufacturer, inspection.model].filter(value => value && value !== '-').join(' / ');
   const defaultCap = inspection.capacity
     ? /[a-zA-Z]/.test(String(inspection.capacity))
       ? String(inspection.capacity)
@@ -32,10 +32,10 @@ export function StepDataUmum({
   const poDefaults = {
     owner_name: inspection.client_name || '',
     owner_address: inspection.client_address || '',
-    user_name: inspection.location_name || inspection.client_name || '',
-    user_address: inspection.location_address || inspection.client_address || '',
+    user_name: inspection.location_name || '',
+    user_address: inspection.location_address || '',
     pic_name: inspection.contact_name || '',
-    install_location: inspection.install_location || inspection.location_name || '',
+    install_location: inspection.install_location || '',
     equipment_type:
       inspection.equipment_subtype_name ||
       inspection.equipment_type_name ||
@@ -109,7 +109,7 @@ export function StepDataUmum({
             Data Umum
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Data dari Booking. Perubahan hanya berlaku untuk LHPP ini.
+            Lengkapi kolom bertanda “-” sesuai kondisi lapangan. Data Booking tetap sama.
           </p>
         </div>
         {modifiedCount > 0 && (
@@ -166,9 +166,11 @@ export function StepDataUmum({
                   type={f.type || 'text'}
                   max={f.type === 'date' ? todayIso : undefined}
                   disabled={readOnly}
-                  value={currentVal}
+                  value={currentVal === '-' ? '' : currentVal}
+                  maxLength={f.key === 'serial_number' ? 120 : undefined}
+                  title={f.placeholder}
                   onChange={(e) => handleFieldChange(f.key, e.target.value)}
-                  placeholder={f.placeholder || ''}
+                  placeholder="-"
                   className={`w-full min-h-[40px] px-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/30 disabled:bg-slate-50 disabled:text-slate-600 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 ${
                     f.mono ? 'font-mono' : ''
                   }`}

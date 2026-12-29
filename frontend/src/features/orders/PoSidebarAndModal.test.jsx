@@ -117,6 +117,23 @@ describe('Booking Sidebar Dropdown & Modal Verification', () => {
       </MemoryRouter>
     );
     expect(screen.queryByLabelText('Ada pekerjaan menunggu')).not.toBeInTheDocument();
+
+    // Mendukung angka count pada parent & submenu (termasuk batas 99+)
+    rerender(
+      <MemoryRouter initialEntries={['/app/orders?status=TERJADWAL']}>
+        <SidebarNav
+          items={navItems}
+          pendingDots={{
+            '/app/orders?status=ORDER_BARU': 5,
+            '/app/lhpp?status=MENUNGGU_REVIEW_ADMIN': 120
+          }}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getAllByLabelText('5 pekerjaan menunggu')).toHaveLength(2);
+    expect(screen.getAllByText('5')).toHaveLength(2);
+    expect(screen.getByLabelText('120 pekerjaan menunggu')).toBeInTheDocument();
+    expect(screen.getByText('99+')).toBeInTheDocument();
   });
 
   it('groups secondary Admin PO actions while preserving the edit form', () => {

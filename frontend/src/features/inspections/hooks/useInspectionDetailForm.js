@@ -513,7 +513,7 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
       await openDetail(activeDetail.inspection.id);
       if (onSaved) onSaved();
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal menyimpan progres lapangan dan menyiapkan draf BAP.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menyimpan progres lapangan dan menyiapkan draf BAP.');
     } finally {
       setSubmitting(false);
     }

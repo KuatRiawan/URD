@@ -4,14 +4,15 @@ import { CalendarCheck, Certificate } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
-import { Modal } from '../../components/ui/Modal.jsx';
-import { Button } from '../../components/ui/Button.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { api } from '../../lib/api/axios.js';
 import { isConnectionFailure } from '../../lib/utils/offline-sync.js';
 import { loadAgenda, mergeSchedules, readInspectorSchedule, refreshInspectorSchedule } from '../../lib/utils/inspector-schedule-cache.js';
 import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
 import { ScheduleAgendaSection } from './components/ScheduleAgendaSection.jsx';
+import { ScheduleAgendaBoard } from './components/ScheduleAgendaBoard.jsx';
+import { ScheduleActivityDetailModal } from './components/ScheduleActivityDetailModal.jsx';
+import { BatchScheduleModal } from './components/BatchScheduleModal.jsx';
 import { InspectorCompetencySection } from './components/InspectorCompetencySection.jsx';
 import { AddCompetencyModal } from './components/AddCompetencyModal.jsx';
 
@@ -26,18 +27,32 @@ export function SchedulePage() {
   const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
   const isMarketing = user?.role === 'MARKETING';
   const canManageSkp = user?.role === 'ADMIN_SISTEM';
-  const canManageSchedule = user?.role === 'ADMIN_SISTEM';
+  const canBatchSchedule = ['MARKETING', 'ADMIN_SISTEM'].includes(user?.role);
   const isScheduleMonitor = ['ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'].includes(user?.role);
   const activeTab =
     canManageSkp && (searchParams.get('tab') || '').toLowerCase() === 'skp' ? 'skp' : 'agenda';
 
   const [schedules, setSchedules] = useState([]);
+  const [boardItems, setBoardItems] = useState([]);
+  const [boardSummary, setBoardSummary] = useState(null);
   const [inspectors, setInspectors] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [agendaCachedAt, setAgendaCachedAt] = useState(null);
   const [feedback, setFeedback] = useState('');
+
+  // Modal Penjadwalan Massal dari Papan Agenda
+  const [batchModal, setBatchModal] = useState({
+    open: false,
+    order: null,
+    units: [],
+    activities: [],
+    initialObjectIds: [],
+    initialValues: null
+  });
+  const [batchLoadingKey, setBatchLoadingKey] = useState('');
+  const [selectedSchedule, setSelectedSchedule] = useState(null);
 
   // Modal Tambah SKP & Lisensi AK3 (khusus ADMIN_SISTEM)
   const [compModalOpen, setCompModalOpen] = useState(false);
@@ -51,11 +66,6 @@ export function SchedulePage() {
     licenseFile: null
   });
   const [submitting, setSubmitting] = useState(false);
-
-  // Modal Atur Multi-Inspector per Jadwal / PO
-  const [assignSchedule, setAssignSchedule] = useState(null);
-  const [selectedInspectorIds, setSelectedInspectorIds] = useState([]);
-  const [assignSaving, setAssignSaving] = useState(false);
 
   useEffect(() => {
     if (feedback) {
@@ -77,18 +87,27 @@ export function SchedulePage() {
       }
 
       if (isMarketing) {
-        const activityRes = await api.get('/schedules/activities');
+        const [boardRes, activityRes, inspRes] = await Promise.all([
+          api.get('/schedules/board'),
+          api.get('/schedules/activities'),
+          api.get('/inspectors').catch(() => ({ data: { items: [] } }))
+        ]);
+        setBoardItems(boardRes.data?.items || []);
+        setBoardSummary(boardRes.data?.summary || null);
         setSchedules(mergeSchedules([], activityRes.data?.items || []));
-        setInspectors([]);
+        setInspectors(inspRes.data?.items || []);
         setCategories([]);
         return;
       }
 
-      const [schedRes, inspRes, catRes] = await Promise.all([
+      const [boardRes, schedRes, inspRes, catRes] = await Promise.all([
+        api.get('/schedules/board'),
         loadAgenda(api),
         api.get('/inspectors', { params: { includeManagers: 1 } }),
         api.get('/objects/categories').catch(() => ({ data: { categories: [] } }))
       ]);
+      setBoardItems(boardRes.data?.items || []);
+      setBoardSummary(boardRes.data?.summary || null);
       setSchedules(schedRes);
       setInspectors(inspRes.data?.items || []);
       setCategories(catRes.data?.categories || []);
@@ -117,8 +136,12 @@ export function SchedulePage() {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (nextTab === 'agenda') next.delete('tab');
-        else next.set('tab', nextTab);
+        if (nextTab === 'agenda') {
+          next.delete('tab');
+        } else {
+          next.set('tab', nextTab);
+          next.delete('status');
+        }
         return next;
       },
       { replace: true }
@@ -222,39 +245,6 @@ export function SchedulePage() {
     }
   };
 
-  const openAssignInspectors = (schedule) => {
-    setAssignSchedule(schedule);
-    const activeIds = (schedule.assignments || [])
-      .filter((a) => !['DIBATALKAN', 'DITOLAK'].includes(a.status))
-      .map((a) => a.inspectorId || a.inspector_id)
-      .filter(Boolean);
-    setSelectedInspectorIds(activeIds);
-  };
-
-  const handleSaveMultiInspectors = async (e) => {
-    e.preventDefault();
-    if (!assignSchedule || selectedInspectorIds.length === 0) return;
-    setAssignSaving(true);
-    try {
-      await api.post(`/orders/${assignSchedule.order_id}/assignments`, {
-        inspectorIds: selectedInspectorIds
-      });
-      setAssignSchedule(null);
-      setFeedback(`Penugasan ${selectedInspectorIds.length} Inspector pada ${assignSchedule.order_no} berhasil disimpan.`);
-      await loadData();
-    } catch (err) {
-      toast(
-        err.response?.data?.error?.message ||
-          err.response?.data?.message ||
-          'Gagal menyimpan penugasan Inspector.',
-        'error'
-      );
-    } finally {
-      setAssignSaving(false);
-    }
-  };
-
-  const fieldInspectors = inspectors.filter((i) => !['PIMPINAN', 'MANAGER'].includes(i.role));
   const skpPersonnel = canManageSkp
     ? inspectors
     : inspectors.filter(
@@ -266,19 +256,88 @@ export function SchedulePage() {
     ...(canManageSkp ? [{ key: 'skp', label: 'Lisensi & SKP Ahli K3', icon: Certificate }] : [])
   ];
 
+  const openBatchFromBoardRow = async (row) => {
+    if (!canBatchSchedule || !row?.orderId) return;
+    setBatchLoadingKey(row.groupKey);
+    try {
+      const res = await api.get(`/orders/${row.orderId}`);
+      setBatchModal({
+        open: true,
+        order: res.data?.order || { id: row.orderId, order_no: row.orderNo, po_number: row.poNumber, client_name: row.clientName },
+        units: res.data?.objects || [],
+        activities: res.data?.activities || [],
+        initialObjectIds: row.objectIds || [],
+        initialValues: {
+          plannedDate: row.plannedDate || '',
+          plannedEndDate: row.plannedEndDate || '',
+          plannedStartTime: row.plannedStartTime || '',
+          confirmationStatus: row.confirmationStatus === 'TENTATIF' ? 'TENTATIF' : 'CONFIRMED',
+          inspectorIds: (row.inspectors || []).map((m) => m.id).filter(Boolean),
+          notes: row.notes || ''
+        }
+      });
+    } catch (err) {
+      toast(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Gagal memuat detail unit Booking untuk penjadwalan.',
+        'error'
+      );
+    } finally {
+      setBatchLoadingKey('');
+    }
+  };
+
+  const openBatchFromSchedule = async (schedule) => {
+    if (!canBatchSchedule || !schedule?.order_id) return;
+    const matchedRow = boardItems.find(
+      (row) =>
+        row.orderId === schedule.order_id &&
+        ((schedule.object_id && row.objectIds?.includes(schedule.object_id)) ||
+          (schedule.activityId && row.activityIds?.includes(schedule.activityId)))
+    );
+    const fallbackInspectors = Array.isArray(schedule.assignments) && schedule.assignments.length > 0
+      ? schedule.assignments
+          .filter((a) => !['DIBATALKAN', 'DITOLAK'].includes(a.status))
+          .map((a) => ({ id: a.inspectorId || a.id, fullName: a.fullName || a.full_name }))
+      : Array.isArray(schedule.team_inspectors)
+        ? schedule.team_inspectors.map((m) => ({ id: m.inspectorId || m.id, fullName: m.fullName || m.full_name }))
+        : [];
+    const targetRow = matchedRow || {
+      groupKey: String(schedule.activityId || schedule.id || schedule.order_id),
+      orderId: schedule.order_id,
+      orderNo: schedule.order_no,
+      poNumber: schedule.po_number,
+      clientName: schedule.client_name,
+      objectIds: Array.isArray(schedule.objectIds) && schedule.objectIds.length > 0
+        ? schedule.objectIds
+        : schedule.object_id
+          ? [schedule.object_id]
+          : [],
+      plannedDate: schedule.planned_date || '',
+      plannedEndDate: schedule.planned_end_date || '',
+      plannedStartTime: schedule.planned_start_time ? String(schedule.planned_start_time).slice(0, 5) : '',
+      confirmationStatus: schedule.confirmation_status === 'TENTATIF' ? 'TENTATIF' : 'CONFIRMED',
+      inspectors: fallbackInspectors,
+      notes: schedule.notes || ''
+    };
+    setSelectedSchedule(null);
+    await openBatchFromBoardRow(targetRow);
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
         title={
           isMarketing
-            ? 'Kalender Jadwal Inspeksi'
+            ? 'Papan Agenda & Jadwal Inspeksi'
             : isScheduleMonitor
               ? 'Pemantauan Jadwal & Penugasan K3'
               : 'Jadwal & Penugasan K3'
         }
         subtitle={
           isMarketing
-            ? 'Pilih jadwal pada kalender untuk melihat unit, aktivitas, Inspector, dan riwayat Booking.'
+            ? 'Atur tanggal multi-hari dan tim Inspector untuk banyak unit sekaligus per kunjungan PO.'
             : isScheduleMonitor
             ? 'Pantau agenda lapangan dan tim Inspector. Penjadwalan per unit Booking dikelola Marketing.'
             : isInspector ? 'Lihat penugasan per unit. Buka Tugas Saya untuk mulai memeriksa.' : 'Pantau jadwal dan kelola lisensi Ahli K3.'
@@ -286,7 +345,7 @@ export function SchedulePage() {
       />
 
       {/* Tab Navigasi Halaman */}
-      {tabs.length > 1 && <div className="border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
+      {tabs.length > 1 && <div className="lg:hidden border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -327,19 +386,48 @@ export function SchedulePage() {
               Jadwal tersimpan di perangkat, diperbarui {new Date(agendaCachedAt).toLocaleString('id-ID')}.
             </p>
           )}
-          <ScheduleAgendaSection
-            schedules={schedules}
-            canManageSchedule={canManageSchedule}
-            onOpenAssignInspectors={openAssignInspectors}
-            initialViewMode={isMarketing ? 'calendar' : 'list'}
-            personal={isInspector}
-            onSelectSchedule={(schedule) => {
-              const params = new URLSearchParams({ orderId: schedule.order_id });
-              if (schedule.activityId) params.set('activityId', schedule.activityId);
-              navigate(`/app/orders?${params.toString()}`);
-            }}
-          />
+          {isInspector ? (
+            <ScheduleAgendaSection
+              schedules={schedules}
+              personal={true}
+              initialViewMode="list"
+              onSelectSchedule={(schedule) => setSelectedSchedule(schedule)}
+            />
+          ) : (
+            <ScheduleAgendaBoard
+              boardItems={boardItems}
+              boardSummary={boardSummary}
+              schedules={schedules}
+              canBatchSchedule={canBatchSchedule}
+              loadingRowKey={batchLoadingKey}
+              onEditRow={openBatchFromBoardRow}
+              onOpenOrder={(orderId) => navigate(`/app/orders?orderId=${orderId}`)}
+              onSelectSchedule={(schedule) => setSelectedSchedule(schedule)}
+            />
+          )}
         </div>
+      )}
+
+      <ScheduleActivityDetailModal
+        schedule={selectedSchedule}
+        onClose={() => setSelectedSchedule(null)}
+        canEdit={canBatchSchedule}
+        onEdit={openBatchFromSchedule}
+      />
+
+      {canBatchSchedule && (
+        <BatchScheduleModal
+          open={batchModal.open}
+          onClose={() => setBatchModal((prev) => ({ ...prev, open: false }))}
+          order={batchModal.order}
+          units={batchModal.units}
+          activities={batchModal.activities}
+          inspectors={inspectors}
+          initialObjectIds={batchModal.initialObjectIds}
+          initialValues={batchModal.initialValues}
+          existingBoardRows={boardItems}
+          onSaved={() => loadData(true)}
+        />
       )}
 
       {canManageSkp && (
@@ -354,79 +442,6 @@ export function SchedulePage() {
           onSubmit={handleAddCompetency}
         />
       )}
-
-      {/* Modal Atur Multi-Inspector per Jadwal / PO */}
-      <Modal
-        open={Boolean(assignSchedule)}
-        onClose={assignSaving ? undefined : () => setAssignSchedule(null)}
-        title={
-          assignSchedule
-            ? `Atur Tim Inspector · ${assignSchedule.order_no}`
-            : 'Atur Tim Inspector'
-        }
-        subtitle="Pilih satu atau beberapa Inspector untuk mengerjakan jadwal ini. Penugasan lapangan tidak wajib SKP AK3 Spesialis."
-        size="md"
-        footer={
-          <div className="flex items-center justify-end gap-2 w-full">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={assignSaving}
-              onClick={() => setAssignSchedule(null)}
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              form="assign-multi-inspector-form"
-              variant="primary"
-              size="sm"
-              loading={assignSaving}
-              disabled={selectedInspectorIds.length === 0}
-            >
-              Simpan ({selectedInspectorIds.length} Petugas)
-            </Button>
-          </div>
-        }
-      >
-        <form id="assign-multi-inspector-form" onSubmit={handleSaveMultiInspectors} className="space-y-3">
-          <div className="max-h-72 overflow-y-auto rounded-xl border border-black/[0.08] dark:border-white/[0.10] divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-            {fieldInspectors.map((insp) => {
-              const checked = selectedInspectorIds.includes(insp.id);
-              const validCodes = (insp.competencies || [])
-                .filter((c) => c.isValid)
-                .map((c) => c.categoryCode)
-                .join(', ');
-              return (
-                <label
-                  key={insp.id}
-                  className="flex items-start gap-3 p-3 text-xs cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => {
-                      setSelectedInspectorIds((prev) =>
-                        checked ? prev.filter((id) => id !== insp.id) : [...prev, insp.id]
-                      );
-                    }}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#C81E1E] focus:ring-[#C81E1E]"
-                  />
-                  <div className="min-w-0">
-                    <div className="font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                      {insp.fullName}
-                    </div>
-                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                      {validCodes ? `Sertifikat AK3 Aktif: ${validCodes}` : 'Inspector Lapangan (tanpa SKP AK3)'}
-                    </div>
-                  </div>
-                </label>
-              );
-            })}
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

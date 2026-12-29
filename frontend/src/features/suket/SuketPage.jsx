@@ -652,7 +652,7 @@ export function SuketPage({ defaultView = 'list' }) {
         </section>
       ) : (
         <>
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tahap penerbitan Suket Disnaker">
+      <div className="lg:hidden flex flex-wrap gap-2" role="tablist" aria-label="Tahap penerbitan Suket Disnaker">
         {canManage && (
           <button
             type="button"

@@ -367,8 +367,8 @@ export async function fetchFullLhppContext(db, id) {
     template_docx_file_name: effectiveTemplateDocxName,
     client_name: gd.owner_name !== undefined ? gd.owner_name : base.client_name,
     client_address: gd.owner_address !== undefined ? gd.owner_address : base.client_address,
-    user_name: gd.user_name !== undefined ? gd.user_name : (base.location_name || base.client_name),
-    user_address: gd.user_address !== undefined ? gd.user_address : (base.location_address || base.client_address),
+    user_name: gd.user_name !== undefined ? gd.user_name : (base.location_name || '-'),
+    user_address: gd.user_address !== undefined ? gd.user_address : (base.location_address || '-'),
     pic_name: gd.pic_name !== undefined ? gd.pic_name : (base.contact_name || null),
     install_location: gd.install_location !== undefined ? gd.install_location : base.install_location,
     equipment_type_override: gd.equipment_type !== undefined ? gd.equipment_type : null,
@@ -461,7 +461,7 @@ router.get('/', async (req, res, next) => {
     if (q) {
       params.push(`%${q}%`);
       conds.push(
-        `(coalesce(l.lhpp_no, '') ILIKE $${params.length} OR o.order_no ILIKE $${params.length} OR coalesce(o.po_number, '') ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR coalesce(t.serial_number, '') ILIKE $${params.length} OR u.full_name ILIKE $${params.length})`
+        `(coalesce(l.lhpp_no, '') ILIKE $${params.length} OR o.order_no ILIKE $${params.length} OR coalesce(o.po_number, '') ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR coalesce(i.general_data->>'serial_number', '') ILIKE $${params.length} OR coalesce(t.serial_number, '') ILIKE $${params.length} OR u.full_name ILIKE $${params.length})`
       );
     }
 
@@ -482,7 +482,7 @@ router.get('/', async (req, res, next) => {
     params.push(limit, offset);
     const { rows } = await query(
       `SELECT l.*, ${reviewStatusSql} AS status, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at, i.object_id AS object_id, o.order_no, o.po_number, c.name AS client_name,
-              t.name AS object_name, t.serial_number,
+              t.name AS object_name, COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
               oc.id AS category_id, oc.code AS category_code, oc.name AS category_name,
               COALESCE(itype.name, act.inspection_type_code, t.inspection_type_code) AS inspection_type_name,
               b.id AS bap_id_ref, b.bap_no, b.status AS bap_status,
@@ -736,7 +736,7 @@ router.get(
       if (q && String(q).trim()) {
         params.push(`%${String(q).trim()}%`);
         conds.push(
-          `(coalesce(l.lhpp_no, '') ILIKE $${params.length} OR o.order_no ILIKE $${params.length} OR coalesce(o.po_number, '') ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR coalesce(t.serial_number, '') ILIKE $${params.length} OR u_insp.full_name ILIKE $${params.length})`
+          `(coalesce(l.lhpp_no, '') ILIKE $${params.length} OR o.order_no ILIKE $${params.length} OR coalesce(o.po_number, '') ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR coalesce(i.general_data->>'serial_number', '') ILIKE $${params.length} OR coalesce(t.serial_number, '') ILIKE $${params.length} OR u_insp.full_name ILIKE $${params.length})`
         );
       }
 
@@ -745,7 +745,7 @@ router.get(
         `SELECT l.*, ${reviewStatusSql} AS status, l.client_sent_at::text AS client_sent_at, l.dinas_sent_at::text AS dinas_sent_at,
                 o.id AS order_id, o.order_no, o.po_number,
                 c.id AS client_id, c.name AS client_name,
-                t.id AS object_id, t.name AS object_name, t.serial_number,
+                t.id AS object_id, t.name AS object_name, COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
                 oc.id AS category_id, oc.code AS category_code, oc.name AS category_name,
                 COALESCE(act.inspection_type_code, l.inspection_type_code, t.inspection_type_code) AS inspection_type_code,
                 COALESCE(itype.name, act.inspection_type_code, l.inspection_type_code, t.inspection_type_code, '-') AS inspection_type_name,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   CheckCircle,
   Eye,
@@ -12,7 +13,7 @@ import {
 } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
 import { useAutoSync } from '../../../lib/hooks/useAutoSync.js';
-import { EmptyState, ErrorBanner, LoadingState } from '../../../components/feedback/StateViews.jsx';
+import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { useDialogFocus } from '../../../components/ui/useDialogFocus.js';
@@ -185,11 +186,33 @@ const INITIAL_FILTERS = {
   delayCategory: ''
 };
 
+const MONITORING_STATUS_LABELS = {
+  DRAF: 'Draf',
+  REVISI_INSPECTOR: 'Revisi Inspector',
+  MENUNGGU_REVIEW_ADMIN: 'Pemeriksaan Admin',
+  MENUNGGU_PENGESAHAN_AK3: 'Pengesahan Ahli K3',
+  MENUNGGU_DISTRIBUSI_ADMIN: 'Menunggu Distribusi',
+  SELESAI_DISTRIBUSI: 'Distribusi Selesai'
+};
+
 export function LhppMonitoringView({ onOpenDetail }) {
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlStatus = (searchParams.get('status') || '').toUpperCase();
+  const [filters, setFilters] = useState(() => ({
+    ...INITIAL_FILTERS,
+    status: urlStatus
+  }));
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [page, setPage] = useState(1);
   const limit = 20;
+
+  useEffect(() => {
+    setFilters((prev) => {
+      if (prev.status === urlStatus) return prev;
+      return { ...prev, status: urlStatus };
+    });
+    setPage(1);
+  }, [urlStatus]);
 
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState({
@@ -312,11 +335,30 @@ export function LhppMonitoringView({ onOpenDetail }) {
   const updateFilter = (key, value) => {
     setPage(1);
     setFilters((prev) => ({ ...prev, [key]: value }));
+    if (key === 'status') {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value) next.set('status', value);
+          else next.delete('status');
+          return next;
+        },
+        { replace: true }
+      );
+    }
   };
 
   const resetFilters = () => {
     setPage(1);
     setFilters(INITIAL_FILTERS);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('status');
+        return next;
+      },
+      { replace: true }
+    );
   };
 
   const activeAdvancedCount = useMemo(() => {
@@ -341,7 +383,6 @@ export function LhppMonitoringView({ onOpenDetail }) {
     [filters]
   );
 
-  const totalPages = Math.max(1, Math.ceil(total / limit));
 
   const summaryCards = [
     {
@@ -392,61 +433,9 @@ export function LhppMonitoringView({ onOpenDetail }) {
     }
   ];
 
-  const stageTabs = [
-    {
-      key: 'all',
-      label: 'Semua',
-      count: summary.total,
-      active: !filters.status && !filters.distributionStatus && !filters.delayCategory,
-      onClick: resetFilters
-    },
-    {
-      key: 'draft',
-      label: 'Draf',
-      count: summary.waitingInspector,
-      active: filters.status === 'DRAF',
-      onClick: () => updateFilter('status', filters.status === 'DRAF' ? '' : 'DRAF')
-    },
-    ...(Number(summary.inspectorRevision || 0) > 0
-      ? [
-          {
-            key: 'revision',
-            label: 'Revisi',
-            count: summary.inspectorRevision,
-            active: filters.status === 'REVISI_INSPECTOR',
-            onClick: () =>
-              updateFilter('status', filters.status === 'REVISI_INSPECTOR' ? '' : 'REVISI_INSPECTOR')
-          }
-        ]
-      : []),
-    {
-      key: 'reviewAdmin',
-      label: 'Pemeriksaan Admin',
-      count: summary.waitingAdminReview,
-      active: filters.status === 'MENUNGGU_REVIEW_ADMIN',
-      onClick: () =>
-        updateFilter('status', filters.status === 'MENUNGGU_REVIEW_ADMIN' ? '' : 'MENUNGGU_REVIEW_ADMIN')
-    },
-    {
-      key: 'ak3',
-      label: 'Pengesahan Ahli K3',
-      count: summary.waitingAk3Approval,
-      active: filters.status === 'MENUNGGU_PENGESAHAN_AK3',
-      onClick: () =>
-        updateFilter('status', filters.status === 'MENUNGGU_PENGESAHAN_AK3' ? '' : 'MENUNGGU_PENGESAHAN_AK3')
-    },
-    {
-      key: 'dist',
-      label: 'Distribusi',
-      count: summary.waitingAdminDistribution,
-      active: filters.status === 'MENUNGGU_DISTRIBUSI_ADMIN',
-      onClick: () =>
-        updateFilter(
-          'status',
-          filters.status === 'MENUNGGU_DISTRIBUSI_ADMIN' ? '' : 'MENUNGGU_DISTRIBUSI_ADMIN'
-        )
-    }
-  ];
+  const activeStatusHeading = filters.status
+    ? MONITORING_STATUS_LABELS[filters.status] || LHPP_STATUS_LABELS[filters.status] || filters.status
+    : 'Semua LHPP';
 
   const timelineStages = timelineRow
     ? Array.isArray(timelineRow.timeline)
@@ -511,35 +500,16 @@ export function LhppMonitoringView({ onOpenDetail }) {
         })}
       </div>
 
-      {/* Satu Baris Toolbar Segmented + Search + Filter + Segarkan */}
+      {/* Satu Baris Toolbar Ringkas: Status Aktif + Search + Filter + Segarkan */}
       <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-3.5 space-y-3 shadow-2xs">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-          {/* Segmented Stage Tabs */}
-          <div role="group" aria-label="Tahap LHPP" className="flex min-w-0 flex-wrap items-center gap-1 rounded-xl bg-slate-100/80 dark:bg-white/[0.05] p-1">
-            {stageTabs.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                aria-pressed={tab.active}
-                onClick={tab.onClick}
-                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                  tab.active
-                    ? 'bg-white dark:bg-[#1E222D] text-[#1D1D1F] dark:text-white shadow-xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums ${
-                    tab.active
-                      ? 'bg-[#C81E1E]/10 text-[#C81E1E] dark:bg-rose-500/20 dark:text-rose-300'
-                      : 'bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {tab.count ?? 0}
-                </span>
-              </button>
-            ))}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+              {activeStatusHeading}
+            </h2>
+            <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-black/[0.05] dark:bg-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7] shrink-0">
+              {total || summary.total || 0}
+            </span>
           </div>
 
           {/* Search & Actions */}
@@ -1027,32 +997,14 @@ export function LhppMonitoringView({ onOpenDetail }) {
           </div>
 
           {/* Pagination */}
-          {total > limit && (
-            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 pt-1">
-              <span className="tabular-nums">
-                Halaman <strong>{page}</strong> dari <strong>{totalPages}</strong> ({total} dokumen)
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  Sebelumnya
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  Berikutnya
-                </Button>
-              </div>
-            </div>
+          {total > 0 && (
+            <PaginationBar
+              page={page}
+              limit={limit}
+              total={total}
+              onPageChange={setPage}
+              itemLabel="dokumen"
+            />
           )}
         </div>
       )}

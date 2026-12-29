@@ -104,6 +104,47 @@ describe('Surat Tugas PDF Generator & Endpoint', () => {
     expect(countPdfPages(buf)).toBeGreaterThanOrEqual(2);
   });
 
+  it('groups identical units by Qty onto a single compact page when order has 35 repeated units', async () => {
+    const repeatedObjects = [
+      ...Array.from({ length: 25 }, (_, idx) => ({
+        category_code: 'PAA',
+        name: `Forklift 3 Ton (Unit #${idx + 1})`,
+        brand: 'Toyota',
+        model: '8FD30',
+        serial_number: '-',
+        capacity: '3 Ton',
+        install_location: 'Gudang Utama'
+      })),
+      ...Array.from({ length: 10 }, (_, idx) => ({
+        category_code: 'PTP',
+        name: `Genset 500 kVA (Unit #${idx + 1})`,
+        brand: 'Perkins',
+        model: '2506A',
+        serial_number: '-',
+        capacity: '500 kVA',
+        install_location: 'Power House'
+      }))
+    ];
+
+    const buf = await generateAssignmentLetterPdfBuffer({
+      order_no: 'ORD/202612/0105',
+      po_number: 'PO-QTY-GROUP-35',
+      assignment_letter_no: 'ST-URD/2026/XII/0105',
+      service_type: 'PEMERIKSAAN_BERKALA',
+      client_name: 'PT Uji Ringkas Qty',
+      location_name: 'Pabrik Karawang',
+      location_address: 'KIIC Lot A1',
+      contact_name: 'Bapak Budi',
+      start_at: '2026-12-20T01:00:00.000Z',
+      end_at: '2026-12-21T09:00:00.000Z',
+      assignments: [{ full_name: 'Ir. Budi Santoso', position: 'INSPECTOR', phone: '081200001111' }],
+      objects: repeatedObjects
+    });
+
+    expect(buf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(countPdfPages(buf)).toBe(1);
+  });
+
   it('serves assignment-letter.pdf to unit-level activity inspector and denies unassigned inspector with 403', async () => {
     const pickUser = async (roleCode) => {
       const { rows } = await query(

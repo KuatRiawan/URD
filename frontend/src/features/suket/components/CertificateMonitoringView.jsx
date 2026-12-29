@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   ClockCounterClockwise,
   Eye,
@@ -8,7 +9,7 @@ import {
 } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
 import { useAutoSync } from '../../../lib/hooks/useAutoSync.js';
-import { EmptyState, ErrorBanner, LoadingState } from '../../../components/feedback/StateViews.jsx';
+import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
@@ -92,11 +93,32 @@ const INITIAL_FILTERS = {
   issuer: ''
 };
 
+const CERT_STATUS_HEADINGS = {
+  BERKAS_DISIAPKAN: 'Berkas Disiapkan',
+  DIAJUKAN: 'Diajukan',
+  DALAM_PROSES: 'Diproses Disnaker',
+  PERLU_PERBAIKAN: 'Perlu Perbaikan',
+  TERBIT: 'Sertifikat Terbit'
+};
+
 export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlStatus = (searchParams.get('status') || '').toUpperCase();
+  const [filters, setFilters] = useState(() => ({
+    ...INITIAL_FILTERS,
+    status: urlStatus
+  }));
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [page, setPage] = useState(1);
   const limit = 20;
+
+  useEffect(() => {
+    setFilters((prev) => {
+      if (prev.status === urlStatus) return prev;
+      return { ...prev, status: urlStatus };
+    });
+    setPage(1);
+  }, [urlStatus]);
 
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState({
@@ -193,14 +215,32 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
   const updateFilter = (key, value) => {
     setPage(1);
     setFilters((prev) => ({ ...prev, [key]: value }));
+    if (key === 'status') {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value) next.set('status', value);
+          else next.delete('status');
+          return next;
+        },
+        { replace: true }
+      );
+    }
   };
 
   const resetFilters = () => {
     setPage(1);
     setFilters(INITIAL_FILTERS);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('status');
+        return next;
+      },
+      { replace: true }
+    );
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / limit));
 
   const activeAdvancedCount = useMemo(
     () => ['clientId', 'dateFrom', 'dateTo', 'inspectionTypeCode', 'issuer'].filter((k) => Boolean(filters[k])).length,
@@ -212,85 +252,22 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
     [filters]
   );
 
-  const statusTabs = [
-    {
-      key: 'all',
-      label: 'Semua',
-      count: summary.total,
-      active: !filters.status,
-      onClick: resetFilters
-    },
-    {
-      key: 'berkas',
-      label: 'Disiapkan',
-      count: summary.berkasDisiapkan,
-      active: filters.status === 'BERKAS_DISIAPKAN',
-      onClick: () => updateFilter('status', filters.status === 'BERKAS_DISIAPKAN' ? '' : 'BERKAS_DISIAPKAN')
-    },
-    {
-      key: 'diajukan',
-      label: 'Diajukan',
-      count: summary.diajukan,
-      active: filters.status === 'DIAJUKAN',
-      onClick: () => updateFilter('status', filters.status === 'DIAJUKAN' ? '' : 'DIAJUKAN')
-    },
-    {
-      key: 'proses',
-      label: 'Diproses',
-      count: summary.dalamProses,
-      active: filters.status === 'DALAM_PROSES',
-      onClick: () => updateFilter('status', filters.status === 'DALAM_PROSES' ? '' : 'DALAM_PROSES')
-    },
-    ...(Number(summary.perluPerbaikan || 0) > 0
-      ? [
-          {
-            key: 'revisi',
-            label: 'Perbaikan',
-            count: summary.perluPerbaikan,
-            active: filters.status === 'PERLU_PERBAIKAN',
-            onClick: () =>
-              updateFilter('status', filters.status === 'PERLU_PERBAIKAN' ? '' : 'PERLU_PERBAIKAN')
-          }
-        ]
-      : []),
-    {
-      key: 'terbit',
-      label: 'Terbit',
-      count: summary.terbit,
-      active: filters.status === 'TERBIT',
-      onClick: () => updateFilter('status', filters.status === 'TERBIT' ? '' : 'TERBIT')
-    }
-  ];
+  const activeStatusHeading = filters.status
+    ? CERT_STATUS_HEADINGS[filters.status] || SUKET_STATUS_LABELS[filters.status] || filters.status
+    : 'Semua Sertifikat';
 
   return (
     <div className="space-y-4">
-      {/* Satu Baris Toolbar Segmented + Search + Filter */}
+      {/* Satu Baris Toolbar Ringkas: Status Aktif + Search + Filter */}
       <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-3 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-1 overflow-x-auto rounded-xl bg-slate-100/80 dark:bg-white/[0.05] p-1">
-            {statusTabs.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={tab.onClick}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                  tab.active
-                    ? 'bg-white dark:bg-[#1E222D] text-[#1D1D1F] dark:text-white shadow-xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums ${
-                    tab.active
-                      ? 'bg-[#C81E1E]/10 text-[#C81E1E] dark:bg-rose-500/20 dark:text-rose-300'
-                      : 'bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {tab.count ?? 0}
-                </span>
-              </button>
-            ))}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+              {activeStatusHeading}
+            </h2>
+            <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-black/[0.05] dark:bg-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7] shrink-0">
+              {total || summary.total || 0}
+            </span>
           </div>
 
           <div className="flex items-center gap-2 flex-1 xl:max-w-md">
@@ -632,32 +609,14 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
             </TableWrapper>
           </div>
 
-          {total > limit && (
-            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-              <span>
-                Halaman <strong>{page}</strong> dari <strong>{totalPages}</strong> ({total} pengajuan)
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  Sebelumnya
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  Berikutnya
-                </Button>
-              </div>
-            </div>
+          {total > 0 && (
+            <PaginationBar
+              page={page}
+              limit={limit}
+              total={total}
+              onPageChange={setPage}
+              itemLabel="pengajuan"
+            />
           )}
         </div>
       )}

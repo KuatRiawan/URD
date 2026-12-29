@@ -194,13 +194,22 @@ const activityCreateSchema = Joi.object({
   objectId: Joi.string().uuid().required(),
   inspectionTypeCode: Joi.string().max(40).required(),
   plannedDate: Joi.date().iso().allow('', null),
+  plannedEndDate: Joi.date().iso().allow('', null),
   plannedStartTime: Joi.string().pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/).allow('', null),
   plannedStartAt: Joi.date().iso().allow('', null),
   plannedEndAt: Joi.date().iso().allow('', null),
+  confirmationStatus: Joi.string().valid('TENTATIF', 'CONFIRMED').default('CONFIRMED'),
   inspectorId: Joi.string().uuid().allow('', null),
+  inspectorIds: Joi.array().items(Joi.string().uuid()).default([]),
   notes: Joi.string().max(1000).allow('', null)
 }).custom((value, helpers) => {
   if (value.plannedStartTime && !value.plannedDate) {
+    return helpers.error('any.invalid');
+  }
+  if (value.plannedEndDate && !value.plannedDate) {
+    return helpers.error('any.invalid');
+  }
+  if (value.plannedDate && value.plannedEndDate && new Date(value.plannedEndDate) < new Date(value.plannedDate)) {
     return helpers.error('any.invalid');
   }
   if (!value.plannedDate && Boolean(value.plannedStartAt) !== Boolean(value.plannedEndAt)) {
@@ -210,40 +219,109 @@ const activityCreateSchema = Joi.object({
 }, 'activity schedule');
 
 const activityUpdateSchema = Joi.object({
-  notes: Joi.string().max(1000).allow('', null)
+  notes: Joi.string().max(1000).allow('', null),
+  confirmationStatus: Joi.string().valid('TENTATIF', 'CONFIRMED')
 });
 
 const activityScheduleSchema = Joi.object({
   plannedDate: Joi.date().iso(),
+  plannedEndDate: Joi.date().iso().allow('', null),
   plannedStartTime: Joi.string().pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/).allow('', null),
   startAt: Joi.date().iso().allow('', null),
   endAt: Joi.date().iso().allow('', null),
+  confirmationStatus: Joi.string().valid('TENTATIF', 'CONFIRMED'),
   reason: Joi.string().max(500).allow('', null)
 }).or('plannedDate', 'startAt')
   .custom((value, helpers) => {
     if (!value.plannedDate && !value.startAt) return helpers.error('any.invalid');
     if (value.plannedStartTime && !value.plannedDate) return helpers.error('any.invalid');
+    if (value.plannedEndDate && !value.plannedDate) return helpers.error('any.invalid');
+    if (value.plannedDate && value.plannedEndDate && new Date(value.plannedEndDate) < new Date(value.plannedDate)) {
+      return helpers.error('any.invalid');
+    }
     if (value.endAt && !value.startAt) return helpers.error('any.invalid');
     if (value.startAt && value.endAt && value.endAt <= value.startAt) return helpers.error('any.invalid');
     return value;
   }, 'activity schedule');
 
 const activityAssignSchema = Joi.object({
-  inspectorId: Joi.string().uuid().required()
-});
+  inspectorId: Joi.string().uuid().allow('', null),
+  inspectorIds: Joi.array().items(Joi.string().uuid())
+}).custom((value, helpers) => {
+  if (!value.inspectorId && !Array.isArray(value.inspectorIds)) {
+    return helpers.error('any.required');
+  }
+  return value;
+}, 'activity assign');
+
+const batchActivityScheduleSchema = Joi.object({
+  objectIds: Joi.array().items(Joi.string().uuid()).min(1).required(),
+  inspectionTypeCode: Joi.string().valid('PERTAMA', 'BERKALA', 'KHUSUS', 'ULANG').allow('', null),
+  plannedDate: Joi.date().iso().allow('', null),
+  plannedEndDate: Joi.date().iso().allow('', null),
+  plannedStartTime: Joi.string().pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/).allow('', null),
+  confirmationStatus: Joi.string().valid('TENTATIF', 'CONFIRMED').default('CONFIRMED'),
+  inspectorIds: Joi.array().items(Joi.string().uuid()).default([]),
+  reason: Joi.string().max(500).allow('', null),
+  notes: Joi.string().max(1000).allow('', null)
+}).custom((value, helpers) => {
+  if (value.plannedStartTime && !value.plannedDate) {
+    return helpers.message('Jam mulai hanya dapat diisi jika tanggal pemeriksaan sudah ditentukan.');
+  }
+  if (value.plannedEndDate && !value.plannedDate) {
+    return helpers.message('Tanggal selesai hanya dapat diisi jika tanggal mulai sudah ditentukan.');
+  }
+  if (value.plannedDate && value.plannedEndDate && new Date(value.plannedEndDate) < new Date(value.plannedDate)) {
+    return helpers.message('Tanggal selesai tidak boleh sebelum tanggal mulai.');
+  }
+  return value;
+}, 'batch activity schedule');
 
 const activityCancelSchema = Joi.object({
   reason: Joi.string().trim().min(5).max(500).required()
 });
 
+// Draf kosong dibuat otomatis untuk penugasan tunggal. Lindungi pekerjaan aktual dan BAP yang sudah disiapkan petugas.
+const fieldWorkStartedSql = `(ia.status = 'SEDANG_DIPERIKSA' OR EXISTS (
+  SELECT 1 FROM inspections work LEFT JOIN bap_documents doc ON doc.inspection_id = work.id
+  WHERE work.order_id = ia.order_id AND work.object_id = ia.object_id
+    AND (work.activity_id = ia.id OR work.activity_id IS NULL)
+    AND (work.status <> 'DRAF' OR work.inspected_at IS NOT NULL
+      OR coalesce(work.general_data, '{}'::jsonb) <> '{}'::jsonb
+      OR EXISTS (SELECT 1 FROM inspection_signatures sig WHERE sig.inspection_id = work.id)
+      OR EXISTS (SELECT 1 FROM inspection_results result WHERE result.inspection_id = work.id)
+      OR EXISTS (SELECT 1 FROM file_attachments photo WHERE photo.owner_type = 'INSPECTION_FINDING'
+                 AND photo.owner_id = work.id AND photo.deleted_at IS NULL)
+      OR doc.created_by IS NOT NULL OR doc.client_signed_at IS NOT NULL OR doc.status = 'FINAL'
+      OR EXISTS (SELECT 1 FROM bap_revisions rev WHERE rev.bap_id = doc.id))
+))`;
+
 const ACTIVITY_SELECT = `SELECT ia.*,
   ia.planned_date::text AS planned_date,
+  ia.planned_end_date::text AS planned_end_date,
+  ia.confirmation_status,
+  ${fieldWorkStartedSql} AS field_work_started,
   o.order_no, o.po_number,
   it.name AS inspection_type_name,
   t.name AS object_name, t.serial_number, t.capacity, t.capacity_unit, t.brand,
   t.install_location, t.category_id,
   oc.code AS category_code, oc.name AS category_name,
   u_insp.full_name AS inspector_name,
+  COALESCE(
+    (SELECT json_agg(json_build_object(
+      'id', u_t.id,
+      'inspectorId', u_t.id,
+      'fullName', u_t.full_name
+    ) ORDER BY u_t.full_name ASC)
+    FROM inspection_activity_inspectors iai
+    JOIN users u_t ON u_t.id = iai.inspector_id
+    WHERE iai.activity_id = ia.id),
+    CASE WHEN ia.inspector_id IS NOT NULL THEN json_build_array(json_build_object(
+      'id', ia.inspector_id,
+      'inspectorId', ia.inspector_id,
+      'fullName', u_insp.full_name
+    )) ELSE '[]'::json END
+  ) AS team_inspectors,
   u_prop.full_name AS proposed_by_name,
   u_app.full_name AS approved_by_name,
   i.id AS inspection_id, i.status AS inspection_status, i.submitted_at AS inspection_submitted_at,
@@ -304,7 +382,7 @@ function resolvePoValidity({ validFrom, validUntil }) {
 
 async function resolveActivityInspector(db, inspectorId) {
   const { rows: userRows } = await db.query(
-    "SELECT id, full_name FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR') AND is_active = true",
+    "SELECT id, full_name, signer_title, signature_file_id FROM users WHERE id = $1 AND role IN ('AHLI_K3', 'INSPECTOR') AND is_active = true",
     [inspectorId]
   );
   if (!userRows[0]) {
@@ -313,6 +391,90 @@ async function resolveActivityInspector(db, inspectorId) {
   // Penugasan lapangan tidak wajib memiliki SKP AK3 Spesialis;
   // validasi sertifikat AK3 sesuai bidang diterapkan pada tahap pengesahan LHPP.
   return userRows[0];
+}
+
+function toIsoDateOnly(value) {
+  if (!value) return null;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    return value.slice(0, 10);
+  }
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+}
+
+async function replaceActivityTeamInspectors(db, { activityId, inspectorIds = [], actorId = null }) {
+  const uniqueIds = [...new Set(inspectorIds.filter(Boolean))];
+  await db.query('DELETE FROM inspection_activity_inspectors WHERE activity_id = $1', [activityId]);
+  for (const inspId of uniqueIds) {
+    await db.query(
+      `INSERT INTO inspection_activity_inspectors (activity_id, inspector_id, assigned_by)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (activity_id, inspector_id) DO NOTHING`,
+      [activityId, inspId, actorId]
+    );
+  }
+  return uniqueIds;
+}
+
+async function reconcileOrderAssignments(db, { orderId, actorId = null, orderLabel = '' }) {
+  const { rows: activeRows } = await db.query(
+    `SELECT DISTINCT uid AS inspector_id FROM (
+       SELECT ia.inspector_id AS uid
+       FROM inspection_activities ia
+       WHERE ia.order_id = $1 AND ia.status <> 'DIBATALKAN' AND ia.inspector_id IS NOT NULL
+       UNION ALL
+       SELECT iai.inspector_id AS uid
+       FROM inspection_activity_inspectors iai
+       JOIN inspection_activities ia ON ia.id = iai.activity_id
+       WHERE ia.order_id = $1 AND ia.status <> 'DIBATALKAN'
+       UNION ALL
+       SELECT oo.inspector_id AS uid
+       FROM order_objects oo
+       WHERE oo.order_id = $1 AND oo.inspector_id IS NOT NULL AND oo.unit_status <> 'DIBATALKAN'
+     ) src
+     WHERE uid IS NOT NULL`,
+    [orderId]
+  );
+  const activeSet = new Set(activeRows.map((r) => r.inspector_id));
+
+  for (const inspId of activeSet) {
+    await db.query(
+      `INSERT INTO assignments (order_id, inspector_id, status, responded_at, reject_reason, assigned_by)
+       VALUES ($1, $2, 'DITERIMA', now(), NULL, $3)
+       ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA')
+       DO UPDATE SET status = 'DITERIMA', responded_at = COALESCE(assignments.responded_at, now()), reject_reason = NULL, assigned_by = EXCLUDED.assigned_by`,
+      [orderId, inspId, actorId]
+    );
+  }
+
+  const { rows: existingAsgs } = await db.query(
+    "SELECT inspector_id FROM assignments WHERE order_id = $1 AND status IN ('MENUNGGU', 'DITERIMA')",
+    [orderId]
+  );
+  for (const row of existingAsgs) {
+    if (activeSet.has(row.inspector_id)) continue;
+    const { rows: submitted } = await db.query(
+      `SELECT 1 FROM inspections WHERE order_id = $1 AND inspector_id = $2 AND status <> 'DRAF' LIMIT 1`,
+      [orderId, row.inspector_id]
+    );
+    if (submitted[0]) continue;
+    await db.query(
+      `UPDATE assignments
+       SET status = 'DIBATALKAN', responded_at = now(), reject_reason = 'Diganti oleh pemberi tugas'
+       WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')`,
+      [orderId, row.inspector_id]
+    );
+    await createNotification(
+      {
+        userId: row.inspector_id,
+        type: 'ASSIGNMENT_REASSIGNED',
+        title: `Perubahan Penugasan: ${orderLabel}`,
+        body: `Penugasan Anda pada Booking ${orderLabel} telah dialihkan kepada tim lain oleh pemberi tugas.`,
+        link: '/app/orders'
+      },
+      db
+    );
+  }
 }
 
 function normalizeInspectionTypeCode(val, fallback = 'BERKALA') {
@@ -394,28 +556,31 @@ async function resolveAndInsertOrderUnits(db, { orderId, clientId, locationId, o
       );
     }
 
-    const baseSerial =
-      unit.serialNumber && unit.serialNumber.trim()
-        ? unit.serialNumber.trim()
-        : `SN-PO-${Date.now().toString().slice(-6)}`;
+    const rawSerial = unit.serialNumber && unit.serialNumber.trim() ? unit.serialNumber.trim() : '';
+    const hasRealSerial = Boolean(rawSerial && rawSerial !== '-');
     const qty = Math.max(1, Number(unit.quantity || 1));
     const cat = catMap.get(Number(unit.categoryId));
     const defaultScopes = Array.isArray(cat?.default_bap_scopes) ? cat.default_bap_scopes : [];
     const scopeItems = unit.scopeItems?.length ? unit.scopeItems : defaultScopes;
 
     for (let idx = 1; idx <= qty; idx += 1) {
-      const serialNo =
-        qty > 1 ? `${baseSerial}-${String(idx).padStart(2, '0')}` : baseSerial;
+      const serialNo = hasRealSerial
+        ? qty > 1
+          ? `${rawSerial}-${String(idx).padStart(2, '0')}`
+          : rawSerial
+        : '-';
       const unitName = qty > 1 ? `${unit.name.trim()} (Unit #${idx})` : unit.name.trim();
 
-      // Cek apakah nomor seri sudah terdaftar pada klien ini; jika sudah ada, gunakan unit tersebut
-      const { rows: dup } = await db.query(
-        `SELECT * FROM test_objects
-         WHERE client_id = $1 AND lower(btrim(serial_number)) = lower(btrim($2))`,
-        [clientId, serialNo]
-      );
-
-      let objRecord = dup[0];
+      // Cek apakah nomor seri asli sudah terdaftar pada klien ini; unit tanpa SN ('-') selalu dibuat terpisah.
+      let objRecord = null;
+      if (hasRealSerial) {
+        const { rows: dup } = await db.query(
+          `SELECT * FROM test_objects
+           WHERE client_id = $1 AND lower(btrim(serial_number)) = lower(btrim($2))`,
+          [clientId, serialNo]
+        );
+        objRecord = dup[0] || null;
+      }
       if (!objRecord) {
         const { rows: createdObj } = await db.query(
           `INSERT INTO test_objects
@@ -493,6 +658,11 @@ router.get('/', async (req, res, next) => {
       conds.push(`(
         o.id IN (SELECT order_id FROM assignments WHERE inspector_id = $${params.length} AND status IN ('MENUNGGU', 'DITERIMA'))
         OR o.id IN (SELECT order_id FROM inspection_activities WHERE inspector_id = $${params.length} AND status <> 'DIBATALKAN')
+        OR o.id IN (
+          SELECT ia.order_id FROM inspection_activity_inspectors iai
+          JOIN inspection_activities ia ON ia.id = iai.activity_id
+          WHERE iai.inspector_id = $${params.length} AND ia.status <> 'DIBATALKAN'
+        )
       )`);
     }
     if (status) {
@@ -528,6 +698,7 @@ router.get('/', async (req, res, next) => {
               COALESCE(s.start_at, act_sched.earliest_start_at) AS start_at,
               COALESCE(s.end_at, act_sched.latest_end_at) AS end_at,
               act_sched.earliest_planned_date::text AS planned_date,
+              act_sched.latest_planned_end_date::text AS planned_end_date,
               act_sched.earliest_planned_start_time::text AS planned_start_time,
               COALESCE(act_sched.active_activity_count, 0)::int AS activity_count,
               (SELECT count(*)::int FROM order_objects oo WHERE oo.order_id = o.id) AS object_count,
@@ -556,6 +727,11 @@ router.get('/', async (req, res, next) => {
                     SELECT ia.id, ia.inspector_id, 'DITERIMA'::text AS status, 2 AS prio
                     FROM inspection_activities ia
                     WHERE ia.order_id = o.id AND ia.inspector_id IS NOT NULL AND ia.status <> 'DIBATALKAN'
+                    UNION ALL
+                    SELECT ia.id, iai.inspector_id, 'DITERIMA'::text AS status, 3 AS prio
+                    FROM inspection_activity_inspectors iai
+                    JOIN inspection_activities ia ON ia.id = iai.activity_id
+                    WHERE ia.order_id = o.id AND ia.status <> 'DIBATALKAN'
                   ) src
                   ORDER BY src.inspector_id, src.prio ASC
                 ) d
@@ -571,6 +747,7 @@ router.get('/', async (req, res, next) => {
            min(ia.planned_start_at) AS earliest_start_at,
            max(ia.planned_end_at) AS latest_end_at,
            min(ia.planned_date) AS earliest_planned_date,
+           max(COALESCE(ia.planned_end_date, ia.planned_date)) AS latest_planned_end_date,
            (
              SELECT ia2.planned_start_time
              FROM inspection_activities ia2
@@ -610,6 +787,9 @@ router.get('/:id', async (req, res, next) => {
       const { rows: own } = await query(
         `SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')
          UNION SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2 AND status <> 'DIBATALKAN'
+         UNION SELECT 1 FROM inspection_activity_inspectors iai
+               JOIN inspection_activities ia ON ia.id = iai.activity_id
+               WHERE ia.order_id = $1 AND iai.inspector_id = $2 AND ia.status <> 'DIBATALKAN'
          LIMIT 1`,
         [id, req.user.id]
       );
@@ -1365,17 +1545,21 @@ router.patch(
             'Setiap aktivitas aktif memerlukan LHPP sah dan unit memerlukan BAP final.');
         }
 
-        if (b.serialNumber && b.serialNumber.trim()) {
+        const normalizedUnitSerial =
+          b.serialNumber !== undefined
+            ? (b.serialNumber && b.serialNumber.trim() ? b.serialNumber.trim() : '-')
+            : null;
+        if (normalizedUnitSerial && normalizedUnitSerial !== '-') {
           const { rows: dupSn } = await db.query(
             `SELECT id FROM test_objects
              WHERE client_id = $1 AND lower(btrim(serial_number)) = lower(btrim($2)) AND id <> $3`,
-            [order.client_id, b.serialNumber.trim(), objectId]
+            [order.client_id, normalizedUnitSerial, objectId]
           );
           if (dupSn[0]) {
             throw new AppError(
               409,
               'DUPLICATE_SERIAL_NUMBER',
-              `Objek dengan nomor seri "${b.serialNumber.trim()}" sudah terdaftar untuk klien ini.`
+              `Objek dengan nomor seri "${normalizedUnitSerial}" sudah terdaftar untuk klien ini.`
             );
           }
         }
@@ -1403,7 +1587,7 @@ router.patch(
              WHERE id = $8`,
             [
               b.name ? b.name.trim() : null,
-              b.serialNumber ? b.serialNumber.trim() : null,
+              normalizedUnitSerial,
               b.brand ? b.brand.trim() : null,
               b.capacity ? b.capacity.trim() : null,
               b.installLocation ? b.installLocation.trim() : null,
@@ -1684,8 +1868,8 @@ router.post(
           errors.push({ row: i + 1, message: `Kode kategori "${catCode}" tidak valid.` });
           continue;
         }
-        if (!name || !serialNo) {
-          errors.push({ row: i + 1, message: 'Nama unit dan nomor seri wajib diisi.' });
+        if (!name) {
+          errors.push({ row: i + 1, message: 'Nama unit wajib diisi.' });
           continue;
         }
         parsedUnits.push({
@@ -1693,7 +1877,7 @@ router.post(
           name,
           brand: brand || null,
           model: model || null,
-          serialNumber: serialNo,
+          serialNumber: serialNo || '-',
           manufactureYear: year ? Number(year) : null,
           capacity: cap || null,
           installLocation: loc || null,
@@ -1890,7 +2074,17 @@ router.post(
       const { inspectorIds, objectId, startAt, endAt, notes } = req.body;
 
       const assigned = await withTransaction(async (db) => {
-        const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
+        const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
+        const team = await db.query(
+          `SELECT 1 FROM inspection_activities ia
+           WHERE ia.order_id = $1 AND ($2::uuid IS NULL OR ia.object_id = $2)
+             AND ia.status <> 'DIBATALKAN' AND (${fieldWorkStartedSql} OR
+               (SELECT count(*) FROM inspection_activity_inspectors m WHERE m.activity_id = ia.id) > 1)
+           LIMIT 1`, [id, objectId || null]
+        );
+        if (team.rowCount) {
+          throw new AppError(409, 'ACTIVITY_ASSIGNMENT_REQUIRED', 'Unit sudah memiliki tim atau pemeriksaan berjalan. Kelola penugasan dari Jadwal Pemeriksaan.');
+        }
         const order = ordRows[0];
         if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order tidak ditemukan.');
 
@@ -2350,6 +2544,9 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
       const { rows: own } = await query(
         `SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')
          UNION SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2 AND status <> 'DIBATALKAN'
+         UNION SELECT 1 FROM inspection_activity_inspectors iai
+               JOIN inspection_activities ia ON ia.id = iai.activity_id
+               WHERE ia.order_id = $1 AND iai.inspector_id = $2 AND ia.status <> 'DIBATALKAN'
          UNION SELECT 1 FROM order_objects WHERE order_id = $1 AND inspector_id = $2
          LIMIT 1`,
         [id, req.user.id]
@@ -2390,6 +2587,11 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
            SELECT act.inspector_id, 'DITUGASKAN'::text AS assign_status, act.created_at
            FROM inspection_activities act
            WHERE act.order_id = $1 AND act.inspector_id IS NOT NULL AND act.status <> 'DIBATALKAN'
+           UNION ALL
+           SELECT iai.inspector_id, 'DITUGASKAN'::text AS assign_status, iai.created_at
+           FROM inspection_activity_inspectors iai
+           JOIN inspection_activities act ON act.id = iai.activity_id
+           WHERE act.order_id = $1 AND act.status <> 'DIBATALKAN'
            UNION ALL
            SELECT oo.inspector_id, 'DITUGASKAN'::text AS assign_status, oo.updated_at AS created_at
            FROM order_objects oo
@@ -2432,9 +2634,11 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
         [id]
       ),
       query(
-        `SELECT MIN(planned_start_at) AS min_start, MAX(planned_end_at) AS max_end
+        `SELECT MIN(COALESCE(planned_start_at, (planned_date + COALESCE(planned_start_time, TIME '08:00')) AT TIME ZONE 'Asia/Jakarta')) AS min_start,
+                MAX(COALESCE(planned_end_at, (COALESCE(planned_end_date, planned_date) + TIME '17:00') AT TIME ZONE 'Asia/Jakarta')) AS max_end
          FROM inspection_activities
-         WHERE order_id = $1 AND status <> 'DIBATALKAN' AND planned_start_at IS NOT NULL`,
+         WHERE order_id = $1 AND status <> 'DIBATALKAN'
+           AND (planned_start_at IS NOT NULL OR planned_date IS NOT NULL)`,
         [id]
       ),
       query(
@@ -2563,6 +2767,9 @@ router.get('/:id/activities', async (req, res, next) => {
     if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
       const { rows: own } = await query(
         `SELECT 1 FROM inspection_activities WHERE order_id = $1 AND inspector_id = $2 AND status <> 'DIBATALKAN'
+         UNION SELECT 1 FROM inspection_activity_inspectors iai
+               JOIN inspection_activities ia ON ia.id = iai.activity_id
+               WHERE ia.order_id = $1 AND iai.inspector_id = $2 AND ia.status <> 'DIBATALKAN'
          UNION SELECT 1 FROM assignments WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')
          LIMIT 1`,
         [id, req.user.id]
@@ -2625,6 +2832,370 @@ router.get(
   }
 );
 
+// Penjadwalan & penugasan tim massal untuk banyak unit dalam satu Booking.
+router.post(
+  '/:id/activities/batch',
+  authorize('ADMIN_SISTEM', 'MARKETING'),
+  validate(batchActivityScheduleSchema),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const b = req.body;
+      const uniqueObjectIds = [...new Set(b.objectIds)];
+      const uniqueInspectorIds = [...new Set((b.inspectorIds || []).filter(Boolean))];
+      const plannedDate = toIsoDateOnly(b.plannedDate);
+      const plannedEndDate = plannedDate ? (toIsoDateOnly(b.plannedEndDate) || null) : null;
+      const plannedStartTime = plannedDate && b.plannedStartTime ? String(b.plannedStartTime).slice(0, 5) : null;
+      const confirmationStatus = b.confirmationStatus || 'CONFIRMED';
+
+      if (uniqueInspectorIds.length > 0 && !plannedDate) {
+        throw new AppError(
+          409,
+          'SCHEDULE_REQUIRED',
+          'Tanggal pemeriksaan wajib ditetapkan sebelum penugasan Inspector.'
+        );
+      }
+      if (plannedDate && plannedEndDate && plannedEndDate < plannedDate) {
+        throw new AppError(400, 'INVALID_DATE_RANGE', 'Tanggal selesai tidak boleh sebelum tanggal mulai.');
+      }
+
+      const result = await withTransaction(async (db) => {
+        const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
+        const order = ordRows[0];
+        if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
+        if (['SELESAI', 'DIBATALKAN'].includes(order.status)) {
+          throw new AppError(
+            400,
+            'ORDER_CLOSED',
+            'Booking yang sudah selesai atau dibatalkan tidak dapat dijadwalkan.'
+          );
+        }
+
+        if (plannedDate) {
+          assertScheduleWithinPoValidity(order, plannedDate, plannedEndDate || plannedDate);
+        }
+
+        const { rows: unitRows } = await db.query(
+          `SELECT oo.id AS order_object_id, oo.object_id, oo.unit_status, oo.inspection_type_code AS unit_type_code,
+                  t.name AS object_name, t.category_id, t.inspection_type_code AS object_type_code
+           FROM order_objects oo
+           JOIN test_objects t ON t.id = oo.object_id
+           WHERE oo.order_id = $1 AND oo.object_id = ANY($2::uuid[])`,
+          [id, uniqueObjectIds]
+        );
+        if (unitRows.length !== uniqueObjectIds.length) {
+          throw new AppError(
+            400,
+            'INVALID_ORDER_OBJECTS',
+            'Sebagian unit yang dipilih tidak terdaftar pada Booking ini.'
+          );
+        }
+
+        const resolvedInspectors = [];
+        for (const inspId of uniqueInspectorIds) {
+          const insp = await resolveActivityInspector(db, inspId);
+          resolvedInspectors.push(insp);
+          if (plannedDate && plannedStartTime) {
+            const conflicts = await findInspectorScheduleConflicts(db, {
+              inspectorId: inspId,
+              plannedDate,
+              plannedEndDate: plannedEndDate || plannedDate,
+              plannedStartTime,
+              excludeOrderId: id
+            });
+            if (conflicts[0]) {
+              throw new AppError(
+                409,
+                'SCHEDULE_CONFLICT',
+                `Jadwal bentrok: ${insp.full_name} sudah memiliki jadwal pada ${conflicts[0].order_no} di waktu yang sama.`,
+                { conflicts }
+              );
+            }
+          }
+        }
+
+        const defaultTypeCode = normalizeInspectionTypeCode(
+          b.inspectionTypeCode || order.inspection_type_code || order.service_type,
+          'BERKALA'
+        );
+        if (b.inspectionTypeCode) {
+          const { rows: typeRows } = await db.query(
+            'SELECT code FROM inspection_types WHERE code = $1 AND is_active = true',
+            [defaultTypeCode]
+          );
+          if (!typeRows[0]) {
+            throw new AppError(400, 'INVALID_INSPECTION_TYPE', 'Jenis pemeriksaan tidak valid atau tidak aktif.');
+          }
+        }
+
+        const primaryInspector = resolvedInspectors.length === 1 ? resolvedInspectors[0] : null;
+        const plannedStartAt =
+          plannedDate && plannedStartTime ? new Date(`${plannedDate}T${plannedStartTime}:00+07:00`) : null;
+        const nextScheduleStatus = plannedDate ? 'DISETUJUI' : 'BELUM_DIUSULKAN';
+        const nextStatus = !plannedDate
+          ? 'BELUM_DIJADWALKAN'
+          : resolvedInspectors.length > 0
+            ? 'DITUGASKAN'
+            : 'TERJADWAL';
+
+        const skipped = [];
+        let updatedCount = 0;
+
+        for (const unit of unitRows) {
+          if (['SELESAI', 'DIBATALKAN'].includes(unit.unit_status)) {
+            skipped.push({
+              objectId: unit.object_id,
+              name: unit.object_name,
+              reason: unit.unit_status === 'SELESAI' ? 'Unit sudah selesai' : 'Unit dibatalkan'
+            });
+            continue;
+          }
+
+          const { rows: activeActs } = await db.query(
+            `SELECT ia.*,
+                    ${fieldWorkStartedSql} AS field_work_started
+             FROM inspection_activities ia
+             WHERE ia.order_object_id = $1
+               AND ia.status NOT IN ('SELESAI', 'DIBATALKAN')
+               AND ($2::text IS NULL OR ia.inspection_type_code = $2::text)
+             ORDER BY ia.sequence_no DESC, ia.created_at DESC
+             LIMIT 1 FOR UPDATE OF ia`,
+            [unit.order_object_id, b.inspectionTypeCode ? defaultTypeCode : null]
+          );
+          const existingAct = activeActs[0] || null;
+
+          if (existingAct?.field_work_started) {
+            skipped.push({
+              objectId: unit.object_id,
+              name: unit.object_name,
+              reason: 'Pemeriksaan sudah berjalan atau terkirim'
+            });
+            continue;
+          }
+
+          const { rows: unitNonDraft } = await db.query(
+            `SELECT 1 FROM inspections
+             WHERE order_id = $1 AND object_id = $2 AND status <> 'DRAF'
+               AND ($3::uuid IS NULL OR activity_id = $3::uuid OR activity_id IS NULL)
+             LIMIT 1`,
+            [id, unit.object_id, existingAct?.id || null]
+          );
+          if (unitNonDraft[0]) {
+            skipped.push({
+              objectId: unit.object_id,
+              name: unit.object_name,
+              reason: 'Pemeriksaan sudah terkirim'
+            });
+            continue;
+          }
+
+          let activity;
+          if (existingAct) {
+            const { rows: upd } = await db.query(
+              `UPDATE inspection_activities
+               SET planned_date = $1::date,
+                   planned_end_date = $2::date,
+                   planned_start_time = $3::time,
+                   planned_start_at = $4::timestamptz,
+                   planned_end_at = NULL,
+                   schedule_status = $5,
+                   confirmation_status = $6,
+                   inspector_id = $7,
+                   status = $8,
+                   notes = COALESCE($9, notes),
+                   proposed_by = CASE WHEN $1::date IS NOT NULL THEN $10 ELSE proposed_by END,
+                   proposed_at = CASE WHEN $1::date IS NOT NULL THEN now() ELSE proposed_at END,
+                   approved_by = CASE WHEN $1::date IS NOT NULL THEN $10 ELSE approved_by END,
+                   approved_at = CASE WHEN $1::date IS NOT NULL THEN now() ELSE approved_at END,
+                   updated_at = now()
+               WHERE id = $11
+               RETURNING *, planned_date::text AS planned_date, planned_end_date::text AS planned_end_date`,
+              [
+                plannedDate,
+                plannedEndDate,
+                plannedStartTime,
+                plannedStartAt,
+                nextScheduleStatus,
+                confirmationStatus,
+                primaryInspector?.id || null,
+                nextStatus,
+                b.notes !== undefined ? (b.notes || null) : null,
+                req.user.id,
+                existingAct.id
+              ]
+            );
+            activity = upd[0];
+          } else {
+            const { rows: seqRows } = await db.query(
+              'SELECT COALESCE(MAX(sequence_no), 0) + 1 AS next FROM inspection_activities WHERE order_object_id = $1',
+              [unit.order_object_id]
+            );
+            const unitTypeCode = normalizeInspectionTypeCode(
+              b.inspectionTypeCode || unit.unit_type_code || unit.object_type_code || defaultTypeCode,
+              defaultTypeCode
+            );
+            const { rows: ins } = await db.query(
+              `INSERT INTO inspection_activities
+                 (order_id, order_object_id, object_id, inspection_type_code, sequence_no,
+                  planned_start_at, planned_end_at, planned_date, planned_end_date, planned_start_time,
+                  schedule_status, confirmation_status, proposed_by, proposed_at,
+                  approved_by, approved_at, inspector_id, status, notes, created_by)
+               VALUES ($1,$2,$3,$4,$5,$6,NULL,$7::date,$8::date,$9::time,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+               RETURNING *, planned_date::text AS planned_date, planned_end_date::text AS planned_end_date`,
+              [
+                id,
+                unit.order_object_id,
+                unit.object_id,
+                unitTypeCode,
+                seqRows[0].next,
+                plannedStartAt,
+                plannedDate,
+                plannedEndDate,
+                plannedStartTime,
+                nextScheduleStatus,
+                confirmationStatus,
+                plannedDate ? req.user.id : null,
+                plannedDate ? new Date() : null,
+                plannedDate ? req.user.id : null,
+                plannedDate ? new Date() : null,
+                primaryInspector?.id || null,
+                nextStatus,
+                b.notes || null,
+                req.user.id
+              ]
+            );
+            activity = ins[0];
+          }
+
+          await replaceActivityTeamInspectors(db, {
+            activityId: activity.id,
+            inspectorIds: uniqueInspectorIds,
+            actorId: req.user.id
+          });
+
+          await db.query(
+            `UPDATE order_objects SET inspector_id = $1, updated_at = now()
+             WHERE order_id = $2 AND object_id = $3`,
+            [primaryInspector?.id || null, id, unit.object_id]
+          );
+
+          if (primaryInspector) {
+            await db.query(
+              `UPDATE inspections
+               SET inspector_id = $1, updated_at = now()
+               WHERE (activity_id = $2 OR (order_id = $3 AND object_id = $4 AND activity_id IS NULL))
+                 AND status = 'DRAF'`,
+              [primaryInspector.id, activity.id, id, unit.object_id]
+            );
+            await db.query(
+              `UPDATE bap_documents
+               SET inspector_signer_name = $1,
+                   inspector_signer_title = $2,
+                   inspector_signature_file_id = $3,
+                   inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
+                   updated_at = now()
+               WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'`,
+              [
+                primaryInspector.full_name,
+                primaryInspector.signer_title || 'Ahli K3 Spesialis',
+                primaryInspector.signature_file_id || null,
+                id,
+                unit.object_id
+              ]
+            );
+            await ensureBapsForOrderUnits(db, { orderId: id, objectId: unit.object_id });
+          }
+
+          await recordActivityHistory(db, {
+            activityId: activity.id,
+            action: 'BATCH_SCHEDULED',
+            fromStatus: existingAct?.status || null,
+            toStatus: activity.status,
+            scheduleStatus: activity.schedule_status,
+            note: b.reason?.trim() || `Penjadwalan massal (${uniqueObjectIds.length} unit)`,
+            snapshot: {
+              plannedDate,
+              plannedEndDate,
+              plannedStartTime,
+              confirmationStatus,
+              inspectorIds: uniqueInspectorIds
+            },
+            actorId: req.user.id
+          });
+
+          await syncUnitStatusFromActivities(db, {
+            orderId: id,
+            objectId: unit.object_id,
+            actorId: req.user.id
+          });
+          updatedCount += 1;
+        }
+
+        if (updatedCount === 0 && skipped.length > 0) {
+          throw new AppError(
+            409,
+            'NO_ELIGIBLE_UNITS',
+            'Tidak ada unit yang dapat dijadwalkan ulang karena sudah berjalan, selesai, atau dibatalkan.',
+            { skipped }
+          );
+        }
+
+        const orderLabel = order.po_number || order.order_no;
+        await reconcileOrderAssignments(db, {
+          orderId: id,
+          actorId: req.user.id,
+          orderLabel
+        });
+
+        const dateLabel = plannedDate
+          ? plannedEndDate && plannedEndDate !== plannedDate
+            ? `${plannedDate} s/d ${plannedEndDate}`
+            : plannedDate
+          : 'belum ditentukan';
+        for (const insp of resolvedInspectors) {
+          await createNotification(
+            {
+              userId: insp.id,
+              type: 'ASSIGNMENT_NEW',
+              title: `Penugasan Baru: ${orderLabel} (${updatedCount} unit)`,
+              body: `Anda ditugaskan pada ${updatedCount} unit pemeriksaan untuk ${orderLabel} (${dateLabel}${plannedStartTime ? ` pukul ${plannedStartTime}` : ''}).`,
+              link: '/app/schedule'
+            },
+            db
+          );
+        }
+
+        await recordAudit(
+          {
+            userId: req.user.id,
+            action: 'ORDER_ACTIVITY_BATCH_SCHEDULE',
+            entity: 'orders',
+            entityId: id,
+            summary: {
+              updatedCount,
+              skippedCount: skipped.length,
+              plannedDate,
+              plannedEndDate,
+              plannedStartTime,
+              confirmationStatus,
+              inspectorIds: uniqueInspectorIds
+            },
+            ip: req.ip
+          },
+          db
+        );
+
+        const activities = await listOrderActivities(db, id);
+        return { activities, updatedCount, skippedCount: skipped.length, skipped };
+      });
+
+      return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
 // Tambah aktivitas pemeriksaan (jenis pemeriksaan + jadwal) pada unit dalam Booking.
 router.post(
   '/:id/activities',
@@ -2636,7 +3207,7 @@ router.post(
       const b = req.body;
 
       const created = await withTransaction(async (db) => {
-        const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
+        const { rows: ordRows } = await db.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
         const order = ordRows[0];
         if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Booking tidak ditemukan.');
         if (['SELESAI', 'DIBATALKAN'].includes(order.status)) {
@@ -2678,31 +3249,41 @@ router.post(
         }
 
         const hasSchedule = Boolean(b.plannedDate || b.plannedStartAt || b.plannedEndAt);
-        const plannedDate = b.plannedDate || null;
+        const plannedDate = toIsoDateOnly(b.plannedDate);
+        const plannedEndDate = plannedDate ? (toIsoDateOnly(b.plannedEndDate) || null) : null;
+        const confirmationStatus = b.confirmationStatus || 'CONFIRMED';
+        const requestedInspectorIds = [...new Set([
+          ...(Array.isArray(b.inspectorIds) ? b.inspectorIds : []),
+          ...(b.inspectorId ? [b.inspectorId] : [])
+        ].filter(Boolean))];
+        const singleInspectorId = requestedInspectorIds.length === 1 ? requestedInspectorIds[0] : null;
         const plannedStartAt = b.plannedStartAt ||
           (plannedDate && b.plannedStartTime
-            ? new Date(`${new Date(plannedDate).toISOString().slice(0, 10)}T${b.plannedStartTime}:00+07:00`)
+            ? new Date(`${plannedDate}T${b.plannedStartTime}:00+07:00`)
             : null);
         const plannedEndAt = b.plannedEndAt || null;
-        if (hasSchedule) assertScheduleWithinPoValidity(order, plannedDate || plannedStartAt, plannedDate || plannedEndAt);
+        if (hasSchedule) {
+          assertScheduleWithinPoValidity(order, plannedDate || plannedStartAt, plannedEndDate || plannedDate || plannedEndAt);
+        }
 
-        if (b.inspectorId && !['ADMIN_SISTEM', 'MARKETING'].includes(req.user.role)) {
+        if (requestedInspectorIds.length > 0 && !['ADMIN_SISTEM', 'MARKETING'].includes(req.user.role)) {
           throw new AppError(403, 'FORBIDDEN', 'Penugasan Inspector dilakukan oleh Marketing atau Admin Sistem.');
         }
-        if (b.inspectorId && !hasSchedule) {
+        if (requestedInspectorIds.length > 0 && !hasSchedule) {
           throw new AppError(409, 'SCHEDULE_REQUIRED', 'Tanggal aktivitas wajib ditetapkan sebelum penugasan Inspector.');
         }
-        if (b.inspectorId) {
-          await resolveActivityInspector(db, b.inspectorId, {
+        for (const inspId of requestedInspectorIds) {
+          await resolveActivityInspector(db, inspId, {
             categoryId: unit.category_id,
             scheduleDate: hasSchedule ? plannedDate || plannedStartAt : null
           });
           if (hasSchedule) {
             const conflicts = await findInspectorScheduleConflicts(db, {
-              inspectorId: b.inspectorId,
+              inspectorId: inspId,
               startAt: plannedStartAt,
               endAt: plannedEndAt,
-              plannedDate: plannedDate,
+              plannedDate,
+              plannedEndDate: plannedEndDate || plannedDate,
               plannedStartTime: b.plannedStartTime || null
             });
             if (conflicts.length) {
@@ -2722,13 +3303,14 @@ router.post(
         const { rows } = await db.query(
           `INSERT INTO inspection_activities
              (order_id, order_object_id, object_id, inspection_type_code, sequence_no,
-              planned_start_at, planned_end_at, planned_date, planned_start_time,
-              schedule_status, proposed_by, proposed_at,
+              planned_start_at, planned_end_at, planned_date, planned_end_date, planned_start_time,
+              schedule_status, confirmation_status, proposed_by, proposed_at,
               approved_by, approved_at, inspector_id, status, notes, created_by)
            VALUES ($1,$2,$3,$4,$5,$6,$7,
                    COALESCE($8::date, ($6::timestamptz AT TIME ZONE 'Asia/Jakarta')::date),
-                   COALESCE($9::time, ($6::timestamptz AT TIME ZONE 'Asia/Jakarta')::time),
-                   $10,$11,$12,$13,$14,$15,$16,$17,$18)
+                   $9::date,
+                   COALESCE($10::time, ($6::timestamptz AT TIME ZONE 'Asia/Jakarta')::time),
+                   $11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
            RETURNING *`,
           [
             id,
@@ -2739,19 +3321,29 @@ router.post(
             plannedStartAt,
             plannedEndAt,
             plannedDate,
+            plannedEndDate,
             b.plannedStartTime || null,
             scheduleStatus,
+            confirmationStatus,
             hasSchedule ? req.user.id : null,
             hasSchedule ? new Date() : null,
             hasSchedule ? req.user.id : null,
             hasSchedule ? new Date() : null,
-            b.inspectorId || null,
-            b.inspectorId ? 'DITUGASKAN' : activityStatus,
+            singleInspectorId,
+            requestedInspectorIds.length > 0 ? 'DITUGASKAN' : activityStatus,
             b.notes || null,
             req.user.id
           ]
         );
         const activity = rows[0];
+
+        if (requestedInspectorIds.length > 0) {
+          await replaceActivityTeamInspectors(db, {
+            activityId: activity.id,
+            inspectorIds: requestedInspectorIds,
+            actorId: req.user.id
+          });
+        }
 
         await recordActivityHistory(db, {
           activityId: activity.id,
@@ -2770,58 +3362,63 @@ router.post(
             toStatus: activity.status,
             scheduleStatus: 'DISETUJUI',
             note: 'Jadwal ditetapkan oleh Marketing/Admin',
-            snapshot: { date: activity.planned_date, startTime: activity.planned_start_time },
+            snapshot: { date: activity.planned_date, endDate: activity.planned_end_date, startTime: activity.planned_start_time },
             actorId: req.user.id
           });
         }
 
-        if (b.inspectorId) {
-          await db.query(
-            `UPDATE order_objects SET inspector_id = $1, updated_at = now()
-             WHERE order_id = $2 AND object_id = $3`,
-            [b.inspectorId, id, b.objectId]
-          );
-          await db.query(
-            `UPDATE inspections
-             SET inspector_id = $1, updated_at = now()
-             WHERE order_id = $2 AND object_id = $3 AND status = 'DRAF'`,
-            [b.inspectorId, id, b.objectId]
-          );
-          const { rows: inspUserRows } = await db.query(
-            `SELECT full_name, signer_title, signature_file_id FROM users WHERE id = $1`,
-            [b.inspectorId]
-          );
-          const inspUser = inspUserRows[0];
-          if (inspUser) {
+        if (requestedInspectorIds.length > 0) {
+          if (singleInspectorId) {
             await db.query(
-              `UPDATE bap_documents
-               SET inspector_signer_name = $1,
-                   inspector_signer_title = $2,
-                   inspector_signature_file_id = $3,
-                   inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
-                   updated_at = now()
-               WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'`,
-              [inspUser.full_name, inspUser.signer_title || 'Ahli K3 Spesialis', inspUser.signature_file_id || null, id, b.objectId]
+              `UPDATE order_objects SET inspector_id = $1, updated_at = now()
+               WHERE order_id = $2 AND object_id = $3`,
+              [singleInspectorId, id, b.objectId]
+            );
+            await db.query(
+              `UPDATE inspections
+               SET inspector_id = $1, updated_at = now()
+               WHERE order_id = $2 AND object_id = $3 AND status = 'DRAF' AND activity_id IS NULL`,
+              [singleInspectorId, id, b.objectId]
+            );
+            const { rows: inspUserRows } = await db.query(
+              `SELECT full_name, signer_title, signature_file_id FROM users WHERE id = $1`,
+              [singleInspectorId]
+            );
+            const inspUser = inspUserRows[0];
+            if (inspUser) {
+              await db.query(
+                `UPDATE bap_documents
+                 SET inspector_signer_name = $1,
+                     inspector_signer_title = $2,
+                     inspector_signature_file_id = $3,
+                     inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
+                     updated_at = now()
+                 WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'
+                   AND inspection_id IN (SELECT id FROM inspections WHERE activity_id IS NULL)`,
+                [inspUser.full_name, inspUser.signer_title || 'Ahli K3 Spesialis', inspUser.signature_file_id || null, id, b.objectId]
+              );
+            }
+            await ensureBapsForOrderUnits(db, { orderId: id, objectId: b.objectId });
+          }
+          for (const inspId of requestedInspectorIds) {
+            await db.query(
+              `INSERT INTO assignments (order_id, inspector_id, status, responded_at, reject_reason, assigned_by)
+               VALUES ($1, $2, 'DITERIMA', now(), NULL, $3)
+               ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA')
+               DO UPDATE SET status = 'DITERIMA', responded_at = COALESCE(assignments.responded_at, now()), reject_reason = NULL, assigned_by = EXCLUDED.assigned_by`,
+              [id, inspId, req.user.id]
+            );
+            await createNotification(
+              {
+                userId: inspId,
+                type: 'ASSIGNMENT_NEW',
+                title: `Penugasan Baru: ${order.po_number || order.order_no}`,
+                body: `Anda ditugaskan untuk ${typeRows[0].name} pada Booking ${order.po_number || order.order_no}. Penugasan langsung aktif dan siap dilaksanakan.`,
+                link: '/app/schedule'
+              },
+              db
             );
           }
-          await db.query(
-            `INSERT INTO assignments (order_id, inspector_id, status, responded_at, reject_reason, assigned_by)
-             VALUES ($1, $2, 'DITERIMA', now(), NULL, $3)
-             ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA')
-             DO UPDATE SET status = 'DITERIMA', responded_at = COALESCE(assignments.responded_at, now()), reject_reason = NULL, assigned_by = EXCLUDED.assigned_by`,
-            [id, b.inspectorId, req.user.id]
-          );
-          await ensureBapsForOrderUnits(db, { orderId: id, objectId: b.objectId });
-          await createNotification(
-            {
-              userId: b.inspectorId,
-              type: 'ASSIGNMENT_NEW',
-              title: `Penugasan Baru: ${order.po_number || order.order_no}`,
-              body: `Anda ditugaskan untuk ${typeRows[0].name} pada Booking ${order.po_number || order.order_no}. Penugasan langsung aktif dan siap dilaksanakan.`,
-              link: '/app/schedule'
-            },
-            db
-          );
         }
 
         await syncUnitStatusFromActivities(db, {
@@ -2865,8 +3462,16 @@ router.patch(
           throw new AppError(409, 'ACTIVITY_COMPLETED', 'Aktivitas yang sudah selesai tidak dapat diubah.');
         }
         await db.query(
-          'UPDATE inspection_activities SET notes = $1, updated_at = now() WHERE id = $2',
-          [req.body.notes ?? null, activityId]
+          `UPDATE inspection_activities
+           SET notes = COALESCE($1, notes),
+               confirmation_status = COALESCE($2, confirmation_status),
+               updated_at = now()
+           WHERE id = $3`,
+          [
+            req.body.notes !== undefined ? (req.body.notes ?? null) : null,
+            req.body.confirmationStatus || null,
+            activityId
+          ]
         );
         await recordActivityHistory(db, {
           activityId,
@@ -2891,13 +3496,16 @@ router.patch(
   async (req, res, next) => {
     try {
       const { id, activityId } = req.params;
-      const { plannedDate, plannedStartTime, startAt, endAt, reason } = req.body;
-      const scheduleStartAt = plannedDate && plannedStartTime
-        ? new Date(`${new Date(plannedDate).toISOString().slice(0, 10)}T${plannedStartTime}:00+07:00`)
+      const { plannedDate, plannedEndDate, plannedStartTime, startAt, endAt, confirmationStatus, reason } = req.body;
+      const dateOnly = toIsoDateOnly(plannedDate);
+      const endDateOnly = dateOnly ? (toIsoDateOnly(plannedEndDate) || null) : null;
+      const scheduleStartAt = dateOnly && plannedStartTime
+        ? new Date(`${dateOnly}T${plannedStartTime}:00+07:00`)
         : startAt || null;
-      const scheduleDate = plannedDate || startAt || null;
+      const scheduleDate = dateOnly || startAt || null;
 
       const updated = await withTransaction(async (db) => {
+        await db.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [id]);
         const cur = await loadActivityContext(db, id, activityId);
         const { rows: ordRows } = await db.query(
           'SELECT id, order_no, po_number, valid_from, valid_until FROM orders WHERE id = $1',
@@ -2907,7 +3515,7 @@ router.patch(
         if (['SELESAI', 'DIBATALKAN'].includes(cur.status)) {
           throw new AppError(400, 'ACTIVITY_CLOSED', 'Aktivitas yang selesai/dibatalkan tidak dapat dijadwalkan.');
         }
-        if (cur.inspection_id && cur.inspection_status !== 'DRAF') {
+        if (cur.field_work_started) {
           throw new AppError(
             409,
             'INSPECTION_ALREADY_RUNNING',
@@ -2917,7 +3525,7 @@ router.patch(
         if ((cur.planned_date || cur.planned_start_at) && (!reason || reason.trim().length < 3)) {
           throw new AppError(400, 'RESCHEDULE_REASON_REQUIRED', 'Alasan perubahan jadwal wajib diisi.');
         }
-        assertScheduleWithinPoValidity(order, scheduleDate, endAt);
+        assertScheduleWithinPoValidity(order, scheduleDate, endDateOnly || endAt || scheduleDate);
         if (cur.inspector_id) {
           await resolveActivityInspector(db, cur.inspector_id, {
             categoryId: cur.category_id,
@@ -2927,7 +3535,8 @@ router.patch(
             inspectorId: cur.inspector_id,
             startAt: scheduleStartAt,
             endAt: endAt || null,
-            plannedDate: plannedDate || null,
+            plannedDate: dateOnly,
+            plannedEndDate: endDateOnly || dateOnly,
             plannedStartTime: plannedStartTime || null,
             excludeActivityId: activityId
           });
@@ -2941,8 +3550,10 @@ router.patch(
            SET planned_start_at = $1,
                planned_end_at = $2,
                planned_date = COALESCE($3::date, ($1::timestamptz AT TIME ZONE 'Asia/Jakarta')::date),
+               planned_end_date = $7::date,
                planned_start_time = COALESCE($4::time, ($1::timestamptz AT TIME ZONE 'Asia/Jakarta')::time),
                schedule_status = 'DISETUJUI',
+               confirmation_status = COALESCE($8, confirmation_status),
                rejection_reason = NULL,
                proposed_by = $6,
                proposed_at = now(),
@@ -2951,8 +3562,8 @@ router.patch(
                status = CASE WHEN inspector_id IS NOT NULL THEN 'DITUGASKAN' ELSE 'TERJADWAL' END,
                updated_at = now()
            WHERE id = $5
-           RETURNING *, planned_date::text AS planned_date`,
-          [scheduleStartAt, endAt || null, plannedDate || null, plannedStartTime || null, activityId, req.user.id]
+           RETURNING *, planned_date::text AS planned_date, planned_end_date::text AS planned_end_date`,
+          [scheduleStartAt, endAt || null, dateOnly, plannedStartTime || null, activityId, req.user.id, endDateOnly, confirmationStatus || null]
         );
 
         await recordActivityHistory(db, {
@@ -3010,7 +3621,7 @@ router.patch(
   }
 );
 
-// Penugasan Inspector untuk satu aktivitas (langsung aktif tanpa tahap persetujuan jadwal).
+// Penugasan 1 atau tim Inspector untuk satu aktivitas (langsung aktif tanpa tahap persetujuan jadwal).
 router.post(
   '/:id/activities/:activityId/assign',
   authorize('ADMIN_SISTEM', 'MARKETING'),
@@ -3018,10 +3629,20 @@ router.post(
   async (req, res, next) => {
     try {
       const { id, activityId } = req.params;
-      const { inspectorId } = req.body;
+      const requestedIds = [...new Set(
+        (Array.isArray(req.body.inspectorIds)
+          ? req.body.inspectorIds
+          : [req.body.inspectorId]
+        ).filter(Boolean)
+      )];
+      const singleInspectorId = requestedIds.length === 1 ? requestedIds[0] : null;
 
       const updated = await withTransaction(async (db) => {
+        await db.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [id]);
         const cur = await loadActivityContext(db, id, activityId);
+        if (cur.field_work_started) {
+          throw new AppError(409, 'INSPECTION_ALREADY_RUNNING', 'Pemeriksaan atau BAP sudah dimulai. Inspector tidak dapat diganti.');
+        }
         if (!cur.planned_date && !cur.planned_start_at) {
           throw new AppError(409, 'SCHEDULE_REQUIRED', 'Tanggal aktivitas wajib ditetapkan sebelum penugasan Inspector.');
         }
@@ -3030,7 +3651,7 @@ router.post(
         }
 
         const prevInspectorId = cur.inspector_id || null;
-        if (prevInspectorId && prevInspectorId !== inspectorId) {
+        if (prevInspectorId && !requestedIds.includes(prevInspectorId)) {
           const { rows: submittedRows } = await db.query(
             `SELECT id FROM inspections
              WHERE (activity_id = $1 OR (order_id = $2 AND object_id = $3 AND activity_id IS NULL))
@@ -3048,122 +3669,111 @@ router.post(
           }
         }
 
-        const inspector = await resolveActivityInspector(db, inspectorId, {
-          categoryId: cur.category_id,
-          scheduleDate: cur.planned_date || cur.planned_start_at
-        });
-
-        const conflicts = await findInspectorScheduleConflicts(db, {
-          inspectorId,
-          startAt: cur.planned_start_at,
-          endAt: cur.planned_end_at,
-          plannedDate: cur.planned_date,
-          plannedStartTime: cur.planned_start_time,
-          excludeActivityId: activityId
-        });
-        if (conflicts[0]) {
-          throw new AppError(
-            409,
-            'SCHEDULE_CONFLICT',
-            `Jadwal bentrok: ${inspector.full_name} sudah memiliki agenda pada ${conflicts[0].order_no} (${new Date(conflicts[0].start_at).toLocaleString('id-ID')}).`
-          );
+        const resolvedInspectors = [];
+        for (const inspId of requestedIds) {
+          const inspector = await resolveActivityInspector(db, inspId, {
+            categoryId: cur.category_id,
+            scheduleDate: cur.planned_date || cur.planned_start_at
+          });
+          const conflicts = await findInspectorScheduleConflicts(db, {
+            inspectorId: inspId,
+            startAt: cur.planned_start_at,
+            endAt: cur.planned_end_at,
+            plannedDate: cur.planned_date,
+            plannedEndDate: cur.planned_end_date || cur.planned_date,
+            plannedStartTime: cur.planned_start_time,
+            excludeActivityId: activityId
+          });
+          if (conflicts[0]) {
+            throw new AppError(
+              409,
+              'SCHEDULE_CONFLICT',
+              `Jadwal bentrok: ${inspector.full_name} sudah memiliki agenda pada ${conflicts[0].order_no} (${new Date(conflicts[0].start_at).toLocaleString('id-ID')}).`
+            );
+          }
+          resolvedInspectors.push(inspector);
         }
 
+        const nextStatus = requestedIds.length > 0 ? 'DITUGASKAN' : 'TERJADWAL';
         const { rows } = await db.query(
           `UPDATE inspection_activities
            SET inspector_id = $1,
-               status = CASE WHEN status IN ('BELUM_DIJADWALKAN', 'MENUNGGU_PERSETUJUAN', 'TERJADWAL') THEN 'DITUGASKAN' ELSE status END,
+               status = CASE WHEN status IN ('BELUM_DIJADWALKAN', 'MENUNGGU_PERSETUJUAN', 'TERJADWAL', 'DITUGASKAN') THEN $3 ELSE status END,
                updated_at = now()
            WHERE id = $2
            RETURNING *`,
-          [inspectorId, activityId]
+          [singleInspectorId, activityId, nextStatus]
         );
+
+        await replaceActivityTeamInspectors(db, {
+          activityId,
+          inspectorIds: requestedIds,
+          actorId: req.user.id
+        });
 
         await db.query(
           `UPDATE order_objects
            SET inspector_id = $1, updated_at = now()
            WHERE order_id = $2 AND object_id = $3`,
-          [inspectorId, id, cur.object_id]
+          [singleInspectorId, id, cur.object_id]
         );
 
-        await db.query(
-          `UPDATE inspections
-           SET inspector_id = $1, updated_at = now()
-           WHERE (activity_id = $2 OR (order_id = $3 AND object_id = $4 AND activity_id IS NULL))
-             AND status = 'DRAF'`,
-          [inspectorId, activityId, id, cur.object_id]
-        );
-        await db.query(
-          `UPDATE bap_documents
-           SET inspector_signer_name = $1,
-               inspector_signer_title = $2,
-               inspector_signature_file_id = $3,
-               inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
-               updated_at = now()
-           WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'`,
-          [inspector.full_name, inspector.signer_title || 'Ahli K3 Spesialis', inspector.signature_file_id || null, id, cur.object_id]
-        );
-        await ensureBapsForOrderUnits(db, { orderId: id, objectId: cur.object_id });
-
-        await db.query(
-          `INSERT INTO assignments (order_id, inspector_id, status, responded_at, reject_reason, assigned_by)
-           VALUES ($1, $2, 'DITERIMA', now(), NULL, $3)
-           ON CONFLICT (order_id, inspector_id) WHERE status IN ('MENUNGGU', 'DITERIMA')
-           DO UPDATE SET status = 'DITERIMA', responded_at = COALESCE(assignments.responded_at, now()), reject_reason = NULL, assigned_by = EXCLUDED.assigned_by`,
-          [id, inspectorId, req.user.id]
-        );
-
-        if (prevInspectorId && prevInspectorId !== inspectorId) {
-          const { rows: stillUsed } = await db.query(
-            `SELECT 1 FROM inspection_activities WHERE order_id = $1 AND id <> $2 AND inspector_id = $3 AND status <> 'DIBATALKAN'
-             UNION
-             SELECT 1 FROM order_objects WHERE order_id = $1 AND object_id <> $4 AND inspector_id = $3
-             LIMIT 1`,
-            [id, activityId, prevInspectorId, cur.object_id]
+        if (singleInspectorId) {
+          const singleInspector = resolvedInspectors[0];
+          await db.query(
+            `UPDATE inspections
+             SET inspector_id = $1, updated_at = now()
+             WHERE (activity_id = $2 OR (order_id = $3 AND object_id = $4 AND activity_id IS NULL))
+               AND status = 'DRAF'`,
+            [singleInspectorId, activityId, id, cur.object_id]
           );
-          if (!stillUsed[0]) {
-            await db.query(
-              `UPDATE assignments
-               SET status = 'DIBATALKAN', responded_at = now(), reject_reason = 'Diganti oleh pemberi tugas'
-               WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA')`,
-              [id, prevInspectorId]
-            );
-            await createNotification(
-              {
-                userId: prevInspectorId,
-                type: 'ASSIGNMENT_REASSIGNED',
-                title: `Perubahan Penugasan: ${cur.object_name}`,
-                body: `Penugasan Anda untuk ${cur.inspection_type_name} pada Booking ${cur.po_number || cur.order_no} telah dialihkan kepada petugas lain oleh pemberi tugas.`,
-                link: '/app/orders'
-              },
-              db
-            );
-          }
+          await db.query(
+            `UPDATE bap_documents
+             SET inspector_signer_name = $1,
+                 inspector_signer_title = $2,
+                 inspector_signature_file_id = $3,
+                 inspector_signed_at = CASE WHEN $3::uuid IS NOT NULL THEN COALESCE(inspector_signed_at, now()) ELSE NULL END,
+                 updated_at = now()
+             WHERE order_id = $4 AND object_id = $5 AND status = 'DRAF'`,
+            [singleInspector.full_name, singleInspector.signer_title || 'Ahli K3 Spesialis', singleInspector.signature_file_id || null, id, cur.object_id]
+          );
+          await ensureBapsForOrderUnits(db, { orderId: id, objectId: cur.object_id });
         }
 
-        const isReassigned = Boolean(prevInspectorId && prevInspectorId !== inspectorId);
+        await reconcileOrderAssignments(db, {
+          orderId: id,
+          actorId: req.user.id,
+          orderLabel: cur.po_number || cur.order_no
+        });
+
+        const isReassigned = Boolean(prevInspectorId && !requestedIds.includes(prevInspectorId));
+        const assignedNames = resolvedInspectors.map((i) => i.full_name).join(', ') || 'Belum ditentukan';
         await recordActivityHistory(db, {
           activityId,
           action: isReassigned ? 'INSPECTOR_REASSIGNED' : 'INSPECTOR_ASSIGNED',
           fromStatus: cur.status,
           toStatus: rows[0].status,
-          note: isReassigned
-            ? `Petugas diganti menjadi ${inspector.full_name}`
-            : `Ditugaskan kepada ${inspector.full_name}`,
-          snapshot: { inspectorId, previousInspectorId: prevInspectorId },
+          note: requestedIds.length === 0
+            ? 'Penugasan tim dikosongkan (?)'
+            : isReassigned
+              ? `Petugas diganti menjadi ${assignedNames}`
+              : `Ditugaskan kepada ${assignedNames}`,
+          snapshot: { inspectorIds: requestedIds, previousInspectorId: prevInspectorId },
           actorId: req.user.id
         });
 
-        await createNotification(
-          {
-            userId: inspectorId,
-            type: 'ASSIGNMENT_NEW',
-            title: `Penugasan Baru: ${cur.object_name}`,
-            body: `Anda ditugaskan untuk ${cur.inspection_type_name} pada Booking ${cur.po_number || cur.order_no}. Penugasan langsung aktif dan siap dilaksanakan.`,
-            link: '/app/schedule'
-          },
-          db
-        );
+        for (const insp of resolvedInspectors) {
+          await createNotification(
+            {
+              userId: insp.id,
+              type: 'ASSIGNMENT_NEW',
+              title: `Penugasan Baru: ${cur.object_name}`,
+              body: `Anda ditugaskan untuk ${cur.inspection_type_name} pada Booking ${cur.po_number || cur.order_no}. Penugasan langsung aktif dan siap dilaksanakan.`,
+              link: '/app/schedule'
+            },
+            db
+          );
+        }
 
         await syncUnitStatusFromActivities(db, {
           orderId: id,
@@ -3177,7 +3787,7 @@ router.post(
             action: 'ORDER_ACTIVITY_ASSIGN',
             entity: 'inspection_activities',
             entityId: activityId,
-            summary: { orderId: id, inspectorId },
+            summary: { orderId: id, inspectorIds: requestedIds },
             ip: req.ip
           },
           db

@@ -1,3 +1,4 @@
+import { hasActivityTeams } from '../../services/inspection-activities.js';
 import { documentFilename } from '../../utils/document-filename.js';
 import { publishedLhppSql } from '../../services/lhpp-status.js';
 import crypto from 'node:crypto';
@@ -157,6 +158,12 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
         [unit.order_id, unit.object_id]
       );
       const activeActivityId = activeActRows[0]?.id || null;
+      if (activeActivityId && !activeActRows[0].inspector_id) {
+        const team = await db.query(
+          'SELECT 1 FROM inspection_activity_inspectors WHERE activity_id = $1 LIMIT 1', [activeActivityId]
+        );
+        if (team.rowCount) continue;
+      }
 
       if (inspection && !inspection.activity_id && activeActivityId) {
         const { rows: actTaken } = await db.query(
@@ -174,7 +181,7 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
 
       if (!inspection) {
         let inspectorId = unit.unit_inspector_id || activeActRows[0]?.inspector_id || null;
-        if (!inspectorId) {
+        if (!inspectorId && !(await hasActivityTeams(db, unit.order_id))) {
           const { rows: asgRows } = await db.query(
             `SELECT inspector_id FROM assignments
              WHERE order_id = $1 AND status IN ('MENUNGGU', 'DITERIMA') AND inspector_id IS NOT NULL
@@ -259,7 +266,7 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
         manufacture_year: unit.manufacture_year || '',
         serial_number: unit.serial_number || '',
         capacity: unit.capacity || '',
-        install_location: unit.install_location || unit.client_address || '',
+        install_location: unit.install_location || '',
         bap_no: bapNo,
         notes: unit.unit_notes || ''
       };
@@ -323,7 +330,7 @@ export async function fetchFullBapContext(db, id) {
                                WHEN '36' THEN 'Banten'
                                ELSE p.name END, '')) AS location_city,
             t.name AS object_name, t.brand, t.model, t.manufacturer,
-            t.serial_number, t.manufacture_year, t.capacity, t.capacity_unit,
+            COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number, t.manufacture_year, t.capacity, t.capacity_unit,
             t.install_location, t.previous_permit_no, t.attributes,
             COALESCE(eq.domain_code, oc.code) AS domain_code,
             eq.name AS equipment_type_name,
@@ -382,6 +389,12 @@ export async function fetchFullBapContext(db, id) {
     bap.document_data && typeof bap.document_data === 'object' && !Array.isArray(bap.document_data)
       ? bap.document_data
       : {};
+
+  // Draf otomatis dapat masih menyimpan tanda kosong dari Booking.
+  const untouchedDraft = !bap.created_by && revRes.rows.length === 0 && !bap.client_signed_at;
+  if (bap.status === 'DRAF' && (!overrides.serial_number || overrides.serial_number === '-' || untouchedDraft) && bap.serial_number) {
+    overrides.serial_number = bap.serial_number;
+  }
 
   const assignedInspectorName = bap.activity_inspector_name || bap.inspector_name;
   const hasExplicitCustomBapSignature = Boolean(
@@ -462,6 +475,16 @@ export async function canAccessBap(db, bap, user) {
   if (!['AHLI_K3', 'INSPECTOR'].includes(user.role)) return false;
   if (bap.inspector_id === user.id) return true;
   if (bap.object_id && bap.inspector_id) return false;
+  if (bap.object_id) {
+    const { rows: teamRows } = await db.query(
+      `SELECT 1 FROM inspection_activity_inspectors iai
+       JOIN inspection_activities ia ON ia.id = iai.activity_id
+       WHERE ia.order_id = $1 AND ia.object_id = $2 AND iai.inspector_id = $3 AND ia.status <> 'DIBATALKAN'
+       LIMIT 1`,
+      [bap.order_id, bap.object_id, user.id]
+    );
+    if (teamRows[0]) return true;
+  }
   const { rows } = await db.query(
     `SELECT 1 FROM assignments
      WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU','DITERIMA')
@@ -499,7 +522,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
 
     const bap = await withTransaction(async (db) => {
       const { rows: ordRows } = await db.query(
-        'SELECT id, order_no, po_number, client_id FROM orders WHERE id = $1',
+        'SELECT id, order_no, po_number, client_id FROM orders WHERE id = $1 FOR UPDATE',
         [orderId]
       );
       const order = ordRows[0];
@@ -508,7 +531,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
       let activity = null;
       if (activityId) {
         const { rows } = await db.query(
-          'SELECT * FROM inspection_activities WHERE id = $1 AND order_id = $2',
+          'SELECT * FROM inspection_activities WHERE id = $1 AND order_id = $2 FOR UPDATE',
           [activityId, orderId]
         );
         activity = rows[0];
@@ -517,10 +540,14 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
         const { rows } = await db.query(
           `SELECT * FROM inspection_activities
            WHERE order_id = $1 AND object_id = $2 AND status <> 'DIBATALKAN'
-           ORDER BY sequence_no DESC LIMIT 1`,
+           ORDER BY sequence_no DESC LIMIT 1
+           FOR UPDATE`,
           [orderId, objectId]
         );
         activity = rows[0] || null;
+      }
+      if (activity?.status === 'DIBATALKAN' || (activity && objectId && activity.object_id !== objectId)) {
+        throw new AppError(409, 'ACTIVITY_MISMATCH', 'Aktivitas tidak sesuai dengan unit atau sudah dibatalkan.');
       }
       const resolvedObjectId = activity?.object_id || objectId;
       if (!resolvedObjectId) {
@@ -540,19 +567,51 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
       const unit = unitRows[0];
       if (!unit) throw new AppError(404, 'UNIT_NOT_FOUND', 'Unit alat tidak terdaftar pada Booking ini.');
 
-      if (['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+      const isFieldInspector = ['AHLI_K3', 'INSPECTOR'].includes(req.user.role);
+      if (activity && !activity.inspector_id && !isFieldInspector) {
+        const team = await db.query('SELECT 1 FROM inspection_activity_inspectors WHERE activity_id = $1 LIMIT 1', [activity.id]);
+        if (team.rowCount) throw new AppError(409, 'TEAM_PENDING', 'Tunggu Inspector memulai unit ini sebelum menyiapkan BAP.');
+      }
+      if (isFieldInspector) {
         const assignedInspectorId = activity?.inspector_id || unit.unit_inspector_id || null;
         if (assignedInspectorId && assignedInspectorId !== req.user.id) {
           throw new AppError(403, 'FORBIDDEN', 'Anda tidak ditugaskan untuk menyiapkan BAP pada unit ini.');
         }
         const ownsActivity = assignedInspectorId === req.user.id;
+        let inActivityTeam = false;
+        let hasActivityTeam = false;
+        if (activity?.id) {
+          const { rows: anyTeam } = await db.query(
+            'SELECT 1 FROM inspection_activity_inspectors WHERE activity_id = $1 LIMIT 1',
+            [activity.id]
+          );
+          hasActivityTeam = Boolean(anyTeam[0]);
+          if (hasActivityTeam) {
+            const { rows: member } = await db.query(
+              'SELECT 1 FROM inspection_activity_inspectors WHERE activity_id = $1 AND inspector_id = $2 LIMIT 1',
+              [activity.id, req.user.id]
+            );
+            inActivityTeam = Boolean(member[0]);
+          }
+        }
         const { rows: asgRows } = await db.query(
           `SELECT 1 FROM assignments
            WHERE order_id = $1 AND inspector_id = $2 AND status IN ('MENUNGGU', 'DITERIMA') LIMIT 1`,
           [orderId, req.user.id]
         );
-        if (!ownsActivity && !asgRows[0]) {
+        if (!ownsActivity && (hasActivityTeam ? !inActivityTeam : !asgRows[0] || await hasActivityTeams(db, orderId))) {
           throw new AppError(403, 'FORBIDDEN', 'Anda tidak ditugaskan untuk menyiapkan BAP pada unit ini.');
+        }
+        if (activity && !activity.inspector_id) {
+          await db.query(
+            `UPDATE inspection_activities SET inspector_id = $1, updated_at = now() WHERE id = $2 AND inspector_id IS NULL`,
+            [req.user.id, activity.id]
+          );
+          activity.inspector_id = req.user.id;
+          await db.query(
+            `UPDATE order_objects SET inspector_id = $1, updated_at = now() WHERE order_id = $2 AND object_id = $3 AND inspector_id IS NULL`,
+            [req.user.id, orderId, resolvedObjectId]
+          );
         }
       }
 
@@ -565,6 +624,10 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
         [orderId, resolvedObjectId, activity?.id || null]
       );
       if (existingBap[0]) {
+        const existing = await fetchFullBapContext(db, existingBap[0].id);
+        if (isFieldInspector && existing.inspector_id !== req.user.id) {
+          throw new AppError(403, 'FORBIDDEN', 'BAP unit ini sudah ditangani Inspector lain.');
+        }
         if (activity) {
           await db.query(
             `UPDATE inspections i
@@ -585,6 +648,9 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
         activity ? [activity.id] : [orderId, resolvedObjectId]
       );
       let inspection = inspectionRows[0];
+      if (isFieldInspector && inspection?.inspector_id && inspection.inspector_id !== req.user.id) {
+        throw new AppError(403, 'FORBIDDEN', 'Pemeriksaan unit ini sudah ditangani Inspector lain.');
+      }
 
       if (!inspection) {
         const { rows: verRows } = await db.query(
@@ -611,7 +677,7 @@ router.post('/prepare', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM', 'ADMIN
         const { rows: createdInsp } = await db.query(
           `INSERT INTO inspections (order_id, object_id, activity_id, template_version_id, inspector_id, status)
            VALUES ($1, $2, $3, $4, $5, 'DRAF') RETURNING *`,
-          [orderId, resolvedObjectId, activity?.id || null, verRows[0].id, req.user.id]
+          [orderId, resolvedObjectId, activity?.id || null, verRows[0].id, activity?.inspector_id || unit.unit_inspector_id || req.user.id]
         );
         inspection = createdInsp[0];
       }
@@ -758,6 +824,7 @@ router.get('/', async (req, res, next) => {
           OR lower(coalesce(o.po_number,'')) LIKE $${params.length}
           OR lower(c.name) LIKE $${params.length}
           OR lower(t.name) LIKE $${params.length}
+          OR lower(coalesce(i.general_data->>'serial_number','')) LIKE $${params.length}
           OR lower(coalesce(t.serial_number,'')) LIKE $${params.length}
           OR lower(coalesce(b.client_signer_name,'')) LIKE $${params.length})`
       );
@@ -782,7 +849,7 @@ router.get('/', async (req, res, next) => {
               c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
               COALESCE(b.client_signer_name, cc.name) AS contact_name,
               COALESCE(cc.phone, c.phone) AS contact_phone,
-              t.name AS object_name, t.serial_number, t.capacity, t.install_location,
+              t.name AS object_name, COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number, t.capacity, t.install_location,
               oc.code AS category_code, oc.name AS category_name,
               COALESCE(u_act.full_name, u.full_name) AS inspector_name,
               CASE

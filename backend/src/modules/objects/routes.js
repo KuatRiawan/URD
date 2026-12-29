@@ -27,7 +27,7 @@ const objectSchema = Joi.object({
   brand: Joi.string().max(120).allow('', null),
   manufacturer: Joi.string().max(160).allow('', null),
   model: Joi.string().max(120).allow('', null),
-  serialNumber: Joi.string().min(1).max(120).required(),
+  serialNumber: Joi.string().max(120).allow('', null).default('-'),
   manufactureYear: Joi.number().integer().min(1900).max(2100).allow(null),
   yearOfManufacture: Joi.number().integer().min(1900).max(2100).allow(null),
   capacity: Joi.alternatives().try(Joi.string().max(100), Joi.number()).allow('', null),
@@ -444,17 +444,20 @@ router.post(
   async (req, res, next) => {
     try {
       const b = req.body;
-      const dupCheck = await query(
-        `SELECT id FROM test_objects
-         WHERE client_id = $1 AND lower(btrim(serial_number)) = lower(btrim($2))`,
-        [b.clientId, b.serialNumber]
-      );
-      if (dupCheck.rows[0]) {
-        throw new AppError(
-          409,
-          'DUPLICATE_SERIAL_NUMBER',
-          `Objek dengan nomor seri "${b.serialNumber.trim()}" sudah terdaftar untuk klien ini.`
+      const normalizedSerial = b.serialNumber && b.serialNumber.trim() ? b.serialNumber.trim() : '-';
+      if (normalizedSerial !== '-') {
+        const dupCheck = await query(
+          `SELECT id FROM test_objects
+           WHERE client_id = $1 AND lower(btrim(serial_number)) = lower(btrim($2))`,
+          [b.clientId, normalizedSerial]
         );
+        if (dupCheck.rows[0]) {
+          throw new AppError(
+            409,
+            'DUPLICATE_SERIAL_NUMBER',
+            `Objek dengan nomor seri "${normalizedSerial}" sudah terdaftar untuk klien ini.`
+          );
+        }
       }
 
       let finalCategoryId = b.categoryId;
@@ -499,7 +502,7 @@ router.post(
             b.brand || b.manufacturer || null,
             b.manufacturer || b.brand || null,
             b.model || null,
-            b.serialNumber.trim(),
+            normalizedSerial,
             b.manufactureYear || b.yearOfManufacture || null,
             b.capacity || null,
             b.capacityUnit || null,
@@ -540,18 +543,21 @@ router.patch(
     try {
       const { id } = req.params;
       const b = req.body;
+      const normalizedSerial = b.serialNumber && b.serialNumber.trim() ? b.serialNumber.trim() : '-';
 
-      const dupCheck = await query(
-        `SELECT id FROM test_objects
-         WHERE client_id = $1 AND lower(btrim(serial_number)) = lower(btrim($2)) AND id <> $3`,
-        [b.clientId, b.serialNumber, id]
-      );
-      if (dupCheck.rows[0]) {
-        throw new AppError(
-          409,
-          'DUPLICATE_SERIAL_NUMBER',
-          `Objek dengan nomor seri "${b.serialNumber.trim()}" sudah terdaftar untuk klien ini.`
+      if (normalizedSerial !== '-') {
+        const dupCheck = await query(
+          `SELECT id FROM test_objects
+           WHERE client_id = $1 AND lower(btrim(serial_number)) = lower(btrim($2)) AND id <> $3`,
+          [b.clientId, normalizedSerial, id]
         );
+        if (dupCheck.rows[0]) {
+          throw new AppError(
+            409,
+            'DUPLICATE_SERIAL_NUMBER',
+            `Objek dengan nomor seri "${normalizedSerial}" sudah terdaftar untuk klien ini.`
+          );
+        }
       }
 
       let finalCategoryId = b.categoryId;
@@ -602,7 +608,7 @@ router.patch(
             b.brand || b.manufacturer || null,
             b.manufacturer || b.brand || null,
             b.model || null,
-            b.serialNumber.trim(),
+            normalizedSerial,
             b.manufactureYear || b.yearOfManufacture || null,
             b.capacity || null,
             b.capacityUnit || null,

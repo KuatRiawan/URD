@@ -30,7 +30,8 @@ import {
   TableRow,
   TableCell
 } from '../../../components/ui/TableWrapper.jsx';
-import { LoadingState, EmptyState, ErrorBanner } from '../../../components/feedback/StateViews.jsx';
+import { LoadingState, EmptyState, ErrorBanner, PaginationBar } from '../../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { DocxPreviewModal } from '../../inspections/components/DocxPreviewModal.jsx';
 import { TemplateDocxUploadModal } from './TemplateDocxUploadModal.jsx';
 
@@ -142,6 +143,12 @@ export function LhppTemplatesSection() {
       return true;
     });
   }, [templates, domainFilter, formatFilter, searchQuery]);
+
+  const templatePagination = useClientPagination(
+    filteredTemplates,
+    15,
+    `${domainFilter}|${formatFilter}|${searchQuery}`
+  );
 
   // Handle open create modal
   const handleOpenCreate = () => {
@@ -425,7 +432,7 @@ export function LhppTemplatesSection() {
             </tr>
           </TableHead>
           <TableBody>
-            {filteredTemplates.map((tpl) => {
+            {templatePagination.paginatedItems.map((tpl) => {
               const activeVer = tpl.active_version;
               return (
                 <TableRow key={tpl.id}>
@@ -531,6 +538,15 @@ export function LhppTemplatesSection() {
             })}
           </TableBody>
         </TableWrapper>
+      )}
+      {!loading && !error && templatePagination.total > 0 && (
+        <PaginationBar
+          page={templatePagination.page}
+          limit={templatePagination.limit}
+          total={templatePagination.total}
+          onPageChange={templatePagination.setPage}
+          itemLabel="template"
+        />
       )}
 
       {/* Modal Tambah Template Baru */}

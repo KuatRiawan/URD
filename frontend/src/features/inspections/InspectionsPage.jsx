@@ -13,7 +13,8 @@ import {
   CalendarBlank
 } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
-import { EmptyState, ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
+import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../lib/hooks/useClientPagination.js';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -166,6 +167,12 @@ export function InspectionsPage() {
       return matchPo || matchOrder || matchClient || matchObj || matchSn || matchInspector;
     });
   }, [inspections, searchQuery, statusFilter]);
+
+  const inspectionPagination = useClientPagination(
+    filteredInspections,
+    15,
+    `${statusFilter}|${searchQuery}`
+  );
 
   const handleSelectOrder = async (orderId) => {
     setStartForm((prev) => ({ ...prev, orderId, objectId: '' }));
@@ -436,7 +443,7 @@ export function InspectionsPage() {
             <>
               {/* TAMPILAN MOBILE: Kartu Objek Uji K3 (React-Native-UI-Templates style) */}
               <div className="sm:hidden space-y-3">
-                {filteredInspections.map((item) => {
+                {inspectionPagination.paginatedItems.map((item) => {
                   const isDraft = item.status === 'DRAF';
                   return (
                     <div
@@ -553,7 +560,7 @@ export function InspectionsPage() {
                     </tr>
                   </TableHead>
                   <TableBody>
-                    {filteredInspections.map((item) => (
+                    {inspectionPagination.paginatedItems.map((item) => (
                       <TableRow key={item.id} isClickable onClick={() => openInspectionModal(item.id)}>
                         <TableCell className="text-xs">
                           <div className="font-mono font-bold text-[#C81E1E] dark:text-red-400">
@@ -629,6 +636,13 @@ export function InspectionsPage() {
                   </TableBody>
                 </TableWrapper>
               </div>
+              <PaginationBar
+                page={inspectionPagination.page}
+                limit={inspectionPagination.limit}
+                total={inspectionPagination.total}
+                onPageChange={inspectionPagination.setPage}
+                itemLabel="pemeriksaan"
+              />
             </>
           )}
         </div>

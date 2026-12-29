@@ -1,3 +1,4 @@
+import { buildActionCounts } from './actionCounts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
@@ -110,76 +111,7 @@ function LayoutShell() {
         const queueData = queueRes.status === 'fulfilled' ? queueRes.value?.data : null;
         if (!summaryData && !queueData) return;
 
-        const m = summaryData?.metrics || {};
-        const pipeline = m.documentPipeline || {};
-        const queueTypes = new Set((queueData?.items || []).map((item) => item.type));
-
-        const assignedPending = Array.isArray(summaryData?.assignedUnits)
-          ? summaryData.assignedUnits.some((u) => !['FINAL', 'SELESAI'].includes(u.lhpp_status || u.status))
-          : false;
-
-        const newOrders = Number(m.newOrders || 0) > 0;
-        const unassignedSchedules =
-          Number(m.unassignedSchedules ?? pipeline.unassigned_schedules ?? 0) > 0;
-        const skpAlert = Number(m.expiringSkpCount || 0) + Number(m.expiredSkpCount || 0) > 0;
-
-        const lhppAdminReview =
-          Number(m.lhppWaitingAdminReview ?? m.lhppWaitingReview ?? 0) > 0;
-        const lhppRevision = Number(m.lhppReturned ?? m.returnedLhpp ?? m.revisionUnits ?? 0) > 0;
-        const lhppAk3 = Number(m.lhppWaitingAk3 || 0) > 0;
-        const lhppDist = Number(m.lhppWaitingDistribution || 0) > 0;
-
-        const bapDraft = Number(m.bapDraft ?? m.draftBap ?? pipeline.bap_draft ?? 0) > 0;
-        const distPending =
-          Number(m.distPending ?? pipeline.dist_pending ?? 0) > 0 ||
-          queueTypes.has('DOCUMENT_DISTRIBUTION');
-        const suketUnregistered =
-          Number(m.suketUnregistered ?? pipeline.suket_unregistered ?? 0) > 0 ||
-          queueTypes.has('SUKET_RECORDING');
-        const suketDraft = Number(m.suketDraft ?? pipeline.suket_draft ?? 0) > 0;
-        const suketExpiring =
-          Number(m.suketExpiring30d || 0) > 0 ||
-          Number(m.pendingFollowups || 0) > 0 ||
-          queueTypes.has('SUKET_EXPIRING');
-
-        const openIssues = Number(m.openIssues || 0) > 0;
-        const highIssues = Number(m.highPriorityIssues || 0) > 0;
-
-        setPendingDots({
-          '/app/dashboard': assignedPending,
-          // PO & Order Masuk
-          '/app/orders': newOrders,
-          '/app/orders?status=ORDER_BARU': newOrders,
-          // Jadwal & Penugasan K3
-          '/app/schedule': unassignedSchedules || skpAlert,
-          '/app/schedule?status=UNASSIGNED': unassignedSchedules,
-          '/app/schedule?tab=skp': skpAlert,
-          // Dokumen LHPP
-          '/app/lhpp': lhppAdminReview || lhppRevision || lhppAk3 || lhppDist,
-          '/app/lhpp?status=MENUNGGU_REVIEW_ADMIN': lhppAdminReview,
-          '/app/lhpp?status=REVISI_INSPECTOR': lhppRevision,
-          '/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3': lhppAk3,
-          '/app/lhpp?status=MENUNGGU_DISTRIBUSI_ADMIN': lhppDist,
-          // Berita Acara (BAP)
-          '/app/bap': bapDraft,
-          '/app/bap?status=DRAF': bapDraft,
-          // Distribusi & BAST
-          '/app/distributions': distPending,
-          '/app/distributions?status=SIAP_DIKIRIM': distPending,
-          // Registri Suket Disnaker
-          '/app/suket': suketUnregistered || suketDraft || suketExpiring,
-          '/app/suket?view=register': suketUnregistered,
-          '/app/suket?status=BERKAS_DISIAPKAN': suketDraft,
-          '/app/suket?status=EXPIRING_SOON': suketExpiring,
-          // Kendala Operasional
-          '/app/issues': openIssues,
-          '/app/issues?tab=ACTION_NEEDED': openIssues,
-          '/app/issues?tab=HIGH_PRIORITY': highIssues,
-          // Pengingat Suket Klien
-          '/app/reminders': suketExpiring || skpAlert,
-          '/app/reminders?tab=expiring': suketExpiring,
-          '/app/reminders?tab=skp': skpAlert
-        });
+        setPendingDots(buildActionCounts(user?.role, summaryData, queueData));
       });
     };
 
@@ -240,7 +172,7 @@ function LayoutShell() {
       window.removeEventListener('urd:work-updated', handleWorkUpdated);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, []);
+  }, [user?.role]);
 
   const handleLogout = async () => {
     setUserMenuOpen(false);

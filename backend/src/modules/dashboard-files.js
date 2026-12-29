@@ -1,3 +1,4 @@
+import { legacyOrderAssignmentSql } from '../services/inspection-activities.js';
 import { incompleteDocumentsSql } from '../services/workflow.js';
 import { readReportSource } from '../services/report-source.js';
 import { publishedLhppSql, reviewStatusSql } from '../services/lhpp-status.js';
@@ -10,6 +11,23 @@ import { computeInspectorDuration, toJakartaDateKey } from '../services/duration
 import { resolveAttachmentPath } from '../storage/file-storage.js';
 import { escapeCsvCell } from '../utils/csv.js';
 import { AppError } from '../utils/http.js';
+
+// Satu Booking tanpa tanggal dihitung sekali; jadwal tanpa tim dihitung per kunjungan.
+const scheduleActionsSql = `
+  (SELECT count(DISTINCT oo.order_id)::int
+   FROM order_objects oo JOIN orders o ON o.id = oo.order_id
+   LEFT JOIN inspection_activities ia ON ia.order_object_id = oo.id AND ia.status <> 'DIBATALKAN'
+   WHERE o.status NOT IN ('SELESAI','DIBATALKAN') AND oo.unit_status NOT IN ('SELESAI','DIBATALKAN')
+     AND ia.planned_date IS NULL AND ia.status IS DISTINCT FROM 'SELESAI') AS awaiting_schedule,
+  (SELECT count(DISTINCT (ia.order_id, ia.planned_date, ia.planned_end_date,
+                        to_char(ia.planned_start_time, 'HH24:MI'), coalesce(ia.confirmation_status, 'CONFIRMED')))::int
+   FROM inspection_activities ia JOIN orders o ON o.id = ia.order_id
+   JOIN order_objects oo ON oo.id = ia.order_object_id
+   WHERE o.status NOT IN ('SELESAI','DIBATALKAN') AND oo.unit_status NOT IN ('SELESAI','DIBATALKAN')
+     AND ia.planned_date IS NOT NULL AND ia.status NOT IN ('SELESAI','DIBATALKAN')
+     AND ia.inspector_id IS NULL AND NOT EXISTS (
+       SELECT 1 FROM inspection_activity_inspectors member WHERE member.activity_id = ia.id
+     )) AS unassigned_schedules`;
 
 const router = Router();
 router.use(authenticate);
@@ -36,25 +54,21 @@ async function inspectorCanAccessAttachment(file, inspectorId) {
     INSPECTION_FINDING: `SELECT EXISTS (
       SELECT 1 FROM inspections i
       LEFT JOIN inspection_findings f ON f.inspection_id = i.id
-      LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
-      WHERE (i.id = $1 OR f.id = $1) AND (i.inspector_id = $2 OR oo.inspector_id = $2)
+      WHERE (i.id = $1 OR f.id = $1) AND i.inspector_id = $2
     ) AS allowed`,
     INSPECTION_SIGNATURE: `SELECT EXISTS (
       SELECT 1 FROM inspections i
-      LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
-      WHERE i.id = $1 AND (i.inspector_id = $2 OR oo.inspector_id = $2)
+      WHERE i.id = $1 AND i.inspector_id = $2
     ) AS allowed`,
     BAP_SIGNATURE: `SELECT EXISTS (
       SELECT 1 FROM bap_documents b
       JOIN inspections i ON i.id = b.inspection_id
-      LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
-      WHERE b.id = $1 AND (i.inspector_id = $2 OR oo.inspector_id = $2)
+      WHERE b.id = $1 AND i.inspector_id = $2
     ) AS allowed`,
     BAP_PDF: `SELECT EXISTS (
       SELECT 1 FROM bap_documents b
       JOIN inspections i ON i.id = b.inspection_id
-      LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
-      WHERE b.id = $1 AND (i.inspector_id = $2 OR oo.inspector_id = $2)
+      WHERE b.id = $1 AND i.inspector_id = $2
     ) AS allowed`,
     LHPP_PDF: `SELECT EXISTS (
       SELECT 1 FROM lhpp_documents l
@@ -267,7 +281,7 @@ router.get('/summary', async (req, res, next) => {
           [req.user.id]
         ),
         query(
-          `SELECT count(*) FILTER (WHERE l.status IN ('DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'))::int AS returned_count,
+          `SELECT count(*) FILTER (WHERE i.inspector_id = $1 AND l.status IN ('DIKEMBALIKAN', 'REVISI_INSPECTOR', 'PERLU_REVISI'))::int AS returned_count,
                   count(*) FILTER (WHERE l.status = 'MENUNGGU_PENGESAHAN_AK3' AND l.specialist_ak3_id = $1)::int AS waiting_ak3_count,
                   count(*) FILTER (WHERE l.status IN (${publishedLhppSql}))::int AS published_count
            FROM lhpp_documents l
@@ -290,9 +304,12 @@ router.get('/summary', async (req, res, next) => {
                   cl.name AS location_name, cl.address AS location_address, cl.city AS location_city,
                   cc.name AS contact_name, cc.phone AS contact_phone, cc.email AS contact_email,
                   t.name AS object_name, t.brand, t.manufacturer, t.model, t.manufacture_year,
-                  t.serial_number, t.capacity, t.install_location,
+                  COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number, t.capacity, t.install_location,
+                  (act.inspector_id IS NULL AND (SELECT count(*) FROM inspection_activity_inspectors team WHERE team.activity_id = act.id) > 1) AS team_available,
                   oc.code AS category_code, oc.name AS category_name,
                   act.planned_date::text AS planned_date,
+                  act.planned_end_date::text AS planned_end_date,
+                  act.confirmation_status,
                   COALESCE(act.planned_start_at, CASE WHEN act.planned_date IS NULL THEN s.start_at END) AS start_at,
                   COALESCE(act.planned_end_at, CASE WHEN act.planned_date IS NULL THEN s.end_at END) AS end_at,
                   s.notes AS schedule_notes,
@@ -330,9 +347,21 @@ router.get('/summary', async (req, res, next) => {
              ORDER BY created_at DESC
              LIMIT 1
            ) asg ON true
-           WHERE (act.inspector_id = $1 OR (act.inspector_id IS NULL AND (oo.inspector_id = $1 OR o.id IN (
-             SELECT order_id FROM assignments WHERE inspector_id = $1 AND status IN ('MENUNGGU','DITERIMA')
-           ))))
+           WHERE (
+             act.inspector_id = $1
+             OR (act.inspector_id IS NULL AND EXISTS (
+               SELECT 1 FROM inspection_activity_inspectors iai
+               WHERE iai.activity_id = act.id AND iai.inspector_id = $1
+             ))
+             OR (act.inspector_id IS NULL AND act.id IS NULL AND (oo.inspector_id = $1 OR (oo.inspector_id IS NULL AND ${legacyOrderAssignmentSql} AND o.id IN (
+               SELECT order_id FROM assignments WHERE inspector_id = $1 AND status IN ('MENUNGGU','DITERIMA')
+             ))))
+             OR (act.inspector_id IS NULL AND act.id IS NOT NULL AND NOT EXISTS (
+               SELECT 1 FROM inspection_activity_inspectors iai WHERE iai.activity_id = act.id
+             ) AND (oo.inspector_id = $1 OR (oo.inspector_id IS NULL AND ${legacyOrderAssignmentSql} AND o.id IN (
+               SELECT order_id FROM assignments WHERE inspector_id = $1 AND status IN ('MENUNGGU','DITERIMA')
+             ))))
+           )
            AND COALESCE(act.status, oo.unit_status) <> 'DIBATALKAN'
            ORDER BY COALESCE(s.start_at, o.created_at) ASC`,
           [req.user.id]
@@ -443,7 +472,6 @@ router.get('/summary', async (req, res, next) => {
             count(*)::int AS total,
             count(*) FILTER (WHERE status IN ('ORDER_BARU', 'TERDAFTAR'))::int AS new_orders,
             count(*) FILTER (WHERE status IN ('TERJADWAL', 'DITUGASKAN', 'SEDANG_DIPERIKSA', 'MENUNGGU_LAPORAN', 'MENUNGGU_DOKUMEN'))::int AS active_orders,
-            count(*) FILTER (WHERE status IN ('ORDER_BARU', 'TERDAFTAR'))::int AS awaiting_schedule,
             count(*) FILTER (WHERE status = 'SEDANG_DIPERIKSA')::int AS in_progress_orders,
             count(*) FILTER (WHERE status = 'SELESAI')::int AS completed_orders
           FROM orders
@@ -547,10 +575,7 @@ router.get('/summary', async (req, res, next) => {
         query(getTrendSql(req.query.period)),
         query(`
           SELECT
-            (SELECT count(*)::int FROM inspection_activities
-             WHERE schedule_status = 'DISETUJUI'
-               AND status NOT IN ('SELESAI', 'DIBATALKAN')
-               AND inspector_id IS NULL) AS unassigned_schedules,
+            ${scheduleActionsSql},
             (SELECT count(*)::int FROM operational_issues
              WHERE status NOT IN ('SELESAI', 'TIDAK_DAPAT_DILANJUTKAN')) AS open_issues,
             (SELECT count(*)::int FROM operational_issues
@@ -568,7 +593,7 @@ router.get('/summary', async (req, res, next) => {
           managedClients: clientRes.rows[0]?.count || 0,
           newOrders: ordStats.new_orders || 0,
           activeOrders: ordStats.active_orders || 0,
-          awaitingScheduleOrders: ordStats.awaiting_schedule || 0,
+          awaitingScheduleOrders: mktExtra.awaiting_schedule || 0,
           inProgressOrders: ordStats.in_progress_orders || 0,
           completedOrders: ordStats.completed_orders || 0,
           totalOrders: ordStats.total || 0,
@@ -773,14 +798,7 @@ router.get('/summary', async (req, res, next) => {
           (SELECT count(*)::int FROM tracked_distributions WHERE status IN ('BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG')) AS dist_pending,
           (SELECT count(*)::int FROM tracked_distributions WHERE status = 'DIKIRIM') AS dist_dispatched,
           (SELECT count(*)::int FROM tracked_distributions WHERE status = 'DITERIMA') AS dist_received,
-          (SELECT count(*)::int
-           FROM inspection_activities act
-           JOIN orders o ON o.id = act.order_id
-           WHERE o.status NOT IN ('SELESAI', 'DIBATALKAN')
-             AND act.schedule_status = 'DISETUJUI'
-             AND act.status NOT IN ('SELESAI', 'DIBATALKAN')
-             AND act.inspector_id IS NULL
-          ) AS unassigned_schedules,
+          ${scheduleActionsSql},
           (SELECT count(*)::int
            FROM tracked_distributions dd
            WHERE dd.document_type = 'LHPP'
@@ -1003,6 +1021,7 @@ router.get('/summary', async (req, res, next) => {
         distPending: documentPipelineRes?.rows?.[0]?.dist_pending || 0,
         suketDraft: documentPipelineRes?.rows?.[0]?.suket_draft || 0,
         suketUnregistered: documentPipelineRes?.rows?.[0]?.suket_unregistered || 0,
+        awaitingScheduleOrders: documentPipelineRes?.rows?.[0]?.awaiting_schedule || 0,
         unassignedSchedules: documentPipelineRes?.rows?.[0]?.unassigned_schedules || 0,
         suketExpiring30d: expiringCounts.rows[0].within_30_days,
         suketExpiring90d: expiringCounts.rows[0].within_90_days,

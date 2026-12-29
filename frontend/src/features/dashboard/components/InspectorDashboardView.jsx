@@ -9,7 +9,8 @@ import {
 } from '@phosphor-icons/react';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
-import { EmptyState } from '../../../components/feedback/StateViews.jsx';
+import { EmptyState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { InspectorMetricCards } from './InspectorMetricCards.jsx';
 import { InspectorUnitCard } from './InspectorUnitCard.jsx';
 import { InspectorUnitTable } from './InspectorUnitTable.jsx';
@@ -143,6 +144,12 @@ export function InspectorDashboardView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const unitPagination = useClientPagination(
+    filteredUnitsForTab,
+    15,
+    `${fieldTab}|${fieldSearch}|${fieldViewMode}`
+  );
+
   const handleOpenInspection = async (u) => {
     if (openingInspection) return;
     if (u.inspection_submitted_by_another) {
@@ -150,7 +157,8 @@ export function InspectorDashboardView({
       return;
     }
     const targetId = u.inspection_id;
-    if (targetId) {
+    const needsStart = u.activity_id && u.inspection_status === 'DRAF' && !u.inspected_at && navigator.onLine;
+    if (targetId && !needsStart) {
       try {
         sessionStorage.setItem('urd_active_inspection_id', targetId);
       } catch {
@@ -168,7 +176,9 @@ export function InspectorDashboardView({
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setActionError(
-        'Aktivitas ini belum memiliki draf. Buka pemeriksaannya sekali saat online agar tersedia di perangkat.'
+        u.team_available
+          ? 'Hubungkan perangkat ke internet untuk mengambil unit dan memastikan belum ditangani rekan Anda.'
+          : 'Aktivitas ini belum memiliki draf. Buka pemeriksaannya sekali saat online agar tersedia di perangkat.'
       );
       return;
     }
@@ -197,6 +207,7 @@ export function InspectorDashboardView({
       }
       if (loadSummary) loadSummary(true);
     } catch (err) {
+      if ([403, 409].includes(err.response?.status)) loadSummary?.(true);
       setActionError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
@@ -363,7 +374,7 @@ export function InspectorDashboardView({
             />
           ) : (
             <div className="space-y-3">
-              {filteredUnitsForTab.map((u) => (
+              {unitPagination.paginatedItems.map((u) => (
                 <InspectorUnitCard
                   key={u.activity_id || `${u.order_id}-${u.object_id}`}
                   unit={u}
@@ -372,6 +383,13 @@ export function InspectorDashboardView({
                   onPreviewPdf={handlePreviewPdf}
                 />
               ))}
+              <PaginationBar
+                page={unitPagination.page}
+                limit={unitPagination.limit}
+                total={unitPagination.total}
+                onPageChange={unitPagination.setPage}
+                itemLabel="unit"
+              />
             </div>
           )}
         </div>
@@ -598,7 +616,7 @@ export function InspectorDashboardView({
             </div>
           ) : fieldViewMode === 'CARDS' ? (
             <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredUnitsForTab.map((u) => (
+              {unitPagination.paginatedItems.map((u) => (
                 <InspectorUnitCard
                   key={u.activity_id || `${u.order_id}-${u.object_id}`}
                   unit={u}
@@ -610,10 +628,21 @@ export function InspectorDashboardView({
             </div>
           ) : (
             <InspectorUnitTable
-              units={filteredUnitsForTab}
+              units={unitPagination.paginatedItems}
               onOpenInspection={handleOpenInspection}
               onOpenDetailModal={setSelectedDetailUnit}
             />
+          )}
+          {unitPagination.total > 0 && (
+            <div className="p-4 border-t border-black/[0.06] dark:border-white/[0.07]">
+              <PaginationBar
+                page={unitPagination.page}
+                limit={unitPagination.limit}
+                total={unitPagination.total}
+                onPageChange={unitPagination.setPage}
+                itemLabel="unit"
+              />
+            </div>
           )}
         </section>
       </div>

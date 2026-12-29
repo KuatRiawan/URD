@@ -1,5 +1,6 @@
 import { it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { CertificateMonitoringView } from './components/CertificateMonitoringView.jsx';
 import { UpdateDistributionModal } from '../distributions/components/UpdateDistributionModal.jsx';
 import { api } from '../../lib/api/axios.js';
@@ -12,7 +13,7 @@ it('Admin dapat menandai, memfilter, lalu menyelesaikan pengecekan di kedua tata
     data: { total: 1, items: url === '/clients' || (params.perlu_dicek && !row.perlu_dicek) ? [] : [{ ...row }] }
   }));
   api.patch.mockImplementation(async (_, body) => { Object.assign(row, body); });
-  const view = render(<CertificateMonitoringView />);
+  const view = render(<CertificateMonitoringView />, { wrapper: MemoryRouter });
   await screen.findAllByText('SK-11');
   expect(screen.queryAllByText('Tandai perlu dicek')).toHaveLength(0);
   view.rerender(<CertificateMonitoringView canManage />);
