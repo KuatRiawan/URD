@@ -1096,6 +1096,8 @@ router.get('/work-queue', async (req, res, next) => {
     const userId = req.user.id;
     const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(role);
     const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(role);
+    const isAdminKantor = role === 'ADMIN_KANTOR';
+    const isExecutiveOrSuper = ['ADMIN_SISTEM', 'PIMPINAN', 'MANAGER'].includes(role);
     const isOperationalAdmin = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'].includes(role);
     const isMarketing = role === 'MARKETING';
     const queue = [];
@@ -1108,8 +1110,8 @@ router.get('/work-queue', async (req, res, next) => {
       availableTotal += Number(rows[0]?.row_total ?? rows.length) || 0;
     };
 
-    // 1. Booking baru yang masih perlu diproses.
-    if (isOperationalAdmin || isMarketing) {
+    // 1. Booking baru yang masih perlu diproses (bukan tugas antrean Admin Kantor).
+    if (isExecutiveOrSuper || isMarketing) {
       const { rows: newOrders } = await query(`
         SELECT o.id, o.order_no, o.po_number, o.created_at, c.name AS client_name, o.service_type,
                (count(*) OVER())::int AS row_total
@@ -1134,7 +1136,7 @@ router.get('/work-queue', async (req, res, next) => {
       }
     }
 
-    // 2. Form pengujian lapangan masih draf
+    // 2. Form pengujian lapangan masih draf (bukan tugas antrean Admin Kantor).
     const inspectionSql = isInspector
       ? `SELECT i.id, i.order_id, i.created_at, o.order_no, o.po_number, t.name AS object_name, c.name AS client_name,
                 (count(*) OVER())::int AS row_total
@@ -1145,7 +1147,7 @@ router.get('/work-queue', async (req, res, next) => {
          WHERE i.inspector_id = $1 AND i.status = 'DRAF'
          ORDER BY i.created_at ASC
          LIMIT 10`
-      : isOperationalAdmin
+      : isExecutiveOrSuper
         ? `SELECT i.id, i.order_id, i.created_at, o.order_no, o.po_number, t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
                 (count(*) OVER())::int AS row_total
          FROM inspections i
@@ -1217,8 +1219,8 @@ router.get('/work-queue', async (req, res, next) => {
       });
     }
 
-    // 4B. LHPP menunggu pengesahan Ahli K3 Spesialis (INSPECTOR maupun MANAGER ber-SKP)
-    if (isInspector || isOperationalAdmin) {
+    // 4B. LHPP menunggu pengesahan Ahli K3 Spesialis (bukan tugas QC Admin Kantor)
+    if (isInspector || isExecutiveOrSuper) {
       const { rows: waitingAk3Lhpp } = await query(
         isInspector
           ? `SELECT l.id, l.lhpp_no, l.status, l.specialist_ak3_id, COALESCE(l.forwarded_to_ak3_at, l.updated_at) AS created_at,
@@ -1280,7 +1282,7 @@ router.get('/work-queue', async (req, res, next) => {
          JOIN test_objects t ON t.id = i.object_id
          WHERE i.inspector_id = $1 AND l.status IN ('REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI')
          ORDER BY l.updated_at DESC`
-      : isOperationalAdmin
+      : isExecutiveOrSuper
         ? `SELECT l.id, l.lhpp_no, l.created_at, l.review_notes, t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
                 (count(*) OVER())::int AS row_total
          FROM lhpp_documents l
@@ -1343,8 +1345,8 @@ router.get('/work-queue', async (req, res, next) => {
       }
     }
 
-    // 7. BAP draf perlu diproses (Admin Kantor & Admin Sistem)
-    if (isOperationalAdmin) {
+    // 7. BAP draf perlu diproses & TTD (tugas Inspector di lapangan; dipantau eksekutif/Super Admin, bukan Admin Kantor)
+    if (isExecutiveOrSuper) {
       const { rows: draftBap } = await query(`
         SELECT b.id, b.bap_no, b.created_at,
                t.name AS object_name, c.name AS client_name, o.order_no, o.po_number,
@@ -1392,7 +1394,7 @@ router.get('/work-queue', async (req, res, next) => {
         LEFT JOIN suket_documents s ON s.lhpp_id = l.id
         WHERE l.status IN (
           'FINAL', 'TERBIT', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI'
-        ) AND s.id IS NULL
+        ) AND (s.id IS NULL OR s.status IN ('BERKAS_DISIAPKAN', 'PERLU_PERBAIKAN'))
         ORDER BY l.created_at ASC
         LIMIT 10
       `).catch(() => ({ rows: [] }));
@@ -1416,7 +1418,7 @@ router.get('/work-queue', async (req, res, next) => {
           lhppSourceFileId: r.lhpp_source_file_id,
           lhppSourceFileMime: r.lhpp_source_file_mime,
           lhppSourceFileName: r.lhpp_source_file_name,
-          actionLabel: isPimpinan ? 'Pantau Suket' : 'Catat Suket',
+          actionLabel: isPimpinan ? 'Pantau Suket' : 'Proses Suket',
           link: isPimpinan
             ? `/app/suket?lhppId=${encodeURIComponent(r.lhpp_id)}`
             : `/app/suket?stage=SIAP_AJUKAN&lhppId=${encodeURIComponent(r.lhpp_id)}&objectId=${encodeURIComponent(r.object_id)}`
@@ -1424,7 +1426,40 @@ router.get('/work-queue', async (req, res, next) => {
       }
     }
 
-    // 9. Dokumen siap didistribusikan (Admin Kantor & Admin Sistem)
+    // 8B. Suket terbit menunggu pembayaran atau siap dikirim ke klien (Admin Kantor & eksekutif)
+    if (isOperationalAdmin) {
+      const { rows: issuedUndeliveredSuket } = await query(`
+        SELECT s.id, s.suket_no, s.payment_status, s.issued_date, s.created_at,
+               t.name AS object_name, c.name AS client_name,
+               (count(*) OVER())::int AS row_total
+        FROM suket_documents s
+        JOIN test_objects t ON t.id = s.object_id
+        JOIN clients c ON c.id = t.client_id
+        WHERE s.status = 'TERBIT'
+          AND COALESCE(s.distribution_status, 'BELUM_DIKIRIM') NOT IN ('DIKIRIM', 'DITERIMA_KLIEN')
+        ORDER BY CASE WHEN s.payment_status = 'SUDAH_DIBAYAR' THEN 0 ELSE 1 END ASC,
+                 COALESCE(s.issued_date, s.created_at::date) ASC
+        LIMIT 10
+      `).catch(() => ({ rows: [] }));
+      recordTotal(issuedUndeliveredSuket);
+      for (const r of issuedUndeliveredSuket) {
+        const isPaid = r.payment_status === 'SUDAH_DIBAYAR';
+        queue.push({
+          id: `suket-deliv-${r.id}`,
+          type: isPaid ? 'SUKET_READY_SEND' : 'SUKET_UNPAID',
+          urgency: isPaid ? 'TINGGI' : 'SEDANG',
+          title: isPaid
+            ? `Suket Siap Kirim Klien: ${r.object_name}`
+            : `Suket Menunggu Pembayaran: ${r.object_name}`,
+          description: `Suket ${r.suket_no || '-'} · Klien: ${r.client_name}`,
+          createdAt: r.issued_date || r.created_at,
+          actionLabel: isPimpinan ? 'Pantau Suket' : isPaid ? 'Kirim Suket' : 'Cek Pembayaran',
+          link: isPaid ? '/app/suket?stage=SIAP_KIRIM' : '/app/suket?stage=BELUM_BAYAR'
+        });
+      }
+    }
+
+    // 9. Dokumen siap didistribusikan (Admin Kantor: kecualikan BAP lapangan)
     if (isOperationalAdmin) {
       const { rows: pendingDist } = await query(`
         SELECT d.id, d.document_type, d.document_no, d.status AS dist_status,
@@ -1436,6 +1471,7 @@ router.get('/work-queue', async (req, res, next) => {
         JOIN clients c ON c.id = o.client_id
         JOIN test_objects t ON t.id = d.object_id
         WHERE d.status IN ('BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG')
+          ${isAdminKantor ? "AND d.document_type <> 'BAP'" : ''}
         ORDER BY d.created_at ASC
         LIMIT 10
       `).catch(() => ({ rows: [] }));

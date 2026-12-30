@@ -307,3 +307,55 @@ it('5. Dasbor Admin Kantor tidak menampilkan Aksi Cepat dan memiliki pagination 
   expect(screen.getByText('Hal. 2 / 2')).toBeInTheDocument();
   expect(screen.getByText('Inspector 7')).toBeInTheDocument();
 });
+
+it('6. BapDetailModal menyembunyikan kanvas dan tombol TTD PIC untuk ADMIN_KANTOR', () => {
+  const noop = vi.fn();
+  render(
+    <MemoryRouter>
+      <BapDetailModal
+        user={{ role: 'ADMIN_KANTOR', fullName: 'Melina' }}
+        selectedBap={{
+          id: 'bap-admin-no-pic',
+          bap_no: '0005/BAP-PAA/URD/XII/2026',
+          status: 'DRAF',
+          version: 1,
+          object_name: 'Overhead Crane',
+          client_name: 'PT Klien Uji',
+          inspector_signature_file_id: 'sig-insp',
+          inspector_signer_name: 'Ir. Budi'
+        }}
+        onClose={noop}
+        detailLoading={false}
+        canManage={true}
+        canSignPic={false}
+        canFinalize={true}
+        bapEditForm={{
+          object_name: 'Overhead Crane',
+          scope_items: ['Pemeriksaan Visual'],
+          is_compliant: true
+        }}
+        setBapEditForm={noop}
+        toggleScopeItem={noop}
+        scopeCatalog={['Pemeriksaan Visual']}
+        handleSaveDraft={noop}
+        sigForm={{ signerRole: 'PERWAKILAN_KLIEN', signerName: '', signerTitle: '' }}
+        setSigForm={noop}
+        handleSaveSignature={noop}
+        handleFinalizeBap={noop}
+        reopenReason=""
+        setReopenReason={noop}
+        handleReopenBap={noop}
+        handlePreviewPdf={noop}
+        handleDownloadPdf={noop}
+        handleDownloadDocx={noop}
+        handleDownloadBatchPoPdf={noop}
+        submitting={false}
+        navigate={noop}
+      />
+    </MemoryRouter>
+  );
+
+  expect(screen.queryByRole('button', { name: /Isi Tanda Tangan PIC/i })).toBeNull();
+  expect(screen.queryByLabelText(/Kanvas tanda tangan PIC perusahaan/i)).toBeNull();
+  expect(screen.getByText(/Menunggu tanda tangan PIC perusahaan dari Inspector di lapangan/i)).toBeInTheDocument();
+});

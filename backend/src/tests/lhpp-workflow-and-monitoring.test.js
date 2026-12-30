@@ -1089,7 +1089,8 @@ describe('2. Integration Tests: 5-Stage LHPP Workflow, Monitoring, Sertifikat, M
       await request(app).put('/api/v1/bap/' + bap.id + '/draft').set('Authorization',auth)
         .send({scopeItems:['Pemeriksaan Visual'],isCompliant:true}).expect(200);
       for (const signerRole of ['AHLI_K3','PERWAKILAN_KLIEN']) {
-        const signed = await request(app).post('/api/v1/bap/' + bap.id + '/signatures').set('Authorization',auth)
+        const signerAuth = signerRole === 'PERWAKILAN_KLIEN' ? 'Bearer ' + inspector1Token : auth;
+        const signed = await request(app).post('/api/v1/bap/' + bap.id + '/signatures').set('Authorization',signerAuth)
           .send({signerRole, signerName:'Petugas Uji', signerTitle:'Petugas Uji',
             dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='});
         expect([200,201]).toContain(signed.status);

@@ -34,10 +34,12 @@ const SECTION_CARD =
   'rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]';
 
 export function BapDetailModal({
+  user,
   selectedBap,
   onClose,
   detailLoading,
   canManage,
+  canSignPic,
   canDistribute,
   canFinalize,
   bapEditForm,
@@ -186,6 +188,12 @@ export function BapDetailModal({
   if (!selectedBap) return null;
 
   const isEditable = ['DRAF', 'REVISI'].includes(selectedBap.status) && (canManage || canFinalize);
+  const effectiveCanSignPic =
+    typeof canSignPic === 'boolean'
+      ? canSignPic
+      : user
+        ? ['AHLI_K3', 'INSPECTOR'].includes(user.role)
+        : Boolean(canManage);
   const form = bapEditForm || {};
 
   const handleFieldChange = (key, value) => {
@@ -327,7 +335,7 @@ export function BapDetailModal({
                   Buka Distribusi
                 </Button>
               )}
-              {isEditable && isInspectorSigned && !isPicSigned && (
+              {isEditable && effectiveCanSignPic && isInspectorSigned && !isPicSigned && (
                 <Button type="button" size="md" className="w-full sm:w-auto" onClick={() => picNameRef.current?.focus()}>
                   Isi Tanda Tangan PIC
                 </Button>
@@ -794,7 +802,7 @@ export function BapDetailModal({
                   )}
                 </div>
 
-                {isEditable && (
+                {isEditable && effectiveCanSignPic && (
                   <div className="flex justify-end">
                     <Button
                       type="button"
@@ -816,6 +824,10 @@ export function BapDetailModal({
             ) : !isEditable ? (
               <div className="rounded-xl border border-dashed border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-slate-800/40 px-4 py-5 text-center text-xs text-slate-500 dark:text-slate-400">
                 Belum ditandatangani PIC perusahaan.
+              </div>
+            ) : !effectiveCanSignPic ? (
+              <div className="rounded-xl border border-dashed border-amber-300/80 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-950/20 px-4 py-5 text-center text-xs text-amber-900 dark:text-amber-200">
+                Menunggu tanda tangan PIC perusahaan dari Inspector di lapangan.
               </div>
             ) : (
               /* FORM TANDA TANGAN DIGITAL KHUSUS PIC PERWAKILAN KLIEN */

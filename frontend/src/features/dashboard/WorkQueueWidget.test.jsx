@@ -23,4 +23,6 @@ it('retries a failed queue and reloads it only when a new summary arrives', asyn
   rerender(view({}));
   expect(await screen.findByRole('link', { name: 'Buka QC' })).toHaveAttribute('href', '/app/lhpp');
   expect(api.get).toHaveBeenCalledTimes(3);
+  const badgeRail = screen.getByText('Pemeriksaan LHPP').closest('div');
+  expect(badgeRail?.className).toContain('sm:w-[124px]');
 });

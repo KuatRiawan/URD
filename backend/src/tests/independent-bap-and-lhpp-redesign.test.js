@@ -5,17 +5,25 @@ import { query } from '../database/pool.js';
 
 describe('URD Independent BAP & Inspector LHPP Workflow Redesign', () => {
   let adminToken;
+  let inspectorToken;
   let testOrderId;
   let testObjectId;
   let bapId;
 
   beforeAll(async () => {
-    // 1. Login as ADMIN_SISTEM
+    // 1. Login as ADMIN_SISTEM & assigned INSPECTOR
     const adminLogin = await request(app)
       .post('/api/v1/auth/login')
       .send({ email: 'admin.sistem@upayariksadaya.com', password: 'TestPassURD2026!' });
     expect(adminLogin.status).toBe(200);
     adminToken = adminLogin.body.accessToken;
+
+    const inspLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'ahlik3.paa@upayariksadaya.com', password: 'TestPassURD2026!' });
+    expect(inspLogin.status).toBe(200);
+    inspectorToken = inspLogin.body.accessToken;
+    const inspectorId = inspLogin.body.user.id;
 
     // Siapkan unit sendiri agar urutan suite atau finalisasi BAP lain tidak memengaruhi tes.
     const stamp = Date.now();
@@ -36,7 +44,7 @@ describe('URD Independent BAP & Inspector LHPP Workflow Redesign', () => {
     );
     testOrderId = order.id;
     testObjectId = unit.id;
-    await query('INSERT INTO order_objects (order_id, object_id) VALUES ($1, $2)', [testOrderId, testObjectId]);
+    await query('INSERT INTO order_objects (order_id, object_id, inspector_id) VALUES ($1, $2, $3)', [testOrderId, testObjectId, inspectorId]);
   });
 
   it('1. POST /api/v1/bap/prepare - Mempersiapkan draf BAP mandiri per unit (1 Unit = 1 BAP)', async () => {
@@ -124,7 +132,7 @@ describe('URD Independent BAP & Inspector LHPP Workflow Redesign', () => {
 
     await request(app)
       .post(`/api/v1/bap/${bapId}/signatures`)
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Authorization', `Bearer ${inspectorToken}`)
       .send({
         signerRole: 'PERWAKILAN_KLIEN',
         signerName: 'Bambang Sudarsono',

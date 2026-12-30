@@ -2411,6 +2411,14 @@ router.post(
       const isInspectorRole = ['AHLI_K3', 'INSPECTOR'].includes(rawSignerRole);
       const signerRole = isInspectorRole ? 'AHLI_K3' : 'PERWAKILAN_KLIEN';
 
+      if (signerRole === 'PERWAKILAN_KLIEN' && !['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+        throw new AppError(
+          403,
+          'PIC_SIGNATURE_INSPECTOR_ONLY',
+          'Tanda tangan PIC perusahaan hanya dapat diambil langsung oleh Inspector di lapangan.'
+        );
+      }
+
       if (useSavedSignature && !isInspectorRole) {
         throw new AppError(
           400,

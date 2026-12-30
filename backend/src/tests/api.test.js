@@ -399,9 +399,20 @@ describe('PT Upaya Riksa Daya - Full Backend API & Security Suite', () => {
       expect(summaryAfterCreate.status).toBe(200);
       expect(summaryAfterCreate.body.metrics.newOrders).toBeGreaterThanOrEqual(1);
 
-      const queueAfterCreate = await request(app)
+      // Booking baru tidak masuk antrean tugas kantor Admin Kantor (hanya Marketing / monitoring eksekutif).
+      const adminQueueAfterCreate = await request(app)
         .get('/api/v1/dashboard/work-queue')
         .set('Authorization', `Bearer ${tokens.ADMIN_KANTOR}`);
+      expect(adminQueueAfterCreate.status).toBe(200);
+      expect(
+        adminQueueAfterCreate.body.items.some(
+          (item) => item.type === 'ORDER_SCHEDULING' && item.id === `po-${orderId}`
+        )
+      ).toBe(false);
+
+      const queueAfterCreate = await request(app)
+        .get('/api/v1/dashboard/work-queue')
+        .set('Authorization', `Bearer ${tokens.MARKETING}`);
       expect(queueAfterCreate.status).toBe(200);
       expect(
         queueAfterCreate.body.items.some(

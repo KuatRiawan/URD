@@ -185,10 +185,10 @@ describe('URD — BAP Preview, BAP Sharing & Inspector Digital Signature Suite',
           inspectionNotes: 'Pemeriksaan memenuhi syarat'
         });
 
-      // 2. Bubuhkan tanda tangan pihak klien
+      // 2. Bubuhkan tanda tangan pihak klien oleh Inspector di lapangan
       await request(app)
         .post(`/api/v1/bap/${bapId}/signatures`)
-        .set('Authorization', `Bearer ${adminToken}`)
+        .set('Authorization', `Bearer ${inspectorToken}`)
         .send({
           signerRole: 'PERWAKILAN_KLIEN',
           signerName: 'Budi Santoso',

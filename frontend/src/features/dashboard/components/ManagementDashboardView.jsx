@@ -177,6 +177,17 @@ export function ManagementDashboardView({
         subtitle: 'Status platform, jejak audit operasional, dan administrasi modul'
       };
 
+  const trendRows = Array.isArray(data?.analytics?.monthlyTrend) ? data.analytics.monthlyTrend : [];
+  const periodBookingsTotal = trendRows.reduce(
+    (sum, item) => sum + Number(item?.order_count ?? item?.orders ?? 0),
+    0
+  );
+  const periodCompletedTotal = trendRows.reduce(
+    (sum, item) => sum + Number(item?.completed_count ?? item?.completedUnits ?? item?.completed ?? 0),
+    0
+  );
+  const periodLabel = { '7D': '7 hari', '30D': '30 hari', '90D': '90 hari', '1Y': '1 tahun' }[period] || 'periode ini';
+
   const trendChartCard = (
     <div className="bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col h-full">
       {/* Metis Card Header with Period Buttons */}
@@ -221,12 +232,31 @@ export function ManagementDashboardView({
               <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" /> Riksa Uji Selesai
             </span>
           </div>
+          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Ringkasan {periodLabel}
+          </span>
         </div>
 
         <SplineAreaChart
-          monthlyTrend={data?.analytics?.monthlyTrend || []}
+          monthlyTrend={trendRows}
           period={period}
         />
+      </div>
+
+      <div className="mt-auto border-t border-black/[0.06] dark:border-white/[0.07] bg-[#F5F5F7]/40 dark:bg-white/[0.02] px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="text-slate-500 dark:text-slate-400">
+            Total Booking ({periodLabel}):{' '}
+            <strong className="font-bold text-[#1D1D1F] dark:text-white tabular-nums">{periodBookingsTotal}</strong>
+          </span>
+          <span className="text-slate-500 dark:text-slate-400">
+            Selesai:{' '}
+            <strong className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{periodCompletedTotal}</strong>
+          </span>
+        </div>
+        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+          Rasio selesai: {periodBookingsTotal > 0 ? Math.round((periodCompletedTotal / periodBookingsTotal) * 100) : 0}%
+        </span>
       </div>
     </div>
   );

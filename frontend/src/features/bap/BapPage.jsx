@@ -25,6 +25,7 @@ export function BapPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlStatus = searchParams.get('status') || '';
   const canManage = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR'].includes(user?.role);
+  const canSignPic = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
   const canFinalize = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'AHLI_K3', 'INSPECTOR'].includes(user?.role);
 
   const [bapList, setBapList] = useState([]);
@@ -607,7 +608,7 @@ export function BapPage() {
         </form>
       </div>
 
-      {canManage && selectedBaps.length > 0 && (
+      {canSignPic && selectedBaps.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-[#C81E1E]/25 bg-rose-50/80 dark:bg-rose-950/30 px-4 py-3">
           <div className="text-xs font-bold text-[#1D1D1F] dark:text-white">
             {selectedBaps.length} BAP dipilih
@@ -668,7 +669,7 @@ export function BapPage() {
           onDownloadDocx={handleDownloadDocx}
           onOpenDetail={openBapDetail}
           onShareBap={canManage ? handleOpenShare : undefined}
-          selectable={canManage}
+          selectable={canSignPic}
           selectedIds={selectedIds}
           activeOrderId={activeOrderId}
           onToggleSelect={handleToggleSelectBap}
@@ -700,6 +701,7 @@ export function BapPage() {
         feedback={feedback}
         canDistribute={['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role)}
         canManage={canManage}
+        canSignPic={canSignPic}
         canFinalize={canFinalize}
         bapEditForm={bapEditForm}
         setBapEditForm={setBapEditForm}
@@ -739,14 +741,16 @@ export function BapPage() {
         onDownloadPdf={handleDownloadPdf}
       />
 
-      <BatchPicSignatureModal
-        open={batchSigOpen}
-        onClose={() => setBatchSigOpen(false)}
-        targets={selectedBaps}
-        initialSignerName={selectedBaps[0]?.client_signer_name || selectedBaps[0]?.document_data?.contact_name || selectedBaps[0]?.contact_name || ''}
-        submitting={submitting}
-        onSubmit={handleBatchPicSubmit}
-      />
+      {canSignPic && (
+        <BatchPicSignatureModal
+          open={batchSigOpen}
+          onClose={() => setBatchSigOpen(false)}
+          targets={selectedBaps}
+          initialSignerName={selectedBaps[0]?.client_signer_name || selectedBaps[0]?.document_data?.contact_name || selectedBaps[0]?.contact_name || ''}
+          submitting={submitting}
+          onSubmit={handleBatchPicSubmit}
+        />
+      )}
     </div>
   );
 }

@@ -1,29 +1,78 @@
 import { useId, useMemo, useState } from 'react';
 
 /**
- * Menghasilkan string kurva cubic Bezier spline halus (Catmull-Rom interpolation)
- * untuk grafik area & garis yang mulus.
+ * Menghasilkan string kurva monotone cubic Hermite spline (Fritsch-Carlson)
+ * sehingga grafik halus tanpa overshoot/undershoot di bawah nol atau di atas puncak.
  */
-function getSplinePath(points, tension = 0.35) {
+function getSplinePath(points, minY = -Infinity, maxY = Infinity) {
   if (!points || points.length === 0) return '';
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-  if (points.length === 2) return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`;
+  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  if (points.length === 2) {
+    return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)} L ${points[1].x.toFixed(1)} ${points[1].y.toFixed(1)}`;
+  }
 
-  let d = `M ${points[0].x} ${points[0].y}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = i > 0 ? points[i - 1] : points[i];
+  const n = points.length;
+  const dx = [];
+  const dy = [];
+  const m = [];
+  for (let i = 0; i < n - 1; i += 1) {
+    dx[i] = points[i + 1].x - points[i].x;
+    dy[i] = points[i + 1].y - points[i].y;
+    m[i] = dx[i] !== 0 ? dy[i] / dx[i] : 0;
+  }
+
+  const tangents = new Array(n).fill(0);
+  tangents[0] = m[0];
+  tangents[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i += 1) {
+    if (m[i - 1] * m[i] <= 0) {
+      tangents[i] = 0;
+    } else {
+      tangents[i] = (m[i - 1] + m[i]) / 2;
+    }
+  }
+
+  // Fritsch-Carlson monotonicity limiter
+  for (let i = 0; i < n - 1; i += 1) {
+    if (m[i] === 0) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+    } else {
+      const alpha = tangents[i] / m[i];
+      const beta = tangents[i + 1] / m[i];
+      const sumSq = alpha * alpha + beta * beta;
+      if (sumSq > 9) {
+        const tau = 3 / Math.sqrt(sumSq);
+        tangents[i] = tau * alpha * m[i];
+        tangents[i + 1] = tau * beta * m[i];
+      }
+    }
+  }
+
+  const clampY = (y) => Math.max(minY, Math.min(maxY, y));
+  let d = `M ${points[0].x.toFixed(1)} ${clampY(points[0].y).toFixed(1)}`;
+  for (let i = 0; i < n - 1; i += 1) {
     const p1 = points[i];
     const p2 = points[i + 1];
-    const p3 = i < points.length - 2 ? points[i + 2] : points[i + 1];
-
-    const cp1x = p1.x + (p2.x - p0.x) * tension;
-    const cp1y = p1.y + (p2.y - p0.y) * tension;
-    const cp2x = p2.x - (p3.x - p1.x) * tension;
-    const cp2y = p2.y - (p3.y - p1.y) * tension;
-
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    const thirdDx = dx[i] / 3;
+    const cp1x = p1.x + thirdDx;
+    const cp1y = clampY(p1.y + tangents[i] * thirdDx);
+    const cp2x = p2.x - thirdDx;
+    const cp2y = clampY(p2.y - tangents[i + 1] * thirdDx);
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${clampY(p2.y).toFixed(1)}`;
   }
   return d;
+}
+
+function getNiceStep(rawStep) {
+  if (!Number.isFinite(rawStep) || rawStep <= 0) return 1;
+  const power = Math.floor(Math.log10(rawStep));
+  const magnitude = 10 ** power;
+  const normalized = rawStep / magnitude;
+  if (normalized <= 1) return 1 * magnitude;
+  if (normalized <= 2) return 2 * magnitude;
+  if (normalized <= 5) return 5 * magnitude;
+  return 10 * magnitude;
 }
 
 export function SplineAreaChart({ monthlyTrend = [], period = '30D' }) {
@@ -63,11 +112,18 @@ export function SplineAreaChart({ monthlyTrend = [], period = '30D' }) {
   const chartHeight = height - paddingTop - paddingBottom;
   const bottomY = height - paddingBottom;
 
-  // Tentukan nilai maksimum Y
-  const maxVal = useMemo(() => {
-    const validOrders = chartData.map((d) => Number(d.orders) || 0);
-    const highest = Math.max(...validOrders, 5);
-    return Math.max(5, Math.ceil(highest * 1.2));
+  // Tentukan skala sumbu Y yang genap dan rapi (4 interval rata)
+  const { maxVal, yTicks } = useMemo(() => {
+    const highest = Math.max(
+      ...chartData.map((d) => Math.max(Number(d.orders) || 0, Number(d.completed) || 0)),
+      4
+    );
+    const step = getNiceStep(highest / 4);
+    const computedMax = step * 4;
+    return {
+      maxVal: computedMax,
+      yTicks: [0, step, step * 2, step * 3, computedMax]
+    };
   }, [chartData]);
 
   // Key animasi agar animasi masuk diputar ulang halus saat periode atau data berubah
@@ -96,9 +152,15 @@ export function SplineAreaChart({ monthlyTrend = [], period = '30D' }) {
     return { orderPoints: ordPts, completedPoints: compPts };
   }, [chartData, chartWidth, chartHeight, bottomY, maxVal, paddingLeft]);
 
-  // Path SVG kurva spline
-  const orderSpline = useMemo(() => getSplinePath(orderPoints), [orderPoints]);
-  const completedSpline = useMemo(() => getSplinePath(completedPoints), [completedPoints]);
+  // Path SVG kurva monotone spline (terkunci dalam batas [paddingTop, bottomY])
+  const orderSpline = useMemo(
+    () => getSplinePath(orderPoints, paddingTop, bottomY),
+    [orderPoints, paddingTop, bottomY]
+  );
+  const completedSpline = useMemo(
+    () => getSplinePath(completedPoints, paddingTop, bottomY),
+    [completedPoints, paddingTop, bottomY]
+  );
 
   // Path area fill di bawah kurva spline
   const orderArea = useMemo(() => {
@@ -114,13 +176,6 @@ export function SplineAreaChart({ monthlyTrend = [], period = '30D' }) {
     const last = completedPoints[completedPoints.length - 1];
     return `${completedSpline} L ${last.x} ${bottomY} L ${first.x} ${bottomY} Z`;
   }, [completedSpline, completedPoints, bottomY]);
-
-  // Grid baris Y (4 garis horizontal)
-  const yTicks = useMemo(() => {
-    const safeMax = Math.max(3, maxVal || 5);
-    const step = Math.max(1, Math.round(safeMax / 3));
-    return [0, step, step * 2, safeMax];
-  }, [maxVal]);
 
   // Titik aktif yang di-hover (terakhir sebagai fallback transform awal agar tidak melompat dari 0,0)
   const isHovering = hoverIndex !== null && Boolean(orderPoints[hoverIndex]);

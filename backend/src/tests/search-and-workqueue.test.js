@@ -229,7 +229,7 @@ describe('Search and Work Queue API Modules', () => {
       if (sql.includes("l.status IN ('REVISI_INSPECTOR', 'DIKEMBALIKAN', 'PERLU_REVISI')")) {
         return { rows: [] };
       }
-      if (sql.includes("s.status = 'TERBIT'")) {
+      if (sql.includes("s.status = 'TERBIT'") && sql.includes('days_remaining')) {
         return {
           rows: [
             {
@@ -239,6 +239,45 @@ describe('Search and Work Queue API Modules', () => {
               object_name: 'Boiler',
               client_name: 'PT Klien A',
               days_remaining: 10,
+              row_total: 1
+            }
+          ]
+        };
+      }
+      if (sql.includes("s.status = 'TERBIT'") && sql.includes('payment_status')) {
+        return {
+          rows: [
+            {
+              id: 'suk-deliv-1',
+              suket_no: 'SUKET-002',
+              payment_status: 'SUDAH_DIBAYAR',
+              issued_date: new Date().toISOString().slice(0, 10),
+              object_name: 'Forklift',
+              client_name: 'PT Klien B',
+              row_total: 2
+            },
+            {
+              id: 'suk-unpaid-1',
+              suket_no: 'SUKET-003',
+              payment_status: 'BELUM_BAYAR',
+              issued_date: new Date().toISOString().slice(0, 10),
+              object_name: 'Crane',
+              client_name: 'PT Klien C',
+              row_total: 2
+            }
+          ]
+        };
+      }
+      if (sql.includes("b.status = 'DRAF'")) {
+        return {
+          rows: [
+            {
+              id: 'bap-draf-1',
+              bap_no: 'BAP-001',
+              created_at: new Date().toISOString(),
+              object_name: 'Crane',
+              client_name: 'PT Klien A',
+              order_no: 'ORD-001',
               row_total: 1
             }
           ]
@@ -270,14 +309,20 @@ describe('Search and Work Queue API Modules', () => {
       .set('Authorization', `Bearer ${adminToken}`);
 
     expect(res.status).toBe(200);
+    // Admin Kantor hanya menerima tugas administrasi (QC LHPP, Suket, pembayaran/pengiriman),
+    // bukan Booking Baru, draf inspeksi lapangan, BAP TTD PIC, atau pengesahan AK3.
     expect(res.body.total).toBe(5);
     expect(res.body.shown).toBe(5);
     expect(res.body.truncated).toBe(false);
-    expect(res.body.items.some((i) => i.type === 'ORDER_SCHEDULING')).toBe(true);
+    expect(res.body.items.some((i) => i.type === 'ORDER_SCHEDULING')).toBe(false);
+    expect(res.body.items.some((i) => i.type === 'INSPECTION_DRAFT')).toBe(false);
+    expect(res.body.items.some((i) => i.type === 'BAP_PROCESSING')).toBe(false);
+    expect(res.body.items.some((i) => i.type === 'LHPP_AK3_APPROVAL')).toBe(false);
     expect(res.body.items.some((i) => i.type === 'ASSIGNMENT_CONFIRMATION')).toBe(false);
-    expect(res.body.items.some((i) => i.type === 'INSPECTION_DRAFT')).toBe(true);
     expect(res.body.items.some((i) => i.type === 'LHPP_REVIEW')).toBe(true);
     expect(res.body.items.some((i) => i.type === 'SUKET_EXPIRING')).toBe(true);
+    expect(res.body.items.some((i) => i.type === 'SUKET_READY_SEND')).toBe(true);
+    expect(res.body.items.some((i) => i.type === 'SUKET_UNPAID')).toBe(true);
     const pendingSuket = res.body.items.find((i) => i.type === 'SUKET_RECORDING');
     expect(pendingSuket.objectId).toBe('object-pending-1');
     expect(pendingSuket.lhppNo).toBe('LHPP/2026/001');
@@ -313,10 +358,10 @@ describe('Search and Work Queue API Modules', () => {
         return {
           rows: [
             {
-              id: adminId,
-              email: 'admin.kantor@upayariksadaya.com',
-              full_name: 'Admin URD',
-              role: 'ADMIN_KANTOR',
+              id: managerId,
+              email: 'pimpinan@upayariksadaya.com',
+              full_name: 'Pimpinan URD',
+              role: 'PIMPINAN',
               phone: '08123456789',
               is_active: true
             }
@@ -348,10 +393,10 @@ describe('Search and Work Queue API Modules', () => {
 
     const res = await request(app)
       .get('/api/v1/dashboard/work-queue')
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${managerToken}`);
 
     expect(res.status).toBe(200);
-    // Jumlah total harus mencerminkan seluruh pekerjaan, bukan hanya yang tampil.
+    // Jumlah total harus mencerminkan seluruh pekerjaan eksekutif/monitoring, bukan hanya yang tampil.
     expect(res.body.total).toBe(36);
     expect(res.body.shown).toBe(12);
     expect(res.body.truncated).toBe(true);

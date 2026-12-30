@@ -49,6 +49,34 @@ describe('Animasi grafik dashboard', () => {
     expect(container.querySelector('line.urd-spline-guide')).not.toBeNull();
   });
 
+  it('SplineAreaChart tidak overshoot di bawah nol pada lonjakan data dan memakai skala Y genap', () => {
+    const flatThenJump = [
+      { month_label: '30 Nov', order_count: 0, completed_count: 0 },
+      { month_label: '07 Dec', order_count: 0, completed_count: 0 },
+      { month_label: '14 Dec', order_count: 0, completed_count: 0 },
+      { month_label: '21 Dec', order_count: 1, completed_count: 0 },
+      { month_label: '28 Dec', order_count: 6, completed_count: 2 }
+    ];
+    const { container } = render(<SplineAreaChart monthlyTrend={flatThenJump} period="30D" />);
+
+    // Skala sumbu Y genap untuk puncak 6 -> 0, 2, 4, 6, 8
+    ['0', '2', '4', '6', '8'].forEach((tick) => {
+      expect(screen.getByText(tick)).toBeVisible();
+    });
+
+    // Pastikan seluruh koordinat Y kurva Bezier berada pada atau di atas garis dasar (bottomY = 240)
+    const lines = container.querySelectorAll('path.urd-spline-line');
+    lines.forEach((line) => {
+      const d = line.getAttribute('d') || '';
+      const coords = [...d.matchAll(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[2]));
+      expect(coords.length).toBeGreaterThan(0);
+      coords.forEach((y) => {
+        expect(y).toBeLessThanOrEqual(240.01);
+        expect(y).toBeGreaterThanOrEqual(29.99);
+      });
+    });
+  });
+
   it('IndonesiaMapWidget menampilkan ringkasan angka dan progress bar proporsi wilayah', () => {
     render(
       <MemoryRouter>

@@ -1135,7 +1135,7 @@ async function applyPicSignatureInTx(db, cur, { signerName, signerTitle, dataUrl
 
 router.post(
   '/batch-signatures',
-  authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  authorize('AHLI_K3', 'INSPECTOR'),
   validate(batchBapSignatureSchema),
   async (req, res, next) => {
     try {
@@ -1222,6 +1222,14 @@ router.post(
         : rawSignerRole === 'PIC_KLIEN'
           ? 'PERWAKILAN_KLIEN'
           : rawSignerRole;
+
+      if (signerRole === 'PERWAKILAN_KLIEN' && !['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
+        throw new AppError(
+          403,
+          'PIC_SIGNATURE_INSPECTOR_ONLY',
+          'Tanda tangan PIC perusahaan hanya dapat diambil langsung oleh Inspector di lapangan.'
+        );
+      }
 
       if (req.body.useSavedSignature && signerRole === 'PERWAKILAN_KLIEN') {
         throw new AppError(

@@ -222,10 +222,41 @@ describe('BAP Batch PIC Signature (Opsi 1 — 1 Unit = 1 BAP)', () => {
     expect(auditRows.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('menolak ADMIN_SISTEM dan ADMIN_KANTOR menandatangani sebagai PIC perusahaan (403)', async () => {
+    const adminKantorLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin.kantor@upayariksadaya.com', password: 'TestPassURD2026!' });
+    expect(adminKantorLogin.status).toBe(200);
+    const adminKantorToken = adminKantorLogin.body.accessToken;
+
+    for (const token of [adminToken, adminKantorToken]) {
+      const batchRes = await request(app)
+        .post('/api/v1/bap/batch-signatures')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          bapIds: [order1Bap2Id],
+          signerName: 'Pak Budi HSE',
+          dataUrl: SAMPLE_PNG
+        });
+      expect(batchRes.status).toBe(403);
+
+      const singleRes = await request(app)
+        .post(`/api/v1/bap/${order1Bap2Id}/signatures`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          signerRole: 'PERWAKILAN_KLIEN',
+          signerName: 'Pak Budi HSE',
+          dataUrl: SAMPLE_PNG
+        });
+      expect(singleRes.status).toBe(403);
+      expect(singleRes.body.error?.code).toBe('PIC_SIGNATURE_INSPECTOR_ONLY');
+    }
+  });
+
   it('menolak batch yang menyertakan BAP berstatus FINAL (409 BAP_LOCKED)', async () => {
     const res = await request(app)
       .post('/api/v1/bap/batch-signatures')
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Authorization', `Bearer ${inspectorAToken}`)
       .send({
         bapIds: [order1Bap1Id, order1Bap2Id],
         signerName: 'Pak Budi HSE',
