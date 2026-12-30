@@ -22,6 +22,7 @@ import {
   Wrench
 } from '@phosphor-icons/react';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
+import { AnimatedCounter } from '../../../components/ui/AnimatedCounter.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
 import { PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
@@ -152,7 +153,8 @@ export function ExecutiveDashboardView({
     Number(m.openIssues || 0) > 0 ||
     Number(m.revisionUnits || 0) > 0 ||
     Number(m.overdueUnits || 0) > 0 ||
-    Number(m.suketExpiring30d || 0) > 0;
+    Number(m.suketExpiring30d || 0) > 0 ||
+    Number(m.calibrationNeedsAttention || 0) > 0;
 
   // Gabungkan ringkasan durasi lapangan per inspector agar kartu Beban Tim menampilkan data lengkap.
   const inspectorDurationMap = useMemo(() => {
@@ -274,7 +276,7 @@ export function ExecutiveDashboardView({
                 </span>
               </div>
               <div className="mt-2 text-2xl sm:text-[28px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
-                {m.activeOrders || 0}
+                <AnimatedCounter value={m.activeOrders || 0} />
               </div>
               <div className="mt-2 flex items-center justify-between gap-1 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] whitespace-nowrap truncate">
                 <span className="truncate">
@@ -299,7 +301,7 @@ export function ExecutiveDashboardView({
                 </span>
               </div>
               <div className="mt-2 text-2xl sm:text-[28px] font-bold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-[-0.02em]">
-                {(m.waitingInspectionUnits || 0) + (m.inspectingUnits || 0)}
+                <AnimatedCounter value={(m.waitingInspectionUnits || 0) + (m.inspectingUnits || 0)} />
               </div>
               <div className="mt-2 flex items-center justify-between gap-1 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] whitespace-nowrap truncate">
                 <span className="truncate">
@@ -340,7 +342,7 @@ export function ExecutiveDashboardView({
                     : 'text-[#1D1D1F] dark:text-[#F5F5F7]'
                 }`}
               >
-                {m.revisionUnits || 0}
+                <AnimatedCounter value={m.revisionUnits || 0} />
               </div>
               <div className="mt-2 flex items-center justify-between gap-1 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] whitespace-nowrap truncate">
                 <span className="truncate">
@@ -381,7 +383,7 @@ export function ExecutiveDashboardView({
                     : 'text-emerald-600 dark:text-emerald-400'
                 }`}
               >
-                {m.suketExpiring30d || 0}
+                <AnimatedCounter value={m.suketExpiring30d || 0} />
               </div>
               <div className="mt-2 flex items-center justify-between gap-1 text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] whitespace-nowrap truncate">
                 <span className="truncate">
@@ -431,6 +433,20 @@ export function ExecutiveDashboardView({
                         <span className="tabular-nums">{m.suketExpiring30d} Suket Kedaluwarsa &le; 30 Hari</span>
                       </span>
                     )}
+                    {Number(m.calibrationNeedsAttention || 0) > 0 && (
+                      <span
+                        className={`inline-flex items-center gap-1 font-medium ${
+                          Number(m.calibrationExpired || 0) > 0
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : 'text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        <Wrench size={13} weight="bold" />
+                        <span className="tabular-nums">
+                          {m.calibrationNeedsAttention} Alat Uji Perlu Kalibrasi
+                        </span>
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -469,6 +485,15 @@ export function ExecutiveDashboardView({
                     className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] text-xs font-semibold hover:bg-[#F5F5F7] dark:hover:bg-white/[0.06] transition-colors"
                   >
                     <span>Cek Suket</span>
+                    <ArrowRight size={12} weight="bold" />
+                  </Link>
+                )}
+                {Number(m.calibrationNeedsAttention || 0) > 0 && (
+                  <Link
+                    to="/app/reminders?tab=calibration"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-amber-500/35 bg-white dark:bg-[#1C1F2B] text-amber-800 dark:text-amber-300 text-xs font-semibold hover:bg-amber-50 dark:hover:bg-white/[0.06] transition-colors"
+                  >
+                    <span>Cek Kalibrasi</span>
                     <ArrowRight size={12} weight="bold" />
                   </Link>
                 )}
@@ -521,7 +546,7 @@ export function ExecutiveDashboardView({
                       {idx + 1}. {step.label}
                     </p>
                     <p className={`text-lg font-bold tabular-nums mt-0.5 leading-tight ${valueColor}`}>
-                      {step.count}
+                      <AnimatedCounter value={step.count} />
                     </p>
                   </Link>
                 );
@@ -1229,13 +1254,13 @@ export function ExecutiveDashboardView({
               <div className="p-3 rounded-xl bg-[#F5F5F7]/70 dark:bg-white/[0.04]">
                 <p className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D]">Draf BAP</p>
                 <p className="text-xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-1">
-                  {m.bapDraft ?? m.documentPipeline?.bap_draft ?? m.documentPipeline?.bapDraft ?? 0}
+                  <AnimatedCounter value={m.bapDraft ?? m.documentPipeline?.bap_draft ?? m.documentPipeline?.bapDraft ?? 0} />
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-emerald-500/10">
                 <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">BAP Final</p>
                 <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1">
-                  {m.bapFinal ?? m.documentPipeline?.bap_final ?? m.documentPipeline?.bapFinal ?? 0}
+                  <AnimatedCounter value={m.bapFinal ?? m.documentPipeline?.bap_final ?? m.documentPipeline?.bapFinal ?? 0} />
                 </p>
               </div>
             </div>
@@ -1256,19 +1281,19 @@ export function ExecutiveDashboardView({
               <div className="p-2.5 rounded-xl bg-amber-500/10">
                 <p className="text-[10px] font-medium text-amber-700 dark:text-amber-400">Antre</p>
                 <p className="text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
-                  {m.lhppWaitingReview || 0}
+                  <AnimatedCounter value={m.lhppWaitingReview || 0} />
                 </p>
               </div>
               <div className="p-2.5 rounded-xl bg-[#F5F5F7]/70 dark:bg-white/[0.04]">
                 <p className="text-[10px] font-medium text-[#6E6E73] dark:text-[#98989D]">Revisi</p>
                 <p className="text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-0.5">
-                  {m.revisionUnits || m.lhppReturned || 0}
+                  <AnimatedCounter value={m.revisionUnits || m.lhppReturned || 0} />
                 </p>
               </div>
               <div className="p-2.5 rounded-xl bg-blue-500/10">
                 <p className="text-[10px] font-medium text-blue-700 dark:text-blue-400">Terbit</p>
                 <p className="text-lg font-bold text-blue-700 dark:text-blue-400 tabular-nums mt-0.5">
-                  {m.lhppPublished || 0}
+                  <AnimatedCounter value={m.lhppPublished || 0} />
                 </p>
               </div>
             </div>
@@ -1289,13 +1314,13 @@ export function ExecutiveDashboardView({
               <div className="p-3 rounded-xl bg-indigo-500/10">
                 <p className="text-[11px] font-medium text-indigo-700 dark:text-indigo-400">Suket Terbit</p>
                 <p className="text-xl font-bold text-indigo-700 dark:text-indigo-400 tabular-nums mt-1">
-                  {m.suketPublished ?? m.documentPipeline?.suket_published ?? m.documentPipeline?.suketIssued ?? 0}
+                  <AnimatedCounter value={m.suketPublished ?? m.documentPipeline?.suket_published ?? m.documentPipeline?.suketIssued ?? 0} />
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-rose-500/10">
                 <p className="text-[11px] font-medium text-[#C81E1E] dark:text-rose-400">&le; 30 Hari</p>
                 <p className="text-xl font-bold text-[#C81E1E] dark:text-rose-400 tabular-nums mt-1">
-                  {m.suketExpiring30d || 0}
+                  <AnimatedCounter value={m.suketExpiring30d || 0} />
                 </p>
               </div>
             </div>
@@ -1316,20 +1341,103 @@ export function ExecutiveDashboardView({
               <div className="p-2.5 rounded-xl bg-[#F5F5F7]/70 dark:bg-white/[0.04]">
                 <p className="text-[10px] font-medium text-[#6E6E73] dark:text-[#98989D]">Siap</p>
                 <p className="text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums mt-0.5">
-                  {m.documentPipeline?.dist_pending ?? 0}
+                  <AnimatedCounter value={m.documentPipeline?.dist_pending ?? 0} />
                 </p>
               </div>
               <div className="p-2.5 rounded-xl bg-blue-500/10">
                 <p className="text-[10px] font-medium text-blue-700 dark:text-blue-400">Dikirim</p>
                 <p className="text-lg font-bold text-blue-700 dark:text-blue-400 tabular-nums mt-0.5">
-                  {m.documentPipeline?.dist_dispatched ?? 0}
+                  <AnimatedCounter value={m.documentPipeline?.dist_dispatched ?? 0} />
                 </p>
               </div>
               <div className="p-2.5 rounded-xl bg-emerald-500/10">
                 <p className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">Diterima</p>
                 <p className="text-lg font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
-                  {m.documentPipeline?.dist_received ?? 0}
+                  <AnimatedCounter value={m.documentPipeline?.dist_received ?? 0} />
                 </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Kalibrasi Alat Uji & Ukur */}
+          <div className={`${SURFACE_CARD} p-5 space-y-3.5 sm:col-span-2 lg:col-span-4`}>
+            <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.07] pb-3">
+              <div className="flex items-center gap-2">
+                <Wrench size={17} className="text-[#C81E1E]" weight="bold" />
+                <h3 className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Kalibrasi Alat Uji &amp; Ukur
+                </h3>
+              </div>
+              <Link
+                to="/app/reminders?tab=calibration"
+                className="text-xs font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline"
+              >
+                Buka &rarr;
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-3 items-start">
+              <div className="grid grid-cols-3 gap-2 text-center lg:col-span-2">
+                <div className="p-2.5 rounded-xl bg-rose-500/10">
+                  <p className="text-[10px] font-medium text-[#C81E1E] dark:text-rose-400">Kedaluwarsa</p>
+                  <p className="text-lg font-bold text-[#C81E1E] dark:text-rose-400 tabular-nums mt-0.5">
+                    <AnimatedCounter value={m.calibrationExpired || 0} />
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-amber-500/10">
+                  <p className="text-[10px] font-medium text-amber-700 dark:text-amber-400">&le; 30 Hari</p>
+                  <p className="text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
+                    <AnimatedCounter value={m.calibrationExpiring30d || 0} />
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-500/10">
+                  <p className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">Berlaku</p>
+                  <p className="text-lg font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
+                    <AnimatedCounter value={Math.max(0, Number(m.calibrationTotal || 0) - Number(m.calibrationExpired || 0) - Number(m.calibrationExpiring30d || 0))} />
+                  </p>
+                </div>
+              </div>
+              <div className="lg:col-span-3 space-y-1.5">
+                {(data?.calibrationTools || []).slice(0, 3).length === 0 ? (
+                  <p className="text-xs text-[#6E6E73] dark:text-[#98989D] py-2">
+                    Belum ada data kalibrasi alat uji terdaftar.
+                  </p>
+                ) : (
+                  (data?.calibrationTools || []).slice(0, 3).map((tool) => {
+                    const days = tool.daysRemaining;
+                    const badgeTone =
+                      days !== null && days !== undefined && days < 0
+                        ? 'danger'
+                        : days !== null && days !== undefined && days <= 30
+                          ? 'warning'
+                          : 'success';
+                    const badgeText =
+                      days === null || days === undefined
+                        ? 'Belum Diatur'
+                        : days < 0
+                          ? `Lewat ${Math.abs(days)} hr`
+                          : days === 0
+                            ? 'Habis Hari Ini'
+                            : `Sisa ${days} hr`;
+                    return (
+                      <div
+                        key={tool.code}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-black/[0.05] dark:border-white/[0.06] bg-[#F5F5F7]/50 dark:bg-white/[0.03] px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
+                            {tool.name}
+                          </p>
+                          <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] font-mono truncate">
+                            {tool.code} · s/d {tool.validUntil ? formatDate(tool.validUntil) : '-'}
+                          </p>
+                        </div>
+                        <Badge tone={badgeTone} className="shrink-0 whitespace-nowrap tabular-nums">
+                          {badgeText}
+                        </Badge>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </div>

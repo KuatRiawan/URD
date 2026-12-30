@@ -4,6 +4,7 @@ import {
   CheckCircle,
   HourglassMedium
 } from '@phosphor-icons/react';
+import { AnimatedCounter } from '../../../components/ui/AnimatedCounter.jsx';
 
 export function InspectorMetricCards({
   categorizedUnits,
@@ -32,7 +33,7 @@ export function InspectorMetricCards({
               <CalendarCheck size={20} weight="bold" aria-hidden="true" />
             </div>
             <div className="sm:hidden text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums">
-              {categorizedUnits.today.length}
+              <AnimatedCounter value={categorizedUnits.today.length} />
             </div>
           </div>
           <div className="flex-1 min-w-0">
@@ -40,7 +41,7 @@ export function InspectorMetricCards({
               Pekerjaan Hari Ini
             </p>
             <div className="hidden sm:block text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
-              {categorizedUnits.today.length}
+              <AnimatedCounter value={categorizedUnits.today.length} />
             </div>
             <div className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] mt-0.5 sm:mt-1 leading-tight">
               Unit aktif hari ini
@@ -68,7 +69,7 @@ export function InspectorMetricCards({
               <HourglassMedium size={20} weight="bold" aria-hidden="true" />
             </div>
             <div className="sm:hidden text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-              {categorizedUnits.pending.length}
+              <AnimatedCounter value={categorizedUnits.pending.length} />
             </div>
           </div>
           <div className="flex-1 min-w-0">
@@ -76,7 +77,7 @@ export function InspectorMetricCards({
               Belum Selesai
             </p>
             <div className="hidden sm:block text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-[-0.02em]">
-              {categorizedUnits.pending.length}
+              <AnimatedCounter value={categorizedUnits.pending.length} />
             </div>
             <div className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] mt-0.5 sm:mt-1 leading-tight">
               Draf lapangan &amp; revisi QC
@@ -104,7 +105,7 @@ export function InspectorMetricCards({
               <CalendarBlank size={20} weight="bold" aria-hidden="true" />
             </div>
             <div className="sm:hidden text-2xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
-              {categorizedUnits.upcoming.length}
+              <AnimatedCounter value={categorizedUnits.upcoming.length} />
             </div>
           </div>
           <div className="flex-1 min-w-0">
@@ -112,7 +113,7 @@ export function InspectorMetricCards({
               Mendatang
             </p>
             <div className="hidden sm:block text-2xl font-bold text-blue-600 dark:text-blue-400 tabular-nums leading-none tracking-[-0.02em]">
-              {categorizedUnits.upcoming.length}
+              <AnimatedCounter value={categorizedUnits.upcoming.length} />
             </div>
             <div className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] mt-0.5 sm:mt-1 leading-tight">
               Jadwal berikutnya
@@ -140,7 +141,7 @@ export function InspectorMetricCards({
               <CheckCircle size={20} weight="bold" aria-hidden="true" />
             </div>
             <div className="sm:hidden text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              {categorizedUnits.completed.length}
+              <AnimatedCounter value={categorizedUnits.completed.length} />
             </div>
           </div>
           <div className="flex-1 min-w-0">
@@ -148,7 +149,7 @@ export function InspectorMetricCards({
               Riksa Uji Selesai
             </p>
             <div className="hidden sm:block text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-[-0.02em]">
-              {categorizedUnits.completed.length}
+              <AnimatedCounter value={categorizedUnits.completed.length} />
             </div>
             <div className="text-[11px] font-medium text-[#6E6E73] dark:text-[#98989D] mt-0.5 sm:mt-1 leading-tight">
               Dokumen terbit

@@ -13,6 +13,7 @@ import {
 } from '@phosphor-icons/react';
 import { useAuth } from '../../../app/providers/AuthProvider.jsx';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
+import { AnimatedCounter } from '../../../components/ui/AnimatedCounter.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
 import { ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
@@ -112,7 +113,7 @@ export function MarketingDashboardView({
           </div>
           <div className="flex items-baseline justify-between">
             <p className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.02em] tabular-nums">
-              {metrics.managedClients ?? 0}
+              <AnimatedCounter value={metrics.managedClients ?? 0} />
             </p>
           </div>
         </button>
@@ -131,7 +132,7 @@ export function MarketingDashboardView({
           </div>
           <div className="flex items-baseline justify-between">
             <p className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.02em] tabular-nums">
-              {metrics.awaitingScheduleOrders ?? metrics.newOrders ?? 0}
+              <AnimatedCounter value={metrics.awaitingScheduleOrders ?? metrics.newOrders ?? 0} />
             </p>
           </div>
         </button>
@@ -150,7 +151,7 @@ export function MarketingDashboardView({
           </div>
           <div className="flex items-baseline justify-between">
             <p className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tracking-[-0.02em] tabular-nums">
-              {metrics.activeOrders ?? 0}
+              <AnimatedCounter value={metrics.activeOrders ?? 0} />
             </p>
           </div>
         </button>
@@ -169,7 +170,7 @@ export function MarketingDashboardView({
           </div>
           <div className="flex items-baseline justify-between">
             <p className="text-2xl font-bold text-[#C81E1E] dark:text-rose-400 tracking-[-0.02em] tabular-nums">
-              {metrics.expiringUnitsCount ?? 0}
+              <AnimatedCounter value={metrics.expiringUnitsCount ?? 0} />
             </p>
             <span className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D]">
               &le; 30 Hari

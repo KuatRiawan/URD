@@ -130,6 +130,7 @@ export const REMINDER_SUBMENUS = [
   { to: '/app/reminders?tab=log', label: 'Pengiriman Klien' },
   { to: '/app/reminders?tab=missing', label: 'Tanpa Tanggal Berlaku' },
   { to: '/app/reminders?tab=skp', label: 'SKP Ahli K3' },
+  { to: '/app/reminders?tab=calibration', label: 'Kalibrasi Alat Uji' },
   { to: '/app/reminders?tab=all', label: 'Semua Data' }
 ];
 
@@ -232,7 +233,7 @@ export function attachSubmenus(item, role) {
     '/app/certificate-monitoring': CERTIFICATE_MONITORING_SUBMENUS,
     '/app/reminders':
       role === 'MARKETING'
-        ? REMINDER_SUBMENUS.filter((s) => !s.to.includes('tab=skp'))
+        ? REMINDER_SUBMENUS.filter((s) => !s.to.includes('tab=skp') && !s.to.includes('tab=calibration'))
         : REMINDER_SUBMENUS,
     '/app/issues': ISSUE_SUBMENUS,
     '/app/users': USERS_SUBMENUS,

@@ -5,6 +5,11 @@ import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
 import { validate } from '../../middleware/validate.js';
 import { recordAudit } from '../../services/audit.js';
+import {
+  calibrationDispatchUuid,
+  getCalibrationTools,
+  summarizeCalibrationTools
+} from '../../services/calibration-tools.js';
 import { dispatchClientReminders } from '../../services/client-reminders.js';
 import { channelStatus } from '../../services/notifier.js';
 import { notifyRoles } from '../../services/notify.js';
@@ -140,6 +145,35 @@ export async function dispatchDueReminders() {
               new Date(c.valid_until).toISOString().slice(0, 10)
             }`,
             link: `/app/schedule`
+          },
+          db
+        );
+      }
+    }
+
+    // Pengingat masa berlaku kalibrasi alat uji/ukur untuk Manager, Admin Kantor, & Super Admin
+    const calibrationTools = await getCalibrationTools(db);
+    for (const tool of calibrationTools) {
+      if (tool.daysRemaining === null || tool.daysRemaining > 90) continue;
+      const stage = resolveStage(tool.daysRemaining);
+      if (!stage) continue;
+
+      const targetId = calibrationDispatchUuid(tool.code, tool.validUntil);
+      const { rowCount } = await db.query(
+        `INSERT INTO reminder_dispatches (target_type, target_id, stage)
+         VALUES ('KALIBRASI', $1, $2)
+         ON CONFLICT (target_type, target_id, stage) DO NOTHING`,
+        [targetId, stage.code]
+      );
+      if (rowCount > 0) {
+        dispatched.push({ targetType: 'KALIBRASI', targetId: tool.code, stage: stage.code });
+        await notifyRoles(
+          {
+            roles: ['PIMPINAN', 'ADMIN_KANTOR', 'ADMIN_SISTEM'],
+            type: `REMINDER_KALIBRASI_${stage.code}`,
+            title: `[${stage.label}] Kalibrasi Alat Uji: ${tool.name}`,
+            body: `Kode: ${tool.code} | No. Sertifikat: ${tool.certNo || '-'} | Lab: ${tool.calibrationLab || '-'} | Berlaku s/d ${tool.validUntil}`,
+            link: `/app/reminders?tab=calibration`
           },
           db
         );
@@ -292,6 +326,13 @@ router.get('/', async (req, res, next) => {
       [windowDays]
     );
 
+    const calibrationTools = await getCalibrationTools();
+    const calibrationSummary = summarizeCalibrationTools(calibrationTools);
+    const calibrationItems = calibrationTools.map((tool) => ({
+      ...tool,
+      inWindow: tool.daysRemaining === null || tool.daysRemaining <= windowDays
+    }));
+
     return res.json({
       suketItems: suketItems.map((item) => ({
         ...item,
@@ -303,7 +344,9 @@ router.get('/', async (req, res, next) => {
       competencyItems: competencyItems.map((item) => ({
         ...item,
         stage: resolveStage(item.days_remaining)?.code || null
-      }))
+      })),
+      calibrationItems,
+      calibrationSummary
     });
   } catch (err) {
     return next(err);

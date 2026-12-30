@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { BellRinging } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
-import { useToast } from '../../components/ui/FeedbackProvider.jsx';
+import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -11,6 +11,7 @@ import { ClientDispatchSection } from './components/ClientDispatchSection.jsx';
 import { ExpiringUnitsSection } from './components/ExpiringUnitsSection.jsx';
 import { MissingValiditySection } from './components/MissingValiditySection.jsx';
 import { CompetencyRemindersSection } from './components/CompetencyRemindersSection.jsx';
+import { CalibrationRemindersSection } from './components/CalibrationRemindersSection.jsx';
 import { UnitValidityModal } from './components/UnitValidityModal.jsx';
 
 const EXPIRY_STATE_LABELS = {
@@ -21,18 +22,20 @@ const EXPIRY_STATE_LABELS = {
   MASIH_BERLAKU: 'Masih Berlaku'
 };
 
-const REMINDER_TABS = ['EXPIRING', 'MISSING', 'LOG', 'SKP', 'ALL'];
+const REMINDER_TABS = ['EXPIRING', 'MISSING', 'LOG', 'SKP', 'CALIBRATION', 'ALL'];
 
 const TAB_TITLES = {
   EXPIRING: 'Jatuh Tempo Suket',
   MISSING: 'Unit Tanpa Tanggal Berlaku',
   LOG: 'Riwayat Pengiriman Klien',
   SKP: 'Masa Berlaku SKP Ahli K3',
+  CALIBRATION: 'Masa Berlaku Kalibrasi Alat Uji',
   ALL: 'Semua Data Pengingat'
 };
 
 export function RemindersPage() {
   const { user } = useAuth();
+  const confirm = useConfirm();
   const toast = useToast();
   const canManage = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
   const isMarketing = user?.role === 'MARKETING';
@@ -41,6 +44,7 @@ export function RemindersPage() {
   const [unitReminders, setUnitReminders] = useState([]);
   const [missingValidityItems, setMissingValidityItems] = useState([]);
   const [competencyItems, setCompetencyItems] = useState([]);
+  const [calibrationItems, setCalibrationItems] = useState([]);
   const [channels, setChannels] = useState(null);
   const [clientLog, setClientLog] = useState([]);
   const [daysWindow, setDaysWindow] = useState(90);
@@ -90,6 +94,7 @@ export function RemindersPage() {
       setUnitReminders(res.data?.unitReminders || []);
       setMissingValidityItems(res.data?.missingValidityItems || []);
       setCompetencyItems(res.data?.competencyItems || []);
+      setCalibrationItems(res.data?.calibrationItems || []);
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
@@ -129,19 +134,35 @@ export function RemindersPage() {
   };
 
   const handleCreateUnitRenewalOrder = async (objectId, objectName) => {
+    const unit = unitReminders.find((u) => u.object_id === objectId);
+    const details = [
+      `Unit: ${objectName || unit?.object_name || '-'}`,
+      unit?.serial_number ? `No. Seri: ${unit.serial_number}` : null,
+      unit?.client_name ? `Klien: ${unit.client_name}` : null
+    ].filter(Boolean);
+    const ok = await confirm({
+      title: 'Buat Booking Perpanjangan?',
+      message: `${details.join('\n')}\n\nSistem akan membuat draf Booking riksa uji perpanjangan baru untuk unit ini.`,
+      confirmLabel: 'Ya, Buat Booking',
+      cancelLabel: 'Batal',
+      tone: 'info'
+    });
+    if (!ok) return;
+
     setSubmitting(true);
-    setError('');
     try {
       const res = await api.post(`/reminders/units/${objectId}/create-renewal-order`);
+      const orderNo = res.data?.order?.po_number || res.data?.order?.order_no || '';
       setFeedback(
-        `Booking perpanjangan baru (${res.data?.order?.po_number || res.data?.order?.order_no}) berhasil dibuat untuk unit ${objectName}.`
+        `Booking perpanjangan baru${orderNo ? ` (${orderNo})` : ''} berhasil dibuat untuk unit ${objectName}.`
       );
       await loadData();
     } catch (err) {
-      setError(
+      toast(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
-          'Gagal membuat Booking perpanjangan unit.'
+          'Gagal membuat Booking perpanjangan unit.',
+        'error'
       );
     } finally {
       setSubmitting(false);
@@ -269,6 +290,13 @@ export function RemindersPage() {
 
           {!isMarketing && (activeTab === 'ALL' || activeTab === 'SKP') && (
             <CompetencyRemindersSection competencyItems={competencyItems} />
+          )}
+
+          {!isMarketing && (activeTab === 'ALL' || activeTab === 'CALIBRATION') && (
+            <CalibrationRemindersSection
+              calibrationItems={calibrationItems}
+              isSuperAdmin={user?.role === 'ADMIN_SISTEM'}
+            />
           )}
         </div>
       )}

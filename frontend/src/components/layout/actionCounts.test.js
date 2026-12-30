@@ -22,7 +22,8 @@ describe('Badge tindakan per peran', () => {
       suketReadyToSend: 1,
       distPending: 4,
       openIssues: 2,
-      pendingFollowups: 5
+      pendingFollowups: 5,
+      calibrationNeedsAttention: 3
     };
     const expected = {
       '/app/schedule?status=UNSCHEDULED': 2,
@@ -37,7 +38,8 @@ describe('Badge tindakan per peran', () => {
       '/app/suket?stage=SIAP_KIRIM': 1,
       '/app/distributions?status=SIAP_DIKIRIM': 4,
       '/app/issues?tab=ACTION_NEEDED': 2,
-      '/app/reminders?tab=expiring': 5
+      '/app/reminders?tab=expiring': 5,
+      '/app/reminders?tab=calibration': 3
     };
     expect(buildActionCounts('MANAGER', { metrics: managerMetrics })).toEqual(expected);
     expect(buildActionCounts('PIMPINAN', { metrics: managerMetrics })).toEqual(expected);

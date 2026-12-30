@@ -9,7 +9,7 @@ import {
 } from '../../components/feedback/StateViews.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { Button } from '../../components/ui/Button.jsx';
-import { useToast } from '../../components/ui/FeedbackProvider.jsx';
+import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { api } from '../../lib/api/axios.js';
 import { extractErrorMessage } from '../../lib/utils/format.js';
 import { compressImage } from '../../lib/utils/image.js';
@@ -22,6 +22,7 @@ import { ObjectCsvModal } from './components/ObjectCsvModal.jsx';
 export function ObjectsPage() {
   const navigate = useNavigate();
   const { objectId } = useParams();
+  const confirm = useConfirm();
   const toast = useToast();
   const { user } = useAuth();
   const canEdit = ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
@@ -193,11 +194,36 @@ export function ObjectsPage() {
     }
   };
 
-  const handleCreateRenewalOrder = async (objectId, _objectName) => {
+  const handleCreateRenewalOrder = async (objectId, objectName) => {
     if (!objectId) return;
+    const unit =
+      detailData?.object?.id === objectId
+        ? detailData.object
+        : items.find((item) => item.id === objectId);
+    const details = [
+      `Unit: ${objectName || unit?.name || '-'}`,
+      unit?.serial_number ? `No. Seri: ${unit.serial_number}` : null,
+      unit?.client_name ? `Klien: ${unit.client_name}` : null
+    ].filter(Boolean);
+    const ok = await confirm({
+      title: 'Buat Booking Perpanjangan?',
+      message: `${details.join('\n')}\n\nSistem akan membuat draf Booking riksa uji perpanjangan baru untuk unit ini.`,
+      confirmLabel: 'Ya, Buat Booking',
+      cancelLabel: 'Batal',
+      tone: 'info'
+    });
+    if (!ok) return;
+
     try {
       setLoading(true);
-      await api.post(`/reminders/units/${objectId}/create-renewal-order`);
+      const res = await api.post(`/reminders/units/${objectId}/create-renewal-order`);
+      const order = res.data?.order || res.data;
+      const orderNo = order?.po_number || order?.order_no || '';
+      toast(
+        `Draf Booking perpanjangan berhasil dibuat${orderNo ? `: ${orderNo}` : ''}.`,
+        'success'
+      );
+      setDetailData(null);
       navigate('/app/orders');
     } catch (err) {
       toast(extractErrorMessage(err), 'error');

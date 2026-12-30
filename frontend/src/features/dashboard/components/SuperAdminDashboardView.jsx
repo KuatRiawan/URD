@@ -17,6 +17,7 @@ import {
   WhatsappLogo
 } from '@phosphor-icons/react';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
+import { AnimatedCounter } from '../../../components/ui/AnimatedCounter.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { formatDateTime, ROLE_LABELS } from '../../../lib/utils/format.js';
@@ -134,7 +135,7 @@ export function SuperAdminDashboardView({
                 Pengguna & Hak Akses
               </p>
               <div className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
-                {m.totalUsers ?? 0} Akun
+                <AnimatedCounter value={m.totalUsers ?? 0} suffix=" Akun" />
               </div>
               <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-1.5">
                 <span>{data?.systemInfo?.configuredRolesCount ?? 5} Peran Terkonfigurasi</span>
@@ -158,7 +159,7 @@ export function SuperAdminDashboardView({
                 Ahli K3 & Lisensi SKP
               </p>
               <div className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
-                {m.totalInspectors ?? 0} Personel
+                <AnimatedCounter value={m.totalInspectors ?? 0} suffix=" Personel" />
               </div>
               <div className={`text-xs font-semibold flex items-center gap-1 mt-1.5 ${
                 expiredSkp > 0
@@ -194,7 +195,7 @@ export function SuperAdminDashboardView({
                 Bidang K3 & Ceklis
               </p>
               <div className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
-                {m.totalDomains ?? data?.systemInfo?.totalDomains ?? '-'} Bidang K3
+                <AnimatedCounter value={m.totalDomains ?? data?.systemInfo?.totalDomains ?? null} suffix=" Bidang K3" fallback="- Bidang K3" />
               </div>
               <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 mt-1.5">
                 <span>Templat Pemeriksaan Aktif</span>
@@ -218,7 +219,7 @@ export function SuperAdminDashboardView({
                 Rekam Jejak Audit
               </p>
               <div className="text-2xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
-                {m.totalAuditLogs ?? 0} Catatan
+                <AnimatedCounter value={m.totalAuditLogs ?? 0} suffix=" Catatan" />
               </div>
               <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5">
                 <span>Integritas Audit Terjamin</span>

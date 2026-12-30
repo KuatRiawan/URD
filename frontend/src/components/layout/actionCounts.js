@@ -53,6 +53,13 @@ export function buildActionCounts(role, summary, queue) {
     add('/app/issues?tab=ACTION_NEEDED', metrics.openIssues);
     add('/app/reminders?tab=expiring', metrics.pendingFollowups ?? metrics.suketExpiring30d ?? queued('SUKET_EXPIRING'));
   }
+  if (office || manager) {
+    add(
+      '/app/reminders?tab=calibration',
+      metrics.calibrationNeedsAttention ??
+        (Number(metrics.calibrationExpired || 0) + Number(metrics.calibrationExpiring30d || 0))
+    );
+  }
   if (system) {
     const expiring = Number(metrics.expiringSkpCount || 0) + Number(metrics.expiredSkpCount || 0);
     add('/app/schedule?tab=skp', expiring);

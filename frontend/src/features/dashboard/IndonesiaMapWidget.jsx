@@ -1,13 +1,20 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import {
   MapPin,
   Buildings,
   Wrench,
   Briefcase,
-  ArrowRight,
-  ChartBar
+  ArrowRight
 } from '@phosphor-icons/react';
+import { AnimatedCounter } from '../../components/ui/AnimatedCounter.jsx';
+
+function prefersReducedMotion() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 export function IndonesiaMapWidget({ regions = [] }) {
   const { totalUnits, totalOrders, sortedRegions } = useMemo(() => {
@@ -28,6 +35,35 @@ export function IndonesiaMapWidget({ regions = [] }) {
   }, [regions]);
 
   const topRegions = sortedRegions.slice(0, 3);
+  const regionSignature = useMemo(
+    () => sortedRegions.map((r) => `${r.region_name || r.region}:${r.unit_count ?? r.count ?? 0}`).join('|'),
+    [sortedRegions]
+  );
+  const isTestMode = typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test';
+  const shouldAnimateBars =
+    typeof window !== 'undefined' &&
+    typeof window.requestAnimationFrame === 'function' &&
+    !prefersReducedMotion() &&
+    !isTestMode;
+  const [barsReady, setBarsReady] = useState(() => !shouldAnimateBars);
+
+  useEffect(() => {
+    if (!shouldAnimateBars) {
+      setBarsReady(true);
+      return undefined;
+    }
+    setBarsReady(false);
+    let innerRaf = null;
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => {
+        setBarsReady(true);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outerRaf);
+      if (innerRaf !== null) window.cancelAnimationFrame(innerRaf);
+    };
+  }, [regionSignature, shouldAnimateBars]);
 
   return (
     <div className="bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden">
@@ -50,15 +86,15 @@ export function IndonesiaMapWidget({ regions = [] }) {
         <div className="flex items-center gap-2 text-xs font-semibold flex-wrap">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#1C1F2B] border border-black/[0.06] dark:border-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7]">
             <Buildings size={14} weight="bold" />
-            <span>{sortedRegions.length} Wilayah</span>
+            <AnimatedCounter value={sortedRegions.length} suffix=" Wilayah" />
           </span>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#C81E1E]/10 border border-[#C81E1E]/20 text-[#C81E1E] dark:text-rose-400">
             <Wrench size={14} weight="bold" />
-            <span>{totalUnits} Unit Alat</span>
+            <AnimatedCounter value={totalUnits} suffix=" Unit Alat" />
           </span>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
             <Briefcase size={14} weight="bold" />
-            <span>{totalOrders} Booking</span>
+            <AnimatedCounter value={totalOrders} suffix=" Booking" />
           </span>
         </div>
       </div>
@@ -105,14 +141,14 @@ export function IndonesiaMapWidget({ regions = [] }) {
                         <span className="truncate">{regName}</span>
                       </span>
                       <span className="text-[11px] font-mono font-bold text-[#C81E1E] dark:text-rose-400">
-                        {percent}%
+                        <AnimatedCounter value={percent} suffix="%" />
                       </span>
                     </div>
 
                     <div className="w-full bg-black/[0.06] dark:bg-white/[0.08] h-1.5 rounded-full overflow-hidden">
                       <div
-                        className="bg-[#C81E1E] h-full rounded-full transition-all duration-300"
-                        style={{ width: `${Math.max(percent, 4)}%` }}
+                        className="bg-[#C81E1E] h-full rounded-full transition-all duration-700 ease-out"
+                        style={{ width: barsReady ? `${Math.max(percent, 4)}%` : '0%' }}
                       />
                     </div>
 
@@ -171,8 +207,8 @@ export function IndonesiaMapWidget({ regions = [] }) {
                         <div className="flex items-center gap-2">
                           <div className="flex-1 bg-black/[0.06] dark:bg-white/[0.08] h-1.5 rounded-full overflow-hidden">
                             <div
-                              className="bg-[#C81E1E] h-full rounded-full"
-                              style={{ width: `${Math.max(percent, 3)}%` }}
+                              className="bg-[#C81E1E] h-full rounded-full transition-all duration-700 ease-out"
+                              style={{ width: barsReady ? `${Math.max(percent, 3)}%` : '0%' }}
                             />
                           </div>
                           <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400 w-8 text-right">

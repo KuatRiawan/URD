@@ -80,10 +80,7 @@ export function ObjectDetailModal({
               variant="primary"
               size="sm"
               icon={ArrowsClockwise}
-              onClick={() => {
-                onClose();
-                onCreateRenewal(obj.id, obj.name);
-              }}
+              onClick={() => onCreateRenewal(obj.id, obj.name)}
             >
               Buat Booking Perpanjangan
             </Button>

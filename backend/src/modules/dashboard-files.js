@@ -8,6 +8,7 @@ import { query } from '../database/pool.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { computeInspectorDuration, toJakartaDateKey } from '../services/duration-sla.js';
+import { getCalibrationTools, summarizeCalibrationTools } from '../services/calibration-tools.js';
 import { resolveAttachmentPath } from '../storage/file-storage.js';
 import { escapeCsvCell } from '../utils/csv.js';
 import { AppError } from '../utils/http.js';
@@ -974,6 +975,8 @@ router.get('/summary', async (req, res, next) => {
 
     const adminStats = adminStatsRes?.rows?.[0] || {};
     const overdueUnits = overdueRes?.rows?.[0]?.overdue_count || 0;
+    const calibrationTools = await getCalibrationTools().catch(() => []);
+    const calibrationSummary = summarizeCalibrationTools(calibrationTools);
     const enrichedRecentOrders = (recentOrders.rows || []).map((r) => ({
       ...r,
       unitProgress: {
@@ -1030,6 +1033,11 @@ router.get('/summary', async (req, res, next) => {
         suketExpiring30d: expiringCounts.rows[0].within_30_days,
         suketExpiring90d: expiringCounts.rows[0].within_90_days,
         suketExpired: expiringCounts.rows[0].expired_count || 0,
+        calibrationTotal: calibrationSummary.total,
+        calibrationExpired: calibrationSummary.expired,
+        calibrationExpiring30d: calibrationSummary.expiring30d,
+        calibrationExpiring90d: calibrationSummary.expiring90d,
+        calibrationNeedsAttention: calibrationSummary.needsAttention,
         overdueUnits,
         totalUnits: unitStatusRes?.rows?.[0]?.total_units || 0,
         cancelledUnits: unitStatusRes?.rows?.[0]?.cancelled_units || 0,
@@ -1059,6 +1067,7 @@ router.get('/summary', async (req, res, next) => {
           }
         : {}),
       ...(isPimpinanRole ? { myPendingAk3Approvals: myPendingAk3Res?.rows || [] } : {}),
+      calibrationTools,
       analytics: {
         categoryDistribution: categoryDistributionRes.rows,
         regionalMapping: regionalMappingRes.rows,

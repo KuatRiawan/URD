@@ -25,6 +25,7 @@ import {
   Wrench
 } from '@phosphor-icons/react';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
+import { AnimatedCounter } from '../../../components/ui/AnimatedCounter.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
 import { PaginationBar } from '../../../components/feedback/StateViews.jsx';
@@ -230,7 +231,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                  {m.activeOrders || 0}
+                  <AnimatedCounter value={m.activeOrders || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1.5 truncate">
                   <ArrowUp size={11} weight="bold" className="shrink-0" />
@@ -251,7 +252,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                  {m.activeClients || 0}
+                  <AnimatedCounter value={m.activeClients || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5 truncate">
                   <Cube size={12} weight="bold" className="shrink-0" />
@@ -272,7 +273,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-tight">
-                  {m.suketExpiring30d || 0}
+                  <AnimatedCounter value={m.suketExpiring30d || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-rose-600 dark:text-rose-400 mt-1.5 truncate">
                   Habis &le; 30 hari
@@ -292,7 +293,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-tight">
-                  {m.suketExpiring90d || 0}
+                  <AnimatedCounter value={m.suketExpiring90d || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400 mt-1.5 truncate">
                   Tempo &le; 90 hari
@@ -317,7 +318,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
-                  {m.newOrders || 0}
+                  <AnimatedCounter value={m.newOrders || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-1.5 truncate">
                   <span className="truncate">{m.activeOrders || 0} Booking berjalan</span>
@@ -341,7 +342,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-[-0.02em]">
-                  {m.inspectingUnits || 0}
+                  <AnimatedCounter value={m.inspectingUnits || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5 truncate">
                   <span className="truncate">{m.waitingInspectionUnits || 0} unit antre</span>
@@ -365,7 +366,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-bold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-[-0.02em]">
-                  {m.lhppWaitingReview || 0}
+                  <AnimatedCounter value={m.lhppWaitingReview || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5 truncate">
                   <span className="text-amber-600 font-bold shrink-0">{m.revisionUnits || 0} revisi</span>
@@ -390,7 +391,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-[-0.02em]">
-                  {m.suketReadyToSend ?? m.documentPipeline?.suket_ready_to_send ?? m.documentPipeline?.dist_pending ?? m.docsPendingDelivery ?? 0}
+                  <AnimatedCounter value={m.suketReadyToSend ?? m.documentPipeline?.suket_ready_to_send ?? m.documentPipeline?.dist_pending ?? m.docsPendingDelivery ?? 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5 truncate">
                   <span className="truncate">{m.suketUnpaid ?? m.documentPipeline?.suket_unpaid ?? 0} belum bayar</span>
@@ -413,7 +414,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                  {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)}
+                  <AnimatedCounter value={m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 mt-1.5 truncate">
                   <span className="text-blue-600 font-bold">{m.activeOrders || 0}</span> jalan · <span className="text-emerald-600 font-bold">{m.completedOrders || 0}</span> selesai
@@ -433,7 +434,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-tight">
-                  {m.avgCompletionHours ? `${m.avgCompletionHours} Jam` : '24 Jam'}
+                  <AnimatedCounter value={m.avgCompletionHours || 24} suffix=" Jam" />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 mt-1.5 truncate">
                   Siklus Booking
@@ -453,7 +454,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums leading-none tracking-tight">
-                  {m.completedUnits || 0}
+                  <AnimatedCounter value={m.completedUnits || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 mt-1.5 truncate">
                   Dari {m.totalUnits || m.activeObjects || 0} unit
@@ -473,7 +474,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-tight">
-                  {m.suketPublished || m.documentPipeline?.suket_published || 0}
+                  <AnimatedCounter value={m.suketPublished || m.documentPipeline?.suket_published || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1 mt-1.5 truncate">
                   <Alarm size={12} weight="bold" className="shrink-0" />
@@ -496,7 +497,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                  {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)}
+                  <AnimatedCounter value={m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1.5 truncate">
                   <ArrowUp size={11} weight="bold" className="shrink-0" />
@@ -517,7 +518,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                  {m.activeObjects || 0}
+                  <AnimatedCounter value={m.activeObjects || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5 truncate">
                   <UsersThree size={12} weight="bold" className="shrink-0" />
@@ -538,7 +539,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-tight">
-                  {m.lhppPublished || 0}
+                  <AnimatedCounter value={m.lhppPublished || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 mt-1.5 truncate">
                   {m.lhppWaitingReview || 0} tunggu QC
@@ -558,7 +559,7 @@ export function ManagementDashboardView({
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-tight">
-                  {m.openIssues || 0}
+                  <AnimatedCounter value={m.openIssues || 0} />
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-rose-600 dark:text-rose-400 mt-1.5 truncate">
                   {m.highPriorityIssues || 0} prioritas tinggi

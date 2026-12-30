@@ -313,8 +313,23 @@ export function ClientsPage() {
     }
   };
 
-  const handleCreateRenewalOrder = async (objectId, _objectName) => {
+  const handleCreateRenewalOrder = async (objectId, objectName) => {
     if (!detailData?.client?.id || !objectId || busyAction) return;
+    const unit = (detailData.objects || []).find((item) => item.id === objectId);
+    const details = [
+      `Unit: ${objectName || unit?.name || '-'}`,
+      unit?.serial_number ? `No. Seri: ${unit.serial_number}` : null,
+      detailData.client.name ? `Klien: ${detailData.client.name}` : null
+    ].filter(Boolean);
+    const ok = await confirm({
+      title: 'Buat Booking Perpanjangan?',
+      message: `${details.join('\n')}\n\nSistem akan membuat draf Booking riksa uji perpanjangan baru untuk unit ini.`,
+      confirmLabel: 'Ya, Buat Booking',
+      cancelLabel: 'Batal',
+      tone: 'info'
+    });
+    if (!ok) return;
+
     setBusyAction(`renewal-${objectId}`);
     try {
       const res = await api.post(`/reminders/units/${objectId}/create-renewal-order`);
