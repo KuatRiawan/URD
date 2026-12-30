@@ -75,7 +75,7 @@ function getNiceStep(rawStep) {
   return 10 * magnitude;
 }
 
-export function SplineAreaChart({ monthlyTrend = [], period = '30D' }) {
+export function SplineAreaChart({ monthlyTrend = [], period = '30D', height = 280 }) {
   const [hoverIndex, setHoverIndex] = useState(null);
   const uid = useId().replace(/:/g, '');
   const orderGradId = `urdOrderGrad-${uid}`;
@@ -102,11 +102,10 @@ export function SplineAreaChart({ monthlyTrend = [], period = '30D' }) {
 
   // Dimensi canvas SVG
   const width = 760;
-  const height = 280;
   const paddingLeft = 45;
   const paddingRight = 30;
-  const paddingTop = 30;
-  const paddingBottom = 40;
+  const paddingTop = 18;
+  const paddingBottom = 30;
 
   const chartWidth = width - paddingLeft - paddingRight;
   const chartHeight = height - paddingTop - paddingBottom;
@@ -373,7 +372,7 @@ export function SplineAreaChart({ monthlyTrend = [], period = '30D' }) {
             <text
               key={`${d.label}-${i}`}
               x={x}
-              y={height - 12}
+              y={height - 10}
               textAnchor="middle"
               className={`text-[11px] font-semibold transition-colors duration-200 ${
                 isSelected

@@ -222,8 +222,8 @@ export function ManagementDashboardView({
       </div>
 
       {/* Spline Chart Body */}
-      <div className="p-5 flex-1 flex flex-col justify-center">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-3 gap-2">
+      <div className="p-5 pt-4 flex-1 flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-2">
           <div className="flex items-center gap-4">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
               <span className="h-2.5 w-2.5 rounded-full bg-[#C81E1E]" /> Total Booking
@@ -240,6 +240,7 @@ export function ManagementDashboardView({
         <SplineAreaChart
           monthlyTrend={trendRows}
           period={period}
+          height={355}
         />
       </div>
 

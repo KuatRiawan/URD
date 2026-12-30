@@ -64,17 +64,22 @@ describe('Animasi grafik dashboard', () => {
       expect(screen.getByText(tick)).toBeVisible();
     });
 
-    // Pastikan seluruh koordinat Y kurva Bezier berada pada atau di atas garis dasar (bottomY = 240)
+    // Pastikan seluruh koordinat Y kurva Bezier berada pada atau di atas garis dasar (bottomY = 250)
     const lines = container.querySelectorAll('path.urd-spline-line');
     lines.forEach((line) => {
       const d = line.getAttribute('d') || '';
       const coords = [...d.matchAll(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[2]));
       expect(coords.length).toBeGreaterThan(0);
       coords.forEach((y) => {
-        expect(y).toBeLessThanOrEqual(240.01);
-        expect(y).toBeGreaterThanOrEqual(29.99);
+        expect(y).toBeLessThanOrEqual(250.01);
+        expect(y).toBeGreaterThanOrEqual(17.99);
       });
     });
+  });
+
+  it('SplineAreaChart mendukung tinggi SVG kustom agar kartu grafik terisi penuh', () => {
+    const { container } = render(<SplineAreaChart monthlyTrend={SAMPLE_TREND} period="30D" height={355} />);
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 760 355');
   });
 
   it('IndonesiaMapWidget menampilkan ringkasan angka dan progress bar proporsi wilayah', () => {
