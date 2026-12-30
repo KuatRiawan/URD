@@ -275,8 +275,9 @@ describe('URD Business Workflow & Role Separation Tests', () => {
     );
 
     expect(screen.queryByText(/Buat Booking Baru/i)).toBeNull();
-    expect(screen.getByText(/Pantau Jadwal & Penugasan K3/i)).toBeDefined();
+    expect(screen.queryByText(/Aksi Cepat Operasional Kantor/i)).toBeNull();
     expect(screen.queryByText(/Kelola Jadwal & Penugasan K3/i)).toBeNull();
+    expect(screen.getByText(/Buka Jadwal/i)).toBeDefined();
     await waitFor(() => expect(queueSpy).toHaveBeenCalledWith('/dashboard/work-queue'));
     queueSpy.mockRestore();
   });

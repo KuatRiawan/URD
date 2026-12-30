@@ -60,7 +60,7 @@ function getItemBadge(type) {
   }
 }
 
-export function WorkQueueWidget({ summary }) {
+export function WorkQueueWidget({ summary, className = '' }) {
   const [retry, setRetry] = useState(0);
   const [queue, setQueue] = useState([]);
   const [meta, setMeta] = useState({ total: 0, shown: 0, truncated: false });
@@ -166,7 +166,7 @@ export function WorkQueueWidget({ summary }) {
 
   return (
     <>
-      <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
+      <div className={`rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] ${className}`}>
         <div className="border-b border-black/[0.06] dark:border-white/[0.07] bg-[#F5F5F7]/60 dark:bg-[#11141C] px-4 sm:px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="h-8 w-8 rounded-xl bg-[#C81E1E]/10 text-[#C81E1E] dark:text-rose-400 inline-flex items-center justify-center shrink-0">
@@ -250,7 +250,7 @@ export function WorkQueueWidget({ summary }) {
           </div>
         </div>
 
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="flex-1 divide-y divide-slate-100 dark:divide-slate-800">
           {filteredQueue.length === 0 ? (
             <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs">
               Tidak ada item antrean untuk kategori filter ini.
@@ -306,7 +306,7 @@ export function WorkQueueWidget({ summary }) {
         </div>
 
         {filteredQueue.length > 6 && (
-          <div className="border-t border-black/[0.06] dark:border-white/[0.07] px-4 py-3">
+          <div className="mt-auto border-t border-black/[0.06] dark:border-white/[0.07] px-4 py-3">
             <PaginationBar
               page={queuePagination.page}
               limit={queuePagination.limit}

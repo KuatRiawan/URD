@@ -7,6 +7,8 @@ import {
   Briefcase,
   Buildings,
   CalendarCheck,
+  CaretLeft,
+  CaretRight,
   Certificate,
   ChartLineUp,
   CheckCircle,
@@ -28,7 +30,6 @@ import { PageHeader } from '../../../components/ui/PageHeader.jsx';
 import { AnimatedCounter } from '../../../components/ui/AnimatedCounter.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
-import { PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { SplineAreaChart } from '../SplineAreaChart.jsx';
 import { IndonesiaMapWidget } from '../IndonesiaMapWidget.jsx';
@@ -45,24 +46,27 @@ const DashboardPoCreator = lazy(() =>
  * Kartu Pemantauan Beban Kerja Personel Ahli K3
  * Membantu Admin Kantor dan Pimpinan melihat kapasitas dan keseimbangan penugasan
  */
-function InspectorWorkloadCard({ workload = [] }) {
+function InspectorWorkloadCard({ workload = [], className = '' }) {
   const workloadPagination = useClientPagination(workload, 6, workload.length);
+  const startItem = workloadPagination.total === 0 ? 0 : (workloadPagination.page - 1) * workloadPagination.limit + 1;
+  const endItem = Math.min(workloadPagination.page * workloadPagination.limit, workloadPagination.total);
+  const totalPages = Math.max(1, Math.ceil(workloadPagination.total / workloadPagination.limit));
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-      <div className="border-b border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 px-5 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <UsersThree size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+    <div className={`bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col ${className}`}>
+      <div className="border-b border-black/[0.06] dark:border-white/[0.07] bg-[#F5F5F7]/60 dark:bg-[#11141C] px-5 py-3.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <UsersThree size={16} className="text-[#C81E1E] dark:text-rose-400 shrink-0" weight="bold" />
+          <h2 className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
             Beban Kerja Ahli K3
           </h2>
         </div>
-        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+        <span className="text-[11px] font-semibold text-[#6E6E73] dark:text-[#98989D] whitespace-nowrap shrink-0">
           {workload.length} Personel
         </span>
       </div>
 
-      <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800/80">
+      <div className="flex-1 p-4 divide-y divide-slate-100 dark:divide-slate-800/80">
         {workload.length === 0 ? (
           <p className="text-xs text-slate-400 dark:text-slate-500 text-center py-6">
             Belum ada data penugasan Ahli K3 tercatat.
@@ -96,14 +100,33 @@ function InspectorWorkloadCard({ workload = [] }) {
       </div>
 
       {workload.length > 6 && (
-        <div className="border-t border-slate-200/90 dark:border-slate-800 px-4 py-3">
-          <PaginationBar
-            page={workloadPagination.page}
-            limit={workloadPagination.limit}
-            total={workloadPagination.total}
-            onPageChange={workloadPagination.setPage}
-            itemLabel="personel"
-          />
+        <div className="mt-auto border-t border-black/[0.06] dark:border-white/[0.07] px-4 py-2.5 flex items-center justify-between gap-2 text-[11px] text-[#6E6E73] dark:text-[#98989D]">
+          <span className="whitespace-nowrap tabular-nums">
+            {startItem}–{endItem} dari {workloadPagination.total}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => workloadPagination.setPage(Math.max(1, workloadPagination.page - 1))}
+              disabled={workloadPagination.page <= 1}
+              aria-label="Halaman personel sebelumnya"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <CaretLeft size={13} weight="bold" />
+            </button>
+            <span className="whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200 tabular-nums px-1">
+              Hal. {workloadPagination.page} / {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => workloadPagination.setPage(Math.min(totalPages, workloadPagination.page + 1))}
+              disabled={workloadPagination.page >= totalPages}
+              aria-label="Halaman personel berikutnya"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <CaretRight size={13} weight="bold" />
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -153,6 +176,60 @@ export function ManagementDashboardView({
         title: 'Dasbor Sistem',
         subtitle: 'Status platform, jejak audit operasional, dan administrasi modul'
       };
+
+  const trendChartCard = (
+    <div className="bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col h-full">
+      {/* Metis Card Header with Period Buttons */}
+      <div className="border-b border-black/[0.06] dark:border-white/[0.07] bg-[#F5F5F7]/60 dark:bg-[#11141C] px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center gap-2">
+          <ChartLineUp size={18} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
+          <span>Tren &amp; Volume Riksa Uji</span>
+        </h2>
+
+        {/* Period Button Group */}
+        <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5 text-xs font-semibold self-start sm:self-center shadow-2xs">
+          {['7D', '30D', '90D', '1Y'].map((p) => {
+            const pLabel = { '7D': '7 hari', '30D': '30 hari', '90D': '90 hari', '1Y': '1 tahun' }[p];
+            return (
+              <button
+                key={p}
+                type="button"
+                onClick={() => {
+                  setPeriod(p);
+                  if (loadSummary) loadSummary(false, p);
+                }}
+                className={`inline-flex items-center px-3 py-1 min-h-9 rounded-md transition-all cursor-pointer ${period === p
+                    ? 'bg-[#C81E1E] text-white font-bold shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+              >
+                {pLabel}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Spline Chart Body */}
+      <div className="p-5 flex-1 flex flex-col justify-center">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-3 gap-2">
+          <div className="flex items-center gap-4">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#C81E1E]" /> Total Booking
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" /> Riksa Uji Selesai
+            </span>
+          </div>
+        </div>
+
+        <SplineAreaChart
+          monthlyTrend={data?.analytics?.monthlyTrend || []}
+          period={period}
+        />
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -754,73 +831,41 @@ export function ManagementDashboardView({
         </div>
       ) : null}
 
-      {/* 3. Metis Main Section: 8-Column Trend Chart & Work Queue + 4-Column Activity Feed */}
+      {/* 3. Admin Kantor: Dua baris sejajar (tanpa Aksi Cepat); role lain mempertahankan layout existing */}
+      {isAdminKantor ? (
+        <div className="space-y-5">
+          {/* Baris 1: Antrean Tindakan Prioritas & Beban Kerja Ahli K3 */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-8 min-w-0">
+              <WorkQueueWidget summary={data} className="h-full flex flex-col" />
+            </div>
+            <div className="lg:col-span-4 min-w-0">
+              <InspectorWorkloadCard workload={data?.inspectorWorkload || []} className="h-full" />
+            </div>
+          </div>
+
+          {/* Baris 2: Tren & Volume Riksa Uji & Kalender Penjadwalan */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-8 min-w-0">
+              {trendChartCard}
+            </div>
+            <div className="lg:col-span-4 min-w-0">
+              <DashboardCalendarCard actionLabel="Buka Jadwal" className="h-full" />
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column (8-cols): Operational Overview Chart & Pipeline */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Untuk Admin Kantor: Tampilkan Antrean Kerja Operasional Prioritas di Paling Atas */}
-          {isAdminKantor && (
-            <WorkQueueWidget summary={data} />
-          )}
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-            {/* Metis Card Header with Period Buttons */}
-            <div className="border-b border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <ChartLineUp size={18} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
-                <span>Tren &amp; Volume Riksa Uji</span>
-              </h2>
-
-              {/* Period Button Group */}
-              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5 text-xs font-semibold self-start sm:self-center shadow-2xs">
-                {['7D', '30D', '90D', '1Y'].map((p) => {
-                  const pLabel = { '7D': '7 hari', '30D': '30 hari', '90D': '90 hari', '1Y': '1 tahun' }[p];
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => {
-                        setPeriod(p);
-                        if (loadSummary) loadSummary(false, p);
-                      }}
-                      className={`inline-flex items-center px-3 py-1 min-h-9 rounded-md transition-all cursor-pointer ${period === p
-                          ? 'bg-[#C81E1E] text-white font-bold shadow-2xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                        }`}
-                    >
-                      {pLabel}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Spline Chart Body */}
-            <div className="p-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-3 gap-2">
-                <div className="flex items-center gap-4">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#C81E1E]" /> Total Booking
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" /> Riksa Uji Selesai
-                  </span>
-                </div>
-              </div>
-
-              <SplineAreaChart
-                monthlyTrend={data?.analytics?.monthlyTrend || []}
-                period={period}
-              />
-            </div>
-          </div>
+          {trendChartCard}
 
           {/* Action Queue: Only for Operational Admin roles, replaced by geographic distribution for Marketing */}
           {isMarketing ? (
             <IndonesiaMapWidget regions={data?.analytics?.regionalMapping || []} />
-          ) : !isAdminKantor ? (
+          ) : (
             <WorkQueueWidget summary={data} />
-          ) : null}
+          )}
         </div>
 
         {/* Right Column (4-cols): Role-Tailored Activity Stream, Workload, and Quick Actions */}
@@ -968,63 +1013,6 @@ export function ManagementDashboardView({
                 </div>
               </div>
             </>
-          ) : isAdminKantor ? (
-            <>
-              {/* Admin Kantor: Beban Kerja Ahli K3 untuk Penjadwalan */}
-              <InspectorWorkloadCard workload={data?.inspectorWorkload || []} />
-
-              {/* Admin Kantor: Aksi Cepat Operasional */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 shadow-xs space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Aksi Cepat Operasional Kantor
-                </h3>
-                <div className="grid grid-cols-1 gap-2">
-                  <Link
-                    to="/app/schedule"
-                    className="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/20 text-xs font-bold text-blue-700 dark:text-blue-400 hover:bg-blue-100/70 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <CalendarCheck size={15} weight="bold" />
-                      <span>Pantau Jadwal &amp; Penugasan K3</span>
-                    </span>
-                    <ArrowRight size={13} weight="bold" />
-                  </Link>
-                  <Link
-                    to="/app/lhpp"
-                    className="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/20 text-xs font-bold text-amber-700 dark:text-amber-400 hover:bg-amber-100/70 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <HourglassMedium size={15} weight="bold" />
-                      <span>QC Administrasi LHPP</span>
-                    </span>
-                    <ArrowRight size={13} weight="bold" />
-                  </Link>
-                  <Link
-                    to="/app/suket?stage=SIAP_AJUKAN"
-                    className="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/60 dark:bg-purple-950/20 text-xs font-bold text-purple-700 dark:text-purple-400 hover:bg-purple-100/70 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <ShieldCheck size={15} weight="bold" />
-                      <span>Suket &amp; Pengiriman</span>
-                    </span>
-                    <ArrowRight size={13} weight="bold" />
-                  </Link>
-                  <Link
-                    to="/app/suket?stage=SIAP_KIRIM"
-                    className="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/20 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100/70 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Truck size={15} weight="bold" />
-                      <span>Kirim Suket &amp; BAST</span>
-                    </span>
-                    <ArrowRight size={13} weight="bold" />
-                  </Link>
-                </div>
-              </div>
-
-              {/* Kalender Penjadwalan */}
-              <DashboardCalendarCard actionLabel="Buka Jadwal" />
-            </>
           ) : isPimpinan ? (
             <>
               {/* Pimpinan: Beban Kerja Tim Ahli K3 */}
@@ -1128,8 +1116,7 @@ export function ManagementDashboardView({
           )}
         </div>
       </div>
-
-      {/* 4. Lower Section: Sebaran Geografis Objek Uji (khusus untuk selain Marketing, karena Marketing sudah tampil di atas) */}
+      )}
       {!isMarketing && (
         <section aria-label="Sebaran Geografis Objek Uji K3">
           <IndonesiaMapWidget regions={data?.analytics?.regionalMapping || []} />

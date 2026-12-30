@@ -5,6 +5,11 @@ import { MemoryRouter } from 'react-router';
 import { getVisibleNav, getMobileNavConfig } from '../../components/layout/navConfig.js';
 import { BapDetailModal } from '../bap/components/BapDetailModal.jsx';
 import { DistributionTable } from '../distributions/components/DistributionTable.jsx';
+import { ManagementDashboardView } from './components/ManagementDashboardView.jsx';
+
+vi.mock('../../lib/api/axios.js', () => ({
+  api: { get: vi.fn().mockResolvedValue({ data: { items: [] } }) }
+}));
 
 describe('Admin Kantor Workspace V2 UI & Workflow Verification', () => {
   it('1. menyertakan rute /app/bap (Berita Acara (BAP)) pada menu navigasi ADMIN_KANTOR dan tidak menampilkan Tinjauan Hasil Inspeksi', () => {
@@ -254,4 +259,51 @@ it('menampilkan status revisi BAP pada kartu seluler dan tabel desktop', () => {
   render(<BapTable bapList={[{ id: 'bap-revisi', status: 'REVISI', bap_no: 'BAP-01' }]} />);
   expect(screen.getAllByText('Revisi')).toHaveLength(2);
   expect(screen.queryByText('Draf')).not.toBeInTheDocument();
+});
+
+it('5. Dasbor Admin Kantor tidak menampilkan Aksi Cepat dan memiliki pagination ringkas Beban Kerja', async () => {
+  const workload = Array.from({ length: 8 }, (_, idx) => ({
+    id: `insp-${idx + 1}`,
+    full_name: `Inspector ${idx + 1}`,
+    completed_inspections: idx,
+    active_assignments: idx % 3
+  }));
+
+  render(
+    <MemoryRouter>
+      <ManagementDashboardView
+        user={{ role: 'ADMIN_KANTOR', fullName: 'Melina' }}
+        data={{
+          metrics: {
+            newOrders: 1,
+            activeOrders: 4,
+            inspectingUnits: 0,
+            waitingInspectionUnits: 17,
+            lhppWaitingReview: 0,
+            revisionUnits: 0,
+            lhppPublished: 3,
+            suketReadyToSend: 0,
+            suketUnpaid: 1
+          },
+          inspectorWorkload: workload,
+          analytics: { monthlyTrend: [], regionalMapping: [] }
+        }}
+        loadSummary={vi.fn()}
+        refreshing={false}
+        period="30D"
+        setPeriod={vi.fn()}
+      />
+    </MemoryRouter>
+  );
+
+  expect(screen.queryByText(/Aksi Cepat Operasional Kantor/i)).toBeNull();
+  expect(await screen.findByText(/Beban Kerja Ahli K3/i)).toBeInTheDocument();
+  expect(screen.getByText(/Tren & Volume Riksa Uji/i)).toBeInTheDocument();
+  expect(screen.getByText(/Kalender Penjadwalan/i)).toBeInTheDocument();
+  expect(screen.getByText('Hal. 1 / 2')).toBeInTheDocument();
+  expect(screen.getByText('1–6 dari 8')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /Halaman personel berikutnya/i }));
+  expect(screen.getByText('Hal. 2 / 2')).toBeInTheDocument();
+  expect(screen.getByText('Inspector 7')).toBeInTheDocument();
 });
