@@ -5,6 +5,8 @@ import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { MobileFilterTabs } from '../../components/ui/MobileFilterTabs.jsx';
+import { FilterBarCard, SearchInput } from '../../components/ui/SearchFilterBar.jsx';
 import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
 import { api } from '../../lib/api/axios.js';
 import { useAutoSync } from '../../lib/hooks/useAutoSync.js';
@@ -478,45 +480,16 @@ export function DocumentDistributionPage() {
         }
       />
 
-      <div className="lg:hidden flex flex-wrap gap-2" role="tablist" aria-label="Tahap distribusi klien">
-        {tabs.map((tab) => {
-          const active = (viewMode === 'workflow' ? stageFilter : statusFilter) === tab.value;
-          return (
-            <button
-              key={tab.value || 'ALL'}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => {
-                if (viewMode === 'workflow') setStageFilter(tab.value);
-                else handleStatusChange(tab.value);
-              }}
-              className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#C81E1E] border-[#C81E1E] text-white shadow-xs'
-                  : 'bg-white dark:bg-[#151821] border-black/[0.08] dark:border-white/[0.10] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.05]'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
-                  active
-                    ? 'bg-white/20 text-white'
-                    : tab.tone === 'amber'
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                      : tab.tone === 'blue'
-                        ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                        : tab.tone === 'emerald'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                }`}
-              >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <MobileFilterTabs
+        className="lg:hidden"
+        items={tabs}
+        value={viewMode === 'workflow' ? stageFilter : statusFilter}
+        onChange={(nextValue) => {
+          if (viewMode === 'workflow') setStageFilter(nextValue);
+          else handleStatusChange(nextValue);
+        }}
+        ariaLabel="Tahap distribusi klien"
+      />
 
       {viewMode === 'table' ? (
         <DistributionFilterBar
@@ -543,16 +516,14 @@ export function DocumentDistributionPage() {
           }}
         />
       ) : (
-        <div className="bg-white dark:bg-[#151821] p-3 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <input
-            type="search"
+        <FilterBarCard>
+          <SearchInput
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Cari unit distribusi"
+            onChange={setSearchQuery}
+            ariaLabel="Cari unit distribusi"
             placeholder="Cari klien, unit, nomor Booking/PO, Suket, LHPP, atau resi..."
-            className="w-full h-9 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] px-3 text-xs text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
           />
-        </div>
+        </FilterBarCard>
       )}
 
       {loading ? (

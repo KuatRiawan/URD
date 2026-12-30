@@ -16,6 +16,7 @@ import { useAutoSync } from '../../../lib/hooks/useAutoSync.js';
 import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { FilterResetButton, SearchInput } from '../../../components/ui/SearchFilterBar.jsx';
 import { useDialogFocus } from '../../../components/ui/useDialogFocus.js';
 import {
   TableWrapper,
@@ -513,25 +514,21 @@ export function LhppMonitoringView({ onOpenDetail }) {
           </div>
 
           {/* Search & Actions */}
-          <div className="flex w-full items-center gap-2 xl:max-w-sm">
-            <div className="relative flex-1 min-w-0">
-              <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                aria-label="Cari Pemantauan LHPP"
-                value={filters.q}
-                onChange={(e) => updateFilter('q', e.target.value)}
-                placeholder="Cari Booking, LHPP, klien, unit..."
-                className="w-full h-9 pl-8.5 pr-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#C81E1E]"
-              />
-            </div>
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full xl:max-w-md">
+            <SearchInput
+              ariaLabel="Cari Pemantauan LHPP"
+              value={filters.q}
+              onChange={(value) => updateFilter('q', value)}
+              placeholder="Cari Booking, LHPP, klien, unit..."
+            />
 
             <Button
               type="button"
               variant={showAdvancedFilters || activeAdvancedCount > 0 ? 'secondary' : 'outline'}
-              size="sm"
+              size="md"
               icon={Funnel}
               onClick={() => setShowAdvancedFilters((v) => !v)}
+              className="h-11 sm:h-9.5 rounded-xl shrink-0"
             >
               <span>Filter</span>
               {activeAdvancedCount > 0 && (
@@ -542,17 +539,10 @@ export function LhppMonitoringView({ onOpenDetail }) {
             </Button>
 
             {hasAnyFilter && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                icon={X}
+              <FilterResetButton
                 onClick={resetFilters}
-                aria-label="Hapus semua filter"
-                title="Hapus filter"
-              >
-                Hapus Filter
-              </Button>
+                ariaLabel="Hapus semua filter"
+              />
             )}
           </div>
         </div>

@@ -8,7 +8,8 @@ import {
   enqueueOfflinePhoto,
   getPendingSyncSummary,
   isConnectionFailure,
-  performAutoSync
+  performAutoSync,
+  removeOfflineDraft
 } from '../../../lib/utils/offline-sync.js';
 import { useInspectionSignatures } from './useInspectionSignatures.js';
 import {
@@ -410,33 +411,77 @@ export function useInspectionDetailForm({ inspectionId, user, onSaved, confirm }
     workPhase
   });
 
-  useEffect(() => {
-    const id = activeDetail?.inspection?.id;
-    if (!isInitializedRef.current || !id || id !== inspectionId || !user?.id ||
-        activeDetail.inspection.status !== 'DRAF') return;
-    if (lastQueuedDraftRef.current?.id !== id) {
-      lastQueuedDraftRef.current = { id, payload: draftPayload };
-      return;
-    }
-    if (lastQueuedDraftRef.current.payload === draftPayload) return;
-    lastQueuedDraftRef.current = { id, payload: draftPayload };
-    enqueueOfflineDraft(id, JSON.parse(draftPayload), user.id)
-      .then(() => setLastSavedAt(new Date()))
-      .catch(() => setError('Draf belum masuk antrean sinkronisasi. Coba simpan ulang.'));
-  }, [activeDetail?.inspection?.id, activeDetail?.inspection?.status, draftPayload, inspectionId, user?.id]);
-
   const flushDraftToServer = useCallback(async () => {
-    if (!activeDetail?.inspection?.id || activeDetail.inspection.status !== 'DRAF') return true;
+    const id = activeDetail?.inspection?.id;
+    if (!id || activeDetail.inspection.status !== 'DRAF') return true;
     const payloadObj = JSON.parse(draftPayload);
     if (!navigator.onLine) {
-      await enqueueOfflineDraft(activeDetail.inspection.id, payloadObj, user?.id);
+      await enqueueOfflineDraft(id, payloadObj, user?.id);
       return 'offline';
     }
-    await api.put(`/inspections/${activeDetail.inspection.id}/draft`, payloadObj);
-    lastQueuedDraftRef.current = { id: activeDetail.inspection.id, payload: draftPayload };
+    const res = await api.put(`/inspections/${id}/draft`, payloadObj);
+    await removeOfflineDraft(id);
+    lastQueuedDraftRef.current = { id, payload: draftPayload };
+    const savedInsp = res?.data?.inspection;
+    if (savedInsp) {
+      setActiveDetail((prev) => {
+        if (!prev?.inspection || prev.inspection.id !== id) return prev;
+        const nextDetail = {
+          ...prev,
+          inspection: {
+            ...prev.inspection,
+            ...savedInsp,
+            serial_number: savedInsp.serial_number ?? prev.inspection.serial_number,
+            general_data: savedInsp.general_data ?? payloadObj.generalData ?? prev.inspection.general_data
+          }
+        };
+        if (user?.id) saveInspectionCache(user.id, id, nextDetail);
+        return nextDetail;
+      });
+    }
     setLastSavedAt(new Date());
     return 'synced';
   }, [activeDetail?.inspection?.id, activeDetail?.inspection?.status, draftPayload, user?.id]);
+
+  useEffect(() => {
+    const id = activeDetail?.inspection?.id;
+    if (!isInitializedRef.current || !id || id !== inspectionId || !user?.id ||
+        activeDetail.inspection.status !== 'DRAF') return undefined;
+    if (lastQueuedDraftRef.current?.id !== id) {
+      lastQueuedDraftRef.current = { id, payload: draftPayload };
+      return undefined;
+    }
+    if (lastQueuedDraftRef.current.payload === draftPayload) return undefined;
+    lastQueuedDraftRef.current = { id, payload: draftPayload };
+    const snapshot = draftPayload;
+    enqueueOfflineDraft(id, JSON.parse(snapshot), user.id)
+      .then(() => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setLastSavedAt(new Date());
+        }
+      })
+      .catch(() => setError('Draf belum masuk antrean sinkronisasi. Coba simpan ulang.'));
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return undefined;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await flushDraftToServer();
+        if (res === 'synced') {
+          setError('');
+          onSaved?.();
+        }
+      } catch (err) {
+        if (!isConnectionFailure(err)) {
+          setError(
+            err.response?.data?.error?.message ||
+              err.response?.data?.message ||
+              'Gagal menyimpan perubahan ke server.'
+          );
+        }
+      }
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [activeDetail?.inspection?.id, activeDetail?.inspection?.status, draftPayload, flushDraftToServer, inspectionId, onSaved, user?.id]);
 
   const handleSaveDraft = async () => {
     if (!activeDetail?.inspection || !user?.id) return;

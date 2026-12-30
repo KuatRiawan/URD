@@ -9,6 +9,7 @@ import { query } from '../database/pool.js';
 import { resolveAttachmentPath } from '../storage/file-storage.js';
 import { AppError } from '../utils/http.js';
 import { getAllSystemSettings, getCompanyProfile } from './system-settings-service.js';
+import { cleanFactualText, stripUnitOrderSuffix } from '../utils/factual-data.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -733,9 +734,9 @@ const LHPP_CATEGORY_CONFIG = {
   },
   LE: {
     pageSize: [615.24, 921.36],
-    fullName: 'ELEVATOR DAN ESKALATOR',
-    coverTitle: 'ELEVATOR DAN ESKALATOR',
-    specialistTitle: 'Ahli K3 Elevator dan Eskalator',
+    fullName: 'ESKALATOR DAN ELEVATOR',
+    coverTitle: 'ESKALATOR DAN ELEVATOR',
+    specialistTitle: 'Ahli K3 Eskalator dan Elevator',
     standardRef: 'Permenaker No. 06 Tahun 2017',
     sectionTitles: [
       'I. DATA UMUM',
@@ -925,9 +926,9 @@ export function buildLhppReportContent(inputData) {
   };
   const templateIdentityRows = {
     PAA: [
-      ['Pemilik', readField('client_name')], ['Alamat', readField('client_address')],
-      ['Pemakai', readField('user_name', 'pemakai', 'client_name')], ['Pengurus / Penanggung jawab', readField('pic_name', 'pengurus', 'contact_name')],
-      ['Lokasi Unit', readField('install_location')], ['Jenis Pesawat', readField('equipment_type_override', 'jenis_pesawat', 'object_name')],
+      ['Pemilik', readField('owner_name', 'client_name')], ['Alamat', readField('owner_address', 'client_address')],
+      ['Pemakai', readField('user_name', 'pemakai')], ['Pengurus / Penanggung jawab', readField('pic_name', 'pengurus', 'contact_name')],
+      ['Lokasi Unit', readField('install_location')], ['Jenis Pesawat', stripUnitOrderSuffix(readField('equipment_type', 'equipment_type_override', 'jenis_pesawat', 'object_name')) || '-'],
       ['Item No', readField('item_no')], ['Nomor Seri Unit', readField('serial_number')],
       ['Merk / Model', readField('brand_model') !== '-' ? readField('brand_model') : (joinParts([data.brand, data.model]) || '-')], ['Tahun', readField('manufacture_year')],
       ['Kapasitas Angkat', readField('capacity', 'swl')], ['Standar yang dipakai', readField('standard_used', 'standard_ref')],
@@ -936,27 +937,27 @@ export function buildLhppReportContent(inputData) {
       ['Diperiksa Oleh', readField('inspected_by', 'inspector_name')]
     ],
     PUBT: [
-      ['Pemilik', readField('client_name')], ['Alamat', readField('client_address')],
-      ['Pemakai', readField('pemakai', 'client_name')], ['Lokasi Unit', readField('install_location')],
-      ['Nama Operator', readField('operator_name')], ['Jenis Bejana', readField('jenis_bejana', 'object_name')],
+      ['Pemilik', readField('owner_name', 'client_name')], ['Alamat', readField('owner_address', 'client_address')],
+      ['Pemakai', readField('user_name', 'pemakai')], ['Lokasi Unit', readField('install_location')],
+      ['Nama Operator', readField('operator_name')], ['Jenis Bejana', stripUnitOrderSuffix(readField('equipment_type', 'jenis_bejana', 'object_name')) || '-'],
       ['Pabrik Pembuat', readField('manufacturer')], ['Merk / Type', readField('brand', 'model')],
       ['Tahun Pembuatan', readField('manufacture_year')], ['Item No', readField('item_no')],
       ['No. Serie / No. Unit', readField('serial_number')], ['Tekanan Design', readField('tekanan_desain', 'design_pressure')],
       ['Tekanan Kerja Maks. Yang Diperbolehkan', readField('tekanan_kerja', 'max_allowable_working_pressure')],
       ['Kapasitas', readField('kapasitas_volume', 'volume_kapasitas')], ['Dimensi', readField('dimensi_bejana')],
       ['Media yang digunakan', readField('media_fluida', 'fluida_isinya')], ['Temperatur Kerja', readField('temperatur_kerja')],
-      ['Pedoman Pemeriksaan', readField('standard_ref')], ['Digunakan Untuk', readField('digunakan_untuk')],
+      ['Pedoman Pemeriksaan', readField('standard_used', 'standard_ref')], ['Digunakan Untuk', readField('usage_purpose', 'digunakan_untuk')],
       ['Jenis Pemeriksaan', readField('inspection_type')], ['No. Ijin Pemakaian', readField('previous_permit_no')],
-      ['Tanggal Pemeriksaan dan Pengujian', readDateField('inspection_date')], ['Diperiksa Oleh', readField('inspector_name')]
+      ['Tanggal Pemeriksaan dan Pengujian', readDateField('inspection_date')], ['Diperiksa Oleh', readField('inspected_by', 'inspector_name')]
     ],
     LIS: [
-      ['Nama Perusahaan/Instansi', readField('client_name')], ['Alamat', readField('client_address')],
-      ['Alamat Pemakai', readField('user_address', 'client_address')], ['Jenis Unit', readField('object_name')],
+      ['Nama Perusahaan/Instansi', readField('owner_name', 'client_name')], ['Alamat', readField('owner_address', 'client_address')],
+      ['Alamat Pemakai', readField('user_address')], ['Jenis Unit', stripUnitOrderSuffix(readField('equipment_type', 'object_name')) || '-'],
       ['Jenis Pemeriksaan', readField('inspection_type')], ['Nomor Izin Pemakaian', readField('previous_permit_no')],
       ['Pelaksanaan riksa uji', readDateField('inspection_date')]
     ],
     IPK: [
-      ['Nama Gedung / Bangunan', readField('building_name', 'object_name')], ['Alamat Pemakai', readField('client_address')],
+      ['Nama Gedung / Bangunan', stripUnitOrderSuffix(readField('building_name', 'object_name')) || '-'], ['Alamat Pemakai', readField('user_address')],
       ['Alamat Pemakaian', readField('install_location')], ['Penggunaan Bangunan', readField('building_use')],
       ['Nama Pemilik/Pimpinan/Direktur', readField('owner_name')], ['Instalatur', readField('installer_name')],
       ['Alamat Instalatur', readField('installer_address')], ['Status Riksa Uji', readField('inspection_type')],
@@ -967,29 +968,29 @@ export function buildLhppReportContent(inputData) {
   if (categoryCode === 'PTP') {
     templateIdentityRows.PTP = isDieselPtp
       ? [
-          ['Perusahaan Pemilik', readField('client_name')], ['Alamat', readField('client_address')],
-          ['Lokasi Pemakai', readField('install_location')], ['Alamat Pemakai', readField('user_address', 'client_address')],
-          ['Pengurus / Penanggung Jawab', readField('pengurus')], ['Lokasi Unit', readField('install_location')],
-          ['Jenis Pesawat / Type', readField('jenis_pesawat', 'object_name')], ['Merk / Type', readField('brand', 'model')],
+          ['Perusahaan Pemilik', readField('owner_name', 'client_name')], ['Alamat', readField('owner_address', 'client_address')],
+          ['Lokasi Pemakai', readField('install_location')], ['Alamat Pemakai', readField('user_address')],
+          ['Pengurus / Penanggung Jawab', readField('pic_name', 'pengurus')], ['Lokasi Unit', readField('install_location')],
+          ['Jenis Pesawat / Type', stripUnitOrderSuffix(readField('equipment_type', 'jenis_pesawat', 'object_name')) || '-'], ['Merk / Type', readField('brand', 'model')],
           ['No. Seri / No. Unit', readField('serial_number')], ['Lokasi / Tahun Pembuatan', readField('manufacture_year')],
-          ['Kapasitas', readField('kapasitas_daya', 'capacity')], ['Digunakan Untuk', readField('digunakan_untuk')],
+          ['Kapasitas', readField('kapasitas_daya', 'capacity')], ['Digunakan Untuk', readField('usage_purpose', 'digunakan_untuk')],
           ['No. SKP PJK3 / Bidang', readField('skp_pjk3')], ['No. SKP / Bidang AK3', readField('skp_ahli_k3')],
           ['Klasifikasi', readField('klasifikasi')], ['No Izin Pemakaian / Penerbit', readField('previous_permit_no')],
           ['Nama Operator', readField('operator_name')], ['Jenis Pemeriksaan', readField('inspection_type')],
-          ['Tanggal Riksa Uji', readDateField('inspection_date')], ['Diperiksa Oleh', readField('inspector_name')]
+          ['Tanggal Riksa Uji', readDateField('inspection_date')], ['Diperiksa Oleh', readField('inspected_by', 'inspector_name')]
         ]
       : [
-          ['Perusahaan Pemilik', readField('client_name')], ['Alamat', readField('client_address')],
-          ['Perusahaan Pemakai', readField('user_company', 'client_name')], ['Alamat', readField('user_address', 'client_address')],
-          ['Pengurus / Penanggung Jawab', readField('pengurus')], ['Lokasi Unit', readField('install_location')],
-          ['Jenis Pesawat / Type', readField('jenis_pesawat', 'object_name')], ['Merk', readField('brand')],
+          ['Perusahaan Pemilik', readField('owner_name', 'client_name')], ['Alamat', readField('owner_address', 'client_address')],
+          ['Perusahaan Pemakai', readField('user_name', 'user_company')], ['Alamat', readField('user_address')],
+          ['Pengurus / Penanggung Jawab', readField('pic_name', 'pengurus')], ['Lokasi Unit', readField('install_location')],
+          ['Jenis Pesawat / Type', stripUnitOrderSuffix(readField('equipment_type', 'jenis_pesawat', 'object_name')) || '-'], ['Merk', readField('brand')],
           ['No. Unit', readField('item_no')], ['Perusahaan Pembuat / Pemasang', readField('manufacturer')],
           ['Lokasi / Tahun Pembuatan', readField('manufacture_location', 'manufacture_year')],
-          ['Kapasitas', readField('capacity', 'kapasitas_daya')], ['Digunakan Untuk', readField('digunakan_untuk')],
+          ['Kapasitas', readField('capacity', 'kapasitas_daya')], ['Digunakan Untuk', readField('usage_purpose', 'digunakan_untuk')],
           ['No. SKP PJK3 / Bidang', readField('skp_pjk3')], ['No. SKP / Bidang AK3', readField('skp_ahli_k3')],
-          ['Sertifikasi Standar', readField('standard_ref')], ['No Izin Pemakaian / Penerbit', readField('previous_permit_no')],
+          ['Sertifikasi Standar', readField('standard_used', 'standard_ref')], ['No Izin Pemakaian / Penerbit', readField('previous_permit_no')],
           ['Nama Operator', readField('operator_name')], ['Jenis Pemeriksaan', readField('inspection_type')],
-          ['Tanggal Pemeriksaan', readDateField('inspection_date')], ['Pemeriksa', readField('inspector_name')]
+          ['Tanggal Pemeriksaan', readDateField('inspection_date')], ['Pemeriksa', readField('inspected_by', 'inspector_name')]
         ];
   }
   const isForklift = /forklift/i.test(`${data.object_name || ''} ${data.equipment_type_name || ''} ${data.category_name || ''} ${category.fullName || ''}`);
@@ -1004,24 +1005,26 @@ export function buildLhppReportContent(inputData) {
       }
       return fallback || '-';
     };
+    const gdObj = data.general_data && typeof data.general_data === 'object' ? data.general_data : {};
+    const gdFirst = (gdVal, pattern, fallback) => cleanFactualText(gdVal) || v(pattern, fallback);
 
     templateIdentityRows.FORKLIFT = [
-      ['Pemilik', v(/pemilik/i, readField('client_name'))],
-      ['Alamat', v(/^alamat/i, readField('client_address'))],
-      ['Pemakai', v(/pemakai/i, readField('user_name', 'pemakai', 'client_name'))],
-      ['Alamat', v(/alamat.*pemakai/i, readField('user_address', 'client_address'))],
-      ['Pengurus / Penanggung Jawab', v(/pengurus|penanggung/i, readField('pic_name', 'pengurus', 'contact_name'))],
-      ['Lokasi Unit', v(/lokasi/i, readField('install_location'))],
+      ['Pemilik', gdFirst(gdObj.owner_name, /pemilik/i, readField('client_name'))],
+      ['Alamat', gdFirst(gdObj.owner_address, /^alamat/i, readField('client_address'))],
+      ['Pemakai', gdFirst(gdObj.user_name, /pemakai/i, readField('user_name', 'pemakai'))],
+      ['Alamat', gdFirst(gdObj.user_address, /alamat.*pemakai/i, readField('user_address'))],
+      ['Pengurus / Penanggung Jawab', gdFirst(gdObj.pic_name, /pengurus|penanggung/i, readField('pic_name', 'pengurus', 'contact_name'))],
+      ['Lokasi Unit', gdFirst(gdObj.install_location, /lokasi/i, readField('install_location'))],
       ['Nama Operator', v(/operator/i, readField('operator_name'))],
-      ['Jenis Pesawat', v(/jenis pesawat/i, readField('equipment_type_override', 'object_name'))],
-      ['Merk / Type', v(/merk|type/i, readField('brand_model') !== '-' ? readField('brand_model') : ([data.brand, data.model].filter(Boolean).join(' / ') || '-'))],
+      ['Jenis Pesawat', stripUnitOrderSuffix(gdFirst(gdObj.equipment_type, /jenis pesawat/i, readField('equipment_type_override', 'object_name'))) || '-'],
+      ['Merk / Type', gdFirst(gdObj.brand_model, /merk|type/i, readField('brand_model') !== '-' ? readField('brand_model') : ([data.brand, data.model].filter(Boolean).join(' / ') || '-'))],
       ['Pabrik Pembuat', v(/pabrik/i, readField('manufacturer'))],
-      ['Negara & Tahun Pembuatan', v(/negara|tahun/i, readField('manufacture_year'))],
-      ['Nomor Seri / No. Unit', v(/nomor seri|no\.?\s*unit/i, readField('serial_number'))],
-      ['Kapasitas / SWL', v(/kapasitas|swl/i, readField('capacity', 'swl'))],
-      ['Standar yang Dipakai', v(/standar/i, readField('standard_used', 'standard_ref'))],
-      ['Digunakan Untuk', v(/digunakan/i, readField('usage_purpose', 'digunakan_untuk'))],
-      ['Ijin Pemakaian Sebelumnya', v(/ijin|izin/i, readField('previous_permit_no'))],
+      ['Negara & Tahun Pembuatan', gdFirst(gdObj.manufacture_year, /negara|tahun/i, readField('manufacture_year'))],
+      ['Nomor Seri / No. Unit', gdFirst(gdObj.serial_number, /nomor seri|no\.?\s*unit/i, readField('serial_number'))],
+      ['Kapasitas / SWL', gdFirst(gdObj.capacity, /kapasitas|swl/i, readField('capacity', 'swl'))],
+      ['Standar yang Dipakai', gdFirst(gdObj.standard_used, /standar/i, readField('standard_used', 'standard_ref'))],
+      ['Digunakan Untuk', gdFirst(gdObj.usage_purpose, /digunakan/i, readField('usage_purpose', 'digunakan_untuk'))],
+      ['Ijin Pemakaian Sebelumnya', gdFirst(gdObj.previous_permit_no, /ijin|izin/i, readField('previous_permit_no'))],
       ['Sertifikat Operator', v(/sertifikat/i, readField('operator_license_no'))]
     ];
   }
@@ -2370,29 +2373,32 @@ function renderForklift(c, report, data, ctx) {
     : '-';
 
   const gd = data.general_data && typeof data.general_data === 'object' ? data.general_data : {};
+  const gdFirst = (gdVal, pattern, fallback) => cleanFactualText(gdVal) || v(pattern, fallback);
   const bab1Rows = [
-    ['Pemilik', v(/pemilik/i, gd.owner_name ?? data.client_name)],
-    ['Alamat', v(/^alamat$/i, gd.owner_address ?? data.client_address)],
-    ['Pemakai', v(/pemakai/i, gd.user_name ?? data.user_name ?? data.client_name)],
-    ['Alamat', v(/alamat.*pemakai/i, gd.user_address ?? data.user_address ?? data.client_address)],
-    ['Pengurus / Penanggung Jawab', v(/pengurus|penanggung/i, gd.pic_name ?? data.pic_name ?? data.contact_name ?? '-')],
-    ['Lokasi Unit', v(/lokasi/i, dashText(gd.install_location ?? data.install_location))],
-    ['Jenis Pesawat', v(/jenis pesawat/i, gd.equipment_type ?? data.equipment_type_override ?? data.object_name ?? 'Forklift')],
-    ['Nomor Seri Unit', v(/nomor seri/i, gd.serial_number ?? data.serial_number ?? '-')],
-    ['Merk / Model', v(/merk|model/i, gd.brand_model ?? data.brand_model ?? ([gd.brand ?? data.brand, gd.model ?? data.model].filter(Boolean).join(' / ') || '-'))],
-    ['Tahun', v(/^tahun$|tahun pembuatan/i, gd.manufacture_year ?? (data.manufacture_year ? String(data.manufacture_year) : '-'))],
-    ['Kapasitas Angkat', v(/kapasitas/i, gd.capacity ?? capDisplay)],
-    ['Standar Yang Dipakai', v(/standar/i, gd.standard_used ?? data.standard_used ?? f('standard_ref'))],
-    ['Digunakan Untuk', v(/digunakan/i, gd.usage_purpose ?? data.usage_purpose ?? f('digunakan_untuk'))],
-    ['Tanggal Diperiksa', v(/tanggal/i, (() => {
-      const rawDate = gd.inspection_date ?? data.inspection_date ?? data.inspected_at;
-      if (!rawDate) return '-';
-      const formatted = formatIndoDate(rawDate);
-      return formatted === '-' ? String(rawDate).trim() : formatted;
-    })())],
-    ['Jenis Pemeriksaan', v(/jenis pemeriksaan/i, gd.inspection_type ?? data.inspection_type_override ?? data.inspection_type_name ?? data.inspection_type_code ?? '-')],
-    ['Nomor Ijin Pemakai', v(/nomor ijin|izin/i, gd.previous_permit_no ?? data.previous_permit_no ?? '-')],
-    ['Diperiksa Oleh', v(/diperiksa oleh/i, gd.inspected_by ?? data.inspected_by ?? data.inspector_name ?? '-')]
+    ['Pemilik', gdFirst(gd.owner_name, /pemilik/i, cleanFactualText(data.client_name) || '-')],
+    ['Alamat', gdFirst(gd.owner_address, /^alamat$/i, cleanFactualText(data.client_address) || '-')],
+    ['Pemakai', gdFirst(gd.user_name, /pemakai/i, cleanFactualText(data.user_name) || '-')],
+    ['Alamat', gdFirst(gd.user_address, /alamat.*pemakai/i, cleanFactualText(data.user_address) || '-')],
+    ['Pengurus / Penanggung Jawab', gdFirst(gd.pic_name, /pengurus|penanggung/i, cleanFactualText(data.pic_name ?? data.contact_name) || '-')],
+    ['Lokasi Unit', gdFirst(gd.install_location, /lokasi/i, dashText(data.install_location))],
+    ['Jenis Pesawat', stripUnitOrderSuffix(gdFirst(gd.equipment_type, /jenis pesawat/i, data.equipment_type_override ?? data.object_name ?? '-')) || '-'],
+    ['Nomor Seri Unit', gdFirst(gd.serial_number, /nomor seri/i, cleanFactualText(data.serial_number) || '-')],
+    ['Merk / Model', gdFirst(gd.brand_model, /merk|model/i, cleanFactualText(data.brand_model) || ([cleanFactualText(gd.brand ?? data.brand), cleanFactualText(gd.model ?? data.model)].filter(Boolean).join(' / ') || '-'))],
+    ['Tahun', gdFirst(gd.manufacture_year, /^tahun$|tahun pembuatan/i, data.manufacture_year ? String(data.manufacture_year) : '-')],
+    ['Kapasitas Angkat', gdFirst(gd.capacity, /kapasitas/i, capDisplay)],
+    ['Standar Yang Dipakai', gdFirst(gd.standard_used, /standar/i, cleanFactualText(data.standard_used) || f('standard_ref'))],
+    ['Digunakan Untuk', gdFirst(gd.usage_purpose, /digunakan/i, cleanFactualText(data.usage_purpose) || f('digunakan_untuk'))],
+    ['Tanggal Diperiksa', (() => {
+      const rawDate = cleanFactualText(gd.inspection_date) || cleanFactualText(data.inspection_date ?? data.inspected_at);
+      if (rawDate) {
+        const formatted = formatIndoDate(rawDate);
+        return formatted === '-' ? rawDate : formatted;
+      }
+      return v(/tanggal/i, '-');
+    })()],
+    ['Jenis Pemeriksaan', gdFirst(gd.inspection_type, /jenis pemeriksaan/i, cleanFactualText(data.inspection_type_override ?? data.inspection_type_name ?? data.inspection_type_code) || '-')],
+    ['Nomor Ijin Pemakai', gdFirst(gd.previous_permit_no, /nomor ijin|izin/i, cleanFactualText(data.previous_permit_no) || '-')],
+    ['Diperiksa Oleh', gdFirst(gd.inspected_by, /diperiksa oleh/i, cleanFactualText(data.inspected_by ?? data.inspector_name) || '-')]
   ];
 
   drawKeyValueTable(c, bab1Rows, {

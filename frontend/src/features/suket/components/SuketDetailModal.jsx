@@ -3,7 +3,6 @@ import {
   ChatCircleText,
   DownloadSimple,
   Eye,
-  QrCode,
   UploadSimple,
   WarningOctagon
 } from '@phosphor-icons/react';
@@ -132,57 +131,37 @@ export function SuketDetailModal({
             </div>
           </div>
           <div>
-            <span className="text-[11px] text-slate-500 block">Diterima Admin / Distribusi</span>
+            <span className="text-[11px] text-slate-500 block">Pembayaran / Distribusi</span>
             <span className="font-semibold">
-              {detailData.suket.received_date ? formatDate(detailData.suket.received_date) : '-'} /{' '}
+              {detailData.suket.payment_status === 'SUDAH_DIBAYAR' ? 'Sudah Dibayar' : 'Belum Bayar'} /{' '}
               {SUKET_DISTRIBUTION_STATUS_LABELS[detailData.suket.distribution_status] || 'Belum Dikirim'}
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 px-3.5 py-2.5">
-          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Dokumen &amp; Label Resmi</span>
-          <div className="flex flex-wrap items-center gap-2">
-            {detailData.suket.scan_file_id && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                icon={Eye}
-                loading={previewLoadingKey === 'scan'}
-                disabled={Boolean(previewLoadingKey)}
-                onClick={() =>
-                  openAuthenticatedPreview(
-                    'scan',
-                    `/dashboard/files/${detailData.suket.scan_file_id}`,
-                    `Arsip Scan Suket K3: ${detailData.suket.suket_no || detailData.suket.object_name}`,
-                    `Scan-Suket-${(detailData.suket.suket_no || detailData.suket.id).replace(/[/\s]/g, '-')}`
-                  )
-                }
-              >
-                Pratinjau Scan Suket
-              </Button>
-            )}
+        {detailData.suket.scan_file_id && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 px-3.5 py-2.5">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Arsip Scan Suket</span>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
-              icon={QrCode}
-              loading={previewLoadingKey === 'qr'}
+              icon={Eye}
+              loading={previewLoadingKey === 'scan'}
               disabled={Boolean(previewLoadingKey)}
               onClick={() =>
                 openAuthenticatedPreview(
-                  'qr',
-                  `/suket/${detailData.suket.id}/qr-sticker.pdf`,
-                  `Pratinjau Stiker QR Unit: ${detailData.suket.object_name}`,
-                  `Stiker-QR-${(detailData.suket.serial_number || detailData.suket.id).replace(/[/\s]/g, '-')}.pdf`
+                  'scan',
+                  `/dashboard/files/${detailData.suket.scan_file_id}`,
+                  `Arsip Scan Suket K3: ${detailData.suket.suket_no || detailData.suket.object_name}`,
+                  `Scan-Suket-${(detailData.suket.suket_no || detailData.suket.id).replace(/[/\s]/g, '-')}`
                 )
               }
             >
-              Pratinjau Stiker QR
+              Pratinjau Scan Suket
             </Button>
           </div>
-        </div>
+        )}
 
         {canManage && (
           <form
@@ -276,6 +255,21 @@ export function SuketDetailModal({
                   }
                   className="w-full min-h-9 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-100"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Status Pembayaran
+                </label>
+                <select
+                  value={editForm.paymentStatus || 'BELUM_BAYAR'}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, paymentStatus: e.target.value }))
+                  }
+                  className="w-full min-h-9 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-100 cursor-pointer"
+                >
+                  <option value="BELUM_BAYAR">Belum Bayar</option>
+                  <option value="SUDAH_DIBAYAR">Sudah Dibayar</option>
+                </select>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">

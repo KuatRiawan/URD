@@ -11,6 +11,7 @@ import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { ErrorBanner, EmptyState, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { FilterBarCard, FILTER_SELECT_CLASS, FilterResetButton, SearchInput } from '../../components/ui/SearchFilterBar.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { api } from '../../lib/api/axios.js';
 import { compressImage } from '../../lib/utils/image.js';
@@ -301,19 +302,42 @@ export function IssuesPage() {
           setSelected(null);
           setSearchParams(prev => { prev.delete('issueId'); return prev; }, { replace: true });
         }}>Semua laporan</Button>
-      ) : <div className="flex flex-col gap-2.5 rounded-2xl border border-black/[0.06] bg-white p-3.5 dark:border-white/[0.08] dark:bg-[#151821] shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:flex-row items-stretch sm:items-end">
-        <label className="flex-1 text-xs font-semibold text-[#6E6E73] dark:text-[#98989D]">
-          Cari laporan
-          <input maxLength={160} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nomor kendala, PO, unit, atau judul..." className="mt-1 h-9 w-full rounded-[10px] border border-black/[0.10] bg-[#F5F5F7]/60 px-3 text-xs dark:border-white/[0.12] dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]" />
-        </label>
-        <label className="w-full text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] sm:w-64">
-          Status
-          <select value={statusFilter} onChange={(event) => { setPage(1); setStatusFilter(event.target.value); }} className="mt-1 h-9 w-full rounded-[10px] border border-black/[0.10] bg-[#F5F5F7]/60 px-3 text-xs dark:border-white/[0.12] dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer focus:outline-hidden focus:border-[#C81E1E]">
-            <option value="">Semua status</option>
-            {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-      </div>}
+      ) : (
+        <FilterBarCard>
+          <SearchInput
+            ariaLabel="Cari laporan"
+            maxLength={160}
+            value={query}
+            onChange={setQuery}
+            placeholder="Nomor kendala, PO, unit, atau judul..."
+          />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <select
+              aria-label="Filter status kendala"
+              value={statusFilter}
+              onChange={(event) => {
+                setPage(1);
+                setStatusFilter(event.target.value);
+              }}
+              className={`${FILTER_SELECT_CLASS} flex-1 sm:w-56`}
+            >
+              <option value="">Semua status</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+            {(query || statusFilter) && (
+              <FilterResetButton
+                onClick={() => {
+                  setQuery('');
+                  setPage(1);
+                  setStatusFilter('');
+                }}
+              />
+            )}
+          </div>
+        </FilterBarCard>
+      )}
 
       {loading ? (
         <LoadingState message="Memuat laporan kendala..." />

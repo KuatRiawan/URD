@@ -1,16 +1,15 @@
 import { ArrowCounterClockwise } from '@phosphor-icons/react';
+import { cleanFactualText, stripUnitOrderSuffix, toJakartaDateInput } from '../utils/factualDataUmum.js';
 
-const DOMAIN_STANDARD_MAP = {
-  PAA: 'Permenaker No. 8 Tahun 2020',
-  PAPA: 'Permenaker No. 8 Tahun 2020',
-  PUBT: 'Permenaker No. 37 Tahun 2016',
-  PTP: 'Permenaker No. 38 Tahun 2016',
-  ILPP: 'Permenaker No. 12 Tahun 2015 & Permenaker No. 02/MEN/1989',
-  LIS: 'Permenaker No. 12 Tahun 2015',
-  IPP: 'Permenaker No. 02/MEN/1989',
-  IPK: 'Permenaker No. 02/MEN/1983',
-  LE: 'Permenaker No. 06 Tahun 2017',
-  ELEVATOR_ESKALATOR: 'Permenaker No. 06 Tahun 2017'
+const INSPECTION_TYPE_LABEL_MAP = {
+  PERTAMA: 'Pemeriksaan Pertama',
+  BERKALA: 'Pemeriksaan Berkala',
+  KHUSUS: 'Pemeriksaan Khusus',
+  ULANG: 'Pemeriksaan Ulang',
+  PEMERIKSAAN_PERTAMA: 'Pemeriksaan Pertama',
+  PEMERIKSAAN_BERKALA: 'Pemeriksaan Berkala',
+  PEMERIKSAAN_KHUSUS: 'Pemeriksaan Khusus',
+  PEMERIKSAAN_ULANG: 'Pemeriksaan Ulang'
 };
 
 export function StepDataUmum({
@@ -20,40 +19,45 @@ export function StepDataUmum({
   readOnly = false
 }) {
   const gd = draftGeneralData || {};
-  const todayIso = new Date().toISOString().slice(0, 10);
   const domainKey = String(inspection.domain_code || inspection.category_code || '').toUpperCase();
-  const defaultBrandModel = [inspection.brand || inspection.manufacturer, inspection.model].filter(value => value && value !== '-').join(' / ');
-  const defaultCap = inspection.capacity
-    ? /[a-zA-Z]/.test(String(inspection.capacity))
-      ? String(inspection.capacity)
-      : [inspection.capacity, inspection.capacity_unit].filter(Boolean).join(' ')
+  const defaultBrandModel = [
+    cleanFactualText(inspection.brand || inspection.manufacturer),
+    cleanFactualText(inspection.model)
+  ].filter(Boolean).join(' / ');
+  const rawCap = cleanFactualText(inspection.capacity);
+  const rawCapUnit = cleanFactualText(inspection.capacity_unit);
+  const defaultCap = rawCap
+    ? /[a-zA-Z]/.test(rawCap)
+      ? rawCap
+      : [rawCap, rawCapUnit].filter(Boolean).join(' ')
     : '';
+  const typeCodeKey = String(inspection.inspection_type_code || inspection.service_type || '').toUpperCase();
+  const defaultInspectionType =
+    cleanFactualText(inspection.inspection_type_name) ||
+    INSPECTION_TYPE_LABEL_MAP[typeCodeKey] ||
+    '';
 
   const poDefaults = {
-    owner_name: inspection.client_name || '',
-    owner_address: inspection.client_address || '',
-    user_name: inspection.location_name || '',
-    user_address: inspection.location_address || '',
-    pic_name: inspection.contact_name || '',
-    install_location: inspection.install_location || '',
-    equipment_type:
+    owner_name: cleanFactualText(inspection.client_name),
+    owner_address: cleanFactualText(inspection.client_address),
+    user_name: '',
+    user_address: cleanFactualText(inspection.location_address),
+    pic_name: cleanFactualText(inspection.contact_name),
+    install_location: cleanFactualText(inspection.install_location),
+    equipment_type: stripUnitOrderSuffix(
       inspection.equipment_subtype_name ||
       inspection.equipment_type_name ||
-      inspection.object_name ||
-      '',
-    serial_number: inspection.serial_number || '',
+      inspection.object_name
+    ),
+    serial_number: cleanFactualText(inspection.serial_number),
     brand_model: defaultBrandModel,
     manufacture_year: inspection.manufacture_year ? String(inspection.manufacture_year) : '',
     capacity: defaultCap,
-    standard_used: DOMAIN_STANDARD_MAP[domainKey] || '',
+    standard_used: cleanFactualText(inspection.template_regulation_reference),
     usage_purpose: '',
-    inspection_date: inspection.inspected_at ? String(inspection.inspected_at).slice(0, 10) : '',
-    inspection_type:
-      inspection.inspection_type_name ||
-      inspection.inspection_type_code ||
-      inspection.service_type ||
-      '',
-    previous_permit_no: inspection.previous_permit_no || '',
+    inspection_date: toJakartaDateInput(inspection.activity_date || inspection.inspected_at),
+    inspection_type: defaultInspectionType,
+    previous_permit_no: cleanFactualText(inspection.previous_permit_no),
     inspected_by: 'PT UPAYA RIKSA DAYA'
   };
 
@@ -69,7 +73,11 @@ export function StepDataUmum({
     { key: 'serial_number', label: 'Nomor Seri Unit', placeholder: 'Nomor seri pada nameplate', mono: true },
     { key: 'brand_model', label: 'Merek / Model', placeholder: 'Contoh: TCM / FG30C3' },
     { key: 'manufacture_year', label: 'Tahun', placeholder: 'Tahun pembuatan', mono: true },
-    { key: 'capacity', label: 'Kapasitas Angkat', placeholder: 'Contoh: 3000 kg' },
+    {
+      key: 'capacity',
+      label: ['PAA', 'PAPA'].includes(domainKey) ? 'Kapasitas Angkat' : 'Kapasitas',
+      placeholder: ['PAA', 'PAPA'].includes(domainKey) ? 'Contoh: 3000 kg' : 'Contoh: 500 kVA / 1000 L'
+    },
     { key: 'standard_used', label: 'Standar Acuan', placeholder: 'Regulasi acuan K3' },
     { key: 'usage_purpose', label: 'Digunakan untuk', placeholder: 'Contoh: Mengangkat dan Memindahkan Material' },
     { key: 'inspection_date', label: 'Tanggal Pemeriksaan', type: 'date' },
@@ -164,7 +172,6 @@ export function StepDataUmum({
                 <input
                   id={`bab1-${f.key}`}
                   type={f.type || 'text'}
-                  max={f.type === 'date' ? todayIso : undefined}
                   disabled={readOnly}
                   value={currentVal === '-' ? '' : currentVal}
                   maxLength={f.key === 'serial_number' ? 120 : undefined}

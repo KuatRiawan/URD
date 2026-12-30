@@ -1,4 +1,4 @@
-import { isPublishedLhpp } from '../../services/lhpp-status.js';
+import { isPublishedLhpp, publishedLhppSql } from '../../services/lhpp-status.js';
 import { Router } from 'express';
 import Joi from 'joi';
 import { query, withTransaction } from '../../database/pool.js';
@@ -56,10 +56,87 @@ const updateSuketSchema = Joi.object({
   receivedDate: Joi.date().iso().allow('', null),
   distributedDate: Joi.date().iso().allow('', null),
   distributionStatus: Joi.string().valid('BELUM_DIKIRIM', 'DIKIRIM', 'DITERIMA_KLIEN'),
+  paymentStatus: Joi.string().valid('BELUM_BAYAR', 'SUDAH_DIBAYAR'),
+  paymentDate: Joi.date().iso().allow('', null),
+  paymentNotes: Joi.string().max(500).allow('', null),
   requirementNotes: Joi.string().max(1500).allow('', null),
   issuer: Joi.string().max(180),
   statusNotes: Joi.string().max(1000).allow('', null)
 }).min(1);
+
+const isoDaySchema = Joi.string()
+  .pattern(/^\d{4}-\d{2}-\d{2}$/)
+  .custom((value, helpers) => {
+    if (!Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value) {
+      return helpers.error('string.isoDate');
+    }
+    if (value > toJakartaDateKey(new Date())) {
+      return helpers.message('Tanggal tidak boleh di masa depan.');
+    }
+    return value;
+  });
+
+const workflowSubmitDinasSchema = Joi.object({
+  items: Joi.array()
+    .items(
+      Joi.object({
+        lhppId: Joi.string().uuid().required(),
+        objectId: Joi.string().uuid().required(),
+        suketId: Joi.string().uuid().allow('', null)
+      })
+    )
+    .min(1)
+    .max(50)
+    .required(),
+  submittedDate: isoDaySchema.required(),
+  issuer: Joi.string().trim().max(180).default('Dinas Tenaga Kerja / Instansi Berwenang'),
+  notes: Joi.string().trim().max(1000).allow('', null)
+});
+
+const workflowPaymentSchema = Joi.object({
+  suketIds: Joi.array().items(Joi.string().uuid()).min(1).max(50).unique().required(),
+  paymentStatus: Joi.string().valid('BELUM_BAYAR', 'SUDAH_DIBAYAR').required(),
+  paymentDate: isoDaySchema.allow('', null),
+  paymentNotes: Joi.string().trim().max(500).allow('', null)
+});
+
+const workflowDeliverClientSchema = Joi.object({
+  suketIds: Joi.array().items(Joi.string().uuid()).min(1).max(50).unique().required(),
+  distributedDate: isoDaySchema.required(),
+  recipientName: Joi.string().trim().max(150).allow('', null),
+  dispatchMedia: Joi.string()
+    .valid('EMAIL', 'WHATSAPP', 'KURIR_FISIK', 'LANGSUNG', 'PORTAL', 'LAINNYA')
+    .default('LANGSUNG'),
+  trackingReference: Joi.string().trim().max(120).allow('', null),
+  notes: Joi.string().trim().max(1000).allow('', null)
+});
+
+function mapDuplicateSuketError(err) {
+  if (
+    err?.code === '23505' &&
+    (err.constraint === 'suket_documents_suket_no_key' || String(err.detail || '').includes('suket_no'))
+  ) {
+    return new AppError(409, 'DUPLICATE_SUKET_NO', 'Nomor Suket tersebut sudah terdaftar pada unit lain.');
+  }
+  return err;
+}
+
+function resolveWorkflowStage(row) {
+  const status = row.suket_status || null;
+  const distStatus = row.distribution_status || 'BELUM_DIKIRIM';
+  const paymentStatus = row.payment_status || 'BELUM_BAYAR';
+
+  if (!row.suket_id || ['BERKAS_DISIAPKAN', 'PERLU_PERBAIKAN'].includes(status)) {
+    return 'SIAP_AJUKAN';
+  }
+  if (['DIAJUKAN', 'DALAM_PROSES'].includes(status)) {
+    return 'PROSES_DISNAKER';
+  }
+  if (status === 'TERBIT' && !['DIKIRIM', 'DITERIMA_KLIEN'].includes(distStatus)) {
+    return paymentStatus === 'SUDAH_DIBAYAR' ? 'SIAP_KIRIM' : 'BELUM_BAYAR';
+  }
+  return 'TERKIRIM';
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -246,7 +323,8 @@ router.get(
       const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
       const { rows } = await query(
         `SELECT s.*,
-                t.name AS object_name, t.serial_number,
+                t.name AS object_name,
+                COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
                 oc.code AS category_code, oc.name AS category_name,
                 c.id AS client_id, c.name AS client_name,
                 l.lhpp_no, l.status AS lhpp_status,
@@ -365,7 +443,8 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
     params.push(limit, offset);
     const { rows } = await query(
       `SELECT s.*,
-              t.name AS object_name, t.serial_number,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
               oc.code AS category_code, oc.name AS category_name,
               c.id AS client_id, c.name AS client_name,
               l.lhpp_no,
@@ -378,6 +457,7 @@ router.get('/', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (re
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN clients c ON c.id = t.client_id
        LEFT JOIN lhpp_documents l ON l.id = s.lhpp_id
+       LEFT JOIN inspections i ON i.id = l.inspection_id
        LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
        ${whereSql}
        ORDER BY COALESCE(s.valid_until, '2099-12-31'::date) ASC, s.created_at DESC
@@ -428,11 +508,603 @@ router.patch('/:id/review', authorize('ADMIN_SISTEM','ADMIN_KANTOR'),
     } catch (err) { return next(err); }
   });
 
+// GET /api/v1/suket/workflow - Alur terpadu Suket & Pengiriman Klien (1 daftar linear)
+router.get(
+  '/workflow',
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'),
+  async (req, res, next) => {
+    try {
+      const { page, limit, offset } = parsePagination(req.query);
+      const stageFilter = String(req.query.stage || '').trim().toUpperCase();
+      const q = String(req.query.q || '').trim().toLowerCase();
+
+      const params = [];
+      let searchSql = '';
+      if (q) {
+        params.push(`%${q}%`);
+        searchSql = `WHERE (
+          lower(coalesce(wf.client_name, '')) LIKE $1 OR
+          lower(coalesce(wf.po_number, '')) LIKE $1 OR
+          lower(coalesce(wf.order_no, '')) LIKE $1 OR
+          lower(coalesce(wf.object_name, '')) LIKE $1 OR
+          lower(coalesce(wf.serial_number, '')) LIKE $1 OR
+          lower(coalesce(wf.suket_no, '')) LIKE $1 OR
+          lower(coalesce(wf.lhpp_no, '')) LIKE $1
+        )`;
+      }
+
+      const { rows } = await query(
+        `WITH combined AS (
+          SELECT
+            ('lhpp-' || l.id::text) AS row_key,
+            l.id AS lhpp_id,
+            l.lhpp_no,
+            l.status AS lhpp_status,
+            COALESCE(l.ak3_approved_at, l.approved_at, l.published_at, l.created_at) AS lhpp_approved_at,
+            l.source_file_id AS lhpp_source_file_id,
+            src_fa.mime_type AS lhpp_source_file_mime,
+            src_fa.original_name AS lhpp_source_file_name,
+            s.id AS suket_id,
+            s.suket_no,
+            s.application_no,
+            s.status AS suket_status,
+            s.submitted_date::text AS submitted_date,
+            s.issued_date::text AS issued_date,
+            s.valid_until::text AS valid_until,
+            s.received_date::text AS received_date,
+            s.distributed_date::text AS distributed_date,
+            COALESCE(s.distribution_status, 'BELUM_DIKIRIM') AS distribution_status,
+            COALESCE(s.payment_status, 'BELUM_BAYAR') AS payment_status,
+            s.payment_date::text AS payment_date,
+            s.payment_notes,
+            s.issuer,
+            s.status_notes,
+            s.scan_file_id,
+            s.updated_at AS suket_updated_at,
+            CASE WHEN s.valid_until IS NOT NULL THEN (s.valid_until - CURRENT_DATE)::int ELSE NULL END AS days_remaining,
+            t.id AS object_id,
+            t.name AS object_name,
+            COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+            oc.code AS category_code,
+            oc.name AS category_name,
+            c.id AS client_id,
+            c.name AS client_name,
+            COALESCE(NULLIF(btrim(ct.email), ''), NULLIF(btrim(c.email), '')) AS client_email,
+            o.id AS order_id,
+            o.order_no,
+            o.po_number,
+            crl.stage AS last_reminder_stage,
+            crl.channel AS last_reminder_channel,
+            crl.status AS last_reminder_status,
+            crl.created_at AS last_reminder_sent_at,
+            COALESCE(s.updated_at, l.updated_at, l.created_at) AS sort_ts
+          FROM lhpp_documents l
+          JOIN inspections i ON i.id = l.inspection_id
+          JOIN orders o ON o.id = i.order_id
+          JOIN clients c ON c.id = o.client_id
+          JOIN test_objects t ON t.id = i.object_id
+          JOIN object_categories oc ON oc.id = t.category_id
+          LEFT JOIN suket_documents s ON s.lhpp_id = l.id
+          LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
+          LEFT JOIN LATERAL (
+            SELECT email FROM client_contacts
+            WHERE client_id = c.id AND is_active = true
+            ORDER BY is_reminder_recipient DESC, is_primary DESC, created_at DESC
+            LIMIT 1
+          ) ct ON true
+          LEFT JOIN LATERAL (
+            SELECT stage, channel, status, created_at
+            FROM client_reminder_log
+            WHERE object_id = t.id
+              AND s.valid_until IS NOT NULL
+              AND valid_until = s.valid_until
+              AND status IN ('TERKIRIM', 'SIMULASI')
+            ORDER BY created_at DESC
+            LIMIT 1
+          ) crl ON true
+          WHERE l.status IN (${publishedLhppSql})
+
+          UNION ALL
+
+          SELECT
+            ('suket-' || s.id::text) AS row_key,
+            NULL::uuid AS lhpp_id,
+            NULL::text AS lhpp_no,
+            NULL::text AS lhpp_status,
+            NULL::timestamptz AS lhpp_approved_at,
+            NULL::uuid AS lhpp_source_file_id,
+            NULL::text AS lhpp_source_file_mime,
+            NULL::text AS lhpp_source_file_name,
+            s.id AS suket_id,
+            s.suket_no,
+            s.application_no,
+            s.status AS suket_status,
+            s.submitted_date::text AS submitted_date,
+            s.issued_date::text AS issued_date,
+            s.valid_until::text AS valid_until,
+            s.received_date::text AS received_date,
+            s.distributed_date::text AS distributed_date,
+            COALESCE(s.distribution_status, 'BELUM_DIKIRIM') AS distribution_status,
+            COALESCE(s.payment_status, 'BELUM_BAYAR') AS payment_status,
+            s.payment_date::text AS payment_date,
+            s.payment_notes,
+            s.issuer,
+            s.status_notes,
+            s.scan_file_id,
+            s.updated_at AS suket_updated_at,
+            CASE WHEN s.valid_until IS NOT NULL THEN (s.valid_until - CURRENT_DATE)::int ELSE NULL END AS days_remaining,
+            t.id AS object_id,
+            t.name AS object_name,
+            t.serial_number,
+            oc.code AS category_code,
+            oc.name AS category_name,
+            c.id AS client_id,
+            c.name AS client_name,
+            COALESCE(NULLIF(btrim(ct.email), ''), NULLIF(btrim(c.email), '')) AS client_email,
+            NULL::uuid AS order_id,
+            NULL::text AS order_no,
+            NULL::text AS po_number,
+            crl.stage AS last_reminder_stage,
+            crl.channel AS last_reminder_channel,
+            crl.status AS last_reminder_status,
+            crl.created_at AS last_reminder_sent_at,
+            COALESCE(s.updated_at, s.created_at) AS sort_ts
+          FROM suket_documents s
+          JOIN test_objects t ON t.id = s.object_id
+          JOIN object_categories oc ON oc.id = t.category_id
+          JOIN clients c ON c.id = t.client_id
+          LEFT JOIN LATERAL (
+            SELECT email FROM client_contacts
+            WHERE client_id = c.id AND is_active = true
+            ORDER BY is_reminder_recipient DESC, is_primary DESC, created_at DESC
+            LIMIT 1
+          ) ct ON true
+          LEFT JOIN LATERAL (
+            SELECT stage, channel, status, created_at
+            FROM client_reminder_log
+            WHERE object_id = t.id
+              AND s.valid_until IS NOT NULL
+              AND valid_until = s.valid_until
+              AND status IN ('TERKIRIM', 'SIMULASI')
+            ORDER BY created_at DESC
+            LIMIT 1
+          ) crl ON true
+          WHERE s.lhpp_id IS NULL
+        )
+        SELECT wf.* FROM combined wf
+        ${searchSql}
+        ORDER BY wf.sort_ts DESC NULLS LAST`,
+        params
+      );
+
+      const now = new Date();
+      const enriched = rows.map((r) => {
+        const stage = resolveWorkflowStage(r);
+        const processDuration = computeSuketProcessDuration({
+          submittedDate: r.submitted_date,
+          issuedDate: r.issued_date,
+          status: r.suket_status,
+          updatedAt: r.suket_updated_at,
+          now
+        });
+        return {
+          ...r,
+          stage,
+          process_days: processDuration.days,
+          processDuration
+        };
+      });
+
+      const counts = {
+        all: enriched.length,
+        siapAjukan: enriched.filter((r) => r.stage === 'SIAP_AJUKAN').length,
+        prosesDisnaker: enriched.filter((r) => r.stage === 'PROSES_DISNAKER').length,
+        belumBayar: enriched.filter((r) => r.stage === 'BELUM_BAYAR').length,
+        siapKirim: enriched.filter((r) => r.stage === 'SIAP_KIRIM').length,
+        terkirim: enriched.filter((r) => r.stage === 'TERKIRIM').length,
+        expiringSoon: enriched.filter(
+          (r) => r.suket_status === 'TERBIT' && r.days_remaining !== null && r.days_remaining !== undefined && r.days_remaining <= 30
+        ).length
+      };
+
+      const filtered =
+        stageFilter === 'EXPIRING_SOON'
+          ? enriched.filter(
+              (r) =>
+                r.suket_status === 'TERBIT' &&
+                r.days_remaining !== null &&
+                r.days_remaining !== undefined &&
+                r.days_remaining <= 30
+            )
+          : ['SIAP_AJUKAN', 'PROSES_DISNAKER', 'BELUM_BAYAR', 'SIAP_KIRIM', 'TERKIRIM'].includes(stageFilter)
+            ? enriched.filter((r) => r.stage === stageFilter)
+            : enriched;
+
+      const stageOrder = {
+        SIAP_AJUKAN: 1,
+        PROSES_DISNAKER: 2,
+        BELUM_BAYAR: 3,
+        SIAP_KIRIM: 4,
+        TERKIRIM: 5
+      };
+
+      filtered.sort((a, b) => {
+        if (!stageFilter) {
+          const rankDiff = (stageOrder[a.stage] || 9) - (stageOrder[b.stage] || 9);
+          if (rankDiff !== 0) return rankDiff;
+        }
+        if (stageFilter === 'TERKIRIM' || stageFilter === 'EXPIRING_SOON') {
+          const da = a.days_remaining ?? 999999;
+          const db = b.days_remaining ?? 999999;
+          if (da !== db) return da - db;
+        }
+        return new Date(b.sort_ts || 0).getTime() - new Date(a.sort_ts || 0).getTime();
+      });
+
+      const items = filtered.slice(offset, offset + limit);
+      return res.json({ items, counts, page, limit, total: filtered.length });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// POST /api/v1/suket/workflow/submit-dinas - Catat tanggal pengajuan Disnaker (1 atau banyak unit)
+router.post(
+  '/workflow/submit-dinas',
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'),
+  validate(workflowSubmitDinasSchema),
+  async (req, res, next) => {
+    try {
+      const { items, submittedDate, issuer, notes } = req.body;
+      const cleanNotes = notes ? notes.trim() : 'Diajukan ke Disnaker';
+      const uniqueItems = [];
+      const seenLhpp = new Set();
+      for (const item of items) {
+        if (seenLhpp.has(item.lhppId)) continue;
+        seenLhpp.add(item.lhppId);
+        uniqueItems.push(item);
+      }
+      uniqueItems.sort((a, b) => a.lhppId.localeCompare(b.lhppId));
+
+      const updatedItems = await withTransaction(async (db) => {
+        const results = [];
+        for (const item of uniqueItems) {
+          const { rows: lhppRows } = await db.query(
+            `SELECT l.id, l.status, i.object_id
+             FROM lhpp_documents l
+             JOIN inspections i ON i.id = l.inspection_id
+             WHERE l.id = $1
+             FOR UPDATE OF l`,
+            [item.lhppId]
+          );
+          const lhpp = lhppRows[0];
+          if (!lhpp) {
+            throw new AppError(404, 'INVALID_LHPP_ID', 'Dokumen LHPP tidak ditemukan.');
+          }
+          if (lhpp.object_id !== item.objectId) {
+            throw new AppError(400, 'SUKET_LHPP_OBJECT_MISMATCH', 'LHPP tidak sesuai dengan unit yang dipilih.');
+          }
+          if (!isPublishedLhpp(lhpp.status)) {
+            throw new AppError(409, 'LHPP_NOT_APPROVED', 'LHPP harus disahkan AK3 Spesialis sebelum diajukan ke Disnaker.');
+          }
+
+          const { rows: existingRows } = await db.query(
+            'SELECT * FROM suket_documents WHERE lhpp_id = $1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE',
+            [item.lhppId]
+          );
+          const existing = existingRows[0];
+          let saved;
+          let prevStatus = null;
+
+          if (existing) {
+            if (existing.status === 'TERBIT') {
+              throw new AppError(409, 'SUKET_ALREADY_ISSUED', 'Suket untuk unit ini sudah berstatus Terbit.');
+            }
+            prevStatus = existing.status;
+            const { rows: updRows } = await db.query(
+              `UPDATE suket_documents
+               SET status = 'DIAJUKAN',
+                   submitted_date = $1::date,
+                   issuer = COALESCE(NULLIF($2, ''), issuer),
+                   status_notes = $3,
+                   updated_at = now()
+               WHERE id = $4
+               RETURNING *`,
+              [submittedDate, issuer, cleanNotes, existing.id]
+            );
+            saved = updRows[0];
+          } else {
+            const { rows: insRows } = await db.query(
+              `INSERT INTO suket_documents
+                 (object_id, lhpp_id, status, submitted_date, distribution_status, payment_status, issuer, status_notes, created_by)
+               VALUES ($1, $2, 'DIAJUKAN', $3::date, 'BELUM_DIKIRIM', 'BELUM_BAYAR', $4, $5, $6)
+               RETURNING *`,
+              [item.objectId, item.lhppId, submittedDate, issuer, cleanNotes, req.user.id]
+            );
+            saved = insRows[0];
+          }
+
+          await db.query(
+            `INSERT INTO suket_status_history (suket_id, previous_status, new_status, note, actor_id)
+             VALUES ($1, $2, 'DIAJUKAN', $3, $4)`,
+            [saved.id, prevStatus, cleanNotes, req.user.id]
+          );
+
+          await syncDinasDistributionFromSuket(db, {
+            lhppId: saved.lhpp_id,
+            status: 'DIAJUKAN',
+            submittedDate: saved.submitted_date,
+            issuedDate: null,
+            suketNo: saved.suket_no,
+            applicationNo: saved.application_no,
+            actorId: req.user.id,
+            ip: req.ip
+          });
+
+          await recordAudit(
+            {
+              userId: req.user.id,
+              action: 'SUKET_SUBMIT_DINAS',
+              entity: 'suket_documents',
+              entityId: saved.id,
+              summary: { lhppId: saved.lhpp_id, submittedDate, issuer },
+              ip: req.ip
+            },
+            db
+          );
+          results.push(saved);
+        }
+        return results;
+      });
+
+      return res.json({ updatedCount: updatedItems.length, items: updatedItems });
+    } catch (err) {
+      return next(mapDuplicateSuketError(err));
+    }
+  }
+);
+
+// POST /api/v1/suket/workflow/payment - Perbarui status pembayaran (Sudah Dibayar / Belum Bayar)
+router.post(
+  '/workflow/payment',
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'),
+  validate(workflowPaymentSchema),
+  async (req, res, next) => {
+    try {
+      const { suketIds, paymentStatus, paymentDate, paymentNotes } = req.body;
+      const effectiveDate = paymentStatus === 'SUDAH_DIBAYAR'
+        ? (paymentDate || toJakartaDateKey(new Date()))
+        : null;
+      const cleanNotes = paymentNotes ? paymentNotes.trim() : null;
+
+      const updatedItems = await withTransaction(async (db) => {
+        const { rows: locked } = await db.query(
+          'SELECT * FROM suket_documents WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+          [suketIds]
+        );
+        if (locked.length !== suketIds.length) {
+          throw new AppError(404, 'SUKET_NOT_FOUND', 'Sebagian data Suket yang dipilih tidak ditemukan.');
+        }
+
+        const results = [];
+        for (const cur of locked) {
+          if (
+            paymentStatus === 'BELUM_BAYAR' &&
+            ['DIKIRIM', 'DITERIMA_KLIEN'].includes(cur.distribution_status)
+          ) {
+            throw new AppError(
+              409,
+              'SUKET_ALREADY_SENT',
+              'Status pembayaran tidak dapat diubah ke Belum Bayar karena Suket sudah dikirim ke klien.'
+            );
+          }
+
+          const { rows: updRows } = await db.query(
+            `UPDATE suket_documents
+             SET payment_status = $1,
+                 payment_date = $2::date,
+                 payment_notes = COALESCE($3, payment_notes),
+                 updated_at = now()
+             WHERE id = $4
+             RETURNING *`,
+            [paymentStatus, effectiveDate, cleanNotes, cur.id]
+          );
+          const saved = updRows[0];
+          const historyNote =
+            paymentStatus === 'SUDAH_DIBAYAR'
+              ? `Pembayaran dicatat: Sudah Dibayar${cleanNotes ? ` (${cleanNotes})` : ''}`
+              : `Status pembayaran diubah: Belum Bayar${cleanNotes ? ` (${cleanNotes})` : ''}`;
+
+          await db.query(
+            `INSERT INTO suket_status_history (suket_id, previous_status, new_status, note, actor_id)
+             VALUES ($1, $2, $2, $3, $4)`,
+            [saved.id, saved.status, historyNote, req.user.id]
+          );
+
+          await recordAudit(
+            {
+              userId: req.user.id,
+              action: 'SUKET_PAYMENT_STATUS_UPDATE',
+              entity: 'suket_documents',
+              entityId: saved.id,
+              summary: {
+                previousPaymentStatus: cur.payment_status || 'BELUM_BAYAR',
+                paymentStatus,
+                paymentDate: effectiveDate
+              },
+              ip: req.ip
+            },
+            db
+          );
+          results.push(saved);
+        }
+        return results;
+      });
+
+      return res.json({ updatedCount: updatedItems.length, items: updatedItems });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// POST /api/v1/suket/workflow/deliver-client - Catat pengiriman / serah terima Suket ke klien
+router.post(
+  '/workflow/deliver-client',
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'),
+  validate(workflowDeliverClientSchema),
+  async (req, res, next) => {
+    try {
+      const { suketIds, distributedDate, recipientName, dispatchMedia, trackingReference, notes } = req.body;
+      const cleanRecipient = recipientName ? recipientName.trim() : null;
+      const cleanRef = trackingReference ? trackingReference.trim() : null;
+      const cleanNotes = notes ? notes.trim() : 'Suket diserahkan ke klien';
+
+      const updatedItems = await withTransaction(async (db) => {
+        const { rows: preRows } = await db.query(
+          'SELECT id, lhpp_id FROM suket_documents WHERE id = ANY($1::uuid[]) ORDER BY id',
+          [suketIds]
+        );
+        if (preRows.length !== suketIds.length) {
+          throw new AppError(404, 'SUKET_NOT_FOUND', 'Sebagian data Suket yang dipilih tidak ditemukan.');
+        }
+
+        // Lock order: lhpp_documents -> suket_documents -> document_distributions
+        const lhppIds = [...new Set(preRows.map((r) => r.lhpp_id).filter(Boolean))].sort();
+        const lhppContextMap = new Map();
+        if (lhppIds.length > 0) {
+          const { rows: lhppRows } = await db.query(
+            `SELECT l.*, i.order_id, i.object_id, c.name AS client_name
+             FROM lhpp_documents l
+             JOIN inspections i ON i.id = l.inspection_id
+             JOIN orders o ON o.id = i.order_id
+             JOIN clients c ON c.id = o.client_id
+             WHERE l.id = ANY($1::uuid[])
+             ORDER BY l.id
+             FOR UPDATE OF l`,
+            [lhppIds]
+          );
+          for (const lr of lhppRows) {
+            lhppContextMap.set(lr.id, lr);
+          }
+        }
+
+        const { rows: locked } = await db.query(
+          'SELECT * FROM suket_documents WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+          [suketIds]
+        );
+
+        for (const cur of locked) {
+          if (cur.status !== 'TERBIT') {
+            throw new AppError(409, 'SUKET_NOT_ISSUED', 'Hanya Suket yang sudah berstatus Terbit yang dapat dikirim ke klien.');
+          }
+          if ((cur.payment_status || 'BELUM_BAYAR') !== 'SUDAH_DIBAYAR') {
+            throw new AppError(
+              409,
+              'PAYMENT_REQUIRED',
+              'Suket belum dapat dikirim karena status pembayaran masih Belum Bayar.'
+            );
+          }
+        }
+
+        const results = [];
+        for (const cur of locked) {
+          const { rows: updRows } = await db.query(
+            `UPDATE suket_documents
+             SET distribution_status = 'DITERIMA_KLIEN',
+                 distributed_date = $1::date,
+                 updated_at = now()
+             WHERE id = $2
+             RETURNING *`,
+            [distributedDate, cur.id]
+          );
+          const saved = updRows[0];
+
+          await db.query(
+            `INSERT INTO suket_status_history (suket_id, previous_status, new_status, note, actor_id)
+             VALUES ($1, $2, $2, $3, $4)`,
+            [saved.id, saved.status, cleanNotes, req.user.id]
+          );
+
+          const lhppCtx = saved.lhpp_id ? lhppContextMap.get(saved.lhpp_id) : null;
+          if (lhppCtx && isPublishedLhpp(lhppCtx.status) && lhppCtx.requires_client_distribution !== false) {
+            await prepareQueue(db, lhppCtx, lhppCtx, req.user.id);
+            const { rows: queueRows } = await db.query(
+              `SELECT * FROM document_distributions
+               WHERE document_type = 'LHPP' AND document_id = $1 AND target_destination = 'KLIEN'
+               FOR UPDATE`,
+              [lhppCtx.id]
+            );
+            if (queueRows.length === 1) {
+              const prevQueue = queueRows[0];
+              await db.query(
+                `UPDATE document_distributions
+                 SET status = 'DITERIMA',
+                     dispatch_date = $1::date,
+                     dispatch_media = $2,
+                     tracking_reference = COALESCE($3, tracking_reference),
+                     recipient_name = COALESCE($4, recipient_name),
+                     notes = COALESCE($5, notes),
+                     dispatched_by = $6,
+                     updated_at = now()
+                 WHERE id = $7`,
+                [distributedDate, dispatchMedia, cleanRef, cleanRecipient, cleanNotes, req.user.id, prevQueue.id]
+              );
+
+              const basePayload = {
+                id: lhppCtx.id,
+                destination: 'KLIEN',
+                sentAt: distributedDate,
+                referenceNo: cleanRef || prevQueue.tracking_reference,
+                notes: cleanNotes,
+                actorId: req.user.id,
+                ip: req.ip,
+                fromQueue: true
+              };
+              if (!['DIKIRIM', 'DITERIMA'].includes(lhppCtx.client_distribution_status)) {
+                await recordDispatch(db, { ...basePayload, status: 'DIKIRIM' });
+              }
+              await recordDispatch(db, { ...basePayload, status: 'DITERIMA' });
+            }
+          }
+
+          await recordAudit(
+            {
+              userId: req.user.id,
+              action: 'SUKET_DELIVER_CLIENT',
+              entity: 'suket_documents',
+              entityId: saved.id,
+              summary: {
+                lhppId: saved.lhpp_id,
+                distributedDate,
+                dispatchMedia,
+                recipientName: cleanRecipient,
+                trackingReference: cleanRef
+              },
+              ip: req.ip
+            },
+            db
+          );
+          results.push(saved);
+        }
+        return results;
+      });
+
+      return res.json({ updatedCount: updatedItems.length, items: updatedItems });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
 router.get('/:id', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { rows } = await query(
-      `SELECT s.*, t.name AS object_name, t.serial_number, t.client_id,
+      `SELECT s.*, t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+              t.client_id,
               oc.code AS category_code, oc.name AS category_name,
               c.name AS client_name, c.phone AS client_phone, c.email AS client_email,
               l.lhpp_no,
@@ -445,6 +1117,7 @@ router.get('/:id', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN'), async 
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN clients c ON c.id = t.client_id
        LEFT JOIN lhpp_documents l ON l.id = s.lhpp_id
+       LEFT JOIN inspections i ON i.id = l.inspection_id
        LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
        WHERE s.id = $1`,
       [id]
@@ -590,7 +1263,7 @@ router.post(
 
       return res.status(201).json({ suket: created });
     } catch (err) {
-      return next(err);
+      return next(mapDuplicateSuketError(err));
     }
   }
 );
@@ -626,6 +1299,48 @@ router.patch(
         const nextAppNo = b.applicationNo !== undefined ? (b.applicationNo ? b.applicationNo.trim() : null) : cur.application_no;
         const nextIssuedDate = b.issuedDate !== undefined ? b.issuedDate || null : cur.issued_date;
         const nextValidUntil = b.validUntil !== undefined ? b.validUntil || null : cur.valid_until;
+        const nextDistStatus = b.distributionStatus ?? cur.distribution_status ?? 'BELUM_DIKIRIM';
+        const curPaymentStatus = cur.payment_status || 'BELUM_BAYAR';
+        let nextPaymentStatus = b.paymentStatus ?? curPaymentStatus;
+        let nextPaymentDate = b.paymentDate !== undefined ? b.paymentDate || null : cur.payment_date;
+        const nextPaymentNotes = b.paymentNotes !== undefined ? (b.paymentNotes ? b.paymentNotes.trim() : null) : cur.payment_notes;
+
+        if (
+          ['DIKIRIM', 'DITERIMA_KLIEN'].includes(cur.distribution_status) &&
+          b.paymentStatus === 'BELUM_BAYAR'
+        ) {
+          throw new AppError(
+            409,
+            'SUKET_ALREADY_SENT',
+            'Status pembayaran tidak dapat diubah ke Belum Bayar karena Suket sudah dikirim ke klien.'
+          );
+        }
+
+        if (
+          ['DIKIRIM', 'DITERIMA_KLIEN'].includes(nextDistStatus) &&
+          b.paymentStatus === 'BELUM_BAYAR'
+        ) {
+          throw new AppError(
+            409,
+            'PAYMENT_REQUIRED',
+            'Suket belum dapat dikirim karena status pembayaran masih Belum Bayar.'
+          );
+        }
+
+        // Kompatibilitas pemanggil lama yang mengirim distributionStatus=DIKIRIM/DITERIMA_KLIEN tanpa field paymentStatus
+        if (
+          ['DIKIRIM', 'DITERIMA_KLIEN'].includes(nextDistStatus) &&
+          !['DIKIRIM', 'DITERIMA_KLIEN'].includes(cur.distribution_status) &&
+          b.paymentStatus === undefined &&
+          curPaymentStatus !== 'SUDAH_DIBAYAR'
+        ) {
+          nextPaymentStatus = 'SUDAH_DIBAYAR';
+          nextPaymentDate = nextPaymentDate || toJakartaDateKey(new Date());
+        } else if (nextPaymentStatus === 'SUDAH_DIBAYAR' && !nextPaymentDate) {
+          nextPaymentDate = toJakartaDateKey(new Date());
+        } else if (nextPaymentStatus === 'BELUM_BAYAR' && b.paymentStatus === 'BELUM_BAYAR') {
+          nextPaymentDate = null;
+        }
 
         if (cur.status === 'TERBIT') {
           if (nextStatus !== 'TERBIT') {
@@ -661,8 +1376,9 @@ router.patch(
           `UPDATE suket_documents
            SET suket_no = $1, application_no = $2, status = $3, submitted_date = $4, issued_date = $5,
                valid_until = $6, received_date = $7, distributed_date = $8, distribution_status = $9,
-               requirement_notes = $10, issuer = $11, status_notes = $12, updated_at = now()
-           WHERE id = $13
+               requirement_notes = $10, issuer = $11, status_notes = $12,
+               payment_status = $13, payment_date = $14::date, payment_notes = $15, updated_at = now()
+           WHERE id = $16
            RETURNING *`,
           [
             nextSuketNo,
@@ -673,10 +1389,13 @@ router.patch(
             nextValidUntil,
             b.receivedDate !== undefined ? b.receivedDate || null : cur.received_date,
             b.distributedDate !== undefined ? b.distributedDate || null : cur.distributed_date,
-            b.distributionStatus ?? cur.distribution_status ?? 'BELUM_DIKIRIM',
+            nextDistStatus,
             b.requirementNotes !== undefined ? b.requirementNotes || null : cur.requirement_notes,
             b.issuer ?? cur.issuer,
             b.statusNotes !== undefined ? b.statusNotes || null : cur.status_notes,
+            nextPaymentStatus,
+            nextPaymentDate,
+            nextPaymentNotes,
             id
           ]
         );
@@ -713,7 +1432,7 @@ router.patch(
 
       return res.json({ suket: updated });
     } catch (err) {
-      return next(err);
+      return next(mapDuplicateSuketError(err));
     }
   }
 );
@@ -792,13 +1511,17 @@ router.get('/:id/qr-sticker.pdf', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIM
     }
     const { rows } = await query(
       `SELECT s.*,
-              t.name AS object_name, t.serial_number, t.capacity, t.capacity_unit, t.install_location,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+              t.capacity, t.capacity_unit, t.install_location,
               oc.code AS category_code, oc.name AS category_name,
               c.id AS client_id, c.name AS client_name
        FROM suket_documents s
        JOIN test_objects t ON t.id = s.object_id
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN clients c ON c.id = t.client_id
+       LEFT JOIN lhpp_documents l ON l.id = s.lhpp_id
+       LEFT JOIN inspections i ON i.id = l.inspection_id
        WHERE s.id = $1`,
       [id]
     );

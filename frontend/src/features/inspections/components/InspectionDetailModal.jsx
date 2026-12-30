@@ -108,6 +108,25 @@ export function InspectionDetailModal({
   const inspection = activeDetail.inspection;
   const isDraftStatus = inspection.status === 'DRAF';
   const currentStep = formStep === 2 ? 2 : 1;
+  const effectiveSerial =
+    draftObjectAttributes && Object.hasOwn(draftObjectAttributes, 'serial_number')
+      ? String(draftObjectAttributes.serial_number || '').trim() || '-'
+      : inspection.serial_number || '-';
+
+  const handleCloseModal = async () => {
+    if (isDraftStatus && isInspector && online) {
+      await stepDocRef.current?.flushPendingCaptions?.();
+      if (flushDraftToServer) {
+        try {
+          await flushDraftToServer();
+          onSaved?.();
+        } catch {
+          // Keep offline queue intact so user can close without losing data
+        }
+      }
+    }
+    onClose();
+  };
 
   const handleCloseLhppPreview = () => {
     setLhppPreview({ open: false, blob: null, title: '', filename: '', loading: false });
@@ -115,12 +134,12 @@ export function InspectionDetailModal({
 
   const handlePreviewLhppDocx = async () => {
     const safeName = (inspection.object_name || 'Alat').replace(/\s+/g, '-');
-    const safeSerial = (inspection.serial_number || 'Unit').replace(/\//g, '-');
+    const safeSerial = (effectiveSerial === '-' ? 'Unit' : effectiveSerial).replace(/\//g, '-');
     const filename = `LHPP-${safeName}-${safeSerial}.docx`;
     setLhppPreview({
       open: false,
       blob: null,
-      title: `Pratinjau Dokumen LHPP: ${inspection.object_name} (${inspection.serial_number || inspection.order_no})`,
+      title: `Pratinjau Dokumen LHPP: ${inspection.object_name} (${effectiveSerial !== '-' ? effectiveSerial : inspection.order_no})`,
       filename,
       loading: true
     });
@@ -141,7 +160,7 @@ export function InspectionDetailModal({
       setLhppPreview({
         open: true,
         blob,
-        title: `Pratinjau Dokumen LHPP: ${inspection.object_name} (${inspection.serial_number || inspection.order_no})`,
+        title: `Pratinjau Dokumen LHPP: ${inspection.object_name} (${effectiveSerial !== '-' ? effectiveSerial : inspection.order_no})`,
         filename: responseFilename(response, filename),
         loading: false
       });
@@ -171,7 +190,7 @@ export function InspectionDetailModal({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       const safeName = (inspection.object_name || 'Alat').replace(/\s+/g, '-');
-      const safeSerial = (inspection.serial_number || 'Unit').replace(/\//g, '-');
+      const safeSerial = (effectiveSerial === '-' ? 'Unit' : effectiveSerial).replace(/\//g, '-');
       link.href = url;
       link.download = filename || `LHPP-${safeName}-${safeSerial}.docx`;
       document.body.appendChild(link);
@@ -250,7 +269,17 @@ export function InspectionDetailModal({
             variant="primary"
             size="md"
             className="w-full sm:w-auto"
-            onClick={() => setFormStep(2)}
+            onClick={async () => {
+              if (isDraftStatus && isInspector && online && flushDraftToServer) {
+                try {
+                  await flushDraftToServer();
+                  onSaved?.();
+                } catch {
+                  // Offline queue keeps edits safe
+                }
+              }
+              setFormStep(2);
+            }}
           >
             Dokumentasi
           </Button>
@@ -303,7 +332,7 @@ export function InspectionDetailModal({
                   variant="secondary"
                   size="md"
                   className="w-full sm:w-auto"
-                  onClick={onClose}
+                  onClick={handleCloseModal}
                 >
                   Tutup Formulir
                 </Button>
@@ -319,7 +348,7 @@ export function InspectionDetailModal({
     <>
     <Modal
       open={Boolean(inspectionId)}
-      onClose={onClose}
+      onClose={handleCloseModal}
       title={`Formulir Lapangan · ${inspection.order_no}`}
       size="xl"
       closeOnBackdrop={false}
@@ -362,6 +391,7 @@ export function InspectionDetailModal({
             </Button>
           )}
           activeDetail={activeDetail}
+          draftGeneralData={draftObjectAttributes}
           user={user}
           onDownloadDocx={handlePreviewLhppDocx}
           downloadingDocx={lhppPreview.loading || downloadingDocx}

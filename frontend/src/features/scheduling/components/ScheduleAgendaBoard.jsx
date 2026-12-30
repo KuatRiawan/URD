@@ -8,12 +8,12 @@ import {
   CaretUp,
   CaretUpDown,
   CheckCircle,
-  MagnifyingGlass,
   PencilSimple,
   Table as TableIcon
 } from '@phosphor-icons/react';
 import { EmptyState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { FILTER_SELECT_CLASS, SearchInput } from '../../../components/ui/SearchFilterBar.jsx';
 import {
   TableBody,
   TableCell,
@@ -461,21 +461,17 @@ export function ScheduleAgendaBoard({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
-            <div className="relative min-w-0 flex-1 sm:w-64">
-              <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]" aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="Cari perusahaan, PO, lokasi, PIC, unit, atau Inspector"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari perusahaan, PO, unit, Inspector"
-                className="w-full h-9 pl-8 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
-              />
-            </div>
+            <SearchInput
+              className="sm:w-64"
+              ariaLabel="Cari perusahaan, PO, lokasi, PIC, unit, atau Inspector"
+              value={search}
+              onChange={setSearch}
+              placeholder="Cari perusahaan, PO, unit, Inspector"
+            />
 
             {viewMode === 'board' && (
               <div className="relative md:hidden shrink-0">
-                <ArrowsDownUp size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#86868B]" aria-hidden="true" />
+                <ArrowsDownUp size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]" aria-hidden="true" />
                 <select
                   aria-label="Urutkan agenda"
                   value={mobileSortValue}
@@ -483,7 +479,7 @@ export function ScheduleAgendaBoard({
                     const [key, dir] = e.target.value.split(':');
                     setSortConfig({ key, dir });
                   }}
-                  className="w-full h-9 pl-8 pr-7 text-xs font-medium rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] cursor-pointer"
+                  className={`${FILTER_SELECT_CLASS} pl-8 pr-7`}
                 >
                   {MOBILE_SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -497,13 +493,13 @@ export function ScheduleAgendaBoard({
             {filter !== 'UNSCHEDULED' && <div
               role="group"
               aria-label="Mode tampilan agenda"
-              className="inline-flex self-start sm:self-auto rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/70 dark:bg-white/[0.04] p-0.5 shrink-0"
+              className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/70 dark:bg-white/[0.04] p-0.5 shrink-0"
             >
               <button
                 type="button"
                 onClick={() => setViewMode('board')}
                 aria-pressed={viewMode === 'board'}
-                className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1 px-2.5 h-10 sm:h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'board'
                     ? 'bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-white shadow-2xs'
                     : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
@@ -516,7 +512,7 @@ export function ScheduleAgendaBoard({
                 type="button"
                 onClick={() => setViewMode('calendar')}
                 aria-pressed={viewMode === 'calendar'}
-                className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1 px-2.5 h-10 sm:h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === 'calendar'
                     ? 'bg-white dark:bg-[#1C1F2B] text-[#C81E1E] dark:text-rose-400 shadow-2xs'
                     : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'

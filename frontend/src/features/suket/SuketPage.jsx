@@ -1,29 +1,34 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
-  MagnifyingGlass,
+  CheckCircle,
+  PaperPlaneTilt,
   Plus,
-  Printer
+  Wallet
 } from '@phosphor-icons/react';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { MobileFilterTabs } from '../../components/ui/MobileFilterTabs.jsx';
+import { FilterBarCard, SearchInput } from '../../components/ui/SearchFilterBar.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
 import { api } from '../../lib/api/axios.js';
-import { SUKET_STATUS_LABELS } from '../../lib/utils/format.js';
-import { SuketTable } from './components/SuketTable.jsx';
 import { CreateSuketModal } from './components/CreateSuketModal.jsx';
 import { SuketDetailModal } from './components/SuketDetailModal.jsx';
 import { CertificateMonitoringView } from './components/CertificateMonitoringView.jsx';
+import { SuketWorkflowTable } from './components/SuketWorkflowTable.jsx';
+import {
+  DeliverClientModal,
+  PaymentStatusModal,
+  SubmitDinasModal
+} from './components/SuketWorkflowModals.jsx';
 import { RecordSuketModal } from '../distributions/components/RecordSuketModal.jsx';
 import { PdfPreviewModal } from '../inspections/components/PdfPreviewModal.jsx';
 import { DocxPreviewModal } from '../inspections/components/DocxPreviewModal.jsx';
 
-function todayWibDateKey() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
-}
+const PAGE_SIZE = 10;
 
 const INITIAL_CREATE_FORM = {
   objectId: '',
@@ -39,6 +44,67 @@ const INITIAL_CREATE_FORM = {
   requirementNotes: ''
 };
 
+const VALID_STAGES = new Set([
+  'SIAP_AJUKAN',
+  'PROSES_DISNAKER',
+  'BELUM_BAYAR',
+  'SIAP_KIRIM',
+  'TERKIRIM',
+  'EXPIRING_SOON'
+]);
+
+const STAGE_META = {
+  '': {
+    title: 'Suket & Pengiriman',
+    subtitle: 'Catat pengajuan Disnaker, penerbitan Suket, status pembayaran, dan pengiriman ke klien.'
+  },
+  SIAP_AJUKAN: {
+    title: 'Siap Ajukan Disnaker',
+    subtitle: 'Unit dengan LHPP yang sudah disahkan AK3 dan siap diajukan ke Disnaker.'
+  },
+  PROSES_DISNAKER: {
+    title: 'Proses Disnaker',
+    subtitle: 'Pantau pengajuan yang sedang diproses Disnaker dan catat Suket saat terbit.'
+  },
+  BELUM_BAYAR: {
+    title: 'Suket Belum Bayar',
+    subtitle: 'Suket sudah terbit. Tandai Sudah Dibayar sebelum dokumen dikirim ke klien.'
+  },
+  SIAP_KIRIM: {
+    title: 'Siap Kirim Klien',
+    subtitle: 'Pembayaran sudah tercatat. Lakukan pengiriman atau serah terima Suket ke klien.'
+  },
+  TERKIRIM: {
+    title: 'Terkirim & Masa Berlaku',
+    subtitle: 'Pantau Suket yang sudah terkirim beserta masa berlaku dan pengingat email otomatis.'
+  },
+  EXPIRING_SOON: {
+    title: 'Suket Segera Habis',
+    subtitle: 'Sertifikat yang masa berlakunya akan berakhir dalam 30 hari atau sudah kedaluwarsa.'
+  }
+};
+
+function resolveStageFromParams(searchParams) {
+  const rawStage = (searchParams.get('stage') || '').toUpperCase();
+  if (VALID_STAGES.has(rawStage)) return rawStage;
+
+  const view = (searchParams.get('view') || '').toLowerCase();
+  if (view === 'register') return 'SIAP_AJUKAN';
+
+  const status = (searchParams.get('status') || '').toUpperCase();
+  if (status === 'EXPIRING_SOON') return 'EXPIRING_SOON';
+  if (status === 'TERBIT') return 'TERKIRIM';
+  if (['DIAJUKAN', 'DALAM_PROSES', 'IN_PROGRESS'].includes(status)) return 'PROSES_DISNAKER';
+  if (['BERKAS_DISIAPKAN', 'PERLU_PERBAIKAN'].includes(status)) return 'SIAP_AJUKAN';
+  return '';
+}
+
+function notifyWorkUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('urd:work-updated'));
+  }
+}
+
 export function SuketPage({ defaultView = 'list' }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -46,82 +112,60 @@ export function SuketPage({ defaultView = 'list' }) {
   const isPimpinan = ['PIMPINAN', 'MANAGER'].includes(user?.role);
   const isMarketing = user?.role === 'MARKETING';
   const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
-  const restrictToMonitoring = isMarketing || isInspector;
+  const restrictToMonitoring = isMarketing || isInspector || defaultView === 'monitoring';
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlView = (searchParams.get('view') || '').toLowerCase();
+  const showMonitoring = restrictToMonitoring || urlView === 'monitoring';
+  const activeStage = resolveStageFromParams(searchParams);
 
   const [items, setItems] = useState([]);
+  const [counts, setCounts] = useState({
+    all: 0,
+    siapAjukan: 0,
+    prosesDisnaker: 0,
+    belumBayar: 0,
+    siapKirim: 0,
+    terkirim: 0,
+    expiringSoon: 0
+  });
   const [objects, setObjects] = useState([]);
   const [lhppList, setLhppList] = useState([]);
-  const [pendingRegistrations, setPendingRegistrations] = useState([]);
-  const [pendingLoading, setPendingLoading] = useState(false);
-  const [pendingError, setPendingError] = useState('');
-  const [pendingRefreshKey, setPendingRefreshKey] = useState(0);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [feedback, setFeedback] = useState('');
-
-  useEffect(() => {
-    if (feedback) {
-      toast(feedback, 'success');
-      setFeedback('');
-    }
-  }, [feedback, toast]);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const urlStatus = searchParams.get('status') || '';
-  const urlView = (searchParams.get('view') || '').toLowerCase();
-  const activeView = restrictToMonitoring
-    ? 'monitoring'
-    : urlView === 'monitoring' || urlView === 'list' || (urlView === 'register' && canManage)
-      ? urlView
-      : defaultView === 'register' && !canManage
-        ? 'list'
-        : defaultView;
-  const [monitoringRefreshKey, setMonitoringRefreshKey] = useState(0);
-  const [modalError, setModalError] = useState('');
   const [q, setQ] = useState('');
-  const [statusFilter, setStatusFilter] = useState(urlStatus);
+  const [selectedKeys, setSelectedKeys] = useState(() => new Set());
+  const [monitoringRefreshKey, setMonitoringRefreshKey] = useState(0);
 
-  const setActiveView = (nextView) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('view', nextView);
-        return next;
-      },
-      { replace: true }
-    );
-  };
+  // Modals state
+  const [submitDinasTargets, setSubmitDinasTargets] = useState([]);
+  const [submitDinasOpen, setSubmitDinasOpen] = useState(false);
+  const [submitDinasError, setSubmitDinasError] = useState('');
+  const [submitDinasLoading, setSubmitDinasLoading] = useState(false);
 
-  useEffect(() => {
-    setStatusFilter(urlStatus);
-    setPage(1);
-  }, [urlStatus]);
-
-  const handleStatusChange = (nextStatus) => {
-    setStatusFilter(nextStatus);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (nextStatus) next.set('status', nextStatus);
-        else next.delete('status');
-        return next;
-      },
-      { replace: true }
-    );
-  };
-
-  const [createOpen, setCreateOpen] = useState(false);
-  const [createForm, setCreateForm] = useState(INITIAL_CREATE_FORM);
-  const [submitting, setSubmitting] = useState(false);
   const [issuedTarget, setIssuedTarget] = useState(null);
   const [issuedModalOpen, setIssuedModalOpen] = useState(false);
   const [issuedError, setIssuedError] = useState('');
   const [issuedSubmitting, setIssuedSubmitting] = useState(false);
   const issuedInFlightRef = useRef(false);
 
-  const [pdfPreview, setPdfPreview] = useState({ open: false, url: null, title: '', filename: '' });
-  const [docxPreview, setDocxPreview] = useState({ open: false, blob: null, title: '', filename: '' });
+  const [paymentTargets, setPaymentTargets] = useState([]);
+  const [paymentTargetStatus, setPaymentTargetStatus] = useState('SUDAH_DIBAYAR');
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
+  const [paymentSubmitting, setPaymentSubmitting] = useState(false);
+
+  const [deliverTargets, setDeliverTargets] = useState([]);
+  const [deliverModalOpen, setDeliverModalOpen] = useState(false);
+  const [deliverError, setDeliverError] = useState('');
+  const [deliverSubmitting, setDeliverSubmitting] = useState(false);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState(INITIAL_CREATE_FORM);
+  const [modalError, setModalError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const [detailData, setDetailData] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -135,6 +179,7 @@ export function SuketPage({ defaultView = 'list' }) {
     receivedDate: '',
     distributedDate: '',
     distributionStatus: 'BELUM_DIKIRIM',
+    paymentStatus: 'BELUM_BAYAR',
     issuer: '',
     statusNotes: '',
     requirementNotes: ''
@@ -145,262 +190,211 @@ export function SuketPage({ defaultView = 'list' }) {
     note: ''
   });
 
+  const [pdfPreview, setPdfPreview] = useState({ open: false, url: null, title: '', filename: '' });
+  const [docxPreview, setDocxPreview] = useState({ open: false, blob: null, title: '', filename: '' });
+
+  const setActiveStage = (nextStage) => {
+    setPage(1);
+    setSelectedKeys(new Set());
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('view');
+        next.delete('status');
+        if (nextStage) next.set('stage', nextStage);
+        else next.delete('stage');
+        return next;
+      },
+      { replace: true }
+    );
+  };
+
   const listRequest = useRef(0);
-  const loadData = useCallback(async () => {
+  const loadWorkflow = useCallback(async () => {
     const request = ++listRequest.current;
-    if (restrictToMonitoring || activeView === 'monitoring') {
+    if (showMonitoring) {
       setLoading(false);
       return;
     }
     setLoading(true);
     setError('');
     try {
-      const [suketRes, objRes, lhppRes] = await Promise.all([
-        api.get('/suket', {
-          params: {
-            q: q || undefined,
-            status: statusFilter || undefined,
-            page, limit: 20
-          }
-        }),
-        api.get('/objects', { params: { limit: 100 } }).catch(() => ({ data: { items: [] } })),
-        api.get('/lhpp', { params: { limit: 100 } }).catch(() => ({ data: { items: [] } }))
-      ]);
+      const res = await api.get('/suket/workflow', {
+        params: {
+          stage: activeStage || undefined,
+          q: q || undefined,
+          page,
+          limit: PAGE_SIZE
+        }
+      });
       if (request !== listRequest.current) return;
-      setItems(suketRes.data?.items || []);
-      setTotal(Number(suketRes.data?.total || 0));
-      setObjects(objRes.data?.items || []);
-      setLhppList(lhppRes.data?.items || []);
+      setItems(res.data?.items || []);
+      setCounts(
+        res.data?.counts || {
+          all: 0,
+          siapAjukan: 0,
+          prosesDisnaker: 0,
+          belumBayar: 0,
+          siapKirim: 0,
+          terkirim: 0,
+          expiringSoon: 0
+        }
+      );
+      setTotal(Number(res.data?.total || 0));
     } catch (err) {
       if (request !== listRequest.current) return;
-      setError(err.response?.data?.message || 'Gagal memuat registri Surat Keterangan (Suket) K3.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat data Suket & Pengiriman.');
     } finally {
       if (request === listRequest.current) setLoading(false);
     }
-  }, [q, statusFilter, restrictToMonitoring, activeView, page]);
+  }, [activeStage, q, page, showMonitoring]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  // Pintasan 1-klik dari detail LHPP: buka otomatis modal registrasi Suket dengan objek & LHPP sudah terisi
-  useEffect(() => {
-    if (!canManage || loading) return;
-    if (searchParams.get('action') !== 'create') return;
-    const preObjectId = searchParams.get('objectId') || '';
-    const preLhppId = searchParams.get('lhppId') || '';
-    setCreateForm((prev) => ({
-      ...INITIAL_CREATE_FORM,
-      ...prev,
-      objectId: preObjectId || prev.objectId,
-      lhppId: preLhppId || prev.lhppId,
-      status: 'DIAJUKAN',
-      submittedDate: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date())
-    }));
-    setCreateOpen(true);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete('action');
-        next.delete('objectId');
-        next.delete('lhppId');
-        return next;
-      },
-      { replace: true }
-    );
-  }, [canManage, loading, searchParams, setSearchParams]);
+    loadWorkflow();
+  }, [loadWorkflow]);
 
   useEffect(() => {
-    if (!canManage || (activeView !== 'register' && activeView !== 'list')) return undefined;
+    const handleRefresh = () => loadWorkflow();
+    window.addEventListener('urd:refresh', handleRefresh);
+    return () => window.removeEventListener('urd:refresh', handleRefresh);
+  }, [loadWorkflow]);
+
+  // Reset seleksi ketika filter atau halaman berubah
+  useEffect(() => {
+    setSelectedKeys(new Set());
+  }, [activeStage, page]);
+
+  // Muat daftar objek & LHPP hanya ketika modal manual dibuka
+  useEffect(() => {
+    if (!createOpen || !canManage) return;
     let active = true;
-    if (activeView === 'register') setPendingLoading(true);
-    setPendingError('');
-    api
-      .get('/dashboard/work-queue')
-      .then((res) => {
-        if (active) {
-          setPendingRegistrations((res.data?.items || []).filter((item) => item.type === 'SUKET_RECORDING'));
-        }
-      })
-      .catch((err) => {
-        if (active && activeView === 'register') {
-          setPendingError(err.response?.data?.error?.message || 'Gagal memuat unit yang belum dicatat Suket.');
-        }
-      })
-      .finally(() => {
-        if (active) setPendingLoading(false);
-      });
+    Promise.all([
+      api.get('/objects', { params: { limit: 100 } }).catch(() => ({ data: { items: [] } })),
+      api.get('/lhpp', { params: { limit: 100 } }).catch(() => ({ data: { items: [] } }))
+    ]).then(([objRes, lhppRes]) => {
+      if (!active) return;
+      setObjects(objRes.data?.items || []);
+      setLhppList(lhppRes.data?.items || []);
+    });
     return () => {
       active = false;
     };
-  }, [canManage, activeView, pendingRefreshKey]);
+  }, [createOpen, canManage]);
 
-  const handleCreateSuket = async (e) => {
-    e.preventDefault();
-    if (!createForm.objectId) {
-      setModalError('Pilih objek uji K3 terlebih dahulu.');
-      return;
-    }
-    setSubmitting(true);
-    setModalError('');
-    try {
-      await api.post('/suket', {
-        objectId: createForm.objectId,
-        lhppId: createForm.lhppId || null,
-        applicationNo: createForm.applicationNo || null,
-        suketNo: createForm.suketNo || null,
-        status: createForm.status,
-        submittedDate: createForm.submittedDate || null,
-        issuedDate: createForm.issuedDate || null,
-        validUntil: createForm.validUntil || null,
-        issuer: createForm.issuer,
-        statusNotes: createForm.statusNotes,
-        requirementNotes: createForm.requirementNotes
+  // Pintasan dari Detail LHPP: buka modal Catat Pengajuan bila item ditemukan di daftar
+  useEffect(() => {
+    if (!canManage || loading || showMonitoring) return;
+    const action = searchParams.get('action');
+    const preLhppId = searchParams.get('lhppId');
+    const preObjectId = searchParams.get('objectId');
+    if (action !== 'create' && !preLhppId) return;
+
+    const matched = preLhppId ? items.find((i) => i.lhpp_id === preLhppId && i.stage === 'SIAP_AJUKAN') : null;
+    if (matched) {
+      setSubmitDinasTargets([matched]);
+      setSubmitDinasError('');
+      setSubmitDinasOpen(true);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('action');
+          next.delete('lhppId');
+          next.delete('objectId');
+          return next;
+        },
+        { replace: true }
+      );
+    } else if (action === 'create') {
+      setCreateForm({
+        ...INITIAL_CREATE_FORM,
+        objectId: preObjectId || '',
+        lhppId: preLhppId || '',
+        status: 'DIAJUKAN',
+        submittedDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date())
       });
-      setCreateOpen(false);
-      setCreateForm(INITIAL_CREATE_FORM);
-      setFeedback('Data pengajuan Suket K3 berhasil didaftarkan.');
-      setPendingRefreshKey((k) => k + 1);
-      setMonitoringRefreshKey((k) => k + 1);
-      await loadData();
-    } catch (err) {
-      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menyimpan data Suket K3.';
-      setModalError(msg);
-      toast(msg, 'error');
-    } finally {
-      setSubmitting(false);
+      setCreateOpen(true);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('action');
+          next.delete('lhppId');
+          next.delete('objectId');
+          return next;
+        },
+        { replace: true }
+      );
     }
+  }, [canManage, loading, showMonitoring, items, searchParams, setSearchParams]);
+
+  const selectedItems = useMemo(
+    () => items.filter((item) => selectedKeys.has(item.row_key)),
+    [items, selectedKeys]
+  );
+  const selectedByStage = useMemo(() => {
+    const siapAjukan = selectedItems.filter((i) => i.stage === 'SIAP_AJUKAN');
+    const belumBayar = selectedItems.filter((i) => i.stage === 'BELUM_BAYAR');
+    const siapKirim = selectedItems.filter((i) => i.stage === 'SIAP_KIRIM');
+    return { siapAjukan, belumBayar, siapKirim };
+  }, [selectedItems]);
+
+  const handleToggleSelect = (item) => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(item.row_key)) next.delete(item.row_key);
+      else next.add(item.row_key);
+      return next;
+    });
   };
 
-  const openDetail = async (id) => {
-    setError('');
-    setModalError('');
-    try {
-      const res = await api.get(`/suket/${id}`);
-      const data = res.data;
-      setDetailData(data);
-      setEditForm({
-        applicationNo: data.suket?.application_no || '',
-        suketNo: data.suket?.suket_no || '',
-        status: data.suket?.status || 'BERKAS_DISIAPKAN',
-        submittedDate: data.suket?.submitted_date ? data.suket.submitted_date.slice(0, 10) : '',
-        issuedDate: data.suket?.issued_date ? data.suket.issued_date.slice(0, 10) : '',
-        validUntil: data.suket?.valid_until ? data.suket.valid_until.slice(0, 10) : '',
-        receivedDate: data.suket?.received_date ? data.suket.received_date.slice(0, 10) : '',
-        distributedDate: data.suket?.distributed_date ? data.suket.distributed_date.slice(0, 10) : '',
-        distributionStatus: data.suket?.distribution_status || 'BELUM_DIKIRIM',
-        issuer: data.suket?.issuer || 'Disnakertrans Provinsi DKI Jakarta',
-        statusNotes: data.suket?.status_notes || '',
-        requirementNotes: data.suket?.requirement_notes || ''
-      });
-      setFollowupForm({
-        status: data.suket?.followup_status || 'SUDAH_DIHUBUNGI',
-        contactPic: '',
-        note: ''
-      });
-      setDetailOpen(true);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat detail Suket K3.');
-    }
-  };
-
-  const handleUpdateSuket = async (e) => {
-    e.preventDefault();
-    if (!detailData?.suket) return;
-    setSubmitting(true);
-    setModalError('');
-    try {
-      await api.patch(`/suket/${detailData.suket.id}`, {
-        applicationNo: editForm.applicationNo || null,
-        suketNo: editForm.suketNo || null,
-        status: editForm.status,
-        submittedDate: editForm.submittedDate || null,
-        issuedDate: editForm.issuedDate || null,
-        validUntil: editForm.validUntil || null,
-        receivedDate: editForm.receivedDate || null,
-        distributedDate: editForm.distributedDate || null,
-        distributionStatus: editForm.distributionStatus || 'BELUM_DIKIRIM',
-        issuer: editForm.issuer,
-        statusNotes: editForm.statusNotes,
-        requirementNotes: editForm.requirementNotes
-      });
-      setFeedback('Data Suket K3 berhasil diperbarui.');
-      setMonitoringRefreshKey((k) => k + 1);
-      await openDetail(detailData.suket.id);
-      await loadData();
-    } catch (err) {
-      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memperbarui Suket K3.';
-      setModalError(msg);
-      toast(msg, 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleUploadScan = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file || !detailData?.suket) return;
-    setSubmitting(true);
-    setModalError('');
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('scan', file);
-      await api.post(`/suket/${detailData.suket.id}/scan`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-      setFeedback('Berkas scan resmi Suket K3 berhasil diunggah.');
-      await openDetail(detailData.suket.id);
-      await loadData();
-    } catch (err) {
-      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mengunggah berkas scan Suket K3.';
-      setModalError(msg);
-      toast(msg, 'error');
-    } finally {
-      setSubmitting(false);
-      e.target.value = '';
-    }
-  };
-
-  const handlePrintLhpp = async ({ lhppId, lhppNo, objectName, sourceFileId, sourceFileMime, sourceFileName }) => {
-    if (!lhppId) return;
-    const isWordUpload =
-      Boolean(sourceFileId) &&
-      sourceFileMime &&
-      !sourceFileMime.includes('pdf');
-    try {
-      if (isWordUpload) {
-        const res = await api.get(`/lhpp/${lhppId}/uploaded-document`, { responseType: 'blob' });
-        const blob = new Blob([res.data], {
-          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        });
-        setDocxPreview({
-          open: true,
-          blob,
-          title: `LHPP (Word): ${lhppNo || objectName || 'Dokumen'}`,
-          filename: sourceFileName || `LHPP-${(lhppNo || 'Dokumen').replace(/[/\s]/g, '-')}.docx`
-        });
-        return;
+  const handleToggleSelectAllVisible = () => {
+    const selectable = items.filter((item) => ['SIAP_AJUKAN', 'BELUM_BAYAR', 'SIAP_KIRIM'].includes(item.stage));
+    setSelectedKeys((prev) => {
+      const allSelected = selectable.length > 0 && selectable.every((i) => prev.has(i.row_key));
+      const next = new Set(prev);
+      if (allSelected) {
+        selectable.forEach((i) => next.delete(i.row_key));
+      } else {
+        selectable.forEach((i) => next.add(i.row_key));
       }
-      const res = await api.get(`/lhpp/${lhppId}/pdf`, { responseType: 'blob' });
-      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      setPdfPreview((prev) => {
-        if (prev.url) window.URL.revokeObjectURL(prev.url);
-        return {
-          open: true,
-          url,
-          title: `LHPP: ${lhppNo || objectName || 'Dokumen'}`,
-          filename: `LHPP-${(lhppNo || objectName || 'Dokumen').replace(/[/\s]/g, '-')}.pdf`
-        };
-      });
+      return next;
+    });
+  };
+
+  const refreshAfterMutation = async (message) => {
+    setSelectedKeys(new Set());
+    if (message) toast(message, 'success');
+    notifyWorkUpdated();
+    setMonitoringRefreshKey((k) => k + 1);
+    await loadWorkflow();
+  };
+
+  // --- Handlers: 4 langkah linear ---
+  const handleOpenSubmitDinas = (targets) => {
+    setSubmitDinasTargets(Array.isArray(targets) ? targets : [targets]);
+    setSubmitDinasError('');
+    setSubmitDinasOpen(true);
+  };
+
+  const handleSubmitDinas = async (payload) => {
+    setSubmitDinasLoading(true);
+    setSubmitDinasError('');
+    try {
+      const res = await api.post('/suket/workflow/submit-dinas', payload);
+      setSubmitDinasOpen(false);
+      setSubmitDinasTargets([]);
+      await refreshAfterMutation(`${res.data?.updatedCount || payload.items.length} unit tercatat diajukan ke Disnaker.`);
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'Gagal membuka berkas LHPP untuk dicetak.');
+      const msg = err.response?.data?.error?.message || 'Gagal mencatat pengajuan ke Disnaker.';
+      setSubmitDinasError(msg);
+      toast(msg, 'error');
+    } finally {
+      setSubmitDinasLoading(false);
     }
   };
 
   const handleOpenRecordIssued = (item) => {
     setIssuedTarget({
-      id: item.id,
+      id: item.suket_id,
       client_name: item.client_name,
       object_name: item.object_name,
       serial_number: item.serial_number,
@@ -442,10 +436,7 @@ export function SuketPage({ defaultView = 'list' }) {
       }
       setIssuedModalOpen(false);
       setIssuedTarget(null);
-      setFeedback(`Suket ${suketNo} terbit! Siap dikirim ke klien di menu Distribusi.`);
-      setMonitoringRefreshKey((k) => k + 1);
-      setPendingRefreshKey((k) => k + 1);
-      await loadData();
+      await refreshAfterMutation(`Suket ${suketNo} tercatat terbit. Pengingat email otomatis aktif.`);
     } catch (err) {
       const msg = err.response?.data?.error?.message || 'Gagal mencatat Suket terbit.';
       setIssuedError(msg);
@@ -453,6 +444,234 @@ export function SuketPage({ defaultView = 'list' }) {
     } finally {
       issuedInFlightRef.current = false;
       setIssuedSubmitting(false);
+    }
+  };
+
+  const handleOpenPaymentModal = (targets, targetStatus = 'SUDAH_DIBAYAR') => {
+    setPaymentTargets(Array.isArray(targets) ? targets : [targets]);
+    setPaymentTargetStatus(targetStatus);
+    setPaymentError('');
+    setPaymentModalOpen(true);
+  };
+
+  const handlePaymentSubmit = async (payload) => {
+    setPaymentSubmitting(true);
+    setPaymentError('');
+    try {
+      const res = await api.post('/suket/workflow/payment', payload);
+      setPaymentModalOpen(false);
+      setPaymentTargets([]);
+      const label = payload.paymentStatus === 'SUDAH_DIBAYAR' ? 'Sudah Dibayar' : 'Belum Bayar';
+      await refreshAfterMutation(`Status pembayaran ${res.data?.updatedCount || payload.suketIds.length} unit diperbarui ke ${label}.`);
+    } catch (err) {
+      const msg = err.response?.data?.error?.message || 'Gagal memperbarui status pembayaran.';
+      setPaymentError(msg);
+      toast(msg, 'error');
+    } finally {
+      setPaymentSubmitting(false);
+    }
+  };
+
+  const handleOpenDeliverClient = (targets) => {
+    setDeliverTargets(Array.isArray(targets) ? targets : [targets]);
+    setDeliverError('');
+    setDeliverModalOpen(true);
+  };
+
+  const handleDeliverSubmit = async (payload) => {
+    setDeliverSubmitting(true);
+    setDeliverError('');
+    try {
+      const res = await api.post('/suket/workflow/deliver-client', payload);
+      setDeliverModalOpen(false);
+      setDeliverTargets([]);
+      await refreshAfterMutation(`Pengiriman ${res.data?.updatedCount || payload.suketIds.length} Suket ke klien berhasil dicatat.`);
+    } catch (err) {
+      const msg = err.response?.data?.error?.message || 'Gagal mencatat pengiriman ke klien.';
+      setDeliverError(msg);
+      toast(msg, 'error');
+    } finally {
+      setDeliverSubmitting(false);
+    }
+  };
+
+  // --- Preview LHPP & BAST ---
+  const handlePrintLhpp = async (item) => {
+    if (!item?.lhpp_id) return;
+    const isWordUpload =
+      Boolean(item.lhpp_source_file_id) &&
+      item.lhpp_source_file_mime &&
+      !item.lhpp_source_file_mime.includes('pdf');
+    try {
+      if (isWordUpload) {
+        const res = await api.get(`/lhpp/${item.lhpp_id}/uploaded-document`, { responseType: 'blob' });
+        const blob = new Blob([res.data], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        });
+        setDocxPreview({
+          open: true,
+          blob,
+          title: `LHPP (Word): ${item.lhpp_no || item.object_name}`,
+          filename: item.lhpp_source_file_name || `LHPP-${(item.lhpp_no || 'Dokumen').replace(/[/\s]/g, '-')}.docx`
+        });
+        return;
+      }
+      const res = await api.get(`/lhpp/${item.lhpp_id}/pdf`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      setPdfPreview((prev) => {
+        if (prev.url) window.URL.revokeObjectURL(prev.url);
+        return {
+          open: true,
+          url,
+          title: `LHPP: ${item.lhpp_no || item.object_name}`,
+          filename: `LHPP-${(item.lhpp_no || 'Dokumen').replace(/[/\s]/g, '-')}.pdf`
+        };
+      });
+    } catch (err) {
+      toast(err.response?.data?.error?.message || 'Gagal membuka berkas LHPP.', 'error');
+    }
+  };
+
+  const handlePrintBast = async (item) => {
+    if (!item?.order_id) return;
+    try {
+      const res = await api.get(`/distributions/orders/${item.order_id}/bast/pdf`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      setPdfPreview((prev) => {
+        if (prev.url) window.URL.revokeObjectURL(prev.url);
+        return {
+          open: true,
+          url,
+          title: `BAST: ${item.po_number || item.order_no || item.client_name}`,
+          filename: `BAST-${String(item.po_number || item.order_no || item.order_id).replace(/[/\s]/g, '-')}.pdf`
+        };
+      });
+    } catch (err) {
+      toast(err.response?.data?.error?.message || 'Gagal membuka berkas BAST.', 'error');
+    }
+  };
+
+  // --- Detail & Manual Create ---
+  const openDetail = async (id) => {
+    setError('');
+    setModalError('');
+    try {
+      const res = await api.get(`/suket/${id}`);
+      const data = res.data;
+      setDetailData(data);
+      setEditForm({
+        applicationNo: data.suket?.application_no || '',
+        suketNo: data.suket?.suket_no || '',
+        status: data.suket?.status || 'BERKAS_DISIAPKAN',
+        submittedDate: data.suket?.submitted_date ? data.suket.submitted_date.slice(0, 10) : '',
+        issuedDate: data.suket?.issued_date ? data.suket.issued_date.slice(0, 10) : '',
+        validUntil: data.suket?.valid_until ? data.suket.valid_until.slice(0, 10) : '',
+        receivedDate: data.suket?.received_date ? data.suket.received_date.slice(0, 10) : '',
+        distributedDate: data.suket?.distributed_date ? data.suket.distributed_date.slice(0, 10) : '',
+        distributionStatus: data.suket?.distribution_status || 'BELUM_DIKIRIM',
+        paymentStatus: data.suket?.payment_status || 'BELUM_BAYAR',
+        issuer: data.suket?.issuer || 'Disnakertrans Provinsi DKI Jakarta',
+        statusNotes: data.suket?.status_notes || '',
+        requirementNotes: data.suket?.requirement_notes || ''
+      });
+      setFollowupForm({
+        status: data.suket?.followup_status || 'SUDAH_DIHUBUNGI',
+        contactPic: '',
+        note: ''
+      });
+      setDetailOpen(true);
+    } catch (err) {
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memuat detail Suket.');
+    }
+  };
+
+  const handleCreateSuket = async (e) => {
+    e.preventDefault();
+    if (!createForm.objectId) {
+      setModalError('Pilih objek uji K3 terlebih dahulu.');
+      return;
+    }
+    setSubmitting(true);
+    setModalError('');
+    try {
+      await api.post('/suket', {
+        objectId: createForm.objectId,
+        lhppId: createForm.lhppId || null,
+        applicationNo: createForm.applicationNo || null,
+        suketNo: createForm.suketNo || null,
+        status: createForm.status,
+        submittedDate: createForm.submittedDate || null,
+        issuedDate: createForm.issuedDate || null,
+        validUntil: createForm.validUntil || null,
+        issuer: createForm.issuer,
+        statusNotes: createForm.statusNotes,
+        requirementNotes: createForm.requirementNotes
+      });
+      setCreateOpen(false);
+      setCreateForm(INITIAL_CREATE_FORM);
+      await refreshAfterMutation('Data Suket berhasil disimpan.');
+    } catch (err) {
+      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal menyimpan data Suket.';
+      setModalError(msg);
+      toast(msg, 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdateSuket = async (e) => {
+    e.preventDefault();
+    if (!detailData?.suket) return;
+    setSubmitting(true);
+    setModalError('');
+    try {
+      await api.patch(`/suket/${detailData.suket.id}`, {
+        applicationNo: editForm.applicationNo || null,
+        suketNo: editForm.suketNo || null,
+        status: editForm.status,
+        submittedDate: editForm.submittedDate || null,
+        issuedDate: editForm.issuedDate || null,
+        validUntil: editForm.validUntil || null,
+        receivedDate: editForm.receivedDate || null,
+        distributedDate: editForm.distributedDate || null,
+        distributionStatus: editForm.distributionStatus || 'BELUM_DIKIRIM',
+        paymentStatus: editForm.paymentStatus || 'BELUM_BAYAR',
+        issuer: editForm.issuer,
+        statusNotes: editForm.statusNotes,
+        requirementNotes: editForm.requirementNotes
+      });
+      await openDetail(detailData.suket.id);
+      await refreshAfterMutation('Data Suket berhasil diperbarui.');
+    } catch (err) {
+      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal memperbarui Suket.';
+      setModalError(msg);
+      toast(msg, 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUploadScan = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !detailData?.suket) return;
+    setSubmitting(true);
+    setModalError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('scan', file);
+      await api.post(`/suket/${detailData.suket.id}/scan`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      await openDetail(detailData.suket.id);
+      await refreshAfterMutation('Berkas scan resmi Suket berhasil diunggah.');
+    } catch (err) {
+      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mengunggah berkas scan Suket.';
+      setModalError(msg);
+      toast(msg, 'error');
+    } finally {
+      setSubmitting(false);
+      e.target.value = '';
     }
   };
 
@@ -464,11 +683,10 @@ export function SuketPage({ defaultView = 'list' }) {
     try {
       await api.post(`/suket/${detailData.suket.id}/followups`, followupForm);
       setFollowupForm((prev) => ({ ...prev, contactPic: '', note: '' }));
-      setFeedback('Log tindak lanjut perpanjangan Suket K3 berhasil dicatat.');
       await openDetail(detailData.suket.id);
-      await loadData();
+      await refreshAfterMutation('Tindak lanjut perpanjangan berhasil dicatat.');
     } catch (err) {
-      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mencatat tindak lanjut Suket K3.';
+      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Gagal mencatat tindak lanjut.';
       setModalError(msg);
       toast(msg, 'error');
     } finally {
@@ -476,274 +694,264 @@ export function SuketPage({ defaultView = 'list' }) {
     }
   };
 
+  if (showMonitoring) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Pemantauan Pengajuan Sertifikat"
+          subtitle="Pantau progres pengajuan sertifikat & Suket K3 dari Disnaker hingga diterima klien."
+        />
+        <CertificateMonitoringView
+          canManage={canManage}
+          key={monitoringRefreshKey}
+          onOpenDetail={openDetail}
+        />
+        <SuketDetailModal
+          detailData={detailData}
+          open={detailOpen}
+          onClose={() => {
+            setModalError('');
+            setDetailOpen(false);
+          }}
+          error={modalError}
+          canManage={canManage}
+          editForm={editForm}
+          setEditForm={setEditForm}
+          handleUpdateSuket={handleUpdateSuket}
+          handleUploadScan={handleUploadScan}
+          submitting={submitting}
+          followupForm={followupForm}
+          setFollowupForm={setFollowupForm}
+          handleAddFollowup={handleAddFollowup}
+        />
+      </div>
+    );
+  }
+
+  const stageMeta = STAGE_META[activeStage] || STAGE_META[''];
+  const mobilePills = [
+    { value: '', label: 'Semua', count: counts.all },
+    { value: 'SIAP_AJUKAN', label: 'Siap Ajukan Disnaker', count: counts.siapAjukan },
+    { value: 'PROSES_DISNAKER', label: 'Proses Disnaker', count: counts.prosesDisnaker },
+    { value: 'BELUM_BAYAR', label: 'Belum Bayar', count: counts.belumBayar },
+    { value: 'SIAP_KIRIM', label: 'Siap Kirim Klien', count: counts.siapKirim },
+    { value: 'TERKIRIM', label: 'Terkirim', count: counts.terkirim }
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title={
-          activeView === 'register'
-            ? 'Suket Belum Dicatat'
-            : activeView === 'monitoring'
-            ? 'Pemantauan Pengajuan Sertifikat'
-            : isPimpinan
-              ? 'Daftar Suket K3'
-              : 'Registri Suket K3'
-        }
-        subtitle={
-          activeView === 'register'
-            ? 'Pilih unit dengan LHPP yang lolos pengesahan untuk mencatat pengajuan ke Disnaker.'
-            : activeView === 'monitoring'
-            ? 'Pantau progres pengajuan sertifikat & Suket K3 dari Disnaker hingga penerimaan dan distribusi kepada klien.'
-            : isPimpinan
-              ? 'Pengawasan pengesahan Disnaker, penerbitan sertifikasi unit, dan kedaluwarsa Suket.'
-              : 'Penerbitan Suket K3 di Disnaker dan pengawasan masa berlaku sertifikasi unit.'
-        }
+        title={isPimpinan ? `Pemantauan ${stageMeta.title}` : stageMeta.title}
+        subtitle={stageMeta.subtitle}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {!restrictToMonitoring && (
-              <div className="md:hidden inline-flex rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] p-0.5 text-xs font-semibold">
-                {canManage && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveView('register')}
-                    className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                      activeView === 'register'
-                        ? 'bg-[#C81E1E] text-white'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                    }`}
-                  >
-                    Belum Dicatat
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setActiveView('list')}
-                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                    activeView === 'list'
-                      ? 'bg-[#C81E1E] text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                  }`}
-                >
-                  Registri Suket K3
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('monitoring')}
-                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                    activeView === 'monitoring'
-                      ? 'bg-[#C81E1E] text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-                  }`}
-                >
-                  Pemantauan Sertifikat
-                </button>
-              </div>
-            )}
-            {canManage && activeView !== 'register' && (
-              <>
+          canManage ? (
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="shrink-0">
                 <InfoHintButton
-                  title="Panduan Registri Suket K3"
-                  label="Panduan Registri Suket K3"
+                  title="Alur Suket & Pengiriman"
+                  label="Alur Suket & Pengiriman"
                   items={[
-                    'Klik Daftarkan Pengajuan Suket lalu pilih unit dan LHPP yang sudah disahkan.',
-                    'Perbarui status pengajuan selama proses di Disnaker.',
-                    'Saat Suket terbit, input nomor Suket, masa berlaku, dan unggah berkas PDF.'
+                    '1. LHPP yang disahkan AK3 otomatis muncul di Siap Ajukan Disnaker.',
+                    '2. Catat tanggal pengajuan ke Disnaker (bisa pilih banyak unit sekaligus).',
+                    '3. Saat Suket terbit, wajib isi Nomor Suket, Tanggal Terbit, dan Masa Berlaku agar pengingat email otomatis aktif.',
+                    '4. Tandai Sudah Dibayar, lalu catat tanggal kirim ke klien (BAST tersedia untuk dicetak).'
                   ]}
                 />
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  icon={Plus}
-                  onClick={() => setCreateOpen(true)}
-                >
-                  Daftarkan Pengajuan Suket
-                </Button>
-              </>
-            )}
-          </div>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                icon={Plus}
+                onClick={() => setCreateOpen(true)}
+                className="flex-1 sm:flex-initial"
+              >
+                Catat Manual
+              </Button>
+            </div>
+          ) : null
         }
       />
 
-      {activeView === 'monitoring' ? (
-        <CertificateMonitoringView canManage={canManage} key={monitoringRefreshKey} onOpenDetail={openDetail} />
-      ) : activeView === 'register' ? (
-        <section className="space-y-3" aria-label="Unit yang belum dicatat Suket">
-          {pendingLoading ? (
-            <LoadingState label="Memuat unit yang belum dicatat Suket..." />
-          ) : pendingError ? (
-            <ErrorBanner message={pendingError} onRetry={() => setPendingRefreshKey((key) => key + 1)} />
-          ) : pendingRegistrations.length === 0 ? (
-            <EmptyState
-              title="Tidak ada Suket yang perlu dicatat"
-              description="Semua LHPP yang lolos pengesahan sudah memiliki catatan pengajuan Suket."
-            />
-          ) : (
-            pendingRegistrations.map((task) => {
-              const isFocused = searchParams.get('lhppId') === task.lhppId;
-              return (
-                <article
-                  key={task.id}
-                  data-highlighted={isFocused ? 'true' : undefined}
-                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-4 bg-white dark:bg-[#151821] ${
-                    isFocused
-                      ? 'border-[#C81E1E] ring-2 ring-[#C81E1E]/20 bg-rose-50/50 dark:bg-rose-950/20'
-                      : 'border-black/[0.08] dark:border-white/[0.09]'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{task.title}</p>
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{task.description}</p>
-                    {task.lhppId && (
-                      <p className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                        LHPP: {task.lhppNo || task.lhppId}
-                      </p>
-                    )}
-                  </div>
-                  {canManage ? (
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {task.lhppId && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          icon={Printer}
-                          onClick={() =>
-                            handlePrintLhpp({
-                              lhppId: task.lhppId,
-                              lhppNo: task.lhppNo,
-                              objectName: task.objectName || task.title,
-                              sourceFileId: task.lhppSourceFileId,
-                              sourceFileMime: task.lhppSourceFileMime,
-                              sourceFileName: task.lhppSourceFileName
-                            })
-                          }
-                        >
-                          Print / Unduh LHPP
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        disabled={loading || pendingLoading}
-                        onClick={() => {
-                          setCreateForm({
-                            ...INITIAL_CREATE_FORM,
-                            objectId: task.objectId || '',
-                            lhppId: task.lhppId || '',
-                            status: 'DIAJUKAN',
-                            submittedDate: todayWibDateKey()
-                          });
-                          setCreateOpen(true);
-                        }}
-                      >
-                        Catat Suket
-                      </Button>
-                    </div>
-                  ) : (
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      Menunggu pencatatan Admin
-                    </span>
-                  )}
-                </article>
-              );
-            })
-          )}
-        </section>
-      ) : (
-        <>
-      <div className="lg:hidden flex flex-wrap gap-2" role="tablist" aria-label="Tahap penerbitan Suket Disnaker">
-        {canManage && (
-          <button
-            type="button"
-            onClick={() => setActiveView('register')}
-            className="min-h-9 px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer bg-amber-50 dark:bg-amber-950/40 border-amber-200/80 dark:border-amber-900/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100"
-          >
-            <span>Siap Ajukan</span>
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-amber-200/70 dark:bg-amber-900/60">
-              {pendingRegistrations.length}
-            </span>
-          </button>
-        )}
-        {[
-          { value: '', label: 'Semua' },
-          { value: 'IN_PROGRESS', label: 'Proses Disnaker' },
-          { value: 'TERBIT', label: 'Suket Terbit' },
-          { value: 'EXPIRING_SOON', label: 'Segera Habis' }
-        ].map((pill) => {
-          const active = statusFilter === pill.value;
-          return (
-            <button
-              key={pill.value || 'ALL'}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => handleStatusChange(pill.value)}
-              className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#C81E1E] border-[#C81E1E] text-white shadow-xs'
-                  : 'bg-white dark:bg-[#151821] border-black/[0.08] dark:border-white/[0.10] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.05]'
-              }`}
-            >
-              {pill.label}
-            </button>
-          );
-        })}
-      </div>
+      {/* Filter tahap untuk mobile & tablet (desktop menggunakan submenu sidebar) */}
+      <MobileFilterTabs
+        className="lg:hidden"
+        items={mobilePills}
+        value={activeStage}
+        onChange={setActiveStage}
+        ariaLabel="Tahap Suket dan Pengiriman"
+      />
 
-      <div className="flex flex-col sm:flex-row gap-2.5 bg-white dark:bg-[#151821] p-3.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className="relative flex-1">
-          <MagnifyingGlass
-            size={16}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]"
-          />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => { setPage(1); setQ(e.target.value); }}
-            aria-label="Cari Suket" placeholder="Cari Suket, unit, atau klien"
-            className="w-full h-9 pl-9 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
-          />
-        </div>
-        <select
-          aria-label="Filter Status Suket"
-          value={statusFilter}
-          onChange={(e) => handleStatusChange(e.target.value)}
-          className="h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E] transition-colors cursor-pointer"
+      {/* Pencarian & filter cepat masa berlaku */}
+      <FilterBarCard>
+        <SearchInput
+          value={q}
+          onChange={(value) => {
+            setPage(1);
+            setQ(value);
+          }}
+          ariaLabel="Cari Suket dan Pengiriman"
+          placeholder="Cari klien, No. PO, alat, SN, atau No. Suket"
+        />
+        <button
+          type="button"
+          onClick={() => setActiveStage(activeStage === 'EXPIRING_SOON' ? '' : 'EXPIRING_SOON')}
+          className={`h-11 sm:h-9.5 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 border whitespace-nowrap w-full sm:w-auto transition-colors cursor-pointer ${
+            activeStage === 'EXPIRING_SOON'
+              ? 'bg-amber-600 border-amber-600 text-white'
+              : 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100/70'
+          }`}
         >
-          <option value="">Semua Status Pengajuan</option>
-          <option value="IN_PROGRESS">Proses Disnaker</option>
-          <option value="EXPIRING_SOON">Segera habis</option>
-          {Object.entries(SUKET_STATUS_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </div>
+          <span>Segera Habis</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+              activeStage === 'EXPIRING_SOON'
+                ? 'bg-white/20 text-white'
+                : 'bg-amber-200/70 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200'
+            }`}
+          >
+            {counts.expiringSoon}
+          </span>
+        </button>
+      </FilterBarCard>
+
+      {/* Bar aksi massal kontekstual saat Admin mencentang baris */}
+      {canManage && selectedItems.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#C81E1E]/25 bg-rose-50/80 dark:bg-rose-950/30 px-4 py-2.5">
+          <span className="text-xs font-bold text-[#1D1D1F] dark:text-white">
+            {selectedItems.length} unit dipilih
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedByStage.siapAjukan.length > 0 && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={PaperPlaneTilt}
+                onClick={() => handleOpenSubmitDinas(selectedByStage.siapAjukan)}
+              >
+                Ajukan ke Disnaker ({selectedByStage.siapAjukan.length})
+              </Button>
+            )}
+            {selectedByStage.belumBayar.length > 0 && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={Wallet}
+                onClick={() => handleOpenPaymentModal(selectedByStage.belumBayar, 'SUDAH_DIBAYAR')}
+              >
+                Sudah Dibayar ({selectedByStage.belumBayar.length})
+              </Button>
+            )}
+            {selectedByStage.siapKirim.length > 0 && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={CheckCircle}
+                onClick={() => handleOpenDeliverClient(selectedByStage.siapKirim)}
+              >
+                Catat Kirim ({selectedByStage.siapKirim.length})
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setSelectedKeys(new Set())}
+            >
+              Batal Pilih
+            </Button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
-        <LoadingState label="Memuat registri Suket K3..." />
+        <LoadingState label="Memuat alur Suket & Pengiriman..." />
       ) : error ? (
-        <ErrorBanner message={error} onRetry={loadData} />
+        <ErrorBanner message={error} onRetry={loadWorkflow} />
       ) : items.length === 0 ? (
         <EmptyState
-          title={q || statusFilter ? 'Tidak ada Suket yang sesuai' : 'Belum ada data Suket K3'}
-          description={q || statusFilter ? 'Ubah pencarian atau status.' : 'Pengajuan dan penerbitan Suket K3 akan muncul di sini.'}
+          title={q || activeStage ? 'Tidak ada unit yang sesuai' : 'Belum ada LHPP siap diproses'}
+          description={
+            q || activeStage
+              ? 'Ubah kata kunci pencarian atau pilih tahap lain.'
+              : 'LHPP yang sudah disahkan AK3 Spesialis akan otomatis muncul di sini.'
+          }
         />
       ) : (
-        <SuketTable
+        <SuketWorkflowTable
           items={items}
-          onOpenDetail={openDetail}
           canManage={canManage}
+          selectedKeys={selectedKeys}
+          onToggleSelect={handleToggleSelect}
+          onToggleSelectAllVisible={handleToggleSelectAllVisible}
+          onSubmitDinas={handleOpenSubmitDinas}
           onRecordIssued={handleOpenRecordIssued}
+          onMarkPayment={handleOpenPaymentModal}
+          onDeliverClient={handleOpenDeliverClient}
+          onOpenDetail={openDetail}
+          onPrintLhpp={handlePrintLhpp}
+          onPrintBast={handlePrintBast}
         />
       )}
-      {!loading && !error && total > 20 && (
-        <PaginationBar page={page} total={total} onPageChange={setPage} itemLabel="Suket" />
+
+      {!loading && !error && total > PAGE_SIZE && (
+        <PaginationBar page={page} limit={PAGE_SIZE} total={total} onPageChange={setPage} itemLabel="unit" />
       )}
-        </>
-      )}
+
+      <SubmitDinasModal
+        open={submitDinasOpen}
+        onClose={() => {
+          setSubmitDinasError('');
+          setSubmitDinasOpen(false);
+        }}
+        targets={submitDinasTargets}
+        submitting={submitDinasLoading}
+        error={submitDinasError}
+        onSubmit={handleSubmitDinas}
+      />
+
+      <RecordSuketModal
+        open={issuedModalOpen}
+        onClose={() => {
+          setIssuedError('');
+          setIssuedModalOpen(false);
+        }}
+        unit={issuedTarget}
+        submitting={issuedSubmitting}
+        error={issuedError}
+        onSubmit={handleRecordIssuedSubmit}
+        title="Catat Suket Terbit"
+        submitLabel="Simpan Suket Terbit"
+        helperText="Menyimpan Suket Terbit mengaktifkan pengingat email perpanjangan otomatis. Selanjutnya pastikan status pembayaran Sudah Dibayar sebelum mengirim ke klien."
+      />
+
+      <PaymentStatusModal
+        open={paymentModalOpen}
+        onClose={() => {
+          setPaymentError('');
+          setPaymentModalOpen(false);
+        }}
+        targets={paymentTargets}
+        targetStatus={paymentTargetStatus}
+        submitting={paymentSubmitting}
+        error={paymentError}
+        onSubmit={handlePaymentSubmit}
+      />
+
+      <DeliverClientModal
+        open={deliverModalOpen}
+        onClose={() => {
+          setDeliverError('');
+          setDeliverModalOpen(false);
+        }}
+        targets={deliverTargets}
+        submitting={deliverSubmitting}
+        error={deliverError}
+        onSubmit={handleDeliverSubmit}
+      />
 
       <CreateSuketModal
         open={createOpen}
@@ -777,21 +985,6 @@ export function SuketPage({ defaultView = 'list' }) {
         followupForm={followupForm}
         setFollowupForm={setFollowupForm}
         handleAddFollowup={handleAddFollowup}
-      />
-
-      <RecordSuketModal
-        open={issuedModalOpen}
-        onClose={() => {
-          setIssuedError('');
-          setIssuedModalOpen(false);
-        }}
-        unit={issuedTarget}
-        submitting={issuedSubmitting}
-        error={issuedError}
-        onSubmit={handleRecordIssuedSubmit}
-        title="Catat Suket Terbit"
-        submitLabel="Simpan Suket Terbit"
-        helperText="Menyimpan Suket Terbit otomatis mengaktifkan Pengingat Perpanjangan, menandai pengiriman Dinas selesai, dan menyiapkan unit di menu Distribusi Klien."
       />
 
       <PdfPreviewModal

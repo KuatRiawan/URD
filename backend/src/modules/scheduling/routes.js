@@ -112,7 +112,9 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING',
                                  WHEN '36' THEN 'Banten'
                                  ELSE p.name END, '')) AS location_city,
               cc.name AS contact_name, cc.phone AS contact_phone,
-              t.name AS object_name, t.serial_number, t.install_location,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i_sn.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+              t.install_location,
               oc.code AS category_code, oc.name AS category_name,
               u.full_name AS inspector_name,
               COALESCE(
@@ -136,6 +138,12 @@ router.get('/activities', authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING',
        JOIN test_objects t ON t.id = ia.object_id
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN inspection_types it ON it.code = ia.inspection_type_code
+       LEFT JOIN LATERAL (
+         SELECT general_data FROM inspections i
+         WHERE i.order_id = ia.order_id AND i.object_id = ia.object_id
+         ORDER BY i.updated_at DESC, i.created_at DESC
+         LIMIT 1
+       ) i_sn ON true
        LEFT JOIN client_locations cl ON cl.id = o.location_id
        LEFT JOIN client_contacts cc ON cc.id = o.contact_id
        LEFT JOIN indonesia_provinces p ON p.id = cl.province_id
@@ -172,7 +180,8 @@ router.get(
                                    ELSE p.name END, '')) AS location_city,
                 cc.name AS contact_name, cc.phone AS contact_phone,
                 oo.object_id, oo.unit_status,
-                t.name AS object_name, t.serial_number,
+                t.name AS object_name,
+                COALESCE(NULLIF(NULLIF(btrim(i_sn.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
                 oc.code AS category_code, oc.name AS category_name,
                 ia.id AS activity_id, ia.status AS activity_status,
                 ia.planned_date::text AS planned_date,
@@ -205,6 +214,12 @@ router.get(
          LEFT JOIN indonesia_regencies r ON r.id = cl.regency_id
          LEFT JOIN inspection_activities ia
            ON ia.order_object_id = oo.id AND ia.status <> 'DIBATALKAN'
+         LEFT JOIN LATERAL (
+           SELECT general_data FROM inspections i
+           WHERE i.order_id = oo.order_id AND i.object_id = oo.object_id
+           ORDER BY i.updated_at DESC, i.created_at DESC
+           LIMIT 1
+         ) i_sn ON true
          LEFT JOIN users u_prim ON u_prim.id = ia.inspector_id
          WHERE o.status <> 'DIBATALKAN'
            AND oo.unit_status <> 'DIBATALKAN'

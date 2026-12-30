@@ -10,7 +10,6 @@ import {
   FilePlus,
   Funnel,
   GitBranch,
-  MagnifyingGlass,
   PencilSimple,
   Plus,
   ShieldCheck,
@@ -20,6 +19,7 @@ import {
 import { api } from '../../../lib/api/axios.js';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { FilterBarCard, FILTER_SELECT_CLASS, SearchInput } from '../../../components/ui/SearchFilterBar.jsx';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
@@ -41,7 +41,7 @@ const URD_DOMAINS = [
   { code: 'PTP', name: 'Pesawat Tenaga & Produksi' },
   { code: 'ILPP', name: 'Instalasi Listrik & Penyalur Petir' },
   { code: 'IPK', name: 'Instalasi Proteksi Kebakaran' },
-  { code: 'ELEVATOR_ESKALATOR', name: 'Elevator & Eskalator' },
+  { code: 'ELEVATOR_ESKALATOR', name: 'Eskalator dan Elevator' },
   { code: 'ANCHOR_LIFELINE', name: 'Anchor & Lifeline' }
 ];
 
@@ -330,9 +330,10 @@ export function LhppTemplatesSection() {
         </div>
         <Button
           variant="primary"
-          size="sm"
+          size="md"
           icon={Plus}
           onClick={handleOpenCreate}
+          className="w-full sm:w-auto"
         >
           Tambah Template LHPP
         </Button>
@@ -367,25 +368,22 @@ export function LhppTemplatesSection() {
       </div>
 
       {/* Filter Toolbar Apple-Style */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white dark:bg-[#151821] p-3 rounded-2xl border border-black/[0.06] dark:border-white/[0.08]">
-        <div className="relative flex-1 max-w-sm">
-          <MagnifyingGlass size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari kode, nama template, atau dasar hukum..."
-            className="w-full pl-9 pr-3.5 py-1.5 rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-[#1C1F2B] text-xs text-[#1D1D1F] dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20"
-          />
-        </div>
+      <FilterBarCard className="sm:flex-col md:flex-row md:items-center md:justify-between">
+        <SearchInput
+          className="md:max-w-sm"
+          ariaLabel="Cari template LHPP"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Cari kode, nama template, atau dasar hukum..."
+        />
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           {/* Filter Domain */}
           <select
             aria-label="Bidang template"
             value={domainFilter}
             onChange={(e) => setDomainFilter(e.target.value)}
-            className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-[#1C1F2B] px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
+            className={`${FILTER_SELECT_CLASS} flex-1 md:flex-initial`}
           >
             <option value="ALL">Semua Bidang URD</option>
             {URD_DOMAINS.map((d) => (
@@ -398,14 +396,14 @@ export function LhppTemplatesSection() {
             aria-label="Format template"
             value={formatFilter}
             onChange={(e) => setFormatFilter(e.target.value)}
-            className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-[#1C1F2B] px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none"
+            className={`${FILTER_SELECT_CLASS} flex-1 md:flex-initial`}
           >
             <option value="ALL">Semua Format</option>
             <option value="PDF">PDF Resmi</option>
             <option value="DOCX">Word (.docx)</option>
           </select>
         </div>
-      </div>
+      </FilterBarCard>
 
       {/* Tabel Template LHPP */}
       {loading ? (

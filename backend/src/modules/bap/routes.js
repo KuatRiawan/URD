@@ -1,4 +1,5 @@
 import { hasActivityTeams } from '../../services/inspection-activities.js';
+import { syncUnitSerialNumber } from '../../services/unit-serial-sync.js';
 import { documentFilename } from '../../utils/document-filename.js';
 import { publishedLhppSql } from '../../services/lhpp-status.js';
 import crypto from 'node:crypto';
@@ -51,6 +52,13 @@ const bapSignatureSchema = Joi.object({
   dataUrl: Joi.string().min(20).allow('', null).optional(),
   useSavedSignature: Joi.boolean().optional()
 }).or('dataUrl', 'useSavedSignature');
+
+const batchBapSignatureSchema = Joi.object({
+  bapIds: Joi.array().items(Joi.string().uuid()).min(1).max(100).unique().required(),
+  signerName: Joi.string().min(2).max(160).required(),
+  signerTitle: Joi.string().max(160).allow('', null),
+  dataUrl: Joi.string().min(20).required()
+});
 
 const shareLogSchema = Joi.object({
   shareMethod: Joi.string().valid('WHATSAPP', 'EMAIL', 'COPY_LINK', 'COPY_SUMMARY', 'NATIVE_APP', 'DEVICE_NATIVE', 'NATIVE_SHARE', 'DIRECT_DOWNLOAD', 'NATIVE_OR_LINK').optional(),
@@ -260,7 +268,7 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
         client_name: unit.client_name,
         client_address: unit.client_address || '',
         contact_name: unit.contact_name || '',
-        contact_title: unit.contact_title || 'Perwakilan Perusahaan',
+        contact_title: unit.contact_title || '',
         manufacturer: unit.manufacturer || unit.brand || '',
         brand: unit.brand || unit.manufacturer || '',
         manufacture_year: unit.manufacture_year || '',
@@ -294,7 +302,7 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
           inspectorSigFileId,
           inspectorSignedAt,
           unit.contact_name || null,
-          unit.contact_title || 'Perwakilan Perusahaan',
+          unit.contact_title || null,
           null,
           JSON.stringify(documentData)
         ]
@@ -390,9 +398,8 @@ export async function fetchFullBapContext(db, id) {
       ? bap.document_data
       : {};
 
-  // Draf otomatis dapat masih menyimpan tanda kosong dari Booking.
-  const untouchedDraft = !bap.created_by && revRes.rows.length === 0 && !bap.client_signed_at;
-  if (bap.status === 'DRAF' && (!overrides.serial_number || overrides.serial_number === '-' || untouchedDraft) && bap.serial_number) {
+  // Selalu sinkronkan nomor seri terbaru dari inspeksi/unit selama BAP belum FINAL.
+  if (bap.status !== 'FINAL' && bap.serial_number && bap.serial_number !== '-') {
     overrides.serial_number = bap.serial_number;
   }
 
@@ -898,7 +905,24 @@ router.get('/:id', async (req, res, next) => {
        ORDER BY r.created_at DESC`,
       [bap.id]
     );
-    return res.json({ bap, revisions, scopeCatalog: BAP_SCOPE_CATALOG });
+    const isInspectorUser = ['AHLI_K3', 'INSPECTOR'].includes(req.user.role);
+    const siblingParams = isInspectorUser ? [bap.order_id, bap.id, req.user.id] : [bap.order_id, bap.id];
+    const { rows: siblingDraftBaps } = await query(
+      `SELECT b.id, b.bap_no, b.status, b.inspection_date,
+              b.client_signed_at, b.client_signature_file_id, b.client_signer_name,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+              oc.code AS category_code
+       FROM bap_documents b
+       JOIN inspections i ON i.id = b.inspection_id
+       JOIN test_objects t ON t.id = b.object_id
+       JOIN object_categories oc ON oc.id = t.category_id
+       WHERE b.order_id = $1 AND b.id <> $2 AND b.status <> 'FINAL'
+         ${isInspectorUser ? 'AND i.inspector_id = $3' : ''}
+       ORDER BY b.created_at ASC, b.bap_no ASC`,
+      siblingParams
+    );
+    return res.json({ bap, revisions, scopeCatalog: BAP_SCOPE_CATALOG, siblingDraftBaps });
   } catch (err) {
     return next(err);
   }
@@ -936,6 +960,15 @@ router.put(
           ...(cur.document_data || {}),
           ...(documentData || {})
         };
+        if (documentData && Object.hasOwn(documentData, 'serial_number')) {
+          const { displaySerial } = await syncUnitSerialNumber(db, {
+            inspectionId: cur.inspection_id,
+            orderId: cur.order_id,
+            objectId: cur.object_id,
+            rawSerial: documentData.serial_number
+          });
+          mergedDocData.serial_number = displaySerial;
+        }
         const customBapNo = mergedDocData.bap_no ? String(mergedDocData.bap_no).trim() : null;
         const customContactName = mergedDocData.contact_name ? String(mergedDocData.contact_name).trim() : null;
 
@@ -1005,6 +1038,177 @@ router.put(
   }
 );
 
+async function applyPicSignatureInTx(db, cur, { signerName, signerTitle, dataUrl, batchSize = 1 }, req) {
+  const id = cur.id;
+  const trimmedName = signerName.trim();
+  const file = await saveDataUrlPng(
+    {
+      dataUrl,
+      ownerType: 'BAP_SIGNATURE',
+      ownerId: id,
+      originalName: 'ttd-bap-perwakilan_klien.png',
+      uploadedBy: req.user.id
+    },
+    db
+  );
+
+  await db.query(
+    `INSERT INTO inspection_signatures (inspection_id, signer_role, signer_name, signer_title, file_id)
+     VALUES ($1, 'PERWAKILAN_KLIEN', $2, $3, $4)
+     ON CONFLICT (inspection_id, signer_role) DO UPDATE SET
+       signer_name = EXCLUDED.signer_name,
+       signer_title = EXCLUDED.signer_title,
+       file_id = EXCLUDED.file_id,
+       signed_at = now()`,
+    [cur.inspection_id, trimmedName, signerTitle || null, file.id]
+  );
+
+  const { rows } = await db.query(
+    `UPDATE bap_documents
+     SET client_signer_name = $1,
+         client_signer_title = $2,
+         client_signature_file_id = $3,
+         client_signed_at = now(),
+         updated_at = now()
+     WHERE id = $4
+     RETURNING *`,
+    [trimmedName, signerTitle || null, file.id, id]
+  );
+
+  await db.query(
+    `INSERT INTO bap_revisions (bap_id, version, action, reason, snapshot, actor_id)
+     VALUES ($1, $2, 'SIGNED', $3, $4, $5)`,
+    [
+      id,
+      cur.version,
+      batchSize > 1
+        ? 'Ditandatangani PIC Perusahaan bersama unit lain dalam Booking yang sama'
+        : 'Ditandatangani PIC Perusahaan',
+      {
+        bap_no: cur.bap_no,
+        client_signer_name: trimmedName,
+        batch_size: batchSize
+      },
+      req.user.id
+    ]
+  );
+
+  await recordAudit(
+    {
+      userId: req.user.id,
+      action: 'BAP_SIGN_PERWAKILAN_KLIEN',
+      entity: 'bap_documents',
+      entityId: id,
+      summary: {
+        bapNo: cur.bap_no,
+        signerRole: 'PERWAKILAN_KLIEN',
+        signerName: trimmedName,
+        batchSize,
+        orderId: cur.order_id
+      },
+      ip: req.ip
+    },
+    db
+  );
+
+  if (rows[0]?.status !== 'FINAL') {
+    const fullAfter = await fetchFullBapContext(db, id);
+    const hasScopes = Array.isArray(fullAfter?.scope_items) && fullAfter.scope_items.length > 0;
+    if (
+      fullAfter &&
+      hasScopes &&
+      fullAfter.conclusion &&
+      fullAfter.inspector_signature_file_id &&
+      fullAfter.inspector_signer_name &&
+      fullAfter.client_signature_file_id &&
+      fullAfter.client_signer_name
+    ) {
+      const finalizedRow = await finalizeBapDocumentInTx(db, fullAfter, req, {
+        reason: 'BAP otomatis selesai (FINAL) setelah ditandatangani PIC Perusahaan'
+      });
+      return { bap: finalizedRow, finalized: true };
+    }
+  }
+
+  return { bap: rows[0], finalized: false };
+}
+
+router.post(
+  '/batch-signatures',
+  authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
+  validate(batchBapSignatureSchema),
+  async (req, res, next) => {
+    try {
+      const { bapIds, signerName, signerTitle, dataUrl } = req.body;
+      const result = await withTransaction(async (db) => {
+        const { rows: lockedRows } = await db.query(
+          'SELECT id FROM bap_documents WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+          [bapIds]
+        );
+        if (lockedRows.length !== bapIds.length) {
+          throw new AppError(404, 'BAP_NOT_FOUND', 'Salah satu dokumen BAP tidak ditemukan.');
+        }
+
+        const contextsById = new Map();
+        for (const row of lockedRows) {
+          const cur = await fetchFullBapContext(db, row.id);
+          if (!cur) throw new AppError(404, 'BAP_NOT_FOUND', 'Salah satu dokumen BAP tidak ditemukan.');
+          const hasAccess = await canAccessBap(db, cur, req.user);
+          if (!hasAccess) {
+            throw new AppError(403, 'FORBIDDEN', 'Anda hanya dapat menandatangani BAP penugasan Anda.');
+          }
+          contextsById.set(row.id, cur);
+        }
+
+        const contexts = bapIds.map((bapId) => contextsById.get(bapId));
+        if (new Set(contexts.map((c) => c.order_id)).size > 1) {
+          throw new AppError(
+            400,
+            'MIXED_ORDER_BAP',
+            'Tanda tangan massal PIC hanya dapat diterapkan pada unit dalam satu Booking yang sama.'
+          );
+        }
+        if (contexts.some((c) => c.status === 'FINAL')) {
+          throw new AppError(
+            409,
+            'BAP_LOCKED',
+            'Salah satu BAP yang dipilih sudah difinalisasi dan tidak dapat diubah.'
+          );
+        }
+
+        const items = [];
+        let finalizedCount = 0;
+        for (const cur of contexts) {
+          const applied = await applyPicSignatureInTx(
+            db,
+            cur,
+            { signerName, signerTitle, dataUrl, batchSize: contexts.length },
+            req
+          );
+          if (applied.finalized) finalizedCount += 1;
+          items.push({
+            id: cur.id,
+            bapNo: cur.bap_no,
+            status: applied.bap?.status,
+            finalized: applied.finalized
+          });
+        }
+
+        return {
+          signedCount: items.length,
+          finalizedCount,
+          orderId: contexts[0].order_id,
+          items
+        };
+      });
+
+      return res.status(201).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
 router.post(
   '/:id/signatures',
   authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_KANTOR', 'ADMIN_SISTEM'),
@@ -1036,6 +1240,16 @@ router.post(
         }
         if (cur.status === 'FINAL') {
           throw new AppError(409, 'BAP_LOCKED', 'BAP sudah difinalisasi dan tidak dapat diubah.');
+        }
+
+        if (signerRole === 'PERWAKILAN_KLIEN' && !req.body.useSavedSignature) {
+          const applied = await applyPicSignatureInTx(
+            db,
+            cur,
+            { signerName, signerTitle, dataUrl, batchSize: 1 },
+            req
+          );
+          return applied.bap;
         }
 
         let file;

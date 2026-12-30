@@ -24,7 +24,18 @@ function getBapAttention(b, isPicSigned) {
   return null;
 }
 
-export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx, onOpenDetail, onShareBap }) {
+export function BapTable({
+  bapList,
+  onPreviewPdf,
+  onDownloadPdf,
+  onDownloadDocx,
+  onOpenDetail,
+  onShareBap,
+  selectable = false,
+  selectedIds = new Set(),
+  activeOrderId = null,
+  onToggleSelect
+}) {
   return (
     <div className="space-y-4">
       {/* Tampilan Mobile: Kartu Berita Acara BAP */}
@@ -33,6 +44,9 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
           const picName = b.client_signer_name || b.document_data?.contact_name || b.contact_name || 'Belum diisi';
           const isPicSigned = Boolean(b.client_signed_at || b.client_signature_file_id);
           const attention = getBapAttention(b, isPicSigned);
+          const isEditableRow = b.status !== 'FINAL';
+          const isChecked = selectedIds.has(b.id);
+          const disabledByOrder = Boolean(activeOrderId && b.order_id !== activeOrderId);
 
           return (
             <div
@@ -45,16 +59,29 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
             >
               {/* Header: Nomor BAP & Status Dokumen */}
               <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-                <div className="min-w-0">
-                  <span className="font-mono font-bold text-sm text-slate-900 dark:text-white block truncate">
-                    {b.bap_no}
-                  </span>
-                  <span className="text-[11px] font-mono font-medium text-[#C81E1E] dark:text-red-400 block mt-0.5">
-                    Booking: {b.po_number || b.order_no}
-                  </span>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                    Tanggal BAP: {formatDate(b.inspection_date)}
-                  </span>
+                <div className="flex items-start gap-2.5 min-w-0">
+                  {selectable && isEditableRow && (
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      disabled={disabledByOrder}
+                      title={disabledByOrder ? 'Hanya dapat memilih unit dalam Booking yang sama' : `Pilih ${b.bap_no}`}
+                      aria-label={`Pilih ${b.bap_no}`}
+                      onChange={() => onToggleSelect?.(b)}
+                      className="mt-1 rounded text-[#C81E1E] focus:ring-[#C81E1E] disabled:opacity-40 cursor-pointer shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <span className="font-mono font-bold text-sm text-slate-900 dark:text-white block truncate">
+                      {b.bap_no}
+                    </span>
+                    <span className="text-[11px] font-mono font-medium text-[#C81E1E] dark:text-red-400 block mt-0.5">
+                      Booking: {b.po_number || b.order_no}
+                    </span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
+                      Tanggal BAP: {formatDate(b.inspection_date)}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <Badge variant={b.status === 'FINAL' ? 'success' : 'neutral'}>
@@ -154,6 +181,7 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
         <TableWrapper>
           <TableHead>
             <tr>
+              {selectable && <TableCell isHeader className="w-10"><span className="sr-only">Pilih</span></TableCell>}
               <TableCell isHeader>Nomor BAP &amp; Booking</TableCell>
               <TableCell isHeader>Perusahaan &amp; PIC</TableCell>
               <TableCell isHeader>Unit Alat Diperiksa</TableCell>
@@ -168,12 +196,30 @@ export function BapTable({ bapList, onPreviewPdf, onDownloadPdf, onDownloadDocx,
               const picName = b.client_signer_name || b.document_data?.contact_name || b.contact_name || 'Belum diisi';
               const isPicSigned = Boolean(b.client_signed_at || b.client_signature_file_id);
               const attention = getBapAttention(b, isPicSigned);
+              const isEditableRow = b.status !== 'FINAL';
+              const isChecked = selectedIds.has(b.id);
+              const disabledByOrder = Boolean(activeOrderId && b.order_id !== activeOrderId);
 
               return (
                 <TableRow
                   key={b.id}
                   className={attention ? 'bg-amber-50/45 dark:bg-amber-950/15' : ''}
                 >
+                  {selectable && (
+                    <TableCell className="w-10">
+                      {isEditableRow && (
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={disabledByOrder}
+                          title={disabledByOrder ? 'Hanya dapat memilih unit dalam Booking yang sama' : `Pilih ${b.bap_no}`}
+                          aria-label={`Pilih ${b.bap_no}`}
+                          onChange={() => onToggleSelect?.(b)}
+                          className="rounded text-[#C81E1E] focus:ring-[#C81E1E] disabled:opacity-40 cursor-pointer"
+                        />
+                      )}
+                    </TableCell>
+                  )}
                   <TableCell className={attention ? 'border-l-[3px] border-l-amber-500' : ''}>
                     <div className="font-mono font-bold text-slate-900 dark:text-white">{b.bap_no}</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">

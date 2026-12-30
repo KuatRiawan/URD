@@ -20,32 +20,60 @@ describe('IndonesianRegionFields', () => {
   beforeEach(() => {
     api.get.mockReset().mockImplementation(async (path) => {
       if (path === '/clients/regions/provinces') {
-        return { data: { items: [{ id: '31', name: 'DKI Jakarta' }, { id: '32', name: 'Jawa Barat' }] } };
+        return {
+          data: {
+            items: [
+              { id: '31', name: 'DKI Jakarta' },
+              { id: '32', name: 'Jawa Barat' }
+            ]
+          }
+        };
       }
       if (path.endsWith('/31/cities')) {
         return { data: { items: [{ id: '3171', name: 'Jakarta Selatan' }] } };
       }
       if (path.endsWith('/32/cities')) {
-        return { data: { items: [{ id: '3273', name: 'Kota Bandung' }] } };
+        return {
+          data: {
+            items: [
+              { id: '3273', name: 'Kota Bandung' },
+              { id: '3275', name: 'Kota Bekasi' }
+            ]
+          }
+        };
       }
       throw new Error(`Unexpected API request: ${path}`);
     });
   });
 
-  it('loads dependent cities and clears the selected city when province changes', async () => {
+  it('supports searchable province and city selection and clears city when province changes', async () => {
     render(<RegionForm />);
-    const [provinceSelect, citySelect] = screen.getAllByRole('combobox');
+    const provinceInput = screen.getByRole('combobox', { name: /Provinsi/i });
+    const cityInput = screen.getByRole('combobox', { name: /Kota\/Kabupaten/i });
 
-    await waitFor(() => expect(citySelect).toHaveValue('3171'));
-    expect(screen.getByRole('option', { name: 'Jakarta Selatan' })).toBeInTheDocument();
+    await waitFor(() => expect(cityInput).toHaveValue('Jakarta Selatan'));
 
-    fireEvent.change(provinceSelect, { target: { value: '32' } });
-    expect(citySelect).toHaveValue('');
+    // Cari provinsi dengan mengetik lalu pilih
+    fireEvent.focus(provinceInput);
+    fireEvent.change(provinceInput, { target: { value: 'Jawa' } });
+    const jabarOption = await screen.findByRole('option', { name: 'Jawa Barat' });
+    expect(screen.queryByRole('option', { name: 'DKI Jakarta' })).not.toBeInTheDocument();
 
+    fireEvent.mouseDown(jabarOption);
+    expect(provinceInput).toHaveValue('Jawa Barat');
+    expect(cityInput).toHaveValue('');
+
+    // Kota Jawa Barat dimuat dan bisa dicari langsung
     await waitFor(() => {
       expect(api.get).toHaveBeenCalledWith('/clients/regions/provinces/32/cities');
-      expect(screen.getByRole('option', { name: 'Kota Bandung' })).toBeInTheDocument();
     });
-    expect(screen.queryByRole('option', { name: 'Jakarta Selatan' })).not.toBeInTheDocument();
+
+    fireEvent.focus(cityInput);
+    fireEvent.change(cityInput, { target: { value: 'Bandung' } });
+    const bandungOption = await screen.findByRole('option', { name: 'Kota Bandung' });
+    expect(screen.queryByRole('option', { name: 'Kota Bekasi' })).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(bandungOption);
+    expect(cityInput).toHaveValue('Kota Bandung');
   });
 });

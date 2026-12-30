@@ -412,7 +412,7 @@ describe('Batch Scheduling, Multi-Inspector Teams & Agenda Board', () => {
       .expect(403);
   });
 
-  it('serializes concurrent starts, including older clients, and keeps the field serial per inspection', async () => {
+  it('serializes concurrent starts, including older clients, and syncs the field serial to the unit and BAP', async () => {
     const summary = async token => (await request(app).get('/api/v1/dashboard/summary').set(auth(token)).expect(200)).body;
     const unit = (await summary(inspAToken)).assignedUnits.find(u => u.order_id === orderId && u.team_available);
     expect(unit).toBeTruthy();
@@ -448,7 +448,7 @@ describe('Batch Scheduling, Multi-Inspector Teams & Agenda Board', () => {
     const saved = await query(`SELECT i.id, i.activity_id, t.serial_number, b.id AS bap
       FROM inspections i JOIN test_objects t ON t.id=i.object_id LEFT JOIN bap_documents b ON b.inspection_id=i.id
       WHERE i.order_id=$1 AND i.object_id=$2`, [orderId, unit.object_id]);
-    expect(saved.rows).toEqual([{ id, activity_id: unit.activity_id, serial_number: unit.serial_number, bap: bap.id }]);
+    expect(saved.rows).toEqual([{ id, activity_id: unit.activity_id, serial_number: 'FIELD-003', bap: bap.id }]);
   });
 
   it('8. Re-batching skips already-running Unit 1 and assigns remaining units cleanly', async () => {

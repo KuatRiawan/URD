@@ -107,6 +107,12 @@ export function OrdersPage() {
   const closedParamRef = useRef(null);
 
   useEffect(() => {
+    const handleRefresh = () => loadOrders?.();
+    window.addEventListener('urd:refresh', handleRefresh);
+    return () => window.removeEventListener('urd:refresh', handleRefresh);
+  }, [loadOrders]);
+
+  useEffect(() => {
     if (feedback) {
       toast(feedback, 'success');
       setFeedback('');

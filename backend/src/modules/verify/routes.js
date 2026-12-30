@@ -16,7 +16,9 @@ router.get('/:code', async (req, res, next) => {
     // 1. Cek di tabel lhpp_documents
     const { rows: lhppRows } = await query(
       `SELECT l.id, l.lhpp_no, l.status, l.published_at, l.verification_code, l.document_hash,
-              t.name AS object_name, t.serial_number, oc.name AS category_name, oc.code AS category_code,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+              oc.name AS category_name, oc.code AS category_code,
               c.name AS client_name, u_rev.full_name AS approver_name
        FROM lhpp_documents l
        JOIN inspections i ON i.id = l.inspection_id
@@ -55,7 +57,9 @@ router.get('/:code', async (req, res, next) => {
     const { rows: bapRows } = await query(
       `SELECT b.id, b.bap_no, b.status, b.finalized_at, b.verification_code, b.document_hash,
               b.conclusion, b.inspection_date,
-              t.name AS object_name, t.serial_number, oc.name AS category_name, oc.code AS category_code,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+              oc.name AS category_name, oc.code AS category_code,
               c.name AS client_name, b.inspector_signer_name, b.client_signer_name
        FROM bap_documents b
        JOIN inspections i ON i.id = b.inspection_id
@@ -100,12 +104,16 @@ router.get('/:code', async (req, res, next) => {
               to_char(s.issued_date, 'YYYY-MM-DD') AS issued_date,
               to_char(s.valid_until, 'YYYY-MM-DD') AS valid_until,
               s.issuer,
-              t.name AS object_name, t.serial_number, oc.name AS category_name, oc.code AS category_code,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+              oc.name AS category_name, oc.code AS category_code,
               c.name AS client_name
        FROM suket_documents s
        JOIN test_objects t ON t.id = s.object_id
        JOIN object_categories oc ON oc.id = t.category_id
        JOIN clients c ON c.id = t.client_id
+       LEFT JOIN lhpp_documents l ON l.id = s.lhpp_id
+       LEFT JOIN inspections i ON i.id = l.inspection_id
        WHERE UPPER(coalesce(s.suket_no, '')) = $1 AND s.status = 'TERBIT'
        LIMIT 1`,
       [rawCode]

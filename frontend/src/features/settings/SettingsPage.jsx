@@ -14,6 +14,7 @@ import { isStrongPassword } from '../../components/ui/PasswordStrengthIndicator.
 import { api } from '../../lib/api/axios.js';
 import { Button } from '../../components/ui/Button.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { MobileFilterTabs } from '../../components/ui/MobileFilterTabs.jsx';
 import { ROLE_LABELS } from '../../lib/utils/format.js';
 import { ProfileTab } from './components/ProfileTab.jsx';
 import { SecurityTab } from './components/SecurityTab.jsx';
@@ -441,28 +442,14 @@ export function SettingsPage() {
         </div>
       )}
 
-      {/* Tab Navigasi dengan Ikon & Garis Bawah */}
-      <div className="lg:hidden border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
-        {tabItems.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap border-b-2 -mb-px transition-colors cursor-pointer ${
-                isActive
-                  ? 'border-[#C81E1E] text-[#C81E1E] dark:text-rose-400'
-                  : 'border-transparent text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
-              }`}
-            >
-              <Icon size={16} weight={isActive ? 'duotone' : 'regular'} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Tab Navigasi */}
+      <MobileFilterTabs
+        className="lg:hidden"
+        items={tabItems.map((tab) => ({ value: tab.key, label: tab.label, icon: tab.icon }))}
+        value={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Tab pengaturan akun"
+      />
 
       {/* Konten per Tab */}
       {activeTab === 'profile' && (

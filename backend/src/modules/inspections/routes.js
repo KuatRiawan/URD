@@ -16,6 +16,8 @@ import { generateBapDocxBuffer, generateLhppDocxBuffer } from '../../services/do
 import { formatDocumentNumber } from '../../services/system-settings-service.js';
 import { BAP_SCOPE_CATALOG, syncOrderUnitStatus } from '../../services/workflow.js';
 import { recordActivityHistory, hasActivityTeams } from '../../services/inspection-activities.js';
+import { syncUnitSerialNumber } from '../../services/unit-serial-sync.js';
+import { cleanFactualText, stripUnitOrderSuffix, toJakartaDateInput } from '../../utils/factual-data.js';
 import { imageUploadMiddleware, resolveAttachmentPath, saveDataUrlPng, saveUploadedFile, validateFileMagicBytes } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
 import { canAccessBap, fetchFullBapContext } from '../bap/routes.js';
@@ -109,33 +111,21 @@ async function saveGeneralData(db, id, body = {}) {
   const data = incoming && typeof incoming === 'object' && !Array.isArray(incoming) ? { ...incoming } : incoming;
   if (!data) return;
   if (typeof data !== 'object' || Array.isArray(data)) throw new AppError(400, 'INVALID_GENERAL_DATA', 'Data Umum harus berupa objek.');
-  if (data.serial_number != null) {
-    if (typeof data.serial_number !== 'string' || data.serial_number.trim().length > 120) {
-      throw new AppError(400, 'INVALID_SERIAL', 'Nomor seri harus berupa teks hingga 120 karakter.');
-    }
-    data.serial_number = data.serial_number.trim();
-    if (!data.serial_number || data.serial_number === '-') {
-      data.serial_number = null;
-    } else {
-      // Dua anggota tim bisa memilih baris berbeda untuk alat fisik yang sama.
-      const { rows: [unit] } = await db.query(
-        'SELECT order_id, object_id FROM inspections WHERE id = $1', [id]
-      );
-      // Serialize only serial checks, independently of the order and inspection row locks.
-      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))', [unit.order_id]);
-      const duplicate = await db.query(
-        `SELECT 1 FROM order_objects oo JOIN test_objects t ON t.id = oo.object_id
-         LEFT JOIN inspections i ON i.order_id = oo.order_id AND i.object_id = oo.object_id
-         LEFT JOIN inspection_activities ia ON ia.id = i.activity_id
-         WHERE oo.order_id = $1 AND oo.object_id <> $2 AND oo.unit_status <> 'DIBATALKAN'
-           AND ia.status IS DISTINCT FROM 'DIBATALKAN'
-           AND lower(coalesce(nullif(nullif(btrim(i.general_data->>'serial_number'), ''), '-'), btrim(t.serial_number))) = lower($3)
-         LIMIT 1`, [unit.order_id, unit.object_id, data.serial_number]
-      );
-      if (duplicate.rowCount) {
-        throw new AppError(409, 'DUPLICATE_UNIT_SERIAL', 'Nomor seri ini sudah digunakan unit lain di Booking yang sama. Periksa kembali pelat alat dan unit yang Anda pilih.');
-      }
-    }
+  const hasSerialKey = Object.hasOwn(data, 'serial_number');
+  if (hasSerialKey) {
+    const { rows: [unit] } = await db.query(
+      'SELECT order_id, object_id FROM inspections WHERE id = $1',
+      [id]
+    );
+    if (!unit) throw new AppError(404, 'INSPECTION_NOT_FOUND', 'Form inspeksi tidak ditemukan.');
+    const { cleanSerial } = await syncUnitSerialNumber(db, {
+      inspectionId: id,
+      orderId: unit.order_id,
+      objectId: unit.object_id,
+      rawSerial: data.serial_number,
+      skipInspectionUpdate: true
+    });
+    data.serial_number = cleanSerial || null;
   }
   // Tanggal Bab I juga menjadi sumber SLA, termasuk inspeksi yang dibuat oleh BAP.
   const hasDate = Object.hasOwn(data, 'inspection_date');
@@ -157,19 +147,6 @@ async function saveGeneralData(db, id, body = {}) {
 const PHOTO_INPUT_TYPES = new Set(['PHOTO', 'FILE']);
 const NUMERIC_INPUT_TYPES = new Set(['NUMBER', 'MEASUREMENT']);
 const CONFORMITY_INPUT_TYPES = new Set(['CHOICE', 'CONFORMITY']);
-
-const DOMAIN_STANDARD_MAP = {
-  PAA: 'Permenaker No. 8 Tahun 2020',
-  PAPA: 'Permenaker No. 8 Tahun 2020',
-  PUBT: 'Permenaker No. 37 Tahun 2016',
-  PTP: 'Permenaker No. 38 Tahun 2016',
-  ILPP: 'Permenaker No. 12 Tahun 2015 & Permenaker No. 02/MEN/1989',
-  LIS: 'Permenaker No. 12 Tahun 2015',
-  IPP: 'Permenaker No. 02/MEN/1989',
-  IPK: 'Permenaker No. 02/MEN/1983',
-  LE: 'Permenaker No. 06 Tahun 2017',
-  ELEVATOR_ESKALATOR: 'Permenaker No. 06 Tahun 2017'
-};
 
 function isResultFilled(item, result) {
   if (!result) return false;
@@ -224,51 +201,65 @@ function resolveFactualIdentityPrefill(item, ctx, seenAddressRef) {
   let dateVal = null;
 
   if (label === 'pemilik' || label.includes('perusahaan pemilik') || label.includes('nama perusahaan')) {
-    textVal = ctx.client_name || null;
+    textVal = cleanFactualText(ctx.client_name) || null;
   } else if (label === 'pemakai' || label.includes('perusahaan pemakai')) {
-    textVal = ctx.location_name || null;
+    textVal = null;
   } else if (label === 'alamat' || label.includes('alamat')) {
     if (seenAddressRef.count === 0 && !label.includes('pemakai')) {
       seenAddressRef.count += 1;
-      textVal = ctx.client_address || null;
+      textVal = cleanFactualText(ctx.client_address) || null;
     } else {
       seenAddressRef.count += 1;
-      textVal = ctx.location_address || null;
+      textVal = cleanFactualText(ctx.location_address) || null;
     }
   } else if (label.includes('pengurus') || label.includes('penanggung')) {
-    textVal = ctx.contact_name || null;
+    textVal = cleanFactualText(ctx.contact_name) || null;
   } else if (label.includes('lokasi unit') || label === 'lokasi') {
-    textVal = ctx.install_location || null;
+    textVal = cleanFactualText(ctx.install_location) || null;
   } else if (label.includes('jenis pesawat') || label.includes('jenis bejana') || label.includes('jenis unit')) {
-    textVal = ctx.object_name || ctx.equipment_type_name || null;
+    textVal = stripUnitOrderSuffix(ctx.equipment_type_name || ctx.object_name) || null;
   } else if (label.includes('nomor seri') || label.includes('no. seri')) {
-    textVal = ctx.serial_number === '-' ? null : ctx.serial_number || null;
+    textVal = cleanFactualText(ctx.serial_number) || null;
   } else if (label.includes('merk') || label.includes('model')) {
-    const bm = [ctx.brand, ctx.model].filter(Boolean).join(' / ');
+    const bm = [cleanFactualText(ctx.brand), cleanFactualText(ctx.model)].filter(Boolean).join(' / ');
     textVal = bm || null;
   } else if (label === 'tahun' || label.includes('tahun pembuatan')) {
     textVal = ctx.manufacture_year ? String(ctx.manufacture_year) : null;
   } else if (label.includes('kapasitas') || label.includes('swl')) {
+    const cleanCap = cleanFactualText(ctx.capacity);
     if (NUMERIC_INPUT_TYPES.has(t)) {
-      const parsed = parseFloat(String(ctx.capacity || '').replace(/[^0-9.,]/g, '').replace(',', '.'));
+      const parsed = parseFloat(cleanCap.replace(/[^0-9.,]/g, '').replace(',', '.'));
       if (!Number.isNaN(parsed)) numVal = parsed;
     } else {
-      const cap = [ctx.capacity, ctx.capacity_unit].filter(Boolean).join(' ');
+      const cap = cleanCap
+        ? /[a-zA-Z]/.test(cleanCap)
+          ? cleanCap
+          : [cleanCap, cleanFactualText(ctx.capacity_unit)].filter(Boolean).join(' ')
+        : '';
       textVal = cap || null;
     }
   } else if (label.includes('standar')) {
-    textVal = DOMAIN_STANDARD_MAP[(ctx.domain_code || ctx.category_code || '').toUpperCase()] || null;
+    textVal = null;
   } else if (label.includes('tanggal diperiksa') || label.includes('tanggal pemeriksaan')) {
-    const dt = ctx.planned_date || ctx.planned_start_at || ctx.inspected_at || new Date();
-    if (t === 'DATE') {
-      dateVal = new Date(dt).toISOString().slice(0, 10);
-    } else {
-      textVal = new Date(dt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const dt = ctx.planned_date || ctx.planned_start_at || null;
+    if (dt) {
+      const ymd = toJakartaDateInput(dt);
+      if (t === 'DATE') {
+        dateVal = ymd || null;
+      } else if (ymd) {
+        const [y, m, d] = ymd.split('-').map(Number);
+        textVal = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC'
+        });
+      }
     }
   } else if (label.includes('jenis pemeriksaan') || label.includes('status riksa')) {
-    textVal = ctx.inspection_type_name || ctx.inspection_type_code || null;
+    textVal = cleanFactualText(ctx.inspection_type_name || ctx.inspection_type_code) || null;
   } else if (label.includes('ijin pemakai') || label.includes('izin pemakai')) {
-    textVal = ctx.previous_permit_no || null;
+    textVal = cleanFactualText(ctx.previous_permit_no) || null;
   } else if (label.includes('diperiksa oleh')) {
     textVal = 'PT UPAYA RIKSA DAYA';
   }
@@ -1154,13 +1145,16 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
         if (existing[0].inspector_id && existing[0].inspector_id !== req.user.id && ['AHLI_K3', 'INSPECTOR'].includes(req.user.role)) {
           throw new AppError(403, 'FORBIDDEN', 'Draf pemeriksaan ini milik Ahli K3 lain.');
         }
-        if (!existing[0].inspected_at) {
+        const initialInspectedAt = activity?.planned_date
+          ? toJakartaDateInput(activity.planned_date)
+          : null;
+        if (!existing[0].inspected_at && initialInspectedAt) {
           const { rows: touched } = await db.query(
             `UPDATE inspections
-             SET inspected_at = now(), updated_at = now()
+             SET inspected_at = $2::date::timestamp AT TIME ZONE 'Asia/Jakarta', updated_at = now()
              WHERE id = $1
              RETURNING *`,
-            [existing[0].id]
+            [existing[0].id, initialInspectedAt]
           );
           if (touched[0]) existing[0] = touched[0];
         }
@@ -1274,11 +1268,12 @@ router.post('/start', authorize('AHLI_K3', 'INSPECTOR'), validate(startInspectio
         verId = verRows[0].id;
       }
 
+      const plannedDateKey = activity?.planned_date ? toJakartaDateInput(activity.planned_date) : null;
       const { rows: created } = await db.query(
         `INSERT INTO inspections (order_id, object_id, activity_id, template_version_id, inspector_id, status, inspected_at)
-         VALUES ($1, $2, $3, $4, $5, 'DRAF', now())
+         VALUES ($1, $2, $3, $4, $5, 'DRAF', CASE WHEN $6::date IS NOT NULL THEN $6::date::timestamp AT TIME ZONE 'Asia/Jakarta' ELSE NULL END)
          RETURNING *`,
-        [orderId, objectId, activityId || null, verId, req.user.id]
+        [orderId, objectId, activityId || null, verId, req.user.id, plannedDateKey]
       );
 
       await seedIdentityPrefillIfEmpty(db, created[0].id, verId, orderId, objectId, activity);
@@ -1373,18 +1368,20 @@ router.get('/:id', async (req, res, next) => {
                                  ELSE p.name END, '')) AS location_city,
               cc.name AS contact_name, cc.phone AS contact_phone, cc.email AS contact_email,
               s.start_at AS schedule_start_at, s.end_at AS schedule_end_at, s.notes AS schedule_notes,
-              COALESCE(act.inspection_type_code, o.inspection_type_code) AS inspection_type_code, itype.name AS inspection_type_name,
+              COALESCE(act.inspection_type_code, oo.inspection_type_code, t.inspection_type_code, o.inspection_type_code) AS inspection_type_code, itype.name AS inspection_type_name,
               act.planned_start_at AS activity_start_at, act.planned_end_at AS activity_end_at,
-              act.planned_date AS activity_date, act.planned_start_time AS activity_start_time,
+              act.planned_date::text AS activity_date, act.planned_start_time AS activity_start_time,
               act.schedule_status AS activity_schedule_status,
-              t.name AS object_name, t.serial_number, t.brand, t.manufacturer, t.model, t.capacity, t.capacity_unit,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+              t.brand, t.manufacturer, t.model, t.capacity, t.capacity_unit,
               t.manufacture_year, t.install_location, t.previous_permit_no,
               t.equipment_group_id, t.equipment_type_id, t.equipment_name_id, t.equipment_subtype_id,
               t.attributes AS object_attributes,
               COALESCE(eq.domain_code, oc.code) AS domain_code,
               dm.name AS domain_name,
               COALESCE(eg.name, oc.name) AS equipment_group_name,
-              COALESCE(eq.name, t.name) AS equipment_type_name,
+              eq.name AS equipment_type_name,
               eq.code AS equipment_type_code,
               sub.name AS equipment_subtype_name,
               oc.code AS category_code, oc.name AS category_name,
@@ -1421,14 +1418,14 @@ router.get('/:id', async (req, res, next) => {
        LEFT JOIN client_contacts cc ON cc.id = o.contact_id
        LEFT JOIN schedules s ON s.order_id = o.id
        LEFT JOIN inspection_activities act ON act.id = i.activity_id
-       LEFT JOIN inspection_types itype ON itype.code = act.inspection_type_code
        JOIN test_objects t ON t.id = i.object_id
+       LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
+       LEFT JOIN inspection_types itype ON itype.code = COALESCE(act.inspection_type_code, oo.inspection_type_code, t.inspection_type_code, o.inspection_type_code)
        JOIN object_categories oc ON oc.id = t.category_id
        LEFT JOIN equipment_types eq ON eq.id = COALESCE(t.equipment_name_id, t.equipment_type_id)
        LEFT JOIN equipment_types sub ON sub.id = t.equipment_subtype_id
        LEFT JOIN equipment_groups eg ON eg.id = COALESCE(t.equipment_group_id, eq.group_id)
        LEFT JOIN inspection_domains dm ON dm.code = COALESCE(eq.domain_code, oc.code)
-       LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
        JOIN users u ON u.id = i.inspector_id
        JOIN inspection_template_versions tv ON tv.id = i.template_version_id
        JOIN inspection_templates it ON it.id = tv.template_id
@@ -1516,7 +1513,9 @@ router.get('/:id/recommendation-letter.pdf', async (req, res, next) => {
       `SELECT i.*,
               c.name AS client_name, c.address AS client_address,
               cl.name AS location_name, cl.address AS location_address,
-              t.name AS object_name, t.serial_number, t.capacity, t.capacity_unit, t.install_location,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+              t.capacity, t.capacity_unit, t.install_location,
               oc.name AS category_name, oc.code AS category_code,
               u.full_name AS inspector_name,
               ic.certificate_no AS inspector_skp_no
@@ -1707,13 +1706,14 @@ router.put('/:id/draft', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), vali
       }
 
       const { rows: upd } = await db.query(
-        `UPDATE inspections
-         SET conclusion = COALESCE(NULLIF($1, ''), conclusion),
-             conclusion_notes = COALESCE($2, conclusion_notes),
-             work_phase = COALESCE($3, work_phase),
+        `UPDATE inspections i
+         SET conclusion = COALESCE(NULLIF($1, ''), i.conclusion),
+             conclusion_notes = COALESCE($2, i.conclusion_notes),
+             work_phase = COALESCE($3, i.work_phase),
              updated_at = now()
-         WHERE id = $4
-         RETURNING *`,
+         FROM test_objects t
+         WHERE i.id = $4 AND t.id = i.object_id
+         RETURNING i.*, COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number`,
         [
           conclusion || null,
           conclusionNotes !== undefined ? conclusionNotes : null,
@@ -2726,6 +2726,7 @@ router.post('/:id/submit', authorize('AHLI_K3', 'INSPECTOR', 'ADMIN_SISTEM'), as
       const { rows: lockedRows } = await db.query(
         `UPDATE inspections
          SET status = 'TERKIRIM',
+             inspected_at = COALESCE(inspected_at, now()),
              submitted_at = now(),
              field_completed_at = COALESCE(field_completed_at, now()),
              work_phase = $2,
@@ -3094,8 +3095,9 @@ async function resolveInspectionLhppContext(inspectionId, user = null) {
             c.name AS client_name, c.address AS client_address,
             cl.name AS location_name, cl.address AS location_address,
             cc.name AS contact_name,
-            act.inspection_type_code, itype.name AS inspection_type_name,
-            t.name AS object_name, t.brand, t.manufacturer, t.model, t.serial_number,
+            COALESCE(act.inspection_type_code, oo.inspection_type_code, t.inspection_type_code, o.inspection_type_code) AS inspection_type_code, itype.name AS inspection_type_name,
+            t.name AS object_name, t.brand, t.manufacturer, t.model,
+            COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
             t.manufacture_year, t.capacity, t.capacity_unit, t.install_location,
             t.previous_permit_no, t.attributes AS object_attributes,
             COALESCE(eq.domain_code, oc.code) AS domain_code,
@@ -3116,8 +3118,9 @@ async function resolveInspectionLhppContext(inspectionId, user = null) {
      LEFT JOIN client_locations cl ON cl.id = o.location_id
      LEFT JOIN client_contacts cc ON cc.id = o.contact_id
      LEFT JOIN inspection_activities act ON act.id = i.activity_id
-     LEFT JOIN inspection_types itype ON itype.code = act.inspection_type_code
      JOIN test_objects t ON t.id = i.object_id
+     LEFT JOIN order_objects oo ON oo.order_id = i.order_id AND oo.object_id = i.object_id
+     LEFT JOIN inspection_types itype ON itype.code = COALESCE(act.inspection_type_code, oo.inspection_type_code, t.inspection_type_code, o.inspection_type_code)
      JOIN object_categories oc ON oc.id = t.category_id
      LEFT JOIN equipment_types eq ON eq.id = COALESCE(t.equipment_name_id, t.equipment_type_id)
      LEFT JOIN equipment_types sub ON sub.id = t.equipment_subtype_id
@@ -3180,26 +3183,27 @@ async function resolveInspectionLhppContext(inspectionId, user = null) {
 
   return {
     ...insp,
-    client_name: gd.owner_name !== undefined ? gd.owner_name : insp.client_name,
-    client_address: gd.owner_address !== undefined ? gd.owner_address : insp.client_address,
-    user_name: gd.user_name !== undefined ? gd.user_name : (insp.location_name || '-'),
-    user_address: gd.user_address !== undefined ? gd.user_address : (insp.location_address || '-'),
-    pic_name: gd.pic_name !== undefined ? gd.pic_name : (insp.contact_name || null),
-    install_location: gd.install_location !== undefined ? gd.install_location : insp.install_location,
-    equipment_type_override: gd.equipment_type !== undefined ? gd.equipment_type : null,
-    serial_number: gd.serial_number !== undefined ? gd.serial_number : insp.serial_number,
-    brand: gd.brand !== undefined ? gd.brand : insp.brand,
-    model: gd.model !== undefined ? gd.model : insp.model,
-    brand_model: gd.brand_model !== undefined ? gd.brand_model : null,
-    manufacture_year: gd.manufacture_year !== undefined ? gd.manufacture_year : insp.manufacture_year,
-    capacity: gd.capacity !== undefined ? gd.capacity : insp.capacity,
-    capacity_unit: gd.capacity_unit !== undefined ? gd.capacity_unit : insp.capacity_unit,
-    previous_permit_no: gd.previous_permit_no !== undefined ? gd.previous_permit_no : insp.previous_permit_no,
-    standard_used: gd.standard_used !== undefined ? gd.standard_used : null,
-    usage_purpose: gd.usage_purpose !== undefined ? gd.usage_purpose : null,
-    inspection_date: gd.inspection_date !== undefined ? gd.inspection_date : (insp.inspected_at || null),
-    inspection_type_override: gd.inspection_type !== undefined ? gd.inspection_type : null,
-    inspected_by: gd.inspected_by !== undefined ? gd.inspected_by : 'PT UPAYA RIKSA DAYA',
+    client_name: gd.owner_name !== undefined && gd.owner_name !== null ? (cleanFactualText(gd.owner_name) || '-') : (cleanFactualText(insp.client_name) || '-'),
+    client_address: gd.owner_address !== undefined && gd.owner_address !== null ? (cleanFactualText(gd.owner_address) || '-') : (cleanFactualText(insp.client_address) || '-'),
+    user_name: gd.user_name !== undefined && gd.user_name !== null ? (cleanFactualText(gd.user_name) || '-') : '-',
+    user_address: gd.user_address !== undefined && gd.user_address !== null ? (cleanFactualText(gd.user_address) || '-') : (cleanFactualText(insp.location_address) || '-'),
+    pic_name: gd.pic_name !== undefined && gd.pic_name !== null ? (cleanFactualText(gd.pic_name) || null) : (cleanFactualText(insp.contact_name) || null),
+    install_location: gd.install_location !== undefined && gd.install_location !== null ? (cleanFactualText(gd.install_location) || null) : (cleanFactualText(insp.install_location) || null),
+    equipment_type_override: gd.equipment_type !== undefined && gd.equipment_type !== null ? (cleanFactualText(gd.equipment_type) || null) : null,
+    object_name: stripUnitOrderSuffix(insp.object_name) || insp.object_name,
+    serial_number: cleanFactualText(gd.serial_number) || insp.serial_number || '-',
+    brand: gd.brand !== undefined && gd.brand !== null ? (cleanFactualText(gd.brand) || null) : (cleanFactualText(insp.brand) || null),
+    model: gd.model !== undefined && gd.model !== null ? (cleanFactualText(gd.model) || null) : (cleanFactualText(insp.model) || null),
+    brand_model: gd.brand_model !== undefined && gd.brand_model !== null ? (cleanFactualText(gd.brand_model) || null) : null,
+    manufacture_year: gd.manufacture_year !== undefined && gd.manufacture_year !== null ? (cleanFactualText(gd.manufacture_year) || null) : insp.manufacture_year,
+    capacity: gd.capacity !== undefined && gd.capacity !== null ? (cleanFactualText(gd.capacity) || null) : (cleanFactualText(insp.capacity) || null),
+    capacity_unit: gd.capacity_unit !== undefined && gd.capacity_unit !== null ? (cleanFactualText(gd.capacity_unit) || null) : (cleanFactualText(insp.capacity_unit) || null),
+    previous_permit_no: gd.previous_permit_no !== undefined && gd.previous_permit_no !== null ? (cleanFactualText(gd.previous_permit_no) || null) : (cleanFactualText(insp.previous_permit_no) || null),
+    standard_used: gd.standard_used !== undefined && gd.standard_used !== null ? (cleanFactualText(gd.standard_used) || null) : null,
+    usage_purpose: gd.usage_purpose !== undefined && gd.usage_purpose !== null ? (cleanFactualText(gd.usage_purpose) || null) : null,
+    inspection_date: gd.inspection_date !== undefined && gd.inspection_date !== null ? (cleanFactualText(gd.inspection_date) || null) : (insp.inspected_at || null),
+    inspection_type_override: gd.inspection_type !== undefined && gd.inspection_type !== null ? (cleanFactualText(gd.inspection_type) || null) : null,
+    inspected_by: gd.inspected_by !== undefined && gd.inspected_by !== null ? (cleanFactualText(gd.inspected_by) || 'PT UPAYA RIKSA DAYA') : 'PT UPAYA RIKSA DAYA',
     object_attributes: mergedAttributes,
     general_data: gd,
     inspector_signer_name: inspSigRow?.signer_name || insp.inspector_name,

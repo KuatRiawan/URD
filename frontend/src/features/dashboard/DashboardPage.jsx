@@ -129,15 +129,23 @@ export function DashboardPage() {
       }
     };
 
+    const handleRefresh = () => {
+      if (!isInspectionActive()) {
+        loadSummary(true);
+      }
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('focus', handleFocus);
     window.addEventListener('online', handleOnline);
+    window.addEventListener('urd:refresh', handleRefresh);
 
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('urd:refresh', handleRefresh);
     };
   }, [loadSummary]);
 

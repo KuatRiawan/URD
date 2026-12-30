@@ -126,7 +126,7 @@ describe('PT Upaya Riksa Daya Frontend Routing, Auth & Guard', () => {
       { path: '/app/bap', heading: /Berita Acara/i },
       { path: '/app/lhpp', heading: /LHPP/i },
       { path: '/app/distributions', heading: /Distribusi & BAST Klien/i },
-      { path: '/app/suket', heading: /Registri Suket/i },
+      { path: '/app/suket', heading: /Suket & Pengiriman/i },
       { path: '/app/history', heading: /Riwayat Pengujian/i },
       { path: '/app/reminders', heading: /Pengingat/i },
       { path: '/app/users', heading: /Manajemen Pengguna/i },

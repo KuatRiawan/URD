@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { CalendarPlus, MagnifyingGlass } from '@phosphor-icons/react';
+import { CalendarPlus } from '@phosphor-icons/react';
 import { EmptyState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { FilterBarCard, SearchInput } from '../../../components/ui/SearchFilterBar.jsx';
 import {
   TableWrapper,
   TableHead,
@@ -36,21 +37,17 @@ export function MissingValiditySection({
   return (
     <section className="space-y-3.5">
       {missingValidityItems.length > 0 && (
-        <div className="bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="relative flex-1">
-            <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6E6E73]" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari perusahaan klien, unit alat, atau nomor seri..."
-              className="w-full h-9 pl-9 pr-3 text-xs rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-[#F5F5F7]/50 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#6E6E73] focus:outline-hidden focus:ring-1 focus:ring-[#C81E1E]"
-            />
-          </div>
+        <FilterBarCard>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            ariaLabel="Cari unit tanpa tanggal berlaku"
+            placeholder="Cari perusahaan klien, unit alat, atau nomor seri..."
+          />
           <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] shrink-0">
             Tetapkan tanggal berlaku resmi agar pengingat otomatis aktif.
           </p>
-        </div>
+        </FilterBarCard>
       )}
 
       {filteredItems.length === 0 ? (

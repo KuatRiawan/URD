@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../components/feedback/StateViews.jsx';
-import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
+import { useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { FilterBarCard, FILTER_SELECT_CLASS, FilterResetButton, SearchInput } from '../../components/ui/SearchFilterBar.jsx';
 import { api } from '../../lib/api/axios.js';
 import { LHPP_STATUS_LABELS } from '../../lib/utils/format.js';
 import { LhppTable } from './components/LhppTable.jsx';
@@ -16,7 +18,6 @@ import { DocxPreviewModal } from '../inspections/components/DocxPreviewModal.jsx
 const PAGE_SIZE = 20;
 
 export function LhppPage({ defaultView = 'list' }) {
-  const confirm = useConfirm();
   const toast = useToast();
   const { user } = useAuth();
   const isInspector = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
@@ -116,11 +117,6 @@ export function LhppPage({ defaultView = 'list' }) {
 
   const [submitting, setSubmitting] = useState(false);
 
-  // Upload Foto Dokumentasi Tambahan
-  const [photoFile, setPhotoFile] = useState(null);
-  const [photoCaption, setPhotoCaption] = useState('');
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-
   // Pratinjau PDF & Word (.docx)
   const [pdfPreviewModalOpen, setPdfPreviewModalOpen] = useState(false);
   const [previewPdfUrl, setPreviewPdfUrl] = useState(null);
@@ -167,6 +163,12 @@ export function LhppPage({ defaultView = 'list' }) {
 
   useEffect(() => {
     loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    const handleRefresh = () => loadData();
+    window.addEventListener('urd:refresh', handleRefresh);
+    return () => window.removeEventListener('urd:refresh', handleRefresh);
   }, [loadData]);
 
   const targetLhppId = searchParams.get('lhppId') || searchParams.get('id');
@@ -672,47 +674,6 @@ export function LhppPage({ defaultView = 'list' }) {
     }
   };
 
-  const handleUploadPhoto = async (e) => {
-    e.preventDefault();
-    if (!detailLhpp || !photoFile) return;
-    setUploadingPhoto(true);
-    setError('');
-    try {
-      const fd = new FormData();
-      fd.append('photo', photoFile);
-      fd.append('caption', photoCaption.trim() || 'Dokumentasi Foto Riksa Uji K3');
-      await api.post(`/lhpp/${detailLhpp.id}/photos`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-      setPhotoFile(null);
-      setPhotoCaption('');
-      setFeedback('Foto berhasil diunggah ke Dokumentasi Pemeriksaan LHPP.');
-      await openDetail(detailLhpp.id);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Gagal mengunggah foto dokumentasi.');
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
-
-  const handleDeletePhoto = async (photoId) => {
-    if (!detailLhpp) return;
-    const confirmed = await confirm({
-      title: 'Hapus Foto Dokumentasi',
-      message: 'Foto ini akan dihapus dari Dokumentasi Pemeriksaan LHPP.',
-      confirmLabel: 'Hapus Foto',
-      tone: 'danger'
-    });
-    if (!confirmed) return;
-    try {
-      await api.delete(`/lhpp/${detailLhpp.id}/photos/${photoId}`);
-      setFeedback('Foto dokumentasi berhasil dihapus.');
-      await openDetail(detailLhpp.id);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Gagal menghapus foto dokumentasi.');
-    }
-  };
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -731,13 +692,13 @@ export function LhppPage({ defaultView = 'list' }) {
               : 'Periksa laporan, teruskan ke Ahli K3, lalu pantau distribusi.'
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
             {!isMarketing && (
-              <div className="md:hidden inline-flex rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] p-0.5 text-xs font-semibold">
+              <div className="md:hidden grid grid-cols-2 w-full rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] p-0.5 text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setActiveView('list')}
-                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  className={`min-h-10 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                     activeView === 'list'
                       ? 'bg-[#C81E1E] text-white'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
@@ -748,7 +709,7 @@ export function LhppPage({ defaultView = 'list' }) {
                 <button
                   type="button"
                   onClick={() => setActiveView('monitoring')}
-                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  className={`min-h-10 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                     activeView === 'monitoring'
                       ? 'bg-[#C81E1E] text-white'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
@@ -759,31 +720,34 @@ export function LhppPage({ defaultView = 'list' }) {
               </div>
             )}
             {activeView === 'list' && canManage && (
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="md"
                 onClick={() => handleStatusChange('MENUNGGU_REVIEW_ADMIN')}
-                className="min-h-9 rounded-lg bg-[#C81E1E] px-3 text-xs font-semibold text-white cursor-pointer"
+                className="w-full sm:w-auto"
               >
                 Perlu Diperiksa Admin
-              </button>
+              </Button>
             )}
             {activeView === 'list' &&
               (isInspector || isPimpinan) &&
               (items.some((i) => i.status === 'MENUNGGU_PENGESAHAN_AK3' && i.specialist_ak3_id === user?.id) ||
                 statusFilter === 'MENUNGGU_PENGESAHAN_AK3') && (
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="md"
                 onClick={() =>
                   handleStatusChange(
                     statusFilter === 'MENUNGGU_PENGESAHAN_AK3' ? '' : 'MENUNGGU_PENGESAHAN_AK3'
                   )
                 }
-                className="min-h-9 rounded-lg bg-[#C81E1E] px-3 text-xs font-semibold text-white cursor-pointer"
+                className="w-full sm:w-auto"
               >
                 Antrean Pengesahan Ahli K3
-              </button>
+              </Button>
             )}
-
           </div>
         }
       />
@@ -799,24 +763,37 @@ export function LhppPage({ defaultView = 'list' }) {
       ) : (
         <>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <input type="search" aria-label="Cari LHPP" placeholder="Cari nomor LHPP, Booking, klien, unit, atau Inspector"
-          value={search} onChange={(event) => setSearch(event.target.value)}
-          className="min-h-11 sm:min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm bg-white dark:bg-slate-900 dark:border-slate-700" />
-              <select
-                aria-label="Filter Status LHPP"
-                value={statusFilter}
-                onChange={(e) => handleStatusChange(e.target.value)}
-                className="min-w-0 max-w-full min-h-11 sm:min-h-10 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#151821] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none focus:border-[#C81E1E] transition-colors"
-              >
-                <option value="">Semua Status LHPP</option>
-                {Object.entries(LHPP_STATUS_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-      </div>
+      <FilterBarCard>
+        <SearchInput
+          ariaLabel="Cari LHPP"
+          placeholder="Cari nomor LHPP, Booking, klien, unit, atau Inspector"
+          value={search}
+          onChange={setSearch}
+        />
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <select
+            aria-label="Filter Status LHPP"
+            value={statusFilter}
+            onChange={(e) => handleStatusChange(e.target.value)}
+            className={`${FILTER_SELECT_CLASS} flex-1 sm:flex-initial`}
+          >
+            <option value="">Semua Status LHPP</option>
+            {Object.entries(LHPP_STATUS_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+          {(search || statusFilter) && (
+            <FilterResetButton
+              onClick={() => {
+                setSearch('');
+                handleStatusChange('');
+              }}
+            />
+          )}
+        </div>
+      </FilterBarCard>
       {loading ? (
         <LoadingState label="Memuat dokumen LHPP..." />
       ) : error && !detailOpen ? (
@@ -858,8 +835,6 @@ export function LhppPage({ defaultView = 'list' }) {
           setDetailOpen(false);
           setFocusUpload(false);
           setError('');
-          setPhotoFile(null);
-          setPhotoCaption('');
           if (targetLhppId || searchParam) {
             openedLhppRef.current = null;
             setSearchParams((prev) => {
@@ -884,11 +859,6 @@ export function LhppPage({ defaultView = 'list' }) {
         submitting={submitting}
         draftForm={draftForm}
         setDraftForm={setDraftForm}
-        photoFile={photoFile}
-        setPhotoFile={setPhotoFile}
-        photoCaption={photoCaption}
-        setPhotoCaption={setPhotoCaption}
-        uploadingPhoto={uploadingPhoto}
         deliveryForm={deliveryForm}
         setDeliveryForm={setDeliveryForm}
         handleReturnLhpp={handleReturnLhpp}
@@ -906,8 +876,6 @@ export function LhppPage({ defaultView = 'list' }) {
         handlePreviewBapPdf={handlePreviewBapPdf}
         handleDownloadBapPdf={handleDownloadBapPdf}
         handleSaveDraft={handleSaveDraft}
-        handleUploadPhoto={handleUploadPhoto}
-        handleDeletePhoto={handleDeletePhoto}
         handleRecordDelivery={handleRecordDelivery}
         handleRefreshDetail={async (options) => {
           if (detailLhpp?.id) await openDetail(detailLhpp.id, options);

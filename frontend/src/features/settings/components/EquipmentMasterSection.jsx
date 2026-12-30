@@ -578,13 +578,14 @@ export function EquipmentMasterSection({
                 Kelola alat dan parameter pemeriksaan menurut bidang K3.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               {activeSection === 'EQUIPMENT_GROUPS' && (
                 <Button
                   variant="primary"
-                  size="sm"
+                  size="md"
                   icon={Plus}
                   onClick={() => handleOpenAddGroup()}
+                  className="w-full sm:w-auto"
                 >
                   Tambah Jenis Alat
                 </Button>
@@ -592,9 +593,10 @@ export function EquipmentMasterSection({
               {activeSection === 'EQUIPMENT_TYPES' && (
                 <Button
                   variant="primary"
-                  size="sm"
+                  size="md"
                   icon={Plus}
                   onClick={() => handleOpenAddUnit()}
+                  className="w-full sm:w-auto"
                 >
                   Tambah Nama Alat
                 </Button>
@@ -1972,7 +1974,7 @@ export function EquipmentMasterSection({
                   <option value="PTP">PTP (Pesawat Tenaga &amp; Produksi)</option>
                   <option value="ILPP">ILPP (Instalasi Listrik &amp; Penyalur Petir)</option>
                   <option value="IPK">IPK (Instalasi Proteksi Kebakaran)</option>
-                  <option value="Elevator / Eskalator">Elevator / Eskalator</option>
+                  <option value="Eskalator dan Elevator">Eskalator dan Elevator</option>
                   <option value="Anchor / Lifeline">Anchor / Lifeline</option>
                   <option value="Umum / Multi-Bidang">Umum / Multi-Bidang</option>
                 </select>

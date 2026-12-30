@@ -1,6 +1,7 @@
-import { ArrowLeft, ArrowRight, Check, CheckCircle, WarningCircle, X } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, CheckCircle, WarningCircle, X } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { Stepper } from '../../../components/ui/Stepper.jsx';
 import { PO_WIZARD_STEPS } from '../orderConstants.js';
 import { StepPoIdentity } from './StepPoIdentity.jsx';
 import { StepPoClient } from './StepPoClient.jsx';
@@ -106,65 +107,11 @@ export function CreatePoWizardModal({
       footer={modalFooter}
     >
       <div className="space-y-5 text-slate-800 dark:text-slate-200 pb-2">
-        {/* Modern Minimalist Stepper */}
-        <div className="sm:border-b border-slate-100 dark:border-slate-800/80 sm:pb-4 sm:mb-4">
-          {/* Desktop/Tablet Stepper: Horizontal steps with status */}
-          <div className="hidden sm:flex items-center justify-between gap-2">
-            {PO_WIZARD_STEPS.map((stepName, idx) => {
-              const stepNumber = idx + 1;
-              const isCompleted = stepNumber < poWizardStep;
-              const isCurrent = stepNumber === poWizardStep;
-
-              return (
-                <div key={stepName} className="flex items-center gap-2 flex-1 last:flex-none">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`h-6 w-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 transition-all ${
-                        isCompleted
-                          ? 'bg-emerald-500 text-white'
-                          : isCurrent
-                          ? 'bg-[#C81E1E] text-white shadow-sm ring-2 ring-[#C81E1E]/20'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {isCompleted ? <Check size={12} weight="bold" /> : stepNumber}
-                    </span>
-                    <span
-                      className={`hidden lg:inline text-xs whitespace-nowrap transition-colors ${
-                        isCurrent
-                          ? 'text-slate-900 dark:text-white font-semibold'
-                          : isCompleted
-                          ? 'text-slate-600 dark:text-slate-300 font-medium'
-                          : 'text-slate-400 dark:text-slate-500'
-                      }`}
-                    >
-                      {stepName}
-                    </span>
-                  </div>
-                  {idx < PO_WIZARD_STEPS.length - 1 && (
-                    <div
-                      className={`h-0.5 flex-1 min-w-3 transition-colors ${
-                        stepNumber < poWizardStep
-                          ? 'bg-emerald-500/80 dark:bg-emerald-500/60'
-                          : 'bg-slate-200 dark:bg-slate-800'
-                      }`}
-                    />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Mobile Minimalist Stepper */}
-          <div className="sm:hidden space-y-2">
-            <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-              <div
-                className="bg-[#C81E1E] h-full rounded-full transition-all duration-300"
-                style={{ width: `${(poWizardStep / totalSteps) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
+        <Stepper
+          steps={PO_WIZARD_STEPS}
+          currentStep={poWizardStep}
+          ariaLabel="Langkah pembuatan Booking"
+        />
 
         {error && (
           <div

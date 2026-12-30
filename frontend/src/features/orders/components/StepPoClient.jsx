@@ -150,7 +150,7 @@ export function StepPoClient({
         ...prev,
         contactId: '',
         contactName: '',
-        contactPosition: 'PIC K3 / HSE',
+        contactPosition: '',
         contactPhone: '',
         contactEmail: ''
       }));
@@ -162,7 +162,7 @@ export function StepPoClient({
         ...prev,
         contactId: ct.id,
         contactName: ct.name,
-        contactPosition: ct.position || 'PIC K3 / HSE',
+        contactPosition: ct.position || '',
         contactPhone: ct.phone || '',
         contactEmail: ct.email || ''
       }));
@@ -410,7 +410,7 @@ export function StepPoClient({
                 onChange={(e) =>
                   setCreateForm((prev) => ({
                     ...prev,
-                    locationName: e.target.value,
+                    locationName: '',
                     locationAddress: e.target.value,
                     locationId: ''
                   }))

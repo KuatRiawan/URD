@@ -425,13 +425,13 @@ export const EQUIPMENT_LHPP_TEMPLATES = {
   },
 
   LE: {
-    domainTitle: 'ELEVATOR DAN ESKALATOR',
-    specialistTitle: 'Ahli K3 Elevator dan Eskalator',
+    domainTitle: 'ESKALATOR DAN ELEVATOR',
+    specialistTitle: 'Ahli K3 Eskalator dan Elevator',
     regulationRef: 'Permenaker No. 06 Tahun 2017',
     defaultUsage: 'Transportasi Vertikal Penumpang / Barang',
     bab2Groups: [
       {
-        group: 'SPESIFIKASI\nELEVATOR / ESKALATOR',
+        group: 'SPESIFIKASI\nESKALATOR / ELEVATOR',
         rows: [
           { label: 'Jenis Pesawat (Passenger / Freight / Escalator)', unit: '', key: 'jenis_pesawat' },
           { label: 'Kapasitas Angkut', unit: 'kg / orang', key: 'kapasitas_angkut' },

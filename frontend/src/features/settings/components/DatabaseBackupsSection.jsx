@@ -54,6 +54,7 @@ export function DatabaseBackupsSection({
               loading={creatingBackup}
               onClick={handleCreateBackup}
               icon={DownloadSimple}
+              className="w-full sm:w-auto"
             >
               Buat Cadangan
             </Button>

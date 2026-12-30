@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { FeedbackProvider } from '../../components/ui/FeedbackProvider.jsx';
 import { api } from '../../lib/api/axios.js';
@@ -15,47 +15,43 @@ vi.mock('../../lib/api/axios.js', () => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() }
 }));
 
-describe('SuketPage registration queue', () => {
-  it('opens the selected LHPP task with the matching object prefilled', async () => {
+describe('SuketPage unified workflow (Opsi 1)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('submits a SIAP_AJUKAN unit to Disnaker via POST /suket/workflow/submit-dinas', async () => {
     api.get.mockImplementation((path) => {
-      if (path === '/suket') return Promise.resolve({ data: { items: [] } });
-      if (path === '/objects') {
-        return Promise.resolve({
-          data: { items: [{ id: 'object-1', name: 'Forklift', client_name: 'PT Klien', serial_number: 'SN-1' }] }
-        });
-      }
-      if (path === '/lhpp') {
+      if (path === '/suket/workflow') {
         return Promise.resolve({
           data: {
-            items: [
-              { id: 'lhpp-1', object_id: 'object-1', lhpp_no: 'LHPP/2026/001', object_name: 'Forklift', status: 'FINAL' }
-            ]
-          }
-        });
-      }
-      if (path === '/dashboard/work-queue') {
-        return Promise.resolve({
-          data: {
+            total: 1,
+            counts: { all: 1, siapAjukan: 1, prosesDisnaker: 0, belumBayar: 0, siapKirim: 0, terkirim: 0, expiringSoon: 0 },
             items: [
               {
-                id: 'suket-pending-1',
-                type: 'SUKET_RECORDING',
-                title: 'Suket Disnaker Belum Dicatat: Forklift',
-                description: 'LHPP LHPP/2026/001 terbit tapi belum memiliki registrasi Suket.',
-                objectId: 'object-1',
-                lhppId: 'lhpp-1',
-                lhppNo: 'LHPP/2026/001'
+                row_key: 'lhpp-1',
+                stage: 'SIAP_AJUKAN',
+                lhpp_id: 'lhpp-1',
+                lhpp_no: 'LHPP/2026/001',
+                lhpp_approved_at: '2026-10-25T02:00:00Z',
+                object_id: 'object-1',
+                object_name: 'Forklift',
+                serial_number: 'SN-1',
+                client_name: 'PT Klien',
+                po_number: 'PO-001',
+                payment_status: 'BELUM_BAYAR'
               }
             ]
           }
         });
       }
-      return Promise.reject(new Error(`Unexpected API request: ${path}`));
+      return Promise.resolve({ data: { items: [] } });
     });
+    api.post.mockResolvedValue({ data: { updatedCount: 1, items: [] } });
 
     render(
       <FeedbackProvider>
-        <MemoryRouter initialEntries={['/app/suket?view=register&lhppId=lhpp-1&objectId=object-1']}>
+        <MemoryRouter initialEntries={['/app/suket?stage=SIAP_AJUKAN']}>
           <Routes>
             <Route path="/app/suket" element={<SuketPage />} />
           </Routes>
@@ -63,42 +59,187 @@ describe('SuketPage registration queue', () => {
       </FeedbackProvider>
     );
 
-    const task = await screen.findByText('Suket Disnaker Belum Dicatat: Forklift');
-    expect(task.closest('[data-highlighted="true"]')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Print \/ Unduh LHPP/i })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'Catat Suket' }));
+    const [btn] = await screen.findAllByRole('button', { name: /Catat Ajukan/i });
+    fireEvent.click(btn);
+    expect(await screen.findByRole('dialog', { name: /Catat Pengajuan ke Disnaker/i })).toBeInTheDocument();
 
-    expect(await screen.findByRole('dialog', { name: 'Catat Pengajuan ke Disnaker' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Objek Uji K3 *')).toHaveValue('object-1');
-    expect(screen.getByLabelText('Referensi Dokumen LHPP')).toHaveValue('lhpp-1');
-    expect(screen.getByLabelText('Status Pengajuan *')).toHaveValue('DIAJUKAN');
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/dashboard/work-queue'));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Pengajuan/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/suket/workflow/submit-dinas',
+        expect.objectContaining({
+          items: [expect.objectContaining({ lhppId: 'lhpp-1', objectId: 'object-1' })]
+        })
+      );
+    });
   });
 
-  it('supports 1-click Catat Suket Terbit from Suket list and calls PATCH /suket/:id', async () => {
+  it('requires Nomor Suket when recording TERBIT and calls PATCH /suket/:id', async () => {
     api.get.mockImplementation((path) => {
-      if (path === '/suket') {
+      if (path === '/suket/workflow') {
         return Promise.resolve({
           data: {
             total: 1,
+            counts: { all: 1, siapAjukan: 0, prosesDisnaker: 1, belumBayar: 0, siapKirim: 0, terkirim: 0, expiringSoon: 0 },
             items: [
               {
-                id: 'suket-pending-row',
-                object_name: 'Forklift',
-                client_name: 'PT Klien',
-                serial_number: 'SN-1',
-                category_code: 'PAA',
-                status: 'DIAJUKAN',
-                issuer: 'Disnakertrans'
+                row_key: 'lhpp-2',
+                stage: 'PROSES_DISNAKER',
+                suket_id: 'suket-2',
+                suket_status: 'DIAJUKAN',
+                submitted_date: '2026-10-26',
+                lhpp_id: 'lhpp-2',
+                lhpp_no: 'LHPP/2026/002',
+                object_id: 'object-2',
+                object_name: 'Crane',
+                serial_number: 'SN-2',
+                client_name: 'PT Klien 2',
+                processDuration: { days: 12, color: 'green', label: 'Normal' }
               }
             ]
           }
         });
       }
-      if (path === '/dashboard/work-queue') return Promise.resolve({ data: { items: [] } });
       return Promise.resolve({ data: { items: [] } });
     });
-    api.patch.mockResolvedValue({ data: { suket: { id: 'suket-pending-row', status: 'TERBIT' } } });
+    api.patch.mockResolvedValue({ data: { suket: { id: 'suket-2', status: 'TERBIT' } } });
+
+    render(
+      <FeedbackProvider>
+        <MemoryRouter initialEntries={['/app/suket?stage=PROSES_DISNAKER']}>
+          <Routes>
+            <Route path="/app/suket" element={<SuketPage />} />
+          </Routes>
+        </MemoryRouter>
+      </FeedbackProvider>
+    );
+
+    const [btn] = await screen.findAllByRole('button', { name: /Catat Terbit/i });
+    fireEvent.click(btn);
+
+    const noInput = screen.getByLabelText(/Nomor Sertifikat \/ Suket/i);
+    expect(noInput).toBeRequired();
+    fireEvent.change(noInput, { target: { value: '566/OPSI-1/2026' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Suket Terbit/i }));
+
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith(
+        '/suket/suket-2',
+        expect.objectContaining({ suketNo: '566/OPSI-1/2026', status: 'TERBIT' })
+      );
+    });
+  });
+
+  it('uses Belum Bayar (never Hold) and calls POST /suket/workflow/payment', async () => {
+    api.get.mockImplementation((path) => {
+      if (path === '/suket/workflow') {
+        return Promise.resolve({
+          data: {
+            total: 1,
+            counts: { all: 1, siapAjukan: 0, prosesDisnaker: 0, belumBayar: 1, siapKirim: 0, terkirim: 0, expiringSoon: 0 },
+            items: [
+              {
+                row_key: 'lhpp-3',
+                stage: 'BELUM_BAYAR',
+                suket_id: 'suket-3',
+                suket_no: '566/BB/2026',
+                suket_status: 'TERBIT',
+                issued_date: '2026-12-20',
+                valid_until: '2027-12-20',
+                days_remaining: 356,
+                payment_status: 'BELUM_BAYAR',
+                distribution_status: 'BELUM_DIKIRIM',
+                client_email: 'pic@klien.co.id',
+                object_name: 'Boiler',
+                serial_number: 'SN-3',
+                client_name: 'PT Klien 3'
+              }
+            ]
+          }
+        });
+      }
+      return Promise.resolve({ data: { items: [] } });
+    });
+    api.post.mockResolvedValue({ data: { updatedCount: 1, items: [] } });
+
+    render(
+      <FeedbackProvider>
+        <MemoryRouter initialEntries={['/app/suket?stage=BELUM_BAYAR']}>
+          <Routes>
+            <Route path="/app/suket" element={<SuketPage />} />
+          </Routes>
+        </MemoryRouter>
+      </FeedbackProvider>
+    );
+
+    expect((await screen.findAllByText('Belum Bayar')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\bHold\b/i)).not.toBeInTheDocument();
+
+    const [btn] = await screen.findAllByRole('button', { name: /Sudah Dibayar/i });
+    fireEvent.click(btn);
+    fireEvent.click(await screen.findByRole('button', { name: /Simpan Sudah Dibayar/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/suket/workflow/payment',
+        expect.objectContaining({ suketIds: ['suket-3'], paymentStatus: 'SUDAH_DIBAYAR' })
+      );
+    });
+  });
+
+  it('delivers SIAP_KIRIM unit via POST /suket/workflow/deliver-client and shows reminder status on TERKIRIM', async () => {
+    api.get.mockImplementation((path) => {
+      if (path === '/suket/workflow') {
+        return Promise.resolve({
+          data: {
+            total: 2,
+            counts: { all: 2, siapAjukan: 0, prosesDisnaker: 0, belumBayar: 0, siapKirim: 1, terkirim: 1, expiringSoon: 1 },
+            items: [
+              {
+                row_key: 'lhpp-4',
+                stage: 'SIAP_KIRIM',
+                suket_id: 'suket-4',
+                suket_no: '566/SK/2026',
+                suket_status: 'TERBIT',
+                issued_date: '2026-12-20',
+                valid_until: '2027-12-20',
+                days_remaining: 356,
+                payment_status: 'SUDAH_DIBAYAR',
+                distribution_status: 'BELUM_DIKIRIM',
+                order_id: 'ord-4',
+                client_email: 'pic4@klien.co.id',
+                object_name: 'Elevator',
+                serial_number: 'SN-4',
+                client_name: 'PT Klien 4'
+              },
+              {
+                row_key: 'lhpp-5',
+                stage: 'TERKIRIM',
+                suket_id: 'suket-5',
+                suket_no: '566/TK/2026',
+                suket_status: 'TERBIT',
+                issued_date: '2026-01-10',
+                valid_until: '2027-01-10',
+                distributed_date: '2026-01-15',
+                days_remaining: 12,
+                payment_status: 'SUDAH_DIBAYAR',
+                distribution_status: 'DITERIMA_KLIEN',
+                order_id: 'ord-5',
+                last_reminder_stage: 'H14',
+                last_reminder_channel: 'EMAIL',
+                client_email: 'pic5@klien.co.id',
+                object_name: 'Generator',
+                serial_number: 'SN-5',
+                client_name: 'PT Klien 5'
+              }
+            ]
+          }
+        });
+      }
+      return Promise.resolve({ data: { items: [] } });
+    });
+    api.post.mockResolvedValue({ data: { updatedCount: 1, items: [] } });
 
     render(
       <FeedbackProvider>
@@ -110,18 +251,17 @@ describe('SuketPage registration queue', () => {
       </FeedbackProvider>
     );
 
-    const [btn] = await screen.findAllByRole('button', { name: /Catat Suket Terbit/i });
-    fireEvent.click(btn);
+    expect((await screen.findAllByText(/Email H-14 terkirim/i)).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /Cetak BAST/i }).length).toBeGreaterThan(0);
 
-    fireEvent.change(screen.getByLabelText(/Nomor Sertifikat \/ Suket/i), {
-      target: { value: '566/OPSI-A/2026' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Suket Terbit/i }));
+    const [btn] = await screen.findAllByRole('button', { name: /Catat Kirim/i });
+    fireEvent.click(btn);
+    fireEvent.click(await screen.findByRole('button', { name: /Simpan Pengiriman/i }));
 
     await waitFor(() => {
-      expect(api.patch).toHaveBeenCalledWith(
-        '/suket/suket-pending-row',
-        expect.objectContaining({ suketNo: '566/OPSI-A/2026', status: 'TERBIT' })
+      expect(api.post).toHaveBeenCalledWith(
+        '/suket/workflow/deliver-client',
+        expect.objectContaining({ suketIds: ['suket-4'] })
       );
     });
   });

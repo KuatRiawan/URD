@@ -1,58 +1,45 @@
-import { MagnifyingGlass, X } from '@phosphor-icons/react';
 import { ORDER_STATUS_LABELS } from '../../../lib/utils/format.js';
+import {
+  FilterBarCard,
+  FILTER_SELECT_CLASS,
+  FilterResetButton,
+  SearchInput
+} from '../../../components/ui/SearchFilterBar.jsx';
 
 export function OrderFilterBar({ q, setQ, statusFilter, setStatusFilter }) {
   const hasFilter = Boolean(q || statusFilter);
 
   return (
-    <div className="space-y-3">
-      {/* Search Input & Detailed Dropdown */}
-      <div className="flex flex-col sm:flex-row gap-3 bg-white dark:bg-[#151821] p-3.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] items-stretch sm:items-center shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className="relative flex-1">
-          <MagnifyingGlass
-            size={16}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]"
-            aria-hidden="true"
+    <FilterBarCard>
+      <SearchInput
+        ariaLabel="Cari nomor Booking, nomor PO/SPK, atau nama klien"
+        value={q}
+        onChange={setQ}
+        placeholder="Cari Booking, PO, atau klien"
+      />
+      <div className="flex items-center gap-2 w-full sm:w-auto">
+        <select
+          aria-label="Filter Status Booking"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className={`${FILTER_SELECT_CLASS} flex-1 sm:flex-initial`}
+        >
+          <option value="">Semua Status Booking</option>
+          {Object.entries(ORDER_STATUS_LABELS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {hasFilter && (
+          <FilterResetButton
+            onClick={() => {
+              setQ('');
+              setStatusFilter('');
+            }}
           />
-          <input
-            type="search"
-            aria-label="Cari nomor Booking, nomor PO/SPK, atau nama klien"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari Booking, PO, atau klien"
-            className="w-full h-9 pl-9 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <select
-            aria-label="Filter Status Booking"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-w-0 flex-1 sm:flex-initial h-9 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer focus:outline-hidden focus:border-[#C81E1E]"
-          >
-            <option value="">Semua Status Booking</option>
-            {Object.entries(ORDER_STATUS_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-          {hasFilter && (
-            <button
-              type="button"
-              onClick={() => {
-                setQ('');
-                setStatusFilter('');
-              }}
-              aria-label="Atur Ulang Filter"
-              className="h-9 px-2.5 inline-flex items-center gap-1 rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.04] dark:hover:bg-white/[0.10] cursor-pointer"
-            >
-              <X size={14} />
-              <span>Atur Ulang</span>
-            </button>
-          )}
-        </div>
+        )}
       </div>
-    </div>
+    </FilterBarCard>
   );
 }

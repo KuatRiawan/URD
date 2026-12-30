@@ -8,6 +8,8 @@ import {
   X
 } from '@phosphor-icons/react';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
+import { MobileFilterTabs } from '../../../components/ui/MobileFilterTabs.jsx';
+import { SearchInput } from '../../../components/ui/SearchFilterBar.jsx';
 import { useToast } from '../../../components/ui/FeedbackProvider.jsx';
 import { EmptyState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
 import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
@@ -146,7 +148,7 @@ export function InspectorDashboardView({
 
   const unitPagination = useClientPagination(
     filteredUnitsForTab,
-    15,
+    8,
     `${fieldTab}|${fieldSearch}|${fieldViewMode}`
   );
 
@@ -305,52 +307,33 @@ export function InspectorDashboardView({
           </section>
         )}
 
-        {/* 3. Floating Search Bar */}
-        <div className="relative">
-          <input
-            type="search"
-            aria-label="Cari alat, nomor seri, klien, atau nomor dokumen PO/SPK"
-            value={fieldSearch}
-            onChange={(e) => {
-              if (!fieldSearch && e.target.value) setFieldTab('ALL');
-              setFieldSearch(e.target.value);
-            }}
-            placeholder="Cari alat, seri, klien, atau PO"
-            className="w-full h-11 pl-3.5 pr-12 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]/20 focus:border-[#C81E1E] shadow-2xs"
-          />
-          {fieldSearch ? (
-            <button
-              type="button"
-              onClick={() => setFieldSearch('')}
-              aria-label="Hapus kata kunci pencarian"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 h-9 w-9 inline-flex items-center justify-center rounded-lg cursor-pointer"
-            >
-              <X size={15} weight="bold" aria-hidden="true" />
-            </button>
-          ) : (
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-              <MagnifyingGlass size={16} weight="bold" aria-hidden="true" />
-            </div>
-          )}
-        </div>
+        {/* 3. Search Bar */}
+        <SearchInput
+          ariaLabel="Cari alat, nomor seri, klien, atau nomor dokumen PO/SPK"
+          value={fieldSearch}
+          onChange={(value) => {
+            if (!fieldSearch && value) setFieldTab('ALL');
+            setFieldSearch(value);
+          }}
+          placeholder="Cari alat, seri, klien, atau PO"
+        />
 
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter tugas">
-          {[
-            ['TODAY', 'Hari Ini', categorizedUnits.today.length],
-            ['PENDING', 'Belum Selesai', categorizedUnits.pending.length],
-            ['UPCOMING', 'Mendatang', categorizedUnits.upcoming.length],
-            ['COMPLETED', 'Selesai', categorizedUnits.completed.length],
-            ['ALL', 'Semua', assignedUnits.length]
-          ].map(([key, label, count]) => (
-            <button key={key} type="button" aria-pressed={fieldTab === key}
-              onClick={() => { setFieldTab(key); setDisplayMode('TABBED'); }}
-              className={`min-h-11 flex-auto rounded-lg px-2 text-xs font-semibold ${fieldTab === key
-                ? 'bg-[#C81E1E] text-white'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800'}`}>
-              {label} ({count})
-            </button>
-          ))}
-        </div>
+        <MobileFilterTabs
+          role="group"
+          ariaLabel="Filter tugas"
+          value={fieldTab}
+          onChange={(nextTab) => {
+            setFieldTab(nextTab);
+            setDisplayMode('TABBED');
+          }}
+          items={[
+            { value: 'TODAY', label: 'Hari Ini', count: categorizedUnits.today.length },
+            { value: 'PENDING', label: 'Belum Selesai', count: categorizedUnits.pending.length },
+            { value: 'UPCOMING', label: 'Mendatang', count: categorizedUnits.upcoming.length },
+            { value: 'COMPLETED', label: 'Selesai', count: categorizedUnits.completed.length },
+            { value: 'ALL', label: 'Semua', count: assignedUnits.length }
+          ]}
+        />
 
         {/* 5. Daftar Unit Alat Mobile */}
         <div className="space-y-3 pt-1">
@@ -383,13 +366,15 @@ export function InspectorDashboardView({
                   onPreviewPdf={handlePreviewPdf}
                 />
               ))}
-              <PaginationBar
-                page={unitPagination.page}
-                limit={unitPagination.limit}
-                total={unitPagination.total}
-                onPageChange={unitPagination.setPage}
-                itemLabel="unit"
-              />
+              {unitPagination.total > unitPagination.limit && (
+                <PaginationBar
+                  page={unitPagination.page}
+                  limit={unitPagination.limit}
+                  total={unitPagination.total}
+                  onPageChange={unitPagination.setPage}
+                  itemLabel="unit"
+                />
+              )}
             </div>
           )}
         </div>
@@ -635,13 +620,15 @@ export function InspectorDashboardView({
           )}
           {unitPagination.total > 0 && (
             <div className="p-4 border-t border-black/[0.06] dark:border-white/[0.07]">
-              <PaginationBar
-                page={unitPagination.page}
-                limit={unitPagination.limit}
-                total={unitPagination.total}
-                onPageChange={unitPagination.setPage}
-                itemLabel="unit"
-              />
+              {unitPagination.total > unitPagination.limit && (
+                <PaginationBar
+                  page={unitPagination.page}
+                  limit={unitPagination.limit}
+                  total={unitPagination.total}
+                  onPageChange={unitPagination.setPage}
+                  itemLabel="unit"
+                />
+              )}
             </div>
           )}
         </section>

@@ -7,12 +7,13 @@ export function buildActionCounts(role, summary, queue) {
   const system = role === 'ADMIN_SISTEM';
   const office = role === 'ADMIN_KANTOR' || system;
   const marketing = role === 'MARKETING' || system;
+  const manager = ['PIMPINAN', 'MANAGER'].includes(role);
   const field = ['INSPECTOR', 'AHLI_K3'].includes(role);
   const add = (path, count) => {
     if (Number(count) > 0) counts[path] = Number(count);
   };
 
-  if (marketing) {
+  if (marketing || manager) {
     add('/app/schedule?status=UNSCHEDULED', metrics.awaitingScheduleOrders);
     add('/app/schedule?status=UNASSIGNED', metrics.unassignedSchedules ?? pipeline.unassigned_schedules);
   }
@@ -29,14 +30,26 @@ export function buildActionCounts(role, summary, queue) {
     add('/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3', approvals);
     add('/app/bap?status=DRAF', metrics.bapDraft ?? metrics.draftBap);
   }
-  if (office) {
+  if (office || manager) {
     add('/app/lhpp?status=MENUNGGU_REVIEW_ADMIN', metrics.lhppWaitingAdminReview ?? metrics.lhppWaitingReview);
     add('/app/lhpp?status=MENUNGGU_DISTRIBUSI_ADMIN', metrics.lhppWaitingDistribution);
-    add('/app/distributions?status=SIAP_DIKIRIM', metrics.distPending ?? pipeline.dist_pending ?? queued('DOCUMENT_DISTRIBUTION'));
-    add('/app/suket?view=register', metrics.suketUnregistered ?? pipeline.suket_unregistered ?? queued('SUKET_RECORDING'));
-    add('/app/suket?status=BERKAS_DISIAPKAN', metrics.suketDraft ?? pipeline.suket_draft);
+    add(
+      '/app/suket?stage=SIAP_AJUKAN',
+      Number(metrics.suketUnregistered ?? pipeline.suket_unregistered ?? queued('SUKET_RECORDING')) +
+        Number(metrics.suketDraft ?? pipeline.suket_draft ?? 0)
+    );
+    add('/app/suket?stage=BELUM_BAYAR', metrics.suketUnpaid ?? pipeline.suket_unpaid);
+    add('/app/suket?stage=SIAP_KIRIM', metrics.suketReadyToSend ?? pipeline.suket_ready_to_send);
   }
-  if (marketing || office) {
+  if (manager) {
+    add('/app/lhpp?status=REVISI_INSPECTOR', metrics.lhppReturned ?? metrics.returnedLhpp);
+    add('/app/lhpp?status=MENUNGGU_PENGESAHAN_AK3', metrics.lhppWaitingAk3);
+    add('/app/bap?status=DRAF', metrics.bapDraft ?? metrics.draftBap);
+  }
+  if (system || manager) {
+    add('/app/distributions?status=SIAP_DIKIRIM', metrics.distPending ?? pipeline.dist_pending ?? queued('DOCUMENT_DISTRIBUTION'));
+  }
+  if (marketing || office || manager) {
     add('/app/issues?tab=ACTION_NEEDED', metrics.openIssues);
     add('/app/reminders?tab=expiring', metrics.pendingFollowups ?? metrics.suketExpiring30d ?? queued('SUKET_EXPIRING'));
   }

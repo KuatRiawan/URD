@@ -5,6 +5,7 @@ import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../comp
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { MobileFilterTabs } from '../../components/ui/MobileFilterTabs.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { api } from '../../lib/api/axios.js';
 import { UserFilterBar } from './components/UserFilterBar.jsx';
@@ -246,6 +247,7 @@ export function UsersPage() {
               size="md"
               icon={Plus}
               onClick={() => setCreateOpen(true)}
+              className="w-full sm:w-auto"
             >
               Tambah Pengguna Baru
             </Button>
@@ -256,32 +258,17 @@ export function UsersPage() {
 
 
       {/* Navigasi Tab Halaman */}
-      <div className="lg:hidden border-b border-black/[0.08] dark:border-white/[0.08] grid grid-cols-3 sm:flex items-center gap-1">
-        {[
-          { key: 'users', label: 'Pengguna', icon: Users },
-          { key: 'competencies', label: 'SKP & Sertifikat', icon: Certificate },
-          { key: 'rbac_matrix', label: 'Hak Akses', icon: ShieldCheck }
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              aria-pressed={isActive}
-              onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex min-h-11 justify-center items-center gap-2 px-1 sm:px-4 py-2.5 text-xs sm:text-[13px] font-semibold border-b-2 -mb-px transition-colors cursor-pointer ${
-                isActive
-                  ? 'border-[#C81E1E] text-[#C81E1E] dark:text-rose-400'
-                  : 'border-transparent text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
-              }`}
-            >
-              <Icon className="hidden sm:block" size={16} weight={isActive ? 'duotone' : 'regular'} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <MobileFilterTabs
+        className="lg:hidden"
+        items={[
+          { value: 'users', label: 'Pengguna', icon: Users },
+          { value: 'competencies', label: 'SKP & Sertifikat', icon: Certificate },
+          { value: 'rbac_matrix', label: 'Hak Akses', icon: ShieldCheck }
+        ]}
+        value={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Tab manajemen pengguna"
+      />
 
       {/* Tab 1: Akun Pengguna Internal */}
       {activeTab === 'users' && (

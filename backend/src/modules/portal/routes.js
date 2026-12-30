@@ -134,7 +134,7 @@ router.get('/access/:token', async (req, res, next) => {
                 (SELECT json_agg(json_build_object(
                   'objectId', t.id,
                   'name', t.name,
-                  'serialNumber', t.serial_number,
+                  'serialNumber', COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number),
                   'brand', t.brand,
                   'categoryCode', oc.code,
                   'categoryName', oc.name,

@@ -1,16 +1,19 @@
 import { responseFilename } from '../../lib/utils/document-filename.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MagnifyingGlass, ArrowClockwise } from '@phosphor-icons/react';
+import { MagnifyingGlass, PenNib } from '@phosphor-icons/react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { LoadingState, ErrorState, EmptyState, PaginationBar } from '../../components/feedback/StateViews.jsx';
 import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { MobileFilterTabs } from '../../components/ui/MobileFilterTabs.jsx';
+import { FilterResetButton, SearchInput } from '../../components/ui/SearchFilterBar.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { api } from '../../lib/api/axios.js';
 import { PdfPreviewModal } from '../inspections/components/PdfPreviewModal.jsx';
 import { BapTable } from './components/BapTable.jsx';
 import { BapDetailModal } from './components/BapDetailModal.jsx';
+import { BatchPicSignatureModal } from './components/BatchPicSignatureModal.jsx';
 import { ShareBapModal } from './components/ShareBapModal.jsx';
 
 export function BapPage() {
@@ -40,7 +43,10 @@ export function BapPage() {
   }, [urlStatus]);
 
   const [selectedBap, setSelectedBap] = useState(null);
+  const [siblingDraftBaps, setSiblingDraftBaps] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [batchSigOpen, setBatchSigOpen] = useState(false);
 
   const [bapEditForm, setBapEditForm] = useState(null);
 
@@ -104,6 +110,12 @@ export function BapPage() {
     fetchBapList();
   }, [fetchBapList]);
 
+  useEffect(() => {
+    const handleRefresh = () => fetchBapList();
+    window.addEventListener('urd:refresh', handleRefresh);
+    return () => window.removeEventListener('urd:refresh', handleRefresh);
+  }, [fetchBapList]);
+
   const targetBapId = searchParams.get('bapId') || searchParams.get('id');
   const searchParam = searchParams.get('search');
   const openedBapRef = useRef(null);
@@ -115,6 +127,7 @@ export function BapPage() {
       const res = await api.get(`/bap/${id}`);
       const b = res.data.bap;
       setSelectedBap(b);
+      setSiblingDraftBaps(Array.isArray(res.data.siblingDraftBaps) ? res.data.siblingDraftBaps : []);
       const docData = b.document_data || {};
       const autoPicName = docData.contact_name || b.contact_name || b.client_signer_name || '';
       setBapEditForm({
@@ -237,19 +250,41 @@ export function BapPage() {
     }
   };
 
-  const handleSaveSignature = async (e, customDataUrl) => {
+  const handleSaveSignature = async (e, customDataUrl, additionalBapIds = []) => {
     e?.preventDefault();
-    if (!selectedBap) return;
+    if (!selectedBap) return false;
     if (!customDataUrl) {
       setFeedback({
         type: 'error',
         message: 'Goreskan tanda tangan digital terlebih dahulu pada kotak tanda tangan.'
       });
-      return;
+      return false;
     }
     setSubmitting(true);
     setFeedback(null);
     try {
+      const uniqueExtras = [...new Set((additionalBapIds || []).filter((id) => id && id !== selectedBap.id))];
+      if (uniqueExtras.length > 0) {
+        const bapIds = [selectedBap.id, ...uniqueExtras];
+        const { data: batchRes } = await api.post('/bap/batch-signatures', {
+          bapIds,
+          signerName: sigForm.signerName,
+          signerTitle: sigForm.signerTitle,
+          dataUrl: customDataUrl
+        });
+        await openBapDetail(selectedBap.id);
+        await fetchBapList();
+        const signedCount = batchRes?.signedCount ?? bapIds.length;
+        const finalizedCount = batchRes?.finalizedCount ?? 0;
+        setFeedback({
+          type: 'success',
+          message: finalizedCount > 0
+            ? `Tanda tangan PIC tersimpan ke ${signedCount} BAP (${finalizedCount} otomatis final).`
+            : `Tanda tangan PIC tersimpan ke ${signedCount} BAP.`
+        });
+        return true;
+      }
+
       const { data: sigRes } = await api.post(`/bap/${selectedBap.id}/signatures`, {
         signerRole: sigForm.signerRole,
         signerName: sigForm.signerName,
@@ -269,6 +304,66 @@ export function BapPage() {
       setFeedback({
         type: 'error',
         message: err.response?.data?.error?.message || 'Gagal menyimpan tanda tangan BAP.'
+      });
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const selectedBaps = useMemo(
+    () => bapList.filter((b) => selectedIds.has(b.id) && b.status !== 'FINAL'),
+    [bapList, selectedIds]
+  );
+  const activeOrderId = selectedBaps[0]?.order_id || null;
+  const bookingEditableBaps = useMemo(
+    () => (activeOrderId ? bapList.filter((b) => b.order_id === activeOrderId && b.status !== 'FINAL') : []),
+    [bapList, activeOrderId]
+  );
+
+  const handleToggleSelectBap = (bap) => {
+    if (!bap || bap.status === 'FINAL') return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(bap.id)) {
+        next.delete(bap.id);
+      } else if (!activeOrderId || bap.order_id === activeOrderId) {
+        next.add(bap.id);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAllBookingDrafts = () => {
+    if (!activeOrderId) return;
+    setSelectedIds(new Set(bookingEditableBaps.map((b) => b.id)));
+  };
+
+  const handleBatchPicSubmit = async ({ bapIds, signerName, signerTitle, dataUrl }) => {
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data: batchRes } = await api.post('/bap/batch-signatures', {
+        bapIds,
+        signerName,
+        signerTitle,
+        dataUrl
+      });
+      setSelectedIds(new Set());
+      await fetchBapList();
+      const signedCount = batchRes?.signedCount ?? bapIds.length;
+      const finalizedCount = batchRes?.finalizedCount ?? 0;
+      setFeedback({
+        type: 'success',
+        message: finalizedCount > 0
+          ? `Tanda tangan PIC tersimpan ke ${signedCount} BAP (${finalizedCount} otomatis final).`
+          : `Tanda tangan PIC tersimpan ke ${signedCount} BAP.`
+      });
+      return true;
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err.response?.data?.error?.message || 'Gagal menyimpan tanda tangan massal PIC.'
       });
       return false;
     } finally {
@@ -457,28 +552,21 @@ export function BapPage() {
       />
 
       {/* Filter Tabs & Search Bar */}
-      <div className="bg-white dark:bg-[#151821] p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3.5">
-        <div className="flex flex-wrap items-center gap-2">
-          {FILTER_TABS.map((tab) => {
+      <div className="bg-white dark:bg-[#151821] p-3 sm:p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
+        <MobileFilterTabs
+          role="group"
+          ariaLabel="Filter status BAP"
+          value={statusFilter}
+          onChange={handleSelectFilterTab}
+          items={FILTER_TABS.map((tab) => {
             const active = statusFilter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => handleSelectFilterTab(tab.key)}
-                className={`inline-flex shrink-0 items-center gap-2 px-3 py-1.5 min-h-[44px] rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#C81E1E] text-white shadow-[0_2px_8px_-2px_rgba(200,30,30,0.4)]'
-                    : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.08] dark:hover:bg-white/[0.10]'
-                }`}
-              >
-                <span>{tab.label}</span>
-                {active && !loading && !error && <span>{total}</span>}
-              </button>
-            );
+            return {
+              value: tab.key,
+              label: tab.label,
+              count: active && !loading && !error ? total : undefined
+            };
           })}
-        </div>
+        />
 
         <form
           onSubmit={(e) => {
@@ -486,45 +574,77 @@ export function BapPage() {
             setPage(1);
             setQuery(search.trim());
           }}
-          className="flex flex-wrap sm:flex-nowrap items-center gap-2"
+          className="flex flex-col sm:flex-row sm:items-center gap-2"
         >
-          <div className="relative min-w-0 w-full sm:flex-1">
-            <MagnifyingGlass
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#86868B]"
-            />
-            <input
-              type="search"
-              aria-label="Cari Nomor BAP, Booking, Klien, Objek Alat, atau Nomor Seri"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari BAP atau unit"
-              className="w-full h-11 sm:h-10 pl-10 pr-3.5 text-xs border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] rounded-xl focus:outline-none focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] transition-colors"
-            />
-          </div>
-          <button
-            type="submit"
-            className="h-11 sm:h-10 px-4 text-xs font-semibold bg-[#C81E1E] hover:bg-[#AD1919] text-white rounded-xl shadow-[0_1px_2px_rgba(200,30,30,0.2)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
-          >
-            <MagnifyingGlass size={14} weight="bold" />
-            <span>Cari</span>
-          </button>
-          {Boolean(search || statusFilter) && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setQuery('');
-                handleSelectFilterTab('');
-              }}
-              className="h-11 sm:h-10 px-3 text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1"
+          <SearchInput
+            ariaLabel="Cari Nomor BAP, Booking, Klien, Objek Alat, atau Nomor Seri"
+            value={search}
+            onChange={setSearch}
+            placeholder="Cari BAP atau unit"
+          />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              icon={MagnifyingGlass}
+              className="flex-1 sm:flex-initial"
             >
-              <ArrowClockwise size={14} />
-              <span>Hapus Filter</span>
-            </button>
-          )}
+              Cari
+            </Button>
+            {Boolean(search || statusFilter) && (
+              <FilterResetButton
+                className="flex-1 sm:flex-initial"
+                onClick={() => {
+                  setSearch('');
+                  setQuery('');
+                  handleSelectFilterTab('');
+                }}
+              />
+            )}
+          </div>
         </form>
       </div>
+
+      {canManage && selectedBaps.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-[#C81E1E]/25 bg-rose-50/80 dark:bg-rose-950/30 px-4 py-3">
+          <div className="text-xs font-bold text-[#1D1D1F] dark:text-white">
+            {selectedBaps.length} BAP dipilih
+            <span className="font-normal text-slate-600 dark:text-slate-300 ml-1.5">
+              · Booking {selectedBaps[0]?.po_number || selectedBaps[0]?.order_no}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {bookingEditableBaps.length > selectedBaps.length && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleSelectAllBookingDrafts}
+              >
+                Pilih semua draf Booking ini ({bookingEditableBaps.length})
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              icon={PenNib}
+              onClick={() => setBatchSigOpen(true)}
+            >
+              TTD PIC Massal ({selectedBaps.length} Unit)
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setSelectedIds(new Set())}
+            >
+              Batal Pilih
+            </Button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <LoadingState message="Memuat dokumen Berita Acara Riksa Uji..." />
@@ -547,6 +667,10 @@ export function BapPage() {
           onDownloadDocx={handleDownloadDocx}
           onOpenDetail={openBapDetail}
           onShareBap={canManage ? handleOpenShare : undefined}
+          selectable={canManage}
+          selectedIds={selectedIds}
+          activeOrderId={activeOrderId}
+          onToggleSelect={handleToggleSelectBap}
         />
       )}
 
@@ -558,8 +682,10 @@ export function BapPage() {
         key={selectedBap?.id ? `bap-detail-${selectedBap.id}` : 'bap-detail-closed'}
         user={user}
         selectedBap={selectedBap}
+        siblingDraftBaps={siblingDraftBaps}
         onClose={() => {
           setSelectedBap(null);
+          setSiblingDraftBaps([]);
           if (targetBapId || searchParam) {
             openedBapRef.current = null;
             setSearchParams(prev => {
@@ -610,6 +736,15 @@ export function BapPage() {
         onClose={() => setShareBapTarget(null)}
         bap={shareBapTarget}
         onDownloadPdf={handleDownloadPdf}
+      />
+
+      <BatchPicSignatureModal
+        open={batchSigOpen}
+        onClose={() => setBatchSigOpen(false)}
+        targets={selectedBaps}
+        initialSignerName={selectedBaps[0]?.client_signer_name || selectedBaps[0]?.document_data?.contact_name || selectedBaps[0]?.contact_name || ''}
+        submitting={submitting}
+        onSubmit={handleBatchPicSubmit}
       />
     </div>
   );

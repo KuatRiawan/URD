@@ -14,6 +14,13 @@ import { EmptyState, ErrorBanner, LoadingState, PaginationBar } from '../../comp
 import { Badge } from '../../components/ui/Badge.jsx';
 import { InfoHintButton } from '../../components/ui/InfoHintButton.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import {
+  FilterBarCard,
+  FILTER_INPUT_CLASS,
+  FILTER_SELECT_CLASS,
+  FilterResetButton,
+  SearchInput
+} from '../../components/ui/SearchFilterBar.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import {
   TableWrapper,
@@ -145,24 +152,16 @@ export function AuditLogPage() {
         }
       />
 
-      {/* Filter Bar & Quick Category Chips */}
-      <div className="space-y-3 bg-white dark:bg-[#151821] p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-        <div className="flex flex-col xl:flex-row gap-3">
-          <div className="relative flex-1">
-            <MagnifyingGlass
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]"
-            />
-            <input
-              type="search"
-              value={actionFilter}
-              aria-label="Cari aktivitas"
-              onChange={(e) => { setPage(1); setActionFilter(e.target.value); }}
-              placeholder="Cari aktivitas, pengguna, atau kode aksi..."
-              className="w-full min-h-11 pl-9 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E] focus:outline-none transition-colors"
-            />
-          </div>
+      {/* Filter Bar */}
+      <FilterBarCard className="sm:flex-col xl:flex-row xl:items-center">
+        <SearchInput
+          value={actionFilter}
+          ariaLabel="Cari aktivitas"
+          onChange={(value) => { setPage(1); setActionFilter(value); }}
+          placeholder="Cari aktivitas, pengguna, atau kode aksi..."
+        />
 
+        <div className="grid grid-cols-2 xl:flex xl:items-center gap-2 w-full xl:w-auto">
           <select
             aria-label="Kategori aktivitas"
             value={urlCategory}
@@ -173,7 +172,7 @@ export function AuditLogPage() {
               setPage(1);
               setSearchParams(next, { replace: true });
             }}
-            className="min-h-11 min-w-0 rounded-lg border border-slate-300 bg-transparent px-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+            className={`${FILTER_SELECT_CLASS} min-w-0`}
           >
             {categories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
           </select>
@@ -181,7 +180,7 @@ export function AuditLogPage() {
             value={entityFilter}
             aria-label="Modul"
             onChange={(e) => { setPage(1); setEntityFilter(e.target.value); }}
-            className="min-h-11 min-w-0 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] font-medium focus:border-[#C81E1E] focus:outline-none transition-colors cursor-pointer"
+            className={`${FILTER_SELECT_CLASS} min-w-0`}
           >
             <option value="">Semua Modul</option>
             <option value="users">Pengguna</option>
@@ -204,22 +203,41 @@ export function AuditLogPage() {
             <option value="system_settings">Konfigurasi &amp; Kalibrasi</option>
             <option value="database_backups">Cadangan Database</option>
           </select>
+        </div>
+
+        <div className="grid grid-cols-2 xl:flex xl:items-center gap-2 w-full xl:w-auto">
           <input
             type="date"
             aria-label="Tanggal awal audit"
             value={fromDate}
             onChange={(e) => { setPage(1); setFromDate(e.target.value); }}
-            className="min-h-11 min-w-0 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className={`${FILTER_INPUT_CLASS} min-w-0 px-3`}
           />
           <input
             type="date"
             aria-label="Tanggal akhir audit"
             value={toDate}
             onChange={(e) => { setPage(1); setToDate(e.target.value); }}
-            className="min-h-11 min-w-0 px-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7]"
+            className={`${FILTER_INPUT_CLASS} min-w-0 px-3`}
           />
         </div>
-      </div>
+
+        {Boolean(actionFilter || urlCategory !== 'ALL' || entityFilter || fromDate || toDate) && (
+          <FilterResetButton
+            className="w-full xl:w-auto"
+            onClick={() => {
+              setPage(1);
+              setActionFilter('');
+              setEntityFilter('');
+              setFromDate('');
+              setToDate('');
+              const next = new URLSearchParams(searchParams);
+              next.delete('category');
+              setSearchParams(next, { replace: true });
+            }}
+          />
+        )}
+      </FilterBarCard>
 
       {loading ? (
         <LoadingState label="Memuat catatan log audit..." />

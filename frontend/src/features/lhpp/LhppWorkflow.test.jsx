@@ -136,5 +136,37 @@ it('shows the latest revision before upload with one preview for the inspector',
   const file = dialog.getByLabelText('Pilih berkas LHPP (Word atau PDF)');
   expect(note.compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(dialog.getByRole('button', { name: 'Lihat Berkas Terunggah' })).toBeVisible();
+  expect(dialog.getByRole('button', { name: 'Tutup dialog' })).toBeVisible();
+  expect(dialog.queryByRole('button', { name: 'Tutup' })).toBeNull();
+  expect(dialog.queryByText(/Dokumentasi Pemeriksaan/i)).toBeNull();
+  expect(dialog.queryByText(/Tambah Foto Dokumentasi Lapangan/i)).toBeNull();
   expect(dialog.queryByText('Tinjau berkas Inspector')).toBeNull();
+});
+
+it('displays inspector SLA status directly on the LHPP list cards and table', async () => {
+  api.get.mockResolvedValue({
+    data: {
+      total: 2,
+      items: [
+        {
+          ...incoming,
+          id: 'lhpp-late',
+          lhpp_no: 'LHPP-001',
+          inspectorDuration: { color: 'red', label: 'Terlambat', days: 24, stopped: false, hasOpenRevision: true }
+        },
+        {
+          ...incoming,
+          id: 'lhpp-ok',
+          lhpp_no: 'LHPP-002',
+          inspectorDuration: { color: 'green', label: 'Normal', days: 3, stopped: true, hasOpenRevision: false }
+        }
+      ]
+    }
+  });
+
+  render(<MemoryRouter><LhppPage /></MemoryRouter>);
+  expect((await screen.findAllByText('Terlambat · 24 hari')).length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Revisi berjalan').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Normal · 3 hari').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Selesai dikirim').length).toBeGreaterThan(0);
 });

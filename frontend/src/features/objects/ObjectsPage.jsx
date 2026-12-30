@@ -18,7 +18,6 @@ import { ObjectTable } from './components/ObjectTable.jsx';
 import { CreateObjectModal } from './components/CreateObjectModal.jsx';
 import { ObjectDetailModal } from './components/ObjectDetailModal.jsx';
 import { ObjectCsvModal } from './components/ObjectCsvModal.jsx';
-import { ObjectQrModal } from './components/ObjectQrModal.jsx';
 
 export function ObjectsPage() {
   const navigate = useNavigate();
@@ -67,7 +66,6 @@ export function ObjectsPage() {
   const [csvFeedback, setCsvFeedback] = useState('');
 
   const [detailData, setDetailData] = useState(null);
-  const [qrModal, setQrModal] = useState(null);
   const [uploadingFile, setUploadingFile] = useState(false);
 
   const loadObjects = useCallback(async () => {
@@ -175,15 +173,6 @@ export function ObjectsPage() {
     };
   }, [objectId, openDetail]);
 
-  const openQr = async (id) => {
-    try {
-      const { data } = await api.get(`/objects/${id}/qr`);
-      setQrModal(data);
-    } catch (err) {
-      toast(extractErrorMessage(err), 'error');
-    }
-  };
-
   const handleUploadAttachment = async (e) => {
     const file = e.target.files?.[0];
     if (!file || !detailData?.object?.id) return;
@@ -230,13 +219,14 @@ export function ObjectsPage() {
         }
         actions={
           canEdit && (
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <Button
                 type="button"
                 variant="secondary"
                 size="md"
                 icon={UploadSimple}
                 onClick={() => setCsvOpen(true)}
+                className="flex-1 sm:flex-initial"
               >
                 Impor CSV
               </Button>
@@ -265,6 +255,7 @@ export function ObjectsPage() {
                   setFormErr('');
                   setFormOpen(true);
                 }}
+                className="flex-1 sm:flex-initial"
               >
                 Tambah Objek Uji
               </Button>
@@ -300,7 +291,6 @@ export function ObjectsPage() {
           page={page}
           total={total}
           setPage={setPage}
-          openQr={openQr}
           openDetail={openDetail}
           canCreateRenewal={canEdit}
           onCreateRenewal={handleCreateRenewalOrder}
@@ -344,8 +334,6 @@ export function ObjectsPage() {
         handleUploadAttachment={handleUploadAttachment}
         onCreateRenewal={handleCreateRenewalOrder}
       />
-
-      <ObjectQrModal qrModal={qrModal} onClose={() => setQrModal(null)} />
     </div>
   );
 }

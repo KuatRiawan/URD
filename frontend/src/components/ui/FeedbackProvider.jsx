@@ -115,12 +115,12 @@ function ToastViewport({ toasts, onDismiss }) {
   return (
     <div
       aria-live="polite"
-      className="fixed top-5 right-4 left-4 sm:left-auto sm:right-6 z-[9999] flex flex-col gap-2.5 w-auto sm:w-full sm:max-w-md pointer-events-none"
+      className="fixed top-[calc(0.75rem+env(safe-area-inset-top))] inset-x-3 sm:top-5 sm:right-6 sm:left-auto z-[9999] flex flex-col gap-2.5 w-auto sm:w-full sm:max-w-md pointer-events-none"
     >
       <div
         key={item.id}
         role={item.tone === 'error' || item.tone === 'danger' ? 'alert' : 'status'}
-        className={`pointer-events-auto flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-sm shadow-[0_20px_50px_rgba(0,0,0,0.18)] backdrop-blur-2xl animate-toast-in ${t.box}`}
+        className={`pointer-events-auto flex items-start gap-3 rounded-2xl border px-3.5 py-3 sm:px-4 sm:py-3.5 text-sm shadow-[0_20px_50px_rgba(0,0,0,0.18)] backdrop-blur-2xl animate-toast-in ${t.box}`}
       >
         <Icon size={20} weight="fill" className={`mt-0.5 shrink-0 ${t.icon}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -131,7 +131,7 @@ function ToastViewport({ toasts, onDismiss }) {
           type="button"
           onClick={() => onDismiss(item.id)}
           aria-label="Tutup notifikasi"
-          className="-my-1 -mr-1 h-6 w-6 inline-flex items-center justify-center rounded-lg opacity-70 hover:opacity-100 cursor-pointer transition-opacity"
+          className="-my-1 -mr-1.5 h-8 w-8 sm:h-6 sm:w-6 inline-flex items-center justify-center rounded-lg opacity-70 hover:opacity-100 cursor-pointer transition-opacity shrink-0"
         >
           <X size={14} weight="bold" aria-hidden="true" />
         </button>

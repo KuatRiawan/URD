@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router';
 import {
   CalendarBlank,
   ListBullets,
-  MagnifyingGlass,
   UsersThree
 } from '@phosphor-icons/react';
 import { EmptyState, PaginationBar } from '../../../components/feedback/StateViews.jsx';
@@ -11,6 +10,8 @@ import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { ACTIVITY_STATUS_LABELS } from '../../orders/orderConstants.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { MobileFilterTabs } from '../../../components/ui/MobileFilterTabs.jsx';
+import { SearchInput } from '../../../components/ui/SearchFilterBar.jsx';
 import {
   TableWrapper,
   TableHead,
@@ -127,61 +128,42 @@ export function ScheduleAgendaSection({
     <div className="space-y-3">
       <section className="bg-white dark:bg-[#151821] rounded-2xl border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
       {/* Filter Pills & Pencarian */}
-      <div className="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-          {personal ? <span className="text-sm font-semibold">Penugasan saya ({stats.total})</span> : filterPills.map((pill) => {
-            const active =
-              filterStatus === pill.key ||
-              (pill.key === 'ASSIGNED' && filterStatus === 'CONFIRMED');
-            return (
-              <button
-                key={pill.key}
-                type="button"
-                onClick={() => handleSelectFilter(pill.key)}
-                className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#C81E1E] text-white'
-                    : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.08] dark:hover:bg-white/[0.10]'
-                }`}
-              >
-                <span>{pill.label}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                    active
-                      ? 'bg-white/20 text-white'
-                      : 'bg-black/[0.06] dark:bg-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7]'
-                  }`}
-                >
-                  {pill.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      <div className="px-4 sm:px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {personal ? (
+          <span className="text-sm font-semibold">Penugasan saya ({stats.total})</span>
+        ) : (
+          <MobileFilterTabs
+            role="group"
+            ariaLabel="Filter status jadwal"
+            value={filterStatus === 'CONFIRMED' ? 'ASSIGNED' : filterStatus}
+            onChange={handleSelectFilter}
+            items={filterPills.map((pill) => ({
+              value: pill.key,
+              label: pill.label,
+              count: pill.count
+            }))}
+          />
+        )}
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
-          <div className="relative min-w-0 flex-1 sm:w-64">
-            <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868B]" />
-            <input
-              type="search"
-              aria-label="Cari Booking, unit, klien, atau Inspector"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari unit, PO, klien, Inspector"
-              className="w-full h-9 pl-8 pr-3 text-xs rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/60 dark:bg-white/[0.04] text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] focus:outline-hidden focus:bg-white dark:focus:bg-[#1C1F2B] focus:border-[#C81E1E]"
-            />
-          </div>
+          <SearchInput
+            className="sm:w-64"
+            ariaLabel="Cari Booking, unit, klien, atau Inspector"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Cari unit, PO, klien, Inspector"
+          />
 
           <div
             role="group"
             aria-label="Mode tampilan jadwal"
-            className="inline-flex self-start sm:self-auto rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/70 dark:bg-white/[0.04] p-0.5 shrink-0"
+            className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-[10px] border border-black/[0.10] dark:border-white/[0.12] bg-[#F5F5F7]/70 dark:bg-white/[0.04] p-0.5 shrink-0"
           >
             <button
               type="button"
               onClick={() => setViewMode('list')}
               aria-pressed={viewMode === 'list'}
-              className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 px-2.5 h-10 sm:h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 viewMode === 'list'
                   ? 'bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-white shadow-2xs'
                   : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
@@ -194,7 +176,7 @@ export function ScheduleAgendaSection({
               type="button"
               onClick={() => setViewMode('calendar')}
               aria-pressed={viewMode === 'calendar'}
-              className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 px-2.5 h-10 sm:h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 viewMode === 'calendar'
                   ? 'bg-white dark:bg-[#1C1F2B] text-[#C81E1E] dark:text-rose-400 shadow-2xs'
                   : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'

@@ -13,22 +13,31 @@ export function LoadingState({ message, label, compact = false }) {
     <div
       role="status"
       aria-live="polite"
-      className={`flex flex-col items-center justify-center rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] ${
-        compact ? 'p-5 sm:p-8' : 'p-6 sm:p-10'
-      } text-center shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] animate-fade-in`}
+      className={`rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] ${
+        compact ? 'p-4 sm:p-6' : 'p-5 sm:p-7'
+      } shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] animate-fade-in`}
     >
-      <div className="relative flex items-center justify-center">
+      <div className="flex items-center justify-center gap-2.5 text-center">
         <div
-          className="h-8 w-8 animate-spin rounded-full border-2 border-black/[0.08] dark:border-white/[0.10] border-t-[#C81E1E]"
+          className="h-5 w-5 animate-spin rounded-full border-2 border-black/[0.08] dark:border-white/[0.12] border-t-[#C81E1E] shrink-0"
           aria-hidden="true"
         />
+        <p className="text-xs sm:text-sm font-medium text-[#6E6E73] dark:text-[#98989D]">{text}</p>
       </div>
-      <p className="mt-3 text-sm font-medium text-[#6E6E73] dark:text-[#98989D]">{text}</p>
       {!compact && (
-        <div className="mt-5 w-full max-w-md space-y-2.5 text-left" aria-hidden="true">
-          <div className="urd-skeleton h-3.5 w-3/4 mx-auto" />
-          <div className="urd-skeleton h-3 w-full" />
-          <div className="urd-skeleton h-3 w-5/6 mx-auto" />
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-hidden="true">
+          {[0, 1, 2].map((idx) => (
+            <div
+              key={idx}
+              className={`rounded-xl border border-black/[0.05] dark:border-white/[0.06] p-3.5 space-y-2.5 ${
+                idx === 2 ? 'hidden lg:block' : idx === 1 ? 'hidden sm:block' : ''
+              }`}
+            >
+              <div className="urd-skeleton h-3.5 w-2/3" />
+              <div className="urd-skeleton h-3 w-full" />
+              <div className="urd-skeleton h-3 w-1/2" />
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -77,7 +77,7 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
     locationProvinceId: '',
     locationRegencyId: '',
     contactName: '',
-    contactPosition: 'PIC K3 / HSE',
+    contactPosition: '',
     contactPhone: '',
     contactEmail: '',
     inspectionTypeCode: 'BERKALA',
@@ -361,9 +361,13 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
               }
             : null,
         newLocation:
-          !locationId && (createForm.locationName?.trim() || createForm.locationAddress?.trim())
+          !locationId &&
+          (createForm.locationName?.trim() ||
+            createForm.locationAddress?.trim() ||
+            createForm.locationProvinceId ||
+            createForm.locationRegencyId)
             ? {
-                name: (createForm.locationName?.trim() || createForm.locationAddress?.trim() || 'Lokasi Utama Pabrik / Site').slice(0, 160),
+                name: (createForm.locationName?.trim() || '').slice(0, 160),
                 address: createForm.locationAddress?.trim() || '',
                 provinceId: createForm.locationProvinceId || '',
                 regencyId: createForm.locationRegencyId || ''
@@ -372,8 +376,8 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
         newContact:
           !contactId && (createForm.contactName?.trim() || createForm.contactPhone?.trim() || createForm.contactEmail?.trim())
             ? {
-                name: createForm.contactName?.trim() || 'PIC K3 / Operasional',
-                position: createForm.contactPosition?.trim() || 'PIC K3 / HSE',
+                name: createForm.contactName?.trim() || '',
+                position: createForm.contactPosition?.trim() || '',
                 phone: createForm.contactPhone?.trim() || '',
                 email: createForm.contactEmail?.trim() || ''
               }
@@ -404,7 +408,7 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
         locationProvinceId: '',
         locationRegencyId: '',
         contactName: '',
-        contactPosition: 'PIC K3 / HSE',
+        contactPosition: '',
         contactPhone: '',
         contactEmail: '',
         inspectionTypeCode: 'BERKALA',

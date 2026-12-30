@@ -11,6 +11,25 @@ import { ThemeToggle } from '../ui/ThemeToggle.jsx';
 import { useDialogFocus } from '../ui/useDialogFocus.js';
 import { getInitials } from './SidebarNav.jsx';
 import { resolveActiveSubmenu } from './navConfig.js';
+import { getItemPendingCount, getSubmenuPendingCount } from './MobileBottomNav.jsx';
+
+function DrawerPendingBadge({ count, active = false }) {
+  const num = Number(count || 0);
+  if (num <= 0) return null;
+  const text = num > 99 ? '99+' : String(num);
+  return (
+    <span
+      aria-label={`${num} perlu ditindaklanjuti`}
+      className={`min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold leading-none inline-flex items-center justify-center tabular-nums shrink-0 ${
+        active
+          ? 'bg-white text-[#C81E1E]'
+          : 'bg-[#C81E1E] text-white'
+      }`}
+    >
+      {text}
+    </span>
+  );
+}
 
 export function MobileNavDrawer({
   open,
@@ -18,16 +37,40 @@ export function MobileNavDrawer({
   user,
   moreGroups = [],
   onLogout,
-  onOpenSearch
+  onOpenSearch,
+  pendingDots = {}
 }) {
   const location = useLocation();
   const drawerRef = useRef(null);
   const listRef = useRef(null);
+  const dragStartYRef = useRef(null);
   const lastPathnameRef = useRef(location.pathname);
+  const [dragOffset, setDragOffset] = useState(0);
   const [mobileExpandedKeys, setMobileExpandedKeys] = useState(() => ({
     '/app/orders': true
   }));
   useDialogFocus(open, drawerRef, onClose);
+
+  const handleTouchStart = (e) => {
+    dragStartYRef.current = e.touches?.[0]?.clientY ?? null;
+  };
+  const handleTouchMove = (e) => {
+    if (dragStartYRef.current === null) return;
+    const currentY = e.touches?.[0]?.clientY;
+    if (typeof currentY !== 'number') return;
+    const delta = currentY - dragStartYRef.current;
+    setDragOffset(delta > 0 ? Math.min(220, delta) : 0);
+  };
+  const handleTouchEnd = () => {
+    if (dragStartYRef.current === null) return;
+    dragStartYRef.current = null;
+    if (dragOffset > 70) {
+      setDragOffset(0);
+      onClose?.();
+    } else {
+      setDragOffset(0);
+    }
+  };
 
   // Kunci scroll latar belakang saat drawer terbuka.
   useEffect(() => {
@@ -40,30 +83,29 @@ export function MobileNavDrawer({
     };
   }, [open]);
 
-  // Buka otomatis grup submenu (dan sub-bab bersarang) yang memuat halaman aktif.
+  // Buka otomatis grup submenu yang memuat halaman aktif maupun item yang memiliki badge tindakan.
   useEffect(() => {
     if (!open) return;
     const currentLocation = { pathname: location.pathname, search: location.search };
     const next = {};
     for (const group of moreGroups) {
-      let matched = false;
       for (const item of group.items) {
-        if (item.submenus && currentLocation.pathname.startsWith(item.to)) {
+        if (!item.submenus?.length) continue;
+        const isCurrent = currentLocation.pathname.startsWith(item.to);
+        const hasPending = getItemPendingCount(item, pendingDots) > 0;
+        if (isCurrent || hasPending) {
           next[item.to] = true;
-          const activeSubTo = resolveActiveSubmenu(item.submenus, currentLocation);
+          const activeSubTo = isCurrent ? resolveActiveSubmenu(item.submenus, currentLocation) : null;
           item.submenus.forEach((sub) => {
-            if (sub.submenus?.length && activeSubTo === sub.to) {
+            if (sub.submenus?.length && (activeSubTo === sub.to || getSubmenuPendingCount(sub, pendingDots) > 0)) {
               next[sub.to] = true;
             }
           });
-          matched = true;
-          break;
         }
       }
-      if (matched) break;
     }
     setMobileExpandedKeys(next);
-  }, [open, location.pathname, location.search, moreGroups]);
+  }, [open, location.pathname, location.search, moreGroups, pendingDots]);
 
   // Daftar submenu bisa panjang: gulirkan drawer ke submenu yang sedang aktif.
   useEffect(() => {
@@ -100,15 +142,29 @@ export function MobileNavDrawer({
       {/* Sheet Panel */}
       <div
         ref={drawerRef}
-        className="relative z-10 w-full max-h-[88dvh] flex flex-col rounded-t-[28px] bg-[#F5F5F7] dark:bg-[#151821] border-t border-black/[0.08] dark:border-white/[0.08] shadow-pop overflow-hidden animate-sheet-up"
+        style={dragOffset > 0 ? { transform: `translateY(${dragOffset}px)`, transition: 'none' } : undefined}
+        className="relative z-10 w-full max-h-[88dvh] flex flex-col rounded-t-[24px] bg-[#F5F5F7] dark:bg-[#151821] border-t border-black/[0.08] dark:border-white/[0.08] shadow-pop overflow-hidden animate-sheet-up pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
         {/* Handle Bar */}
-        <div className="flex justify-center pt-3 pb-1 shrink-0">
-          <span className="w-9 h-1 rounded-full bg-black/20 dark:bg-white/20" />
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
+          className="flex justify-center pt-2.5 pb-1 shrink-0 touch-pan-y"
+          aria-hidden="true"
+        >
+          <span className="w-10 h-1 rounded-full bg-black/20 dark:bg-white/25" />
         </div>
 
         {/* Drawer Header: Profil Pengguna & Aksi Cepat */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-black/[0.06] dark:border-white/[0.07] shrink-0">
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
+          className="flex items-center justify-between px-5 py-3 border-b border-black/[0.06] dark:border-white/[0.07] shrink-0"
+        >
           <div className="flex items-center gap-3 min-w-0">
             <span className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full bg-[#C81E1E] text-xs font-bold text-white shadow-2xs overflow-hidden">
               {user?.avatarUrl ? (
@@ -172,12 +228,16 @@ export function MobileNavDrawer({
                   if (hasSubmenus) {
                     const isExpanded = Boolean(mobileExpandedKeys[item.to]);
                     const activeSubmenuTo = resolveActiveSubmenu(item.submenus, location);
+                    const itemPendingCount = getItemPendingCount(item, pendingDots);
                     return (
                       <div key={item.to} className="flex flex-col">
                         <button
                           type="button"
                           onClick={() =>
-                            setMobileExpandedKeys((prev) => (prev[item.to] ? {} : { [item.to]: true }))
+                            setMobileExpandedKeys((prev) => ({
+                              ...prev,
+                              [item.to]: !prev[item.to]
+                            }))
                           }
                           aria-expanded={isExpanded}
                           className={`flex items-center justify-between px-3.5 py-2.5 transition-all select-none min-h-[46px] cursor-pointer ${
@@ -198,13 +258,16 @@ export function MobileNavDrawer({
                             </div>
                             <span className="text-[13px] whitespace-normal break-words text-left leading-snug">{item.label}</span>
                           </div>
-                          <CaretDown
-                            size={15}
-                            weight="bold"
-                            className={`shrink-0 text-[#86868B] transition-transform duration-200 ${
-                              isExpanded ? 'rotate-180' : 'rotate-0'
-                            }`}
-                          />
+                          <div className="flex items-center gap-2 shrink-0">
+                            <DrawerPendingBadge count={itemPendingCount} />
+                            <CaretDown
+                              size={15}
+                              weight="bold"
+                              className={`shrink-0 text-[#86868B] transition-transform duration-200 ${
+                                isExpanded ? 'rotate-180' : 'rotate-0'
+                              }`}
+                            />
+                          </div>
                         </button>
 
                         {isExpanded && (
@@ -228,6 +291,7 @@ export function MobileNavDrawer({
                                 const isNestedExpanded = Boolean(mobileExpandedKeys[sub.to]);
                                 const activeNestedTo = resolveActiveSubmenu(sub.submenus, location);
                                 const hasActiveNestedChild = Boolean(activeNestedTo);
+                                const subPendingCount = getSubmenuPendingCount(sub, pendingDots);
 
                                 return (
                                   <div key={sub.to} className="space-y-0.5">
@@ -245,9 +309,10 @@ export function MobileNavDrawer({
                                         onClick={onClose}
                                         data-submenu-active={isSubActive ? 'true' : undefined}
                                         aria-current={isSubActive && !activeNestedTo ? 'page' : undefined}
-                                        className="flex-1 min-w-0 min-h-11 flex items-center py-2 px-2.5 text-[12px] whitespace-normal break-words text-left leading-snug cursor-pointer"
+                                        className="flex-1 min-w-0 min-h-11 flex items-center justify-between gap-2 py-2 px-2.5 text-[12px] whitespace-normal break-words text-left leading-snug cursor-pointer"
                                       >
-                                        {sub.label}
+                                        <span>{sub.label}</span>
+                                        <DrawerPendingBadge count={subPendingCount} active={isSubActive && !hasActiveNestedChild} />
                                       </Link>
                                       <button
                                         type="button"
@@ -281,6 +346,7 @@ export function MobileNavDrawer({
                                       <div className="ml-3 pl-2.5 border-l border-black/[0.08] dark:border-white/[0.10] space-y-0.5 py-0.5 animate-submenu-in">
                                         {sub.submenus.map((nested) => {
                                           const isNestedActive = activeNestedTo === nested.to;
+                                          const nestedPendingCount = Number(pendingDots[nested.to] || 0);
                                           return (
                                             <Link
                                               key={nested.to}
@@ -288,16 +354,18 @@ export function MobileNavDrawer({
                                               onClick={onClose}
                                               data-submenu-active={isNestedActive ? 'true' : undefined}
                                               aria-current={isNestedActive ? 'page' : undefined}
-                                              className={`flex items-center justify-between py-1.5 px-2.5 rounded-[7px] text-[11.5px] transition-all cursor-pointer ${
+                                              className={`flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-[7px] text-[11.5px] transition-all cursor-pointer ${
                                                 isNestedActive
                                                   ? 'bg-[#C81E1E] text-white font-semibold shadow-xs'
                                                   : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white font-medium'
                                               }`}
                                             >
                                               <span className="whitespace-normal break-words text-left leading-snug">{nested.label}</span>
-                                              {isNestedActive && (
+                                              {nestedPendingCount > 0 ? (
+                                                <DrawerPendingBadge count={nestedPendingCount} active={isNestedActive} />
+                                              ) : isNestedActive ? (
                                                 <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0 ml-1.5" />
-                                              )}
+                                              ) : null}
                                             </Link>
                                           );
                                         })}
@@ -307,6 +375,7 @@ export function MobileNavDrawer({
                                 );
                               }
 
+                              const subPendingCount = Number(pendingDots[sub.to] || 0);
                               return (
                                 <Link
                                   key={sub.to}
@@ -314,16 +383,18 @@ export function MobileNavDrawer({
                                   onClick={onClose}
                                   data-submenu-active={isSubActive ? 'true' : undefined}
                                   aria-current={isSubActive ? 'page' : undefined}
-                                  className={`flex items-center justify-between py-2 px-2.5 rounded-[8px] text-[12px] transition-all cursor-pointer ${
+                                  className={`flex items-center justify-between gap-2 py-2 px-2.5 rounded-[8px] text-[12px] transition-all cursor-pointer ${
                                     isSubActive
                                       ? 'bg-[#C81E1E] text-white font-semibold shadow-xs'
                                       : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white font-medium'
                                   }`}
                                 >
                                   <span>{sub.label}</span>
-                                  {isSubActive && (
+                                  {subPendingCount > 0 ? (
+                                    <DrawerPendingBadge count={subPendingCount} active={isSubActive} />
+                                  ) : isSubActive ? (
                                     <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0 ml-1.5" />
-                                  )}
+                                  ) : null}
                                 </Link>
                               );
                             })}
@@ -333,6 +404,7 @@ export function MobileNavDrawer({
                     );
                   }
 
+                  const directPendingCount = getItemPendingCount(item, pendingDots);
                   return (
                     <NavLink
                       key={item.to}
@@ -354,9 +426,11 @@ export function MobileNavDrawer({
                         <Icon size={17} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
                       </div>
                       <span className="text-[13px] whitespace-normal break-words text-left leading-snug flex-1">{item.label}</span>
-                      {isActive && (
+                      {directPendingCount > 0 ? (
+                        <DrawerPendingBadge count={directPendingCount} />
+                      ) : isActive ? (
                         <span className="h-1.5 w-1.5 rounded-full bg-[#C81E1E] dark:bg-rose-400 mr-1" />
-                      )}
+                      ) : null}
                     </NavLink>
                   );
                 })}

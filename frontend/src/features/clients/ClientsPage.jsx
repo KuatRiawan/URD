@@ -348,6 +348,7 @@ export function ClientsPage() {
               size="md"
               icon={Plus}
               onClick={openCreate}
+              className="w-full sm:w-auto"
             >
               Tambah Klien
             </Button>

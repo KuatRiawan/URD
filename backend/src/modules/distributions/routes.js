@@ -180,7 +180,7 @@ router.get('/', monitor, async (req, res, next) => {
     if (q && q.trim()) {
       params.push(`%${q.trim()}%`);
       whereClauses.push(
-        `(d.document_no ILIKE $${params.length} OR d.tracking_reference ILIKE $${params.length} OR d.recipient_name ILIKE $${params.length} OR o.order_no ILIKE $${params.length} OR o.po_number ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR t.serial_number ILIKE $${params.length})`
+        `(d.document_no ILIKE $${params.length} OR d.tracking_reference ILIKE $${params.length} OR d.recipient_name ILIKE $${params.length} OR o.order_no ILIKE $${params.length} OR o.po_number ILIKE $${params.length} OR c.name ILIKE $${params.length} OR t.name ILIKE $${params.length} OR coalesce(nullif(nullif(btrim(i_sn.general_data->>'serial_number'), ''), '-'), t.serial_number) ILIKE $${params.length})`
       );
     }
 
@@ -192,6 +192,12 @@ router.get('/', monitor, async (req, res, next) => {
        JOIN orders o ON o.id = d.order_id
        JOIN clients c ON c.id = o.client_id
        JOIN test_objects t ON t.id = d.object_id
+       LEFT JOIN LATERAL (
+         SELECT general_data FROM inspections i
+         WHERE i.order_id = d.order_id AND i.object_id = d.object_id
+         ORDER BY i.updated_at DESC, i.created_at DESC
+         LIMIT 1
+       ) i_sn ON true
        ${whereSql}`,
       params
     );
@@ -223,12 +229,19 @@ router.get('/', monitor, async (req, res, next) => {
               s.issuer AS suket_issuer,
               o.order_no, o.po_number,
               c.name AS client_name,
-              t.name AS object_name, t.serial_number,
+              t.name AS object_name,
+              COALESCE(NULLIF(NULLIF(btrim(i_sn.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
               u.full_name AS dispatched_by_name
        FROM tracked_distributions d
        JOIN orders o ON o.id = d.order_id
        JOIN clients c ON c.id = o.client_id
        JOIN test_objects t ON t.id = d.object_id
+       LEFT JOIN LATERAL (
+         SELECT general_data FROM inspections i
+         WHERE i.order_id = d.order_id AND i.object_id = d.object_id
+         ORDER BY i.updated_at DESC, i.created_at DESC
+         LIMIT 1
+       ) i_sn ON true
        LEFT JOIN lhpp_documents l ON d.document_type = 'LHPP' AND l.id = d.document_id
        LEFT JOIN file_attachments src_fa ON src_fa.id = l.source_file_id AND src_fa.deleted_at IS NULL
        LEFT JOIN LATERAL (

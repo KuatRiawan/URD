@@ -8,6 +8,9 @@ import {
 } from '@phosphor-icons/react';
 import { api } from '../../lib/api/axios.js';
 import { extractErrorMessage } from '../../lib/utils/format.js';
+import { MobileFilterTabs } from '../../components/ui/MobileFilterTabs.jsx';
+import { PaginationBar } from '../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../lib/hooks/useClientPagination.js';
 
 function getItemBadge(type) {
   switch (type) {
@@ -64,6 +67,33 @@ export function WorkQueueWidget({ summary }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('ALL');
+
+  const highCount = queue.filter((i) => i.urgency === 'TINGGI').length;
+  const lhppBapCount = queue.filter((i) =>
+    ['LHPP_REVIEW', 'LHPP_AK3_APPROVAL', 'LHPP_REVISION', 'BAP_PROCESSING'].includes(i.type)
+  ).length;
+  const suketDistCount = queue.filter((i) =>
+    ['SUKET_RECORDING', 'SUKET_EXPIRING', 'SUKET_EXPIRATION', 'DOCUMENT_DISTRIBUTION'].includes(i.type)
+  ).length;
+  const issueCount = queue.filter((i) => i.type === 'OPERATIONAL_ISSUE').length;
+
+  const filteredQueue = queue.filter((item) => {
+    if (filter === 'HIGH') return item.urgency === 'TINGGI';
+    if (filter === 'LHPP_BAP') return ['LHPP_REVIEW', 'LHPP_AK3_APPROVAL', 'LHPP_REVISION', 'BAP_PROCESSING'].includes(item.type);
+    if (filter === 'SUKET_DIST') return ['SUKET_RECORDING', 'SUKET_EXPIRING', 'SUKET_EXPIRATION', 'DOCUMENT_DISTRIBUTION'].includes(item.type);
+    if (filter === 'ISSUES') return item.type === 'OPERATIONAL_ISSUE';
+    return true;
+  });
+
+  const queuePagination = useClientPagination(filteredQueue, 6, filter);
+
+  const filterTabItems = [
+    { value: 'ALL', label: 'Semua', count: meta.total },
+    { value: 'HIGH', label: 'Tinggi', count: highCount, tone: 'rose' },
+    ...(lhppBapCount > 0 ? [{ value: 'LHPP_BAP', label: 'LHPP & BAP', count: lhppBapCount, tone: 'purple' }] : []),
+    ...(suketDistCount > 0 ? [{ value: 'SUKET_DIST', label: 'Suket & Distribusi', count: suketDistCount, tone: 'indigo' }] : []),
+    ...(issueCount > 0 ? [{ value: 'ISSUES', label: 'Kendala', count: issueCount, tone: 'rose' }] : [])
+  ];
 
   useEffect(() => {
     let isMounted = true;
@@ -134,27 +164,10 @@ export function WorkQueueWidget({ summary }) {
     );
   }
 
-  const highCount = queue.filter((i) => i.urgency === 'TINGGI').length;
-  const lhppBapCount = queue.filter((i) =>
-    ['LHPP_REVIEW', 'LHPP_AK3_APPROVAL', 'LHPP_REVISION', 'BAP_PROCESSING'].includes(i.type)
-  ).length;
-  const suketDistCount = queue.filter((i) =>
-    ['SUKET_RECORDING', 'SUKET_EXPIRING', 'SUKET_EXPIRATION', 'DOCUMENT_DISTRIBUTION'].includes(i.type)
-  ).length;
-  const issueCount = queue.filter((i) => i.type === 'OPERATIONAL_ISSUE').length;
-
-  const filteredQueue = queue.filter((item) => {
-    if (filter === 'HIGH') return item.urgency === 'TINGGI';
-    if (filter === 'LHPP_BAP') return ['LHPP_REVIEW', 'LHPP_AK3_APPROVAL', 'LHPP_REVISION', 'BAP_PROCESSING'].includes(item.type);
-    if (filter === 'SUKET_DIST') return ['SUKET_RECORDING', 'SUKET_EXPIRING', 'SUKET_EXPIRATION', 'DOCUMENT_DISTRIBUTION'].includes(item.type);
-    if (filter === 'ISSUES') return item.type === 'OPERATIONAL_ISSUE';
-    return true;
-  });
-
   return (
     <>
       <div className="rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151821] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)]">
-        <div className="border-b border-black/[0.06] dark:border-white/[0.07] bg-[#F5F5F7]/60 dark:bg-[#11141C] px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="border-b border-black/[0.06] dark:border-white/[0.07] bg-[#F5F5F7]/60 dark:bg-[#11141C] px-4 sm:px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="h-8 w-8 rounded-xl bg-[#C81E1E]/10 text-[#C81E1E] dark:text-rose-400 inline-flex items-center justify-center shrink-0">
               <ListChecks size={18} weight="bold" aria-hidden="true" />
@@ -164,8 +177,15 @@ export function WorkQueueWidget({ summary }) {
             </h2>
           </div>
 
-          {/* Tab Filter Operasional */}
-          <div className="inline-flex flex-wrap gap-1 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.03] dark:bg-white/[0.05] p-1 text-xs font-semibold">
+          {/* Tab Filter Operasional: pill scroll horizontal di mobile, compact group di desktop */}
+          <MobileFilterTabs
+            className="md:hidden"
+            items={filterTabItems}
+            value={filter}
+            onChange={setFilter}
+            ariaLabel="Filter antrean tindakan"
+          />
+          <div className="hidden md:inline-flex flex-wrap gap-1 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.03] dark:bg-white/[0.05] p-1 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setFilter('ALL')}
@@ -230,13 +250,13 @@ export function WorkQueueWidget({ summary }) {
           </div>
         </div>
 
-        <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-96 overflow-y-auto scrollbar-thin">
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {filteredQueue.length === 0 ? (
             <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs">
               Tidak ada item antrean untuk kategori filter ini.
             </div>
           ) : (
-            filteredQueue.map((item) => {
+            queuePagination.paginatedItems.map((item) => {
               const isHigh = item.urgency === 'TINGGI';
               const badge = getItemBadge(item.type);
 
@@ -284,6 +304,18 @@ export function WorkQueueWidget({ summary }) {
             })
           )}
         </div>
+
+        {filteredQueue.length > 6 && (
+          <div className="border-t border-black/[0.06] dark:border-white/[0.07] px-4 py-3">
+            <PaginationBar
+              page={queuePagination.page}
+              limit={queuePagination.limit}
+              total={queuePagination.total}
+              onPageChange={queuePagination.setPage}
+              itemLabel="antrean"
+            />
+          </div>
+        )}
 
         {meta.truncated && (
           <div className="border-t border-slate-200/90 dark:border-slate-800 bg-amber-50/70 dark:bg-amber-950/20 px-5 py-2.5 text-[11px] font-medium text-amber-900 dark:text-amber-300">

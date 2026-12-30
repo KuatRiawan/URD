@@ -18,7 +18,6 @@ import {
   Plus,
   ShieldCheck,
   Truck,
-  User,
   Users,
   UsersThree,
   WarningCircle,
@@ -26,13 +25,16 @@ import {
   Wrench
 } from '@phosphor-icons/react';
 import { PageHeader } from '../../../components/ui/PageHeader.jsx';
+import { Button } from '../../../components/ui/Button.jsx';
 import { Badge, statusTone } from '../../../components/ui/Badge.jsx';
+import { PaginationBar } from '../../../components/feedback/StateViews.jsx';
+import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { SplineAreaChart } from '../SplineAreaChart.jsx';
 import { IndonesiaMapWidget } from '../IndonesiaMapWidget.jsx';
 import { WorkQueueWidget } from '../WorkQueueWidget.jsx';
-import { formatRelativeTime, ORDER_STATUS_LABELS, ROLE_LABELS, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { formatRelativeTime, ORDER_STATUS_LABELS, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 import { ExecutiveDashboardView } from './ExecutiveDashboardView.jsx';
-import { formatAuditAction, operationalActivities } from '../../../lib/utils/audit.js';
+import { DashboardCalendarCard } from './DashboardCalendarCard.jsx';
 
 const DashboardPoCreator = lazy(() =>
   import('./DashboardPoCreator.jsx').then((module) => ({ default: module.DashboardPoCreator }))
@@ -43,6 +45,8 @@ const DashboardPoCreator = lazy(() =>
  * Membantu Admin Kantor dan Pimpinan melihat kapasitas dan keseimbangan penugasan
  */
 function InspectorWorkloadCard({ workload = [] }) {
+  const workloadPagination = useClientPagination(workload, 6, workload.length);
+
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
       <div className="border-b border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 px-5 py-4 flex items-center justify-between">
@@ -57,13 +61,13 @@ function InspectorWorkloadCard({ workload = [] }) {
         </span>
       </div>
 
-      <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[340px] overflow-y-auto">
+      <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800/80">
         {workload.length === 0 ? (
           <p className="text-xs text-slate-400 dark:text-slate-500 text-center py-6">
             Belum ada data penugasan Ahli K3 tercatat.
           </p>
         ) : (
-          workload.map((insp) => (
+          workloadPagination.paginatedItems.map((insp) => (
             <div key={insp.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
@@ -89,6 +93,18 @@ function InspectorWorkloadCard({ workload = [] }) {
           ))
         )}
       </div>
+
+      {workload.length > 6 && (
+        <div className="border-t border-slate-200/90 dark:border-slate-800 px-4 py-3">
+          <PaginationBar
+            page={workloadPagination.page}
+            limit={workloadPagination.limit}
+            total={workloadPagination.total}
+            onPageChange={workloadPagination.setPage}
+            itemLabel="personel"
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -103,7 +119,6 @@ export function ManagementDashboardView({
 }) {
   const m = data?.metrics || {};
   const [poCreatorOpen, setPoCreatorOpen] = useState(false);
-  const recentOps = operationalActivities(data?.recentActivities);
 
   const role = user?.role;
   const isMarketing = role === 'MARKETING';
@@ -144,26 +159,28 @@ export function ManagementDashboardView({
         title={roleHeader.title}
         subtitle={roleHeader.subtitle}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {['ADMIN_SISTEM', 'MARKETING'].includes(role) && (
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="md"
+                icon={Plus}
                 onClick={() => setPoCreatorOpen(true)}
-                className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-[#C81E1E] px-3.5 text-xs font-bold text-white hover:bg-[#a61717] transition-all shadow-xs cursor-pointer"
+                className="flex-1 sm:flex-initial whitespace-nowrap"
               >
-                <Plus size={16} weight="bold" aria-hidden="true" />
-                <span>Buat Booking Baru</span>
-              </button>
+                Buat Booking Baru
+              </Button>
             )}
             {['ADMIN_SISTEM', 'ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'].includes(role) && (
               <a
                 href={`/api/v1/dashboard/export-recap.csv${period ? `?period=${encodeURIComponent(period)}` : ''}`}
                 aria-label="Unduh Rekap CSV"
                 title="Unduh Rekap CSV"
-                className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-all shadow-2xs"
+                className="min-h-[44px] sm:min-h-0 sm:h-9.5 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-black/[0.09] dark:border-white/[0.10] bg-white dark:bg-[#1E222D] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-[#F5F5F7] dark:hover:bg-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors flex-1 sm:flex-initial whitespace-nowrap"
               >
-                <DownloadSimple size={15} weight="bold" aria-hidden="true" />
-                <span className="hidden sm:inline">Unduh Rekap</span>
+                <DownloadSimple size={15} weight="bold" aria-hidden="true" className="shrink-0" />
+                <span>Unduh Rekap</span>
               </a>
             )}
           </div>
@@ -197,89 +214,88 @@ export function ManagementDashboardView({
         </div>
       )}
 
-      {/* 2. Metis Horizontal Stats Counter Cards (4-column grid) - Role-Tailored */}
-      <section aria-label="Metrik Operasional Utama" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 2. KPI Stats Counter Cards (2x2 di mobile, 4 kolom di desktop) - Role-Tailored */}
+      <section aria-label="Metrik Operasional Utama" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {isMarketing ? (
           <>
             {/* Marketing Card 1: Booking & Order Berjalan */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
-                  <Briefcase size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Booking Berjalan
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                  <Briefcase size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Booking Berjalan
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                    {m.activeOrders || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1.5">
-                    <ArrowUp size={12} weight="bold" />
-                    <span>{m.newOrders || 0} Booking Baru</span>
-                    <span className="text-slate-400 dark:text-slate-600 font-normal">· {m.completedOrders || 0} selesai</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
+                  {m.activeOrders || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1.5 truncate">
+                  <ArrowUp size={11} weight="bold" className="shrink-0" />
+                  <span className="truncate">{m.newOrders || 0} baru · {m.completedOrders || 0} selesai</span>
                 </div>
               </div>
             </div>
 
             {/* Marketing Card 2: Perusahaan Klien Aktif */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0">
-                  <Buildings size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Klien Aktif
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                  <Buildings size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Perusahaan Klien Aktif
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                    {m.activeClients || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5">
-                    <Cube size={13} weight="bold" />
-                    <span>{m.activeObjects || 0} unit alat terdaftar</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
+                  {m.activeClients || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5 truncate">
+                  <Cube size={12} weight="bold" className="shrink-0" />
+                  <span className="truncate">{m.activeObjects || 0} unit alat</span>
                 </div>
               </div>
             </div>
 
             {/* Marketing Card 3: Peluang Repeat Order (Suket <= 30 Hari) */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-rose-500/10 text-[#C81E1E] dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
-                  <Alarm size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Peluang Perpanjangan
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-rose-500/10 text-[#C81E1E] dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
+                  <Alarm size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Peluang Perpanjangan
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-tight">
-                    {m.suketExpiring30d || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1 mt-1.5">
-                    <span>Suket habis &le; 30 hari (Urgensi)</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-tight">
+                  {m.suketExpiring30d || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-rose-600 dark:text-rose-400 mt-1.5 truncate">
+                  Habis &le; 30 hari
                 </div>
               </div>
             </div>
 
             {/* Marketing Card 4: Prospek Perpanjangan (Suket <= 90 Hari) */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
-                  <Certificate size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Prospek Suket Habis
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+                  <Certificate size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Prospek Suket Habis
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-tight">
-                    {m.suketExpiring90d || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1.5">
-                    <span>Jatuh tempo &le; 90 hari</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-tight">
+                  {m.suketExpiring90d || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400 mt-1.5 truncate">
+                  Tempo &le; 90 hari
                 </div>
               </div>
             </div>
@@ -289,47 +305,47 @@ export function ManagementDashboardView({
             {/* Admin Kantor Card 1: Booking Menunggu Jadwal */}
             <Link
               to="/app/schedule"
-              className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer block"
+              className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer flex flex-col justify-between gap-2"
             >
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <CalendarCheck size={22} weight="bold" aria-hidden="true" />
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] leading-tight line-clamp-2">
+                  Booking Menunggu Jadwal
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <CalendarCheck size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] mb-0.5">
-                    Booking Menunggu Jadwal
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
-                    {m.newOrders || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-1.5">
-                    <span>{m.activeOrders || 0} Booking berjalan</span>
-                    <ArrowRight size={12} weight="bold" className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-bold text-[#1D1D1F] dark:text-[#F5F5F7] tabular-nums leading-none tracking-[-0.02em]">
+                  {m.newOrders || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-1.5 truncate">
+                  <span className="truncate">{m.activeOrders || 0} Booking berjalan</span>
+                  <ArrowRight size={12} weight="bold" className="hidden sm:inline opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0" />
                 </div>
               </div>
             </Link>
 
-            {/* Admin Kantor Card 2: Berita Acara (BAP) */}
+            {/* Admin Kantor Card 2: Unit Sedang Diperiksa */}
             <Link
               to="/app/bap"
-              className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer block"
+              className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer flex flex-col justify-between gap-2"
             >
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Wrench size={22} weight="bold" aria-hidden="true" />
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] leading-tight line-clamp-2">
+                  Unit Sedang Diperiksa
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Wrench size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] mb-0.5">
-                    Unit Sedang Diperiksa
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-[-0.02em]">
-                    {m.inspectingUnits || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5">
-                    <span>{m.waitingInspectionUnits || 0} unit antre</span>
-                    <ArrowRight size={12} weight="bold" className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-[-0.02em]">
+                  {m.inspectingUnits || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5 truncate">
+                  <span className="truncate">{m.waitingInspectionUnits || 0} unit antre</span>
+                  <ArrowRight size={12} weight="bold" className="hidden sm:inline opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0" />
                 </div>
               </div>
             </Link>
@@ -337,48 +353,48 @@ export function ManagementDashboardView({
             {/* Admin Kantor Card 3: Antrean QC LHPP */}
             <Link
               to="/app/lhpp?status=MENUNGGU_REVIEW_ADMIN"
-              className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer block"
+              className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer flex flex-col justify-between gap-2"
             >
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-xl bg-[#C81E1E]/10 text-[#C81E1E] dark:text-rose-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <HourglassMedium size={22} weight="bold" aria-hidden="true" />
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] leading-tight line-clamp-2">
+                  Antrean Pemeriksaan LHPP
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-[#C81E1E]/10 text-[#C81E1E] dark:text-rose-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <HourglassMedium size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] mb-0.5">
-                    Antrean Pemeriksaan LHPP
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-bold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-[-0.02em]">
-                    {m.lhppWaitingReview || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5">
-                    <span className="text-amber-600 font-bold">{m.revisionUnits || 0} revisi</span>
-                    <span>· {m.lhppPublished || 0} terbit</span>
-                    <ArrowRight size={12} weight="bold" className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-bold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-[-0.02em]">
+                  {m.lhppWaitingReview || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5 truncate">
+                  <span className="text-amber-600 font-bold shrink-0">{m.revisionUnits || 0} revisi</span>
+                  <span className="truncate">· {m.lhppPublished || 0} terbit</span>
+                  <ArrowRight size={12} weight="bold" className="hidden sm:inline opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0" />
                 </div>
               </div>
             </Link>
 
-            {/* Admin Kantor Card 4: Berkas Siap Kirim (BAST) */}
+            {/* Admin Kantor Card 4: Suket Siap Kirim */}
             <Link
-              to="/app/distributions?status=SIAP_DIKIRIM"
-              className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer block"
+              to="/app/suket?stage=SIAP_KIRIM"
+              className="group bg-white dark:bg-[#151821] border border-black/[0.06] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.03)] hover:border-black/[0.14] dark:hover:border-white/[0.14] transition-all cursor-pointer flex flex-col justify-between gap-2"
             >
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Truck size={22} weight="bold" aria-hidden="true" />
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] leading-tight line-clamp-2">
+                  Suket Siap Kirim Klien
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Truck size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] mb-0.5">
-                    Berkas Siap Kirim (BAST)
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-[-0.02em]">
-                    {m.documentPipeline?.dist_pending ?? m.docsPendingDelivery ?? 0}
-                  </div>
-                  <div className="text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5">
-                    <span>{m.documentPipeline?.dist_dispatched ?? m.docsDispatched ?? 0} terkirim</span>
-                    <ArrowRight size={12} weight="bold" className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-[-0.02em]">
+                  {m.suketReadyToSend ?? m.documentPipeline?.suket_ready_to_send ?? m.documentPipeline?.dist_pending ?? m.docsPendingDelivery ?? 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-[#6E6E73] dark:text-[#98989D] flex items-center gap-1 mt-1.5 truncate">
+                  <span className="truncate">{m.suketUnpaid ?? m.documentPipeline?.suket_unpaid ?? 0} belum bayar</span>
+                  <ArrowRight size={12} weight="bold" className="hidden sm:inline opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all shrink-0" />
                 </div>
               </div>
             </Link>
@@ -386,84 +402,82 @@ export function ManagementDashboardView({
         ) : isPimpinan ? (
           <>
             {/* Pimpinan Card 1: Total Volume Booking */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
-                  <Briefcase size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Total Booking
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                  <Briefcase size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Total Volume Booking
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                    {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)}
-                  </div>
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5">
-                    <span className="text-blue-600 font-bold">{m.activeOrders || 0} Berjalan</span>
-                    <span>·</span>
-                    <span className="text-emerald-600 font-bold">{m.completedOrders || 0} Selesai</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
+                  {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 mt-1.5 truncate">
+                  <span className="text-blue-600 font-bold">{m.activeOrders || 0}</span> jalan · <span className="text-emerald-600 font-bold">{m.completedOrders || 0}</span> selesai
                 </div>
               </div>
             </div>
 
             {/* Pimpinan Card 2: Efisiensi SLA Penyelesaian */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                  <Clock size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Rata-Rata SLA
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                  <Clock size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Rata-Rata Waktu Penyelesaian
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-tight">
-                    {m.avgCompletionHours ? `${m.avgCompletionHours} Jam` : '24 Jam'}
-                  </div>
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5">
-                    <span>Waktu siklus Booking hingga selesai</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-tight">
+                  {m.avgCompletionHours ? `${m.avgCompletionHours} Jam` : '24 Jam'}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 mt-1.5 truncate">
+                  Siklus Booking
                 </div>
               </div>
             </div>
 
             {/* Pimpinan Card 3: Unit Alat Tersertifikasi */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0">
-                  <CheckCircle size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Unit Tersertifikasi
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                  <CheckCircle size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Unit Alat Tersertifikasi
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums leading-none tracking-tight">
-                    {m.completedUnits || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5">
-                    <span>Dari {m.totalUnits || m.activeObjects || 0} unit terdaftar</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums leading-none tracking-tight">
+                  {m.completedUnits || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 mt-1.5 truncate">
+                  Dari {m.totalUnits || m.activeObjects || 0} unit
                 </div>
               </div>
             </div>
 
             {/* Pimpinan Card 4: Kepatuhan Suket K3 */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
-                  <ShieldCheck size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Kepatuhan Suket
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+                  <ShieldCheck size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Kepatuhan Suket K3
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-tight">
-                    {m.suketPublished || m.documentPipeline?.suket_published || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1 mt-1.5">
-                    <Alarm size={13} weight="bold" />
-                    <span>{m.suketExpiring30d || 0} unit habis &le; 30 hari</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums leading-none tracking-tight">
+                  {m.suketPublished || m.documentPipeline?.suket_published || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1 mt-1.5 truncate">
+                  <Alarm size={12} weight="bold" className="shrink-0" />
+                  <span className="truncate">{m.suketExpiring30d || 0} habis &le; 30 hr</span>
                 </div>
               </div>
             </div>
@@ -471,83 +485,83 @@ export function ManagementDashboardView({
         ) : (
           <>
             {/* Admin Sistem Card 1: Total Order Masuk */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
-                  <Briefcase size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Total Booking
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                  <Briefcase size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Total Booking Masuk
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                    {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)}
-                  </div>
-                  <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1.5">
-                    <ArrowUp size={12} weight="bold" />
-                    <span>{m.activeOrders || 0} aktif berjalan</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
+                  {m.totalOrders || (m.activeOrders || 0) + (m.completedOrders || 0)}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1.5 truncate">
+                  <ArrowUp size={11} weight="bold" className="shrink-0" />
+                  <span className="truncate">{m.activeOrders || 0} aktif</span>
                 </div>
               </div>
             </div>
 
             {/* Admin Sistem Card 2: Basis Data Objek Uji */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0">
-                  <Cube size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Objek Uji
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                  <Cube size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Basis Data Objek Uji
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
-                    {m.activeObjects || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5">
-                    <UsersThree size={13} weight="bold" />
-                    <span>{m.activeClients || 0} Perusahaan Klien</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums leading-none tracking-tight">
+                  {m.activeObjects || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5 truncate">
+                  <UsersThree size={12} weight="bold" className="shrink-0" />
+                  <span className="truncate">{m.activeClients || 0} klien</span>
                 </div>
               </div>
             </div>
 
             {/* Admin Sistem Card 3: Dokumen LHPP Terbit */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                  <FileText size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  LHPP Terbit
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                  <FileText size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Dokumen LHPP Terbit
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-tight">
-                    {m.lhppPublished || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1 mt-1.5">
-                    <span>{m.lhppWaitingReview || 0} menunggu pemeriksaan QC</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-none tracking-tight">
+                  {m.lhppPublished || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-400 mt-1.5 truncate">
+                  {m.lhppWaitingReview || 0} tunggu QC
                 </div>
               </div>
             </div>
 
             {/* Admin Sistem Card 4: Kendala Operasional */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
-              <div className="flex items-center">
-                <div className="h-11 w-11 rounded-lg bg-rose-500/10 text-[#C81E1E] dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
-                  <WarningOctagon size={22} weight="bold" aria-hidden="true" />
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all flex flex-col justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 leading-tight line-clamp-2">
+                  Kendala Aktif
+                </p>
+                <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-rose-500/10 text-[#C81E1E] dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
+                  <WarningOctagon size={16} className="sm:w-5 sm:h-5" weight="bold" aria-hidden="true" />
                 </div>
-                <div className="flex-1 min-w-0 ms-3.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                    Kendala Operasional
-                  </p>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-tight">
-                    {m.openIssues || 0}
-                  </div>
-                  <div className="text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1 mt-1.5">
-                    <span>{m.highPriorityIssues || 0} isu prioritas tinggi</span>
-                  </div>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-[#C81E1E] dark:text-rose-400 tabular-nums leading-none tracking-tight">
+                  {m.openIssues || 0}
+                </div>
+                <div className="text-[11px] sm:text-xs font-semibold text-rose-600 dark:text-rose-400 mt-1.5 truncate">
+                  {m.highPriorityIssues || 0} prioritas tinggi
                 </div>
               </div>
             </div>
@@ -726,12 +740,12 @@ export function ManagementDashboardView({
                   <p className="text-[9px] text-slate-400 mt-0.5">tercatat</p>
                 </Link>
                 <Link
-                  to="/app/distributions?status=SIAP_DIKIRIM"
+                  to="/app/suket?stage=SIAP_KIRIM"
                   className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 hover:border-emerald-400 dark:hover:border-emerald-600 hover:shadow-2xs transition-all block cursor-pointer"
                 >
                   <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">Siap Kirim</p>
-                  <p className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{m.docsPendingDelivery || 0}</p>
-                  <p className="text-[9px] text-slate-400 mt-0.5">{m.docsDispatched || 0} terkirim</p>
+                  <p className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{m.suketReadyToSend ?? m.docsPendingDelivery ?? 0}</p>
+                  <p className="text-[9px] text-slate-400 mt-0.5">{m.suketUnpaid || 0} belum bayar</p>
                 </Link>
               </div>
             </div>
@@ -985,69 +999,30 @@ export function ManagementDashboardView({
                     <ArrowRight size={13} weight="bold" />
                   </Link>
                   <Link
-                    to="/app/suket"
+                    to="/app/suket?stage=SIAP_AJUKAN"
                     className="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/60 dark:bg-purple-950/20 text-xs font-bold text-purple-700 dark:text-purple-400 hover:bg-purple-100/70 transition-colors"
                   >
                     <span className="flex items-center gap-2">
                       <ShieldCheck size={15} weight="bold" />
-                      <span>Registri Suket Disnaker</span>
+                      <span>Suket &amp; Pengiriman</span>
                     </span>
                     <ArrowRight size={13} weight="bold" />
                   </Link>
                   <Link
-                    to="/app/distributions"
+                    to="/app/suket?stage=SIAP_KIRIM"
                     className="w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/20 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100/70 transition-colors"
                   >
                     <span className="flex items-center gap-2">
                       <Truck size={15} weight="bold" />
-                      <span>Distribusi Berkas &amp; BAST</span>
+                      <span>Kirim Suket &amp; BAST</span>
                     </span>
                     <ArrowRight size={13} weight="bold" />
                   </Link>
                 </div>
               </div>
 
-              {/* Log Aktivitas Terkini */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-                <div className="border-b border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 px-5 py-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Clock size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                      Log Aktivitas Terkini
-                    </h2>
-                  </div>
-                  <span className="text-[11px] font-medium text-slate-400">
-                    {recentOps.length} entri
-                  </span>
-                </div>
-
-                <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[360px] overflow-y-auto">
-                  {recentOps.length === 0 ? (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 text-center py-6">
-                      Belum ada aktivitas operasional terbaru.
-                    </p>
-                  ) : (
-                    recentOps.map((act) => (
-                      <div key={act.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start gap-3">
-                        <div className="h-7 w-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 shrink-0 mt-0.5">
-                          <User size={13} weight="bold" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                            {formatAuditAction(act.action)}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                            {act.user_name || 'Sistem'} · {ROLE_LABELS[act.user_role] || act.user_role || '-'}
-                          </p>
-                          <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
-                            {formatRelativeTime(act.created_at)}
-                          </p>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+              {/* Kalender Penjadwalan */}
+              <DashboardCalendarCard actionLabel="Buka Jadwal" />
             </>
           ) : isPimpinan ? (
             <>
@@ -1099,47 +1074,8 @@ export function ManagementDashboardView({
                 </div>
               </div>
 
-              {/* Log Aktivitas Terkini */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-                <div className="border-b border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 px-5 py-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Clock size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                      Log Aktivitas Terkini
-                    </h2>
-                  </div>
-                  <span className="text-[11px] font-medium text-slate-400">
-                    {recentOps.length} entri
-                  </span>
-                </div>
-
-                <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[360px] overflow-y-auto">
-                  {recentOps.length === 0 ? (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 text-center py-6">
-                      Belum ada aktivitas operasional tercatat.
-                    </p>
-                  ) : (
-                    recentOps.map((act) => (
-                      <div key={act.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start gap-3">
-                        <div className="h-7 w-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 shrink-0 mt-0.5">
-                          <User size={13} weight="bold" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                            {formatAuditAction(act.action)}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                            {act.user_name || 'Sistem'} · {ROLE_LABELS[act.user_role] || act.user_role || '-'}
-                          </p>
-                          <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
-                            {formatRelativeTime(act.created_at)}
-                          </p>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+              {/* Kalender Penjadwalan */}
+              <DashboardCalendarCard actionLabel="Lihat Jadwal" />
             </>
           ) : (
             <>
@@ -1185,47 +1121,8 @@ export function ManagementDashboardView({
               {/* Beban Kerja Ahli K3 */}
               <InspectorWorkloadCard workload={data?.inspectorWorkload || []} />
 
-              {/* Log Aktivitas Terkini */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-                <div className="border-b border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 px-5 py-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Clock size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                      Log Aktivitas Terkini
-                    </h2>
-                  </div>
-                  <span className="text-[11px] font-medium text-slate-400">
-                    {recentOps.length} entri
-                  </span>
-                </div>
-
-                <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[340px] overflow-y-auto">
-                  {recentOps.length === 0 ? (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 text-center py-6">
-                      Belum ada aktivitas tercatat hari ini.
-                    </p>
-                  ) : (
-                    recentOps.map((act) => (
-                      <div key={act.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start gap-3">
-                        <div className="h-7 w-7 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 shrink-0 mt-0.5">
-                          <User size={13} weight="bold" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                            {formatAuditAction(act.action)}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                            {act.user_name || 'Sistem'} · {ROLE_LABELS[act.user_role] || act.user_role || '-'}
-                          </p>
-                          <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
-                            {formatRelativeTime(act.created_at)}
-                          </p>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+              {/* Kalender Penjadwalan */}
+              <DashboardCalendarCard actionLabel="Buka Jadwal" />
             </>
           )}
         </div>

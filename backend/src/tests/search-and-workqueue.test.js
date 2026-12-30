@@ -282,7 +282,7 @@ describe('Search and Work Queue API Modules', () => {
     expect(pendingSuket.objectId).toBe('object-pending-1');
     expect(pendingSuket.lhppNo).toBe('LHPP/2026/001');
     expect(pendingSuket.link).toBe(
-      '/app/suket?view=register&lhppId=lhpp-pending-1&objectId=object-pending-1'
+      '/app/suket?stage=SIAP_AJUKAN&lhppId=lhpp-pending-1&objectId=object-pending-1'
     );
 
     querySpy.mockRestore();

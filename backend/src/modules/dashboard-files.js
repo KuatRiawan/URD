@@ -795,6 +795,8 @@ router.get('/summary', async (req, res, next) => {
           (SELECT count(*)::int FROM lhpp_documents WHERE status IN (${publishedLhppSql})) AS lhpp_published,
           (SELECT count(*)::int FROM suket_documents WHERE status = 'TERBIT') AS suket_published,
           (SELECT count(*)::int FROM suket_documents WHERE status IN ('BERKAS_DISIAPKAN', 'PERLU_PERBAIKAN')) AS suket_draft,
+          (SELECT count(*)::int FROM suket_documents WHERE status = 'TERBIT' AND distribution_status = 'BELUM_DIKIRIM' AND COALESCE(payment_status, 'BELUM_BAYAR') = 'BELUM_BAYAR') AS suket_unpaid,
+          (SELECT count(*)::int FROM suket_documents WHERE status = 'TERBIT' AND distribution_status = 'BELUM_DIKIRIM' AND payment_status = 'SUDAH_DIBAYAR') AS suket_ready_to_send,
           (SELECT count(*)::int FROM tracked_distributions WHERE status IN ('BELUM_DIKIRIM', 'SIAP_DIKIRIM', 'PERLU_KIRIM_ULANG')) AS dist_pending,
           (SELECT count(*)::int FROM tracked_distributions WHERE status = 'DIKIRIM') AS dist_dispatched,
           (SELECT count(*)::int FROM tracked_distributions WHERE status = 'DITERIMA') AS dist_received,
@@ -1021,6 +1023,8 @@ router.get('/summary', async (req, res, next) => {
         distPending: documentPipelineRes?.rows?.[0]?.dist_pending || 0,
         suketDraft: documentPipelineRes?.rows?.[0]?.suket_draft || 0,
         suketUnregistered: documentPipelineRes?.rows?.[0]?.suket_unregistered || 0,
+        suketUnpaid: documentPipelineRes?.rows?.[0]?.suket_unpaid || 0,
+        suketReadyToSend: documentPipelineRes?.rows?.[0]?.suket_ready_to_send || 0,
         awaitingScheduleOrders: documentPipelineRes?.rows?.[0]?.awaiting_schedule || 0,
         unassignedSchedules: documentPipelineRes?.rows?.[0]?.unassigned_schedules || 0,
         suketExpiring30d: expiringCounts.rows[0].within_30_days,
@@ -1405,7 +1409,7 @@ router.get('/work-queue', async (req, res, next) => {
           actionLabel: isPimpinan ? 'Pantau Suket' : 'Catat Suket',
           link: isPimpinan
             ? `/app/suket?lhppId=${encodeURIComponent(r.lhpp_id)}`
-            : `/app/suket?view=register&lhppId=${encodeURIComponent(r.lhpp_id)}&objectId=${encodeURIComponent(r.object_id)}`
+            : `/app/suket?stage=SIAP_AJUKAN&lhppId=${encodeURIComponent(r.lhpp_id)}&objectId=${encodeURIComponent(r.object_id)}`
         });
       }
     }

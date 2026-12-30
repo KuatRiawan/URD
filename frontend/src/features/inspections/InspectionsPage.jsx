@@ -320,7 +320,7 @@ export function InspectionsPage() {
         }
         actions={
           isInspector ? (
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
               <Button
                 type="button"
                 variant="secondary"
@@ -328,6 +328,7 @@ export function InspectionsPage() {
                 icon={CloudCheck}
                 onClick={() => setSyncDrawerOpen(true)}
                 title="Kelola draf offline dan antrean sinkronisasi"
+                className="w-full sm:w-auto"
               >
                 Offline &amp; Sinkronisasi
               </Button>
@@ -337,6 +338,7 @@ export function InspectionsPage() {
                 size="md"
                 icon={Plus}
                 onClick={() => setStartModalOpen(true)}
+                className="w-full sm:w-auto"
               >
                 Mulai Inspeksi Baru
               </Button>

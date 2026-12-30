@@ -10,8 +10,11 @@ import {
 import { Button } from '../../../components/ui/Button.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 
+import { cleanFactualText } from '../utils/factualDataUmum.js';
+
 export function InspectionHeaderSection({
   activeDetail,
+  draftGeneralData,
   actions,
   user,
   onDownloadDocx,
@@ -21,6 +24,10 @@ export function InspectionHeaderSection({
   const inspection = activeDetail?.inspection || {};
   const isFinal = inspection.status === 'TERKIRIM';
   const isAdminKantor = ['ADMIN_KANTOR', 'ADMIN_SISTEM'].includes(user?.role);
+  const liveSerial =
+    draftGeneralData && Object.hasOwn(draftGeneralData, 'serial_number')
+      ? cleanFactualText(draftGeneralData.serial_number)
+      : cleanFactualText(inspection.serial_number);
 
   const REVISION_SECTIONS = [
     'Data Umum & Identitas Alat',
@@ -69,7 +76,7 @@ export function InspectionHeaderSection({
                 {inspection.equipment_type_name || inspection.object_name || 'Peralatan Riksa Uji'}
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
-                No. Seri: {inspection.serial_number || '-'}
+                No. Seri: {liveSerial || '-'}
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${

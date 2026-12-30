@@ -585,14 +585,14 @@ html.dark * {
 }
 
 .urd-skeleton {
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.05) 25%, rgba(0, 0, 0, 0.09) 37%, rgba(0, 0, 0, 0.05) 63%);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.06) 25%, rgba(0, 0, 0, 0.12) 37%, rgba(0, 0, 0, 0.06) 63%);
   background-size: 200% 100%;
-  animation: urd-shimmer 1.5s ease-in-out infinite;
+  animation: urd-shimmer 1.4s ease-in-out infinite;
   border-radius: 8px;
 }
 
 html.dark .urd-skeleton {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.11) 37%, rgba(255, 255, 255, 0.05) 63%);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 25%, rgba(255, 255, 255, 0.14) 37%, rgba(255, 255, 255, 0.06) 63%);
   background-size: 200% 100%;
 }
 
@@ -619,7 +619,7 @@ html.dark .urd-skeleton {
   }
 }
 
-/* Aksi header halaman: ramah sentuh (>= 44px) di mobile, ringkas (36px) di desktop */
+/* Aksi header halaman: ramah sentuh (>= 44px) di mobile, ringkas (38px) di desktop */
 .urd-page-actions>button,
 .urd-page-actions>a>button,
 .urd-page-actions>a {
@@ -633,7 +633,7 @@ html.dark .urd-skeleton {
   .urd-page-actions>button,
   .urd-page-actions>a>button,
   .urd-page-actions>a {
-    min-height: 36px;
+    min-height: 38px;
   }
 }
 
@@ -643,9 +643,9 @@ html.dark .urd-skeleton {
   padding-left: 14px;
   padding-right: 14px;
 }
-/* Jaga bidang input tetap terbaca tanpa pembesaran otomatis di ponsel. */
+/* Jaga ukuran font input konsisten dengan skala UI mobile (13px). */
 @media (max-width: 639px) {
-  .urd-button {
+  .urd-button:not([data-compact-chip]) {
     min-height: 44px;
     height: auto;
     padding-block: 0.5rem;
@@ -655,7 +655,8 @@ html.dark .urd-skeleton {
     min-height: 44px;
     min-width: 0;
     max-width: 100%;
-    font-size: 16px;
+    font-size: 13px;
+    line-height: 1.35;
   }
 
   .urd-sidebar-transition {
@@ -674,7 +675,7 @@ html.dark .urd-skeleton {
 }
 
 @media (max-width: 639px) {
-  :is(header, nav, main, footer, [role="dialog"]) :is(button, a[href]):not(.sr-only) {
+  :is(header, nav, main, footer, [role="dialog"]) :is(button, a[href]):not(.sr-only):not([data-calendar-day]):not([data-compact-chip]) {
     min-height: 44px;
     min-width: 44px;
   }

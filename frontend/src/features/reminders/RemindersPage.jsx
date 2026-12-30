@@ -189,12 +189,12 @@ export function RemindersPage() {
         title={isPimpinan ? 'Masa Berlaku Suket' : 'Pengingat Suket Klien'}
         subtitle={`${TAB_TITLES[activeTab] || 'Jatuh Tempo Suket'} · Jendela ${daysWindow} hari`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <select
               aria-label="Jendela Hari Pengingat"
               value={daysWindow}
               onChange={(e) => setDaysWindow(Number(e.target.value))}
-              className="h-9 rounded-xl border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#1C1F2B] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-slate-400"
+              className="h-11 sm:h-9.5 flex-1 sm:flex-initial rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-white dark:bg-[#1C1F2B] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-slate-400"
             >
               <option value={30}>30 Hari</option>
               <option value={60}>60 Hari</option>
@@ -211,6 +211,7 @@ export function RemindersPage() {
                 loading={submitting}
                 icon={BellRinging}
                 onClick={handleRunDispatch}
+                className="flex-1 sm:flex-initial whitespace-nowrap"
               >
                 Kirim Pengingat
               </Button>

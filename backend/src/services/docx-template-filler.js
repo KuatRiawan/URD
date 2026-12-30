@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { cleanFactualText, pickGeneralField, stripUnitOrderSuffix } from '../utils/factual-data.js';
 
 /**
  * Katalog placeholder resmi untuk Template Word (.docx) kustom URD.
@@ -336,39 +337,48 @@ export async function fillDocxTemplateBuffer(
   const gd = data.general_data && typeof data.general_data === 'object' ? data.general_data : {};
   const photos = Array.isArray(data.photos) ? data.photos : [];
 
-  const clientName = String(gd.owner_name ?? data.client_name ?? data.customer_name ?? data.company_name ?? '').trim();
-  const clientAddress = String(gd.owner_address ?? data.client_address ?? data.company_address ?? '').trim();
-  const userName = String(gd.user_name ?? data.user_name ?? data.location_name ?? clientName ?? '').trim();
-  const userAddress = String(gd.user_address ?? data.user_address ?? data.location_address ?? clientAddress ?? '').trim();
-  const picName = String(gd.pic_name ?? data.pic_name ?? data.contact_name ?? '').trim();
-  const location = String(gd.install_location ?? data.install_location ?? data.location ?? '').trim();
-  const equipmentName = String(
-    gd.equipment_type ?? data.equipment_type_override ?? data.equipment_subtype_name ?? data.equipment_type_name ?? data.object_name ?? ''
-  ).trim();
-  const serialNo = String(gd.serial_number ?? data.serial_number ?? data.no_seri ?? '').trim();
-  const brand = String(gd.brand ?? data.brand ?? '').trim();
-  const model = String(gd.model ?? data.model ?? '').trim();
-  const brandModel = String(gd.brand_model ?? data.brand_model ?? ([brand, model].filter(Boolean).join(' / ') || '')).trim();
-  const yearStr = String(gd.manufacture_year ?? data.manufacture_year ?? data.year ?? '').trim();
-  const rawCapacity = String(gd.capacity ?? data.capacity ?? '').trim();
-  const capacityUnit = String(gd.capacity_unit ?? data.capacity_unit ?? '').trim();
+  const clientName = pickGeneralField(gd.owner_name, data.client_name, data.customer_name, data.company_name);
+  const clientAddress = pickGeneralField(gd.owner_address, data.client_address, data.company_address);
+  const userName = pickGeneralField(gd.user_name, data.user_name);
+  const userAddress = pickGeneralField(gd.user_address, data.user_address, data.location_address);
+  const picName = pickGeneralField(gd.pic_name, data.pic_name, data.contact_name);
+  const location = pickGeneralField(gd.install_location, data.install_location, data.location);
+  const equipmentName =
+    cleanFactualText(gd.equipment_type) ||
+    cleanFactualText(data.equipment_type_override) ||
+    stripUnitOrderSuffix(data.equipment_subtype_name || data.equipment_type_name || data.object_name) ||
+    '-';
+  const serialNo = pickGeneralField(gd.serial_number, data.serial_number, data.no_seri);
+  const brand = cleanFactualText(gd.brand ?? data.brand);
+  const model = cleanFactualText(gd.model ?? data.model);
+  const brandModel =
+    cleanFactualText(gd.brand_model ?? data.brand_model) ||
+    [brand, model].filter(Boolean).join(' / ') ||
+    '-';
+  const yearStr = pickGeneralField(gd.manufacture_year, data.manufacture_year, data.year);
+  const rawCapacity = cleanFactualText(gd.capacity ?? data.capacity);
+  const capacityUnit = cleanFactualText(gd.capacity_unit ?? data.capacity_unit);
   const capacityStr = rawCapacity
     ? /[a-zA-Z]/.test(rawCapacity)
       ? rawCapacity
       : [rawCapacity, capacityUnit].filter(Boolean).join(' ')
-    : '';
-  const standardUsed = String(gd.standard_used ?? data.standard_used ?? data.template_regulation_reference ?? '').trim();
-  const usagePurpose = String(gd.usage_purpose ?? data.usage_purpose ?? '').trim();
-  const inspDateRaw = gd.inspection_date ?? data.inspection_date ?? data.inspected_at ?? '';
-  const inspDateStr = formatDateIndo(inspDateRaw) || '';
-  const reInspDateStr = addYear(inspDateRaw, 1) || '';
+    : '-';
+  const standardUsed = pickGeneralField(gd.standard_used, data.standard_used, data.template_regulation_reference);
+  const usagePurpose = pickGeneralField(gd.usage_purpose, data.usage_purpose);
+  const inspDateRaw = cleanFactualText(gd.inspection_date ?? data.inspection_date ?? data.inspected_at);
+  const inspDateStr = inspDateRaw ? formatDateIndo(inspDateRaw) || '-' : '-';
+  const reInspDateStr = inspDateRaw ? addYear(inspDateRaw, 1) || '-' : '-';
   const inspDateObj = inspDateRaw ? new Date(inspDateRaw) : new Date();
   const coverYear = !Number.isNaN(inspDateObj.getTime()) ? String(inspDateObj.getFullYear()) : String(new Date().getFullYear());
-  const inspTypeLabel = String(
-    gd.inspection_type ?? data.inspection_type_override ?? data.inspection_type_name ?? data.inspection_type_code ?? data.inspection_type ?? ''
-  ).trim();
-  const permitNo = String(gd.previous_permit_no ?? data.previous_permit_no ?? '').trim();
-  const inspectedBy = String(gd.inspected_by ?? data.inspected_by ?? companyProfile?.company_name ?? 'PT UPAYA RIKSA DAYA').trim();
+  const inspTypeLabel = pickGeneralField(
+    gd.inspection_type,
+    data.inspection_type_override,
+    data.inspection_type_name,
+    data.inspection_type_code,
+    data.inspection_type
+  );
+  const permitNo = pickGeneralField(gd.previous_permit_no, data.previous_permit_no);
+  const inspectedBy = pickGeneralField(gd.inspected_by, data.inspected_by, companyProfile?.company_name, 'PT UPAYA RIKSA DAYA');
 
   const textMap = {
     pemilik: clientName,

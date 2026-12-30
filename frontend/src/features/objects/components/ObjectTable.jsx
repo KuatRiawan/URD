@@ -1,6 +1,5 @@
-import { ArrowsClockwise, Cube, Eye, QrCode } from '@phosphor-icons/react';
+import { ArrowsClockwise, Cube, Eye } from '@phosphor-icons/react';
 import { Button } from '../../../components/ui/Button.jsx';
-import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import {
   TableWrapper,
   TableHead,
@@ -16,7 +15,6 @@ export function ObjectTable({
   page,
   total,
   setPage,
-  openQr,
   openDetail,
   canCreateRenewal,
   onCreateRenewal
@@ -110,17 +108,6 @@ export function ObjectTable({
                     Perpanjang
                   </Button>
                 )}
-                <ActionMenu
-                  label={`Aksi unit ${obj.name}`}
-                  items={[
-                    {
-                      key: 'qr',
-                      label: 'Tampilkan Kode QR',
-                      icon: QrCode,
-                      onClick: () => openQr(obj.id)
-                    }
-                  ]}
-                />
               </div>
             </div>
           );
@@ -210,17 +197,6 @@ export function ObjectTable({
                       >
                         Detail
                       </Button>
-                      <ActionMenu
-                        label={`Opsi unit ${obj.name}`}
-                        items={[
-                          {
-                            key: 'qr',
-                            label: 'Tampilkan Kode QR',
-                            icon: QrCode,
-                            onClick: () => openQr(obj.id)
-                          }
-                        ]}
-                      />
                     </div>
                   </TableCell>
                 </TableRow>

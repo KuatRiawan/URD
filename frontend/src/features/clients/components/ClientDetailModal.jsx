@@ -833,7 +833,7 @@ export function ClientDetailModal({
                   <span>Daftar Unit Alat K3 Terdaftar ({objects.length})</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Meliputi 7 bidang Riksa Uji K3 (PAA, PUBT, PTP, ILPP, IPK, Elevator/Eskalator, Anchor/Lifeline).
+                  Meliputi 7 bidang Riksa Uji K3 (PAA, PUBT, PTP, ILPP, IPK, Eskalator dan Elevator, Anchor/Lifeline).
                 </p>
               </div>
             </div>
@@ -858,7 +858,7 @@ export function ClientDetailModal({
                 <option value="PTP">PTP (Pesawat Tenaga &amp; Produksi)</option>
                 <option value="ILPP">ILPP (Instalasi Listrik &amp; Petir)</option>
                 <option value="IPK">IPK (Instalasi Proteksi Kebakaran)</option>
-                <option value="ELEVATOR">Elevator &amp; Eskalator</option>
+                <option value="ELEVATOR">Eskalator dan Elevator</option>
                 <option value="ANCHOR">Anchor &amp; Lifeline</option>
               </select>
             </div>

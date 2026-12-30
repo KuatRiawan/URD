@@ -28,6 +28,32 @@ describe('Inspector Remediation Frontend Verification', () => {
     expect(update.mock.calls[0][0]({})).toEqual({ serial_number: 'SN-18' });
   });
 
+  it('tidak mengisi nilai asal-asalan pada Data Umum (Pemakai, Standar Acuan, suffix Unit #N)', () => {
+    render(
+      <StepDataUmum
+        inspection={{
+          category_code: 'IPK',
+          domain_code: 'IPK',
+          object_name: 'hydrant (Unit #4)',
+          location_name: 'Lokasi Utama Pabrik / Site',
+          location_address: 'Lokasi Utama',
+          contact_name: 'PIC K3 / Operasional',
+          inspection_type_code: 'BERKALA',
+          serial_number: '-'
+        }}
+        setDraftGeneralData={vi.fn()}
+      />
+    );
+
+    expect(screen.getByLabelText('Pemakai')).toHaveValue('');
+    expect(screen.getByLabelText('Alamat (Pemakai)')).toHaveValue('');
+    expect(screen.getByLabelText('Pengurus / Penanggung Jawab')).toHaveValue('');
+    expect(screen.getByLabelText('Standar Acuan')).toHaveValue('');
+    expect(screen.getByLabelText('Jenis Pesawat / Alat')).toHaveValue('hydrant');
+    expect(screen.getByLabelText('Kapasitas')).toHaveValue('');
+    expect(screen.getByLabelText('Jenis Pemeriksaan')).toHaveValue('Pemeriksaan Berkala');
+  });
+
   it('StepDataUmum sets null when resetting modified field so backend strips override', () => {
     const setDraftGeneralData = vi.fn();
     render(

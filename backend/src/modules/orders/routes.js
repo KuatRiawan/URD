@@ -303,7 +303,9 @@ const ACTIVITY_SELECT = `SELECT ia.*,
   ${fieldWorkStartedSql} AS field_work_started,
   o.order_no, o.po_number,
   it.name AS inspection_type_name,
-  t.name AS object_name, t.serial_number, t.capacity, t.capacity_unit, t.brand,
+  t.name AS object_name,
+  COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+  t.capacity, t.capacity_unit, t.brand,
   t.install_location, t.category_id,
   oc.code AS category_code, oc.name AS category_name,
   u_insp.full_name AS inspector_name,
@@ -823,6 +825,7 @@ router.get('/:id', async (req, res, next) => {
     const [objects, schedule, assignments, history, inspections, revisions, activities] = await Promise.all([
       query(
         `SELECT t.*,
+                COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
                 oc.code AS category_code, oc.name AS category_name, oc.default_bap_scopes,
                 oo.id AS order_object_id, oo.unit_status, ${incompleteDocumentsSql} AS incomplete_documents, oo.scope_items, oo.proposed_date,
                 oo.unit_notes, oo.cancel_reason AS unit_cancel_reason, oo.inspector_id AS unit_inspector_id,
@@ -992,7 +995,7 @@ router.post(
                 cleanName,
                 b.newClient.npwp?.trim() || null,
                 b.newClient.address?.trim() || b.newLocation?.address?.trim() || null,
-                b.newClient.industry?.trim() || 'Manufaktur & Industri',
+                b.newClient.industry?.trim() || null,
                 b.newClient.email?.trim() || b.newContact?.email?.trim() || null,
                 b.newClient.phone?.trim() || b.newContact?.phone?.trim() || null,
                 req.user.id
@@ -1026,11 +1029,8 @@ router.post(
             }
             if (!resolvedCity) resolvedCity = regRows[0].name;
           }
-          const locName = (b.newLocation.name?.trim() || 'Lokasi Utama Pabrik / Site').slice(0, 120);
-          const locAddr =
-            b.newLocation.address?.trim() ||
-            b.newClient?.address?.trim() ||
-            locName;
+          const locName = (b.newLocation.name?.trim() || resolvedCity || '-').slice(0, 120);
+          const locAddr = b.newLocation.address?.trim() || '-';
           const { rows: locRows } = await db.query(
             `INSERT INTO client_locations (client_id, name, address, city, province_id, regency_id)
              VALUES ($1, $2, $3, $4, $5, $6)
@@ -1069,7 +1069,7 @@ router.post(
 
         // 3. Jika Admin menginput Kontak PIC (Nama / No. WA / Email) di dalam form PO
         if (!resolvedContactId && (b.newContact?.name?.trim() || b.newContact?.phone?.trim() || b.newContact?.email?.trim())) {
-          const picName = b.newContact.name?.trim() || 'PIC K3 / Operasional';
+          const picName = b.newContact.name?.trim() || '-';
           const picPhone = b.newContact.phone?.trim() || null;
           const picEmail = b.newContact.email?.trim() || null;
           const { rows: contactRows } = await db.query(
@@ -1079,7 +1079,7 @@ router.post(
             [
               resolvedClientId,
               picName,
-              b.newContact.position?.trim() || 'PIC K3 / HSE',
+              b.newContact.position?.trim() || null,
               picPhone,
               picEmail
             ]
@@ -2614,7 +2614,9 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
       query(
         `SELECT DISTINCT ON (oo.id)
                 oo.id AS order_object_id, oo.unit_status, oo.proposed_date, oo.unit_notes,
-                t.name, t.serial_number, t.brand, t.model, t.manufacturer,
+                t.name,
+                COALESCE(NULLIF(NULLIF(btrim(i_sn.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
+                t.brand, t.model, t.manufacturer,
                 t.manufacture_year, t.capacity, t.capacity_unit, t.install_location,
                 oc.code AS category_code, oc.name AS category_name,
                 eq.name AS equipment_type_name, sub.name AS equipment_subtype_name,
@@ -2627,6 +2629,12 @@ router.get('/:id/assignment-letter.pdf', async (req, res, next) => {
          LEFT JOIN equipment_types eq ON eq.id = COALESCE(t.equipment_name_id, t.equipment_type_id)
          LEFT JOIN equipment_types sub ON sub.id = t.equipment_subtype_id
          LEFT JOIN inspection_activities act ON act.order_object_id = oo.id AND act.status <> 'DIBATALKAN'
+         LEFT JOIN LATERAL (
+           SELECT general_data FROM inspections i
+           WHERE i.order_id = oo.order_id AND i.object_id = oo.object_id
+           ORDER BY i.updated_at DESC, i.created_at DESC
+           LIMIT 1
+         ) i_sn ON true
          LEFT JOIN inspection_types itype ON itype.code = COALESCE(act.inspection_type_code, oo.inspection_type_code)
          LEFT JOIN users u_unit ON u_unit.id = COALESCE(act.inspector_id, oo.inspector_id)
          WHERE oo.order_id = $1 AND oo.unit_status <> 'DIBATALKAN'
@@ -2814,12 +2822,19 @@ router.get(
         `SELECT h.id, h.activity_id, h.action, h.from_status, h.to_status,
                 h.schedule_status, h.note, h.snapshot, h.created_at,
                 actor.full_name AS actor_name,
-                object.name AS object_name, object.serial_number,
+                object.name AS object_name,
+                COALESCE(NULLIF(NULLIF(btrim(i_sn.general_data->>'serial_number'), ''), '-'), object.serial_number) AS serial_number,
                 it.name AS inspection_type_name
          FROM inspection_activity_history h
          JOIN inspection_activities ia ON ia.id = h.activity_id
          JOIN test_objects object ON object.id = ia.object_id
          JOIN inspection_types it ON it.code = ia.inspection_type_code
+         LEFT JOIN LATERAL (
+           SELECT general_data FROM inspections i
+           WHERE i.order_id = ia.order_id AND i.object_id = ia.object_id
+           ORDER BY i.updated_at DESC, i.created_at DESC
+           LIMIT 1
+         ) i_sn ON true
          LEFT JOIN users actor ON actor.id = h.actor_id
          WHERE ia.order_id = $1 ${inspectorFilter}
          ORDER BY h.created_at DESC, h.id DESC`,

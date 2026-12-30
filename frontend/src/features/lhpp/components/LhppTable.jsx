@@ -10,7 +10,32 @@ import {
   TableCell
 } from '../../../components/ui/TableWrapper.jsx';
 import { CONCLUSION_LABELS, LHPP_STATUS_LABELS } from '../../../lib/utils/format.js';
-import { STATUS_TONE } from '../lhppConstants.js';
+import { SLA_TONE, STATUS_TONE } from '../lhppConstants.js';
+
+function LhppSlaBadge({ sla, align = 'left' }) {
+  const hasDays = sla?.days !== null && sla?.days !== undefined;
+  const label = hasDays
+    ? `${sla.label} · ${sla.days} hari`
+    : sla?.label || 'Belum Dimulai';
+  const alignClass = align === 'right' ? 'items-end text-right' : 'items-start text-left';
+
+  return (
+    <div className={`flex flex-col gap-0.5 ${alignClass}`}>
+      <Badge tone={SLA_TONE[sla?.color] || 'neutral'} className="whitespace-nowrap tabular-nums">
+        {label}
+      </Badge>
+      {sla?.hasOpenRevision ? (
+        <span className="text-[10px] font-semibold text-rose-700 dark:text-rose-400 whitespace-nowrap">
+          Revisi berjalan
+        </span>
+      ) : sla?.stopped ? (
+        <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+          Selesai dikirim
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 function BookingReference({ item }) {
   return (
@@ -143,6 +168,10 @@ export function LhppTable({
                   </span>
                 </div>
               )}
+              <div className="flex items-start justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                <span className="text-slate-500 dark:text-slate-400 pt-0.5">SLA:</span>
+                <LhppSlaBadge sla={item.inspectorDuration} align="right" />
+              </div>
             </div>
 
             {/* Tombol Aksi Mobile */}
@@ -217,6 +246,7 @@ export function LhppTable({
               <TableCell isHeader className="!px-3">Objek Uji K3</TableCell>
               <TableCell isHeader className="!px-3 hidden 2xl:table-cell">Ahli K3 &amp; Hasil</TableCell>
               <TableCell isHeader className="!px-3">Status</TableCell>
+              <TableCell isHeader className="!px-3">SLA</TableCell>
               <TableCell isHeader align="right" className="!px-3">Aksi</TableCell>
             </tr>
           </TableHead>
@@ -292,6 +322,9 @@ export function LhppTable({
                       </span>
                     )}
                   </div>
+                </TableCell>
+                <TableCell className="!px-3">
+                  <LhppSlaBadge sla={item.inspectorDuration} />
                 </TableCell>
                 <TableCell align="right" className="!px-3 whitespace-nowrap">
                   <div className="inline-flex items-center gap-1 justify-end">

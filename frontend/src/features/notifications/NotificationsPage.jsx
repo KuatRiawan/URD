@@ -165,6 +165,7 @@ export function NotificationsPage() {
               touchFriendly
               icon={Checks}
               onClick={handleMarkAllRead}
+              className="w-full sm:w-auto"
             >
               Tandai Semua Dibaca
             </Button>

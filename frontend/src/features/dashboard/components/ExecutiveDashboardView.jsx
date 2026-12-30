@@ -28,6 +28,7 @@ import { useClientPagination } from '../../../lib/hooks/useClientPagination.js';
 import { SplineAreaChart } from '../SplineAreaChart.jsx';
 import { IndonesiaMapWidget } from '../IndonesiaMapWidget.jsx';
 import { WorkQueueWidget } from '../WorkQueueWidget.jsx';
+import { DashboardCalendarCard } from './DashboardCalendarCard.jsx';
 import {
   formatDate,
   formatRelativeTime,
@@ -35,7 +36,6 @@ import {
   ROLE_LABELS,
   SERVICE_TYPE_LABELS
 } from '../../../lib/utils/format.js';
-import { operationalActivities } from '../../../lib/utils/audit.js';
 
 const ACTION_LABELS = {
   LOGIN: 'Masuk ke sistem',
@@ -130,7 +130,6 @@ export function ExecutiveDashboardView({
   setPeriod
 }) {
   const m = data?.metrics || {};
-  const recentOps = operationalActivities(data?.recentActivities);
 
   // Sub-halaman dasbor eksekutif dipilih dari sidebar (?tab=workload, dst.).
   const [searchParams, setSearchParams] = useSearchParams();
@@ -225,16 +224,16 @@ export function ExecutiveDashboardView({
         title="Pemantauan Lapangan & Operasional K3"
         subtitle="Pantau jadwal tim, progres riksa uji per unit, beban kerja Ahli K3, dan status dokumen."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+              className={`min-h-[44px] sm:min-h-0 sm:h-9.5 inline-flex items-center justify-center gap-1.5 px-3 rounded-[10px] text-xs font-semibold border flex-1 sm:flex-initial whitespace-nowrap ${
                 hasUrgentAttention
                   ? 'border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300'
                   : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${hasUrgentAttention ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                className={`h-2 w-2 rounded-full shrink-0 ${hasUrgentAttention ? 'bg-amber-500' : 'bg-emerald-500'}`}
               />
               <span>{hasUrgentAttention ? 'Perhatian Diperlukan' : 'Operasional Lancar'}</span>
             </span>
@@ -245,10 +244,10 @@ export function ExecutiveDashboardView({
                   : '/api/v1/dashboard/export-recap.csv'
               }
               title="Unduh Rekapitulasi Operasional (CSV)"
-              className="h-9 inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C1F2B] px-3 text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-[#F5F5F7] dark:hover:bg-white/[0.06] transition-colors"
+              className="min-h-[44px] sm:min-h-0 sm:h-9.5 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-black/[0.09] dark:border-white/[0.10] bg-white dark:bg-[#1E222D] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-[#F5F5F7] dark:hover:bg-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors flex-1 sm:flex-initial whitespace-nowrap"
             >
-              <DownloadSimple size={15} weight="bold" aria-hidden="true" />
-              <span className="hidden sm:inline">Unduh Rekap</span>
+              <DownloadSimple size={15} weight="bold" aria-hidden="true" className="shrink-0" />
+              <span>Unduh Rekap</span>
             </a>
           </div>
         }
@@ -911,60 +910,8 @@ export function ExecutiveDashboardView({
                 </div>
               </div>
 
-              {/* Card 2: Aktivitas Operasional Terkini */}
-              <div className={`${SURFACE_CARD} overflow-hidden`}>
-                <div className="border-b border-black/[0.06] dark:border-white/[0.07] px-4 sm:px-5 py-3.5 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center gap-2">
-                    <Clock size={16} className="text-[#C81E1E] dark:text-rose-400" weight="bold" />
-                    <span>Aktivitas Terkini</span>
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('ACTIVITIES')}
-                    className="text-xs font-semibold text-[#C81E1E] dark:text-rose-400 hover:underline cursor-pointer tabular-nums"
-                  >
-                    Semua ({(data?.recentActivities || []).length}) &rarr;
-                  </button>
-                </div>
-
-                <div className="p-4 divide-y divide-black/[0.05] dark:divide-white/[0.06] max-h-[340px] overflow-y-auto">
-                  {recentOps.length === 0 ? (
-                    <p className="text-xs text-[#6E6E73] dark:text-[#98989D] text-center py-6">
-                      Belum ada aktivitas operasional terbaru.
-                    </p>
-                  ) : (
-                    recentOps.slice(0, 5).map((act) => {
-                      const titleText = formatActivityTitle(act);
-                      const detailText = formatActivitySummary(act);
-                      const actorName = typeof act.user_name === 'string' && act.user_name ? act.user_name : 'Sistem';
-                      const actorRole =
-                        typeof act.user_role === 'string' && act.user_role
-                          ? ROLE_LABELS[act.user_role] || act.user_role
-                          : '-';
-                      return (
-                        <div key={act.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start gap-2.5">
-                          <div className="h-7 w-7 rounded-full bg-[#F5F5F7] dark:bg-white/[0.06] flex items-center justify-center text-[#6E6E73] dark:text-[#98989D] shrink-0 mt-0.5">
-                            <User size={13} weight="bold" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                              {titleText}
-                            </p>
-                            {detailText && detailText !== titleText && (
-                              <p className="text-[11px] text-[#6E6E73] dark:text-[#98989D] truncate mt-0.5">
-                                {detailText}
-                              </p>
-                            )}
-                            <p className="text-[10px] text-[#6E6E73] dark:text-[#98989D] mt-1 truncate">
-                              {actorName} ({actorRole}) · {formatRelativeTime(act.created_at)}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
+              {/* Card 2: Kalender Penjadwalan */}
+              <DashboardCalendarCard actionLabel="Lihat Jadwal" />
             </div>
           </div>
 

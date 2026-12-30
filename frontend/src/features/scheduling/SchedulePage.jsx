@@ -5,6 +5,7 @@ import { useAuth } from '../../app/providers/AuthProvider.jsx';
 import { ErrorBanner, LoadingState } from '../../components/feedback/StateViews.jsx';
 import { useConfirm, useToast } from '../../components/ui/FeedbackProvider.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
+import { MobileFilterTabs } from '../../components/ui/MobileFilterTabs.jsx';
 import { api } from '../../lib/api/axios.js';
 import { isConnectionFailure } from '../../lib/utils/offline-sync.js';
 import { loadAgenda, mergeSchedules, readInspectorSchedule, refreshInspectorSchedule } from '../../lib/utils/inspector-schedule-cache.js';
@@ -128,6 +129,12 @@ export function SchedulePage() {
 
   useEffect(() => {
     loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    const handleRefresh = () => loadData(true);
+    window.addEventListener('urd:refresh', handleRefresh);
+    return () => window.removeEventListener('urd:refresh', handleRefresh);
   }, [loadData]);
 
   useAutoSync(() => loadData(true));
@@ -345,27 +352,15 @@ export function SchedulePage() {
       />
 
       {/* Tab Navigasi Halaman */}
-      {tabs.length > 1 && <div className="lg:hidden border-b border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1 overflow-x-auto">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap border-b-2 -mb-px transition-colors cursor-pointer ${
-                isActive
-                  ? 'border-[#C81E1E] text-[#C81E1E] dark:text-rose-400'
-                  : 'border-transparent text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-white'
-              }`}
-            >
-              <Icon size={16} weight={isActive ? 'duotone' : 'regular'} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>}
+      {tabs.length > 1 && (
+        <MobileFilterTabs
+          className="lg:hidden"
+          items={tabs.map((tab) => ({ value: tab.key, label: tab.label, icon: tab.icon }))}
+          value={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Tab jadwal dan SKP"
+        />
+      )}
 
       {loading ? (
         <LoadingState label="Memuat jadwal..." />

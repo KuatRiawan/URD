@@ -99,7 +99,7 @@ describe('MobileBottomNav and MobileNavDrawer Integration', () => {
       ADMIN_KANTOR: [
         { to: '/app/dashboard', label: 'Dasbor' },
         { to: '/app/lhpp', label: 'LHPP' },
-        { to: '/app/distributions', label: 'Distribusi' },
+        { to: '/app/suket', label: 'Suket' },
         { to: '/app/orders', label: 'Booking' }
       ],
       MARKETING: [
@@ -164,6 +164,30 @@ describe('MobileBottomNav and MobileNavDrawer Integration', () => {
     fireEvent.click(subToggle);
     expect(subToggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('menuitem', { name: 'Template Dokumen LHPP' })).toBeInTheDocument();
+  });
+
+  it('propagates pending badge counts into Lainnya drawer and auto-expands items with pending actions', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/dashboard']}>
+        <MobileBottomNav
+          pendingDots={{
+            '/app/issues?tab=ACTION_NEEDED': 3,
+            '/app/reminders?tab=expiring': 2
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    const moreBtn = screen.getByRole('button', { name: /Tampilkan menu lainnya/i });
+    expect(moreBtn).toHaveTextContent('5');
+
+    fireEvent.click(moreBtn);
+    const dialog = await screen.findByRole('dialog', { name: /Menu Lengkap Layanan PT Upaya Riksa Daya/i });
+    expect(dialog).toBeInTheDocument();
+
+    // Parent & submenu yang punya tindakan otomatis terbuka dan menampilkan badge count yang jelas
+    expect(screen.getByText('Perlu Tindak Lanjut').closest('a')).toHaveTextContent('3');
+    expect(screen.getByText('Jatuh Tempo Suket').closest('a')).toHaveTextContent('2');
   });
 
   it('renders GlobalSearchDialog without ESC badge or footer helper text', () => {

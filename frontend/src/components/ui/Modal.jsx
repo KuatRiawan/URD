@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from '@phosphor-icons/react';
 import { useDialogFocus } from './useDialogFocus.js';
@@ -12,8 +12,7 @@ const SIZE_CLASSES = {
   full: 'max-w-6xl'      // 1152px (Lembar kerja inspeksi teknis)
 };
 
-// R-26 & R-32: Modal dapat ditutup dengan Escape atau klik latar, fokus jelas, scroll latar dikunci.
-// Mendukung prop `open` maupun `isOpen` agar seluruh halaman konsisten.
+// R-26 & R-32: Modal dapat ditutup dengan Escape, klik latar, atau geser bawah (mobile bottom sheet).
 export function Modal({
   open,
   isOpen,
@@ -32,10 +31,13 @@ export function Modal({
 }) {
   const visible = Boolean(open ?? isOpen);
   const panelRef = useRef(null);
+  const dragStartYRef = useRef(null);
+  const [dragOffset, setDragOffset] = useState(0);
   useDialogFocus(visible, panelRef, onClose, closeOnEscape);
 
   useEffect(() => {
     if (!visible) return undefined;
+    setDragOffset(0);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -49,21 +51,38 @@ export function Modal({
   const widthClass = maxWidth || SIZE_CLASSES[size] || SIZE_CLASSES.md;
   const isMobileFull = fullScreenMobile;
 
-  // Dirender sebagai portal ke <body> agar overlay full-screen tidak terkurung
-  // oleh ancestor ber-transform/overflow (mis. animasi masuk halaman) yang
-  // membuat position: fixed terpotong dan backdrop tidak menutup seluruh layar.
+  const handleTouchStart = (e) => {
+    if (!closeOnBackdrop || typeof window === 'undefined' || window.innerWidth >= 640) return;
+    dragStartYRef.current = e.touches?.[0]?.clientY ?? null;
+  };
+
+  const handleTouchMove = (e) => {
+    if (dragStartYRef.current === null) return;
+    const currentY = e.touches?.[0]?.clientY;
+    if (typeof currentY !== 'number') return;
+    const delta = currentY - dragStartYRef.current;
+    setDragOffset(delta > 0 ? Math.min(200, delta) : 0);
+  };
+
+  const handleTouchEnd = () => {
+    if (dragStartYRef.current === null) return;
+    dragStartYRef.current = null;
+    if (dragOffset > 70 && closeOnBackdrop) {
+      setDragOffset(0);
+      onClose?.();
+    } else {
+      setDragOffset(0);
+    }
+  };
+
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain ${
-        isMobileFull
-          ? 'items-end sm:items-center p-0 sm:p-5 md:p-6'
-          : 'items-center p-3 sm:p-5 md:p-6'
-      }`}
+      className="fixed inset-0 z-50 flex justify-center items-end p-0 sm:items-center sm:p-5 md:p-6 overflow-y-auto overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-label={title || 'Dialog'}
     >
-      {/* Backdrop Neutral 35-45% Transparansi dengan Blur Halus (Halaman Belakang Tetap Dikenali) */}
+      {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-950/40 dark:bg-black/55 backdrop-blur-[1.5px] transition-opacity duration-200 animate-fade-in"
         onClick={(e) => {
@@ -74,18 +93,37 @@ export function Modal({
         aria-hidden="true"
       />
 
-      {/* Panel Modal Modern Bersih & Proporsional - Terpusat Sempurna */}
+      {/* Panel Modal: Bottom Sheet konsisten di mobile, centered dialog di tablet/desktop */}
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`relative min-w-0 w-full ${widthClass} ${isMobileFull ? 'sm:my-auto' : 'my-auto'} text-left bg-white dark:bg-[#161922] border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.03)] dark:shadow-[0_25px_65px_-15px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)] flex flex-col ${
+        style={dragOffset > 0 ? { transform: `translateY(${dragOffset}px)`, transition: 'none' } : undefined}
+        className={`relative min-w-0 w-full ${widthClass} sm:my-auto text-left bg-white dark:bg-[#161922] border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.03)] dark:shadow-[0_25px_65px_-15px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.06)] flex flex-col ${
           isMobileFull
-            ? 'h-[100dvh] sm:h-auto sm:max-h-[88vh] rounded-t-2xl sm:rounded-2xl animate-sheet-up sm:animate-pop-in'
-            : 'max-h-[90dvh] sm:max-h-[86vh] rounded-2xl animate-pop-in'
-        } overflow-hidden z-10 focus:outline-none`}
+            ? 'h-[95dvh] sm:h-auto sm:max-h-[88vh]'
+            : 'max-h-[92dvh] sm:max-h-[86vh]'
+        } rounded-t-[24px] sm:rounded-2xl animate-sheet-up sm:animate-pop-in overflow-hidden z-10 focus:outline-none`}
       >
+        {/* Handle bar khusus mobile bottom sheet */}
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
+          className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0 touch-pan-y"
+          aria-hidden="true"
+        >
+          <span className="w-10 h-1 rounded-full bg-black/20 dark:bg-white/25" />
+        </div>
+
         {/* Header Modal */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800/80 px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 bg-white dark:bg-[#161922]">
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
+          className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800/80 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white dark:bg-[#161922]"
+        >
           <div className="min-w-0 pr-2">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 tracking-[-0.015em] leading-snug line-clamp-2 sm:truncate break-words">
               {title}
@@ -115,9 +153,9 @@ export function Modal({
           {children}
         </div>
 
-        {/* Footer Modal (Sticky di bawah, tidak menutupi konten) */}
+        {/* Footer Modal */}
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/75 dark:bg-[#12151D]/80 px-4 py-3.5 sm:px-6 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] rounded-b-2xl shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/75 dark:bg-[#12151D]/80 px-4 py-3 sm:px-6 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] rounded-b-none sm:rounded-b-2xl shrink-0">
             {footer}
           </div>
         )}

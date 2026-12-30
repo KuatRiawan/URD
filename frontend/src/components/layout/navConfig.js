@@ -95,13 +95,12 @@ export const DISTRIBUTION_SUBMENUS = [
 ];
 
 export const SUKET_SUBMENUS = [
-  { to: '/app/suket?view=register', label: 'Belum Dicatat' },
-  { to: '/app/suket', label: 'Registri Suket K3', isDefault: true },
-  { to: '/app/suket?view=monitoring', label: 'Pemantauan Sertifikat' },
-  { to: '/app/suket?status=BERKAS_DISIAPKAN', label: 'Proses Berkas' },
-  { to: '/app/suket?status=DIAJUKAN', label: 'Di Disnaker' },
-  { to: '/app/suket?status=TERBIT', label: 'Suket Terbit' },
-  { to: '/app/suket?status=EXPIRING_SOON', label: 'Segera Habis' }
+  { to: '/app/suket', label: 'Semua Suket', isDefault: true },
+  { to: '/app/suket?stage=SIAP_AJUKAN', label: 'Siap Ajukan Disnaker', aliases: ['register'] },
+  { to: '/app/suket?stage=PROSES_DISNAKER', label: 'Proses Disnaker' },
+  { to: '/app/suket?stage=BELUM_BAYAR', label: 'Belum Bayar' },
+  { to: '/app/suket?stage=SIAP_KIRIM', label: 'Siap Kirim Klien' },
+  { to: '/app/suket?stage=TERKIRIM', label: 'Terkirim & Masa Berlaku' }
 ];
 
 export const ISSUE_SUBMENUS = [
@@ -229,9 +228,7 @@ export function attachSubmenus(item, role) {
     '/app/lhpp-monitoring': LHPP_MONITORING_SUBMENUS,
     '/app/bap': BAP_SUBMENUS,
     '/app/distributions': DISTRIBUTION_SUBMENUS,
-    '/app/suket': ['ADMIN_KANTOR', 'ADMIN_SISTEM'].includes(role)
-      ? SUKET_SUBMENUS
-      : SUKET_SUBMENUS.filter((submenu) => !submenu.to.includes('view=register')),
+    '/app/suket': SUKET_SUBMENUS,
     '/app/certificate-monitoring': CERTIFICATE_MONITORING_SUBMENUS,
     '/app/reminders':
       role === 'MARKETING'
@@ -714,14 +711,8 @@ function buildNav(role) {
       {
         to: '/app/suket',
         group: 'QC & Penerbitan Dokumen',
-        label: 'Registri Suket Disnaker',
+        label: 'Suket & Pengiriman',
         icon: ShieldCheck
-      },
-      {
-        to: '/app/distributions',
-        group: 'QC & Penerbitan Dokumen',
-        label: 'Distribusi & BAST',
-        icon: ShareNetwork
       },
       {
         to: '/app/history',
@@ -1019,7 +1010,7 @@ export function getMobileNavConfig(role) {
       primary: [
         { to: '/app/dashboard', label: 'Dasbor', icon: Gauge },
         { to: '/app/lhpp', label: 'LHPP', icon: Scroll },
-        { to: '/app/distributions', label: 'Distribusi', icon: ShareNetwork },
+        { to: '/app/suket', label: 'Suket', icon: ShieldCheck },
         { to: '/app/orders', label: 'Booking', icon: ClipboardText }
       ],
       moreGroups: [
@@ -1027,7 +1018,6 @@ export function getMobileNavConfig(role) {
           title: 'Penerbitan Dokumen & BAST',
           items: [
             { to: '/app/bap', label: 'Berita Acara (BAP)', icon: ClipboardText },
-            { to: '/app/suket', label: 'Registri Suket Disnaker', icon: ShieldCheck },
             { to: '/app/history', label: 'Riwayat Pengujian', icon: ClockCounterClockwise }
           ]
         },
