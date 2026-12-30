@@ -4,6 +4,12 @@ const SENSITIVE_KEY_PATTERN = /(password|pass|token|secret|cookie|authorization|
 const ALERT_COOLDOWN_MS = 5 * 60 * 1000;
 const alertCooldowns = new Map();
 
+// Search parameters and portal credentials must never leave the request context.
+export function safeRequestPath(req) {
+  return String(req?.originalUrl || req?.url || '').split(/[?#]/, 1)[0]
+    .replace(/(\/api\/v1\/portal\/access\/)[^/]+/i, '$1:token');
+}
+
 export function maskEmail(email) {
   const raw = String(email || '').trim();
   const atIdx = raw.indexOf('@');

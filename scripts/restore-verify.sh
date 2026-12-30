@@ -84,25 +84,8 @@ SELECT 'users=' || (SELECT count(*) FROM users)
 echo "  Restored Schema: migrations=$MIGRATIONS_RESTORED, foreign_keys=$FK_RESTORED, indexes=$IDX_RESTORED"
 echo "  Restored Counts: $CORE_COUNTS_RESTORED"
 
-ORPHAN_FK_COUNT="$(psql "$TARGET_DB_URL" -q -Atc "
-DO \$\$
-DECLARE r RECORD; cnt BIGINT; total BIGINT := 0;
-BEGIN
-  FOR r IN
-    SELECT tc.table_name, kcu.column_name, ccu.table_name AS f_table, ccu.column_name AS f_col
-    FROM information_schema.table_constraints tc
-    JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema
-    JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
-    WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = 'public'
-  LOOP
-    EXECUTE format('SELECT count(*) FROM %I t LEFT JOIN %I f ON f.%I = t.%I WHERE t.%I IS NOT NULL AND f.%I IS NULL',
-      r.table_name, r.f_table, r.f_col, r.column_name, r.column_name, r.f_col) INTO cnt;
-    total := total + cnt;
-  END LOOP;
-  PERFORM set_config('urd.orphan_total', total::text, false);
-END \$\$;
-SELECT current_setting('urd.orphan_total');
-" | tail -n1 | tr -d '[:space:]')"
+ORPHAN_FK_COUNT="$(psql "$TARGET_DB_URL" -X -v ON_ERROR_STOP=1 -qAt \
+  -f "$(dirname "${BASH_SOURCE[0]}")/check-foreign-keys.sql")"
 echo "  Orphan FK Refs:  $ORPHAN_FK_COUNT"
 if [ "$ORPHAN_FK_COUNT" != "0" ]; then
   echo "[RESTORE VERIFY ERROR] Ditemukan $ORPHAN_FK_COUNT referensi FK yatim pada database hasil restore!" >&2

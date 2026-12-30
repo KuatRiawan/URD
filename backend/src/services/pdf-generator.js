@@ -4151,7 +4151,8 @@ export async function generateBastPdfBuffer(data) {
 
     // 3. Strip ringkasan metadata 3 kolom
     const metaY = 158;
-    const metaH = 38;
+    doc.font('Helvetica-Bold').fontSize(8.5);
+    const metaH = Math.max(38, 27 + doc.heightOfString(poRef, { width: 193 }));
     doc
       .roundedRect(45, metaY, 505, metaH, 4)
       .fillAndStroke('#F8FAFC', '#CBD5E1');
@@ -4323,14 +4324,16 @@ export async function generateBastPdfBuffer(data) {
     let currentY = drawBastTableHeader(doc.y + 8);
 
     if (items.length === 0) {
-      const emptyH = 28;
+      const bundleLabel = `Bundel dokumen resmi untuk Booking ${poRef}`;
+      doc.font('Helvetica').fontSize(8);
+      const emptyH = Math.max(28, 18 + doc.heightOfString(bundleLabel, { width: 485 }));
       doc.rect(45, currentY, 505, emptyH).fill('#F8FAFC');
       drawBastCellBorders(currentY, emptyH);
       doc
         .font('Helvetica')
         .fontSize(8)
         .fillColor('#64748B')
-        .text(`Bundel dokumen resmi untuk Booking ${poRef}`, 55, currentY + 9, {
+        .text(bundleLabel, 55, currentY + 9, {
           width: 485,
           align: 'center'
         });

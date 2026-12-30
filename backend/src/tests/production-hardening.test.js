@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { query } from '../database/pool.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -176,17 +178,29 @@ describe('Production Hardening Controls', () => {
     task.stop();
   });
 
-  it('endpoint /health, /ready, dan proteksi RBAC /metrics berfungsi dengan benar', async () => {
-    const login = async (email) => {
+  it('endpoint /health, /ready, dan proteksi RBAC /metrics berfungsi dengan benar', async ({ onTestFinished }) => {
+    const password = crypto.randomBytes(20).toString('hex');
+    const hash = await bcrypt.hash(password, 4);
+    const login = async (role) => {
+      const email = `metrics-${crypto.randomUUID()}@example.test`;
+      const { rows: [user] } = await query(
+        'INSERT INTO users (email, full_name, role, password_hash) VALUES ($1,$2,$3,$4) RETURNING id',
+        [email, 'Metrics QA', role, hash]
+      );
+      onTestFinished(async () => {
+        // Preserve append-only login history and its user reference.
+        await query('UPDATE users SET is_active=false, archived_at=now() WHERE id=$1', [user.id]);
+        await query('UPDATE refresh_sessions SET revoked_at=now() WHERE user_id=$1', [user.id]);
+      });
       const res = await request(app)
         .post('/api/v1/auth/login')
-        .send({ email, password: 'TestPassURD2026!' });
+        .send({ email, password });
       expect(res.status).toBe(200);
       return res.body.accessToken;
     };
 
-    const marketingToken = await login('marketing@upayariksadaya.com');
-    const adminSistemToken = await login('admin.sistem@upayariksadaya.com');
+    const marketingToken = await login('MARKETING');
+    const adminSistemToken = await login('ADMIN_SISTEM');
 
     const healthRes = await request(app).get('/api/v1/health');
     expect(healthRes.status).toBe(200);

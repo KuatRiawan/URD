@@ -35,7 +35,7 @@ import scheduleRoutes from './modules/scheduling/routes.js';
 import suketRoutes from './modules/suket/routes.js';
 import systemSettingsRoutes from './modules/system-settings/routes.js';
 import userRoutes from './modules/users/routes.js';
-import { logger } from './services/logger.js';
+import { logger, safeRequestPath } from './services/logger.js';
 import { getMetricsSnapshot, recordHttpMetric } from './services/metrics.js';
 import { AppError } from './utils/http.js';
 
@@ -53,11 +53,7 @@ app.use((req, res, next) => {
   const started = process.hrtime.bigint();
   res.on('finish', () => {
     const durationMs = Number(process.hrtime.bigint() - started) / 1e6;
-    // Never persist bearer secrets embedded in a URL (client portal token).
-    const safePath = String(req.originalUrl || req.url || '').replace(
-      /(\/api\/v1\/portal\/access\/)[^/?#]+/i,
-      '$1:token'
-    );
+    const safePath = safeRequestPath(req);
     recordHttpMetric({
       statusCode: res.statusCode,
       durationMs,
@@ -108,10 +104,7 @@ app.use(
       if (
         !origin ||
         allowedOrigins.includes(origin) ||
-        (env.nodeEnv === 'development' &&
-          (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
-            /\.ngrok(-free)?\.(app|dev|io)$/.test(origin) ||
-            origin.includes('.ngrok')))
+        (env.nodeEnv === 'development' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
       ) {
         return cb(null, true);
       }

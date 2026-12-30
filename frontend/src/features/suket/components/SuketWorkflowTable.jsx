@@ -346,7 +346,7 @@ export function SuketWorkflowTable({
                     <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
                       {item.object_name} · SN: {item.serial_number || '-'}
                     </p>
-                    <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    <p className="whitespace-normal [overflow-wrap:anywhere] text-[11px] font-mono text-slate-500 dark:text-slate-400">
                       {formatBookingRef(item.po_number, item.order_no)}
                     </p>
                   </div>
@@ -508,7 +508,7 @@ export function SuketWorkflowTable({
                         <div className="text-slate-700 dark:text-slate-300 truncate">
                           {item.object_name} · <span className="font-mono text-[11px]">{item.serial_number || '-'}</span>
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        <div className="whitespace-normal [overflow-wrap:anywhere] text-[11px] font-mono text-slate-500 dark:text-slate-400">
                           {formatBookingRef(item.po_number, item.order_no)}
                         </div>
                       </div>

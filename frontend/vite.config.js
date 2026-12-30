@@ -6,8 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    host: true,
-    allowedHosts: true,
+    // LAN testing is opt-in via --host. Keep Vite host validation enabled.
     proxy: {
       '/api': {
         target: 'http://localhost:4000',

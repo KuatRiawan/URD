@@ -321,6 +321,21 @@ describe('LHPP PDF template output', () => {
   });
 
   describe('Official PRD Document Generators (BAST, QR Sticker, Recommendation Letter)', () => {
+    it('keeps a maximum-length PO and Booking above the BAST opening paragraph', async () => {
+      const { getDocument } = await import('../../../frontend/node_modules/pdfjs-dist/legacy/build/pdf.mjs');
+      const pdf = await generateBastPdfBuffer({ po_number: 'W'.repeat(120), order_no: 'ORD/202612/0001' });
+      const task = getDocument({ data: new Uint8Array(pdf), verbosity: 0 });
+      try {
+        const page = await (await task.promise).getPage(1);
+        const { items } = await page.getTextContent();
+        const booking = items.find(item => item.str.includes('ORD/202612/0001'));
+        const opening = items.find(item => item.str.includes('Pada hari ini'));
+        expect(booking.transform[5]).toBeGreaterThan(opening.transform[5] + 10);
+      } finally {
+        await task.destroy();
+      }
+    });
+
     it('generates a valid BAST PDF buffer matching PRD Document #7 specification', async () => {
       const bastPdf = await generateBastPdfBuffer({
         bast_no: 'BAST/URD/2026/001',

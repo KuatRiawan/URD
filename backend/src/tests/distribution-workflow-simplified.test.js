@@ -5,7 +5,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { app } from '../app.js';
 import { env } from '../config/env.js';
-import { query } from '../database/pool.js';
+import { readFileSync } from 'node:fs';
+import { pool, query } from '../database/pool.js';
+import { syncDeliveredUnitStatus } from '../services/delivered-unit.js';
 import { formatBookingRef } from '../utils/booking-ref.js';
 
 const sfx = crypto.randomBytes(3).toString('hex');
@@ -170,6 +172,27 @@ describe('Simplified 3-Step Distribution Workflow (Dinas -> Suket -> Klien)', ()
     }
   });
 
+  const readUnit = async db => (await db.query(
+    'SELECT unit_status, updated_at FROM order_objects WHERE order_id=$1 AND object_id=$2',
+    [orderId, objectId]
+  )).rows[0];
+
+  it('Suket mandiri tidak menutup Booking alat yang sama', async () => {
+    const before = await readUnit(pool);
+    const res = await request(app).post('/api/v1/suket')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ objectId, suketNo: `QA-standalone-${sfx}`, status: 'TERBIT',
+        issuedDate: '2026-12-28', validUntil: '2027-12-28',
+        distributedDate: '2026-12-29', distributionStatus: 'DIKIRIM' });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    try {
+      expect(await readUnit(pool)).toEqual(before);
+    } finally {
+      await query('DELETE FROM suket_status_history WHERE suket_id=$1', [res.body.suket.id]);
+      await query('DELETE FROM suket_documents WHERE id=$1', [res.body.suket.id]);
+    }
+  });
+
   it('GET /api/v1/distributions mengembalikan field pengayaan lhpp_source_file_* dan suket_*', async () => {
     const res = await request(app)
       .get('/api/v1/distributions')
@@ -286,6 +309,42 @@ describe('Simplified 3-Step Distribution Workflow (Dinas -> Suket -> Klien)', ()
     expect(formatBookingRef('', 'ORD/202612/0014')).toBe('ORD/202612/0014');
     expect(formatBookingRef('ORD/202612/0014', 'ORD/202612/0014')).toBe('ORD/202612/0014');
   });
+
+  it.each(['booking batal', 'aktivitas batal', 'aktivitas kedua', 'BAP draf', 'LHPP draf', 'belum terkirim', 'Suket terkirim', 'lengkap'])(
+    'migrasi 065 aman dan idempoten untuk %s', async scenario => {
+      const sql = readFileSync(new URL('../../migrations/065_sync_completed_unit_status.sql', import.meta.url), 'utf8');
+      const db = await pool.connect();
+      try {
+        await db.query('BEGIN');
+        await db.query("UPDATE order_objects SET unit_status='SIAP_DISTRIBUSI' WHERE order_id=$1 AND object_id=$2", [orderId, objectId]);
+        if (scenario === 'booking batal') await db.query("UPDATE orders SET status='DIBATALKAN' WHERE id=$1", [orderId]);
+        if (scenario === 'aktivitas batal') await db.query("UPDATE inspection_activities SET status='DIBATALKAN' WHERE id=$1", [activityId]);
+        if (scenario === 'aktivitas kedua') await db.query(
+          `INSERT INTO inspection_activities (order_id, order_object_id, object_id, inspection_type_code, sequence_no, created_by)
+           SELECT order_id, order_object_id, object_id, inspection_type_code, sequence_no+1, created_by
+           FROM inspection_activities WHERE id=$1`, [activityId]);
+        if (scenario === 'BAP draf') await db.query("UPDATE bap_documents SET status='DRAF' WHERE id=$1", [bapId]);
+        if (scenario === 'LHPP draf') await db.query("UPDATE lhpp_documents SET status='DRAF' WHERE id=$1", [lhppId]);
+        if (['belum terkirim', 'Suket terkirim'].includes(scenario)) {
+          await db.query("UPDATE lhpp_documents SET status='DISTRIBUSI_PROSES' WHERE id=$1", [lhppId]);
+          if (scenario === 'belum terkirim') {
+            await db.query("UPDATE suket_documents SET distribution_status='BELUM_DIKIRIM' WHERE id=$1", [createdSuketId]);
+          }
+        }
+        const expected = ['lengkap', 'Suket terkirim'].includes(scenario) ? 'SELESAI' : 'SIAP_DISTRIBUSI';
+        await db.query('SAVEPOINT runtime');
+        await syncDeliveredUnitStatus(db, { lhppId, objectId, actorId: adminKantor.id });
+        expect((await readUnit(db)).unit_status).toBe(expected);
+        await db.query('ROLLBACK TO SAVEPOINT runtime');
+        await db.query(sql);
+        expect((await readUnit(db)).unit_status).toBe(expected);
+        expect((await db.query(sql)).rowCount).toBe(0);
+      } finally {
+        await db.query('ROLLBACK');
+        db.release();
+      }
+    }
+  );
 
   it('Opsi A: POST /api/v1/suket DIAJUKAN & PATCH TERBIT otomatis menyinkronkan pengiriman Disnaker dan LHPP', async () => {
     const { rows: [obj2] } = await query(
@@ -410,7 +469,10 @@ describe('Simplified 3-Step Distribution Workflow (Dinas -> Suket -> Klien)', ()
       await query('DELETE FROM bap_documents WHERE id = $1', [bap2.id]).catch(() => {});
       await query('DELETE FROM inspections WHERE id = $1', [insp2.id]).catch(() => {});
       await query('DELETE FROM inspection_activities WHERE id = $1', [act2Id]).catch(() => {});
-      await query('DELETE FROM order_objects WHERE order_id = $1 AND object_id = $2', [orderId, obj2.id]).catch(() => {});
+      await query('DELETE FROM order_objects WHERE order_id = $1 AND object_id = $2', [order2Id, obj2.id]).catch(() => {});
+      await query('DELETE FROM order_revisions WHERE order_id = $1', [order2Id]);
+      await query('DELETE FROM order_status_history WHERE order_id = $1', [order2Id]);
+      await query('DELETE FROM orders WHERE id = $1', [order2Id]);
       await query('DELETE FROM test_objects WHERE id = $1', [obj2.id]).catch(() => {});
     }
   });

@@ -1,0 +1,17 @@
+.git
+.local
+.agent
+.agents
+.opencode
+**/node_modules
+**/.env*
+storage
+backend/storage
+**/dist
+**/coverage
+**/*.log
+**/*.dump
+**/*.pem
+**/*.key
+artifacts
+docs

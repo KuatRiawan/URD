@@ -611,7 +611,7 @@ export function BapPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-[#C81E1E]/25 bg-rose-50/80 dark:bg-rose-950/30 px-4 py-3">
           <div className="text-xs font-bold text-[#1D1D1F] dark:text-white">
             {selectedBaps.length} BAP dipilih
-            <span className="font-normal text-slate-600 dark:text-slate-300 ml-1.5">
+            <span className="[overflow-wrap:anywhere] font-normal text-slate-600 dark:text-slate-300 ml-1.5">
               · Booking {formatBookingRef(selectedBaps[0]?.po_number, selectedBaps[0]?.order_no)}
             </span>
           </div>

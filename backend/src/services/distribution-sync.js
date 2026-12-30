@@ -3,7 +3,7 @@ import { computeDistributionPhase, toJakartaDateKey } from './duration-sla.js';
 import { isPublishedLhpp } from './lhpp-status.js';
 import { notifyRoles } from './notify.js';
 import { recordAudit } from './audit.js';
-import { syncOrderUnitStatus } from './workflow.js';
+import { syncDeliveredUnitStatus } from './delivered-unit.js';
 
 export async function recordDispatch(db, { id, destination, status, sentAt, referenceNo, notes, reason,
   proofFileId, requiresClient, requiresDinas, actorId, ip, fromQueue = false }) {
@@ -204,12 +204,7 @@ export async function recordDispatch(db, { id, destination, status, sentAt, refe
   );
 
   if (nextLhppStatus === 'SELESAI_DISTRIBUSI' && cur.order_id && cur.object_id) {
-    await syncOrderUnitStatus(db, {
-      orderId: cur.order_id,
-      objectId: cur.object_id,
-      unitStatus: 'SELESAI',
-      actorId
-    });
+    await syncDeliveredUnitStatus(db, { lhppId: id, objectId: cur.object_id, actorId });
   }
 
   if (!fromQueue) await syncQueue(db, afterRows[0], cur, destination, actorId);

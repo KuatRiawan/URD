@@ -455,7 +455,7 @@ export function InspectionsPage() {
                       {/* Baris Atas: Nomor Booking & Status Badge */}
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-mono text-xs font-bold text-[#C81E1E] dark:text-red-400">
+                          <div className="whitespace-normal [overflow-wrap:anywhere] font-mono text-xs font-bold text-[#C81E1E] dark:text-red-400">
                             {formatBookingRef(item.po_number, item.order_no)}
                           </div>
                         </div>
@@ -562,7 +562,7 @@ export function InspectionsPage() {
                     {inspectionPagination.paginatedItems.map((item) => (
                       <TableRow key={item.id} isClickable onClick={() => openInspectionModal(item.id)}>
                         <TableCell className="text-xs">
-                          <div className="font-mono font-bold text-[#C81E1E] dark:text-red-400">
+                          <div className="whitespace-normal [overflow-wrap:anywhere] font-mono font-bold text-[#C81E1E] dark:text-red-400">
                             {formatBookingRef(item.po_number, item.order_no)}
                           </div>
                           <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{item.client_name}</div>

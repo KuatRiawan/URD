@@ -52,14 +52,16 @@ describe('Reality Audit & Product Reengineering Verification', () => {
     it('mengubah tag dinamis penomoran surat {COUNTER}, {YEAR}, {MONTH}, {ROMAN_MONTH}, {BIDANG_CODE}', async () => {
       const fixedDate = new Date('2026-11-15T10:00:00Z');
 
+      invalidateSettingsCache();
+      const { rows } = await query("SELECT value FROM system_settings WHERE key='auto_numbering'");
+      const pattern = normalizeAutoNumbering(rows[0]?.value).bap_prefix;
       const bapNo = await formatDocumentNumber('bap', {
         counter: 42,
         categoryCode: 'PUBT',
         date: fixedDate
       });
-      expect(bapNo).toContain('0042');
-      expect(bapNo).toContain('2026');
-      expect(bapNo).toContain('XI');
+      expect(bapNo).toBe(pattern.replaceAll('{YEAR}', '2026').replaceAll('{MONTH}', '11')
+        .replaceAll('{ROMAN_MONTH}', 'XI').replaceAll('{BIDANG_CODE}', 'PUBT').replaceAll('{COUNTER}', '0042'));
 
       const input = { counter: 7, categoryCode: 'PAA', date: fixedDate };
       const withSettings = (value) => ({ query: async () => ({ rows: [{ value }] }) });

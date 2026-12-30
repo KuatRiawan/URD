@@ -75,7 +75,7 @@ export function BapTable({
                     <span className="font-mono font-bold text-sm text-slate-900 dark:text-white block truncate">
                       {b.bap_no}
                     </span>
-                    <span className="text-[11px] font-mono font-medium text-[#C81E1E] dark:text-red-400 block mt-0.5">
+                    <span className="whitespace-normal [overflow-wrap:anywhere] text-[11px] font-mono font-medium text-[#C81E1E] dark:text-red-400 block mt-0.5">
                       Booking: {formatBookingRef(b.po_number, b.order_no)}
                     </span>
                     <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
@@ -223,7 +223,7 @@ export function BapTable({
                   <TableCell className={attention ? 'border-l-[3px] border-l-amber-500' : ''}>
                     <div className="font-mono font-bold text-slate-900 dark:text-white">{b.bap_no}</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">
-                      Booking: <span className="font-mono font-semibold text-[#C81E1E] dark:text-red-400">{formatBookingRef(b.po_number, b.order_no)}</span>
+                      Booking: <span className="whitespace-normal [overflow-wrap:anywhere] font-mono font-semibold text-[#C81E1E] dark:text-red-400">{formatBookingRef(b.po_number, b.order_no)}</span>
                     </div>
                     <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                       Tgl BAP: {formatDate(b.inspection_date)}

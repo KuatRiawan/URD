@@ -11,47 +11,7 @@ import { computeSuketProcessDuration, toJakartaDateKey } from '../../services/du
 import { generateObjectQrStickerPdfBuffer } from '../../services/pdf-generator.js';
 import { saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
-import { syncOrderUnitStatus } from '../../services/workflow.js';
-
-async function syncDeliveredUnitStatus(db, { lhppId, objectId, actorId }) {
-  if (lhppId) {
-    const { rows } = await db.query(
-      `SELECT i.order_id, i.object_id
-       FROM lhpp_documents l
-       JOIN inspections i ON i.id = l.inspection_id
-       WHERE l.id = $1
-       LIMIT 1`,
-      [lhppId]
-    );
-    if (rows[0]?.order_id && rows[0]?.object_id) {
-      await syncOrderUnitStatus(db, {
-        orderId: rows[0].order_id,
-        objectId: rows[0].object_id,
-        unitStatus: 'SELESAI',
-        actorId
-      });
-      return;
-    }
-  }
-  if (objectId) {
-    const { rows } = await db.query(
-      `SELECT order_id, object_id
-       FROM order_objects
-       WHERE object_id = $1 AND unit_status <> 'DIBATALKAN'
-       ORDER BY updated_at DESC
-       LIMIT 1`,
-      [objectId]
-    );
-    if (rows[0]?.order_id && rows[0]?.object_id) {
-      await syncOrderUnitStatus(db, {
-        orderId: rows[0].order_id,
-        objectId: rows[0].object_id,
-        unitStatus: 'SELESAI',
-        actorId
-      });
-    }
-  }
-}
+import { syncDeliveredUnitStatus } from '../../services/delivered-unit.js';
 
 const router = Router();
 router.use(authenticate);

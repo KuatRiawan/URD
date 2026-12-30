@@ -79,8 +79,8 @@ export function OrderTable({
             >
               {/* Ringkasan nomor dokumen Booking dan status */}
               <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-                <div>
-                  <span className="font-mono font-bold text-sm text-[#C81E1E] dark:text-red-400 block">
+                <div className="min-w-0">
+                  <span className="whitespace-normal [overflow-wrap:anywhere] font-mono font-bold text-sm text-[#C81E1E] dark:text-red-400 block">
                     {order.booking_document_type === 'NON_PO'
                       ? 'Non PO'
                       : order.booking_document_type === 'PO_SP'
@@ -235,7 +235,7 @@ export function OrderTable({
                           : ''
                     }`}
                   >
-                    <div className="font-bold text-[#C81E1E] dark:text-red-400">
+                    <div className="whitespace-normal [overflow-wrap:anywhere] font-bold text-[#C81E1E] dark:text-red-400">
                       {order.booking_document_type === 'NON_PO'
                         ? 'Non PO'
                         : order.booking_document_type === 'PO_SP'

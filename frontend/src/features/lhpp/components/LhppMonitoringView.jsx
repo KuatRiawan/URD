@@ -783,7 +783,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                   <div className="min-w-0">
-                    <span className="font-mono font-semibold text-xs text-slate-900 dark:text-white block break-words">
+                    <span className="whitespace-normal [overflow-wrap:anywhere] font-mono font-semibold text-xs text-slate-900 dark:text-white block">
                       {formatBookingRef(row.po_number, row.order_no)}
                     </span>
                     <span className="text-[11px] text-slate-500 block break-words">
@@ -894,7 +894,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                       }`}
                     >
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-mono font-semibold text-xs text-slate-900 dark:text-white">
+                        <span className="whitespace-normal [overflow-wrap:anywhere] font-mono font-semibold text-xs text-slate-900 dark:text-white">
                           {formatBookingRef(row.po_number, row.order_no)}
                         </span>
                         {row.lhpp_no && (
@@ -1019,7 +1019,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
+                  <span className="whitespace-normal [overflow-wrap:anywhere] font-mono font-bold text-sm text-slate-900 dark:text-white">
                     {formatBookingRef(timelineRow.po_number, timelineRow.order_no)}
                   </span>
                   <Badge tone={STATUS_TONE[timelineRow.status] || 'neutral'}>

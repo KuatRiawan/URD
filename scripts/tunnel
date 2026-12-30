@@ -14,5 +14,6 @@ echo "  3. Frontend   (port 5173) : npm run dev:frontend"
 echo "=========================================================="
 echo ""
 
-ngrok http "$PORT"
+echo "Untuk akses dari tunnel, tambahkan origin HTTPS yang tepat ke CORS_ORIGIN lalu mulai ulang backend."
+ngrok http "$PORT" --host-header=rewrite
 

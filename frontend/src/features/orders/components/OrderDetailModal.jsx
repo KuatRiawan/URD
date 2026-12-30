@@ -480,8 +480,8 @@ export function OrderDetailModal({
               <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400 block">
-                      Booking: {activeOrder.order_no}
+                    <span className="[overflow-wrap:anywhere] text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400 block">
+                      Booking: {formatBookingRef(activeOrder.po_number, activeOrder.order_no)}
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400 block mt-0.5">
                       Tanggal dokumen: {formatDate(activeOrder.po_date || activeOrder.requested_date)}

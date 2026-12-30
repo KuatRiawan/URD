@@ -416,7 +416,7 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
                     <div className="font-mono font-bold text-xs text-slate-900 dark:text-white truncate">
                       {row.suket_no || row.application_no || 'Menunggu Nomor'}
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate">
+                    <div className="whitespace-normal [overflow-wrap:anywhere] text-[11px] text-slate-500">
                       {formatBookingRef(row.po_number, row.order_no)} · {row.client_name}
                     </div>
                   </div>
@@ -507,7 +507,7 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
                 {items.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell className="py-3 max-w-[230px]">
-                      <div className="font-mono font-semibold text-xs text-slate-900 dark:text-white truncate">
+                      <div className="whitespace-normal [overflow-wrap:anywhere] font-mono font-semibold text-xs text-slate-900 dark:text-white">
                         {formatBookingRef(row.po_number, row.order_no)}
                       </div>
                       <div className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate mt-0.5">

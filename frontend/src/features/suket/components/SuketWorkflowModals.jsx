@@ -17,7 +17,7 @@ function SelectedUnitsSummary({ targets }) {
         <p className="text-slate-600 dark:text-slate-300">
           {unit.object_name} · SN: {unit.serial_number || '-'}
         </p>
-        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+        <p className="[overflow-wrap:anywhere] text-[11px] font-mono text-slate-500 dark:text-slate-400">
           Booking: {formatBookingRef(unit.po_number, unit.order_no)} · LHPP: {unit.lhpp_no || '-'}
         </p>
       </div>

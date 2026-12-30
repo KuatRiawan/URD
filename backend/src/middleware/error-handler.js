@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { logger, sendOperationalAlert } from '../services/logger.js';
+import { logger, safeRequestPath, sendOperationalAlert } from '../services/logger.js';
 
 export function errorHandler(err, req, res, _next) {
   const requestId = req?.requestId || null;
@@ -11,10 +11,11 @@ export function errorHandler(err, req, res, _next) {
   const status = err?.status || databaseErrorStatus[err?.code] || 500;
 
   if (status >= 500) {
+    const path = safeRequestPath(req);
     logger.error('http.unhandled_error', {
       requestId,
       method: req?.method,
-      path: req?.originalUrl || req?.url,
+      path,
       status,
       code: err?.code || 'INTERNAL_ERROR',
       error: err
@@ -22,12 +23,12 @@ export function errorHandler(err, req, res, _next) {
     if (!env.isTest) {
       void sendOperationalAlert({
         severity: 'HIGH',
-        key: `http_500:${req?.path || 'unknown'}`,
+        key: `http_500:${path || 'unknown'}`,
         title: 'Kesalahan Internal API URD (HTTP 5xx)',
         requestId,
         details: {
           method: req?.method,
-          path: req?.originalUrl || req?.url,
+          path,
           code: err?.code || 'INTERNAL_ERROR'
         }
       });
