@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { formatBookingRef } from '../../../lib/utils/format.js';
 
 function todayWibDateKey() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
@@ -17,7 +18,7 @@ function SelectedUnitsSummary({ targets }) {
           {unit.object_name} · SN: {unit.serial_number || '-'}
         </p>
         <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-          PO: {unit.po_number || unit.order_no || '-'} · LHPP: {unit.lhpp_no || '-'}
+          Booking: {formatBookingRef(unit.po_number, unit.order_no)} · LHPP: {unit.lhpp_no || '-'}
         </p>
       </div>
     );

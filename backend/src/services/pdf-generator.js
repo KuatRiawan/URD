@@ -8,6 +8,7 @@ import { env } from '../config/env.js';
 import { query } from '../database/pool.js';
 import { resolveAttachmentPath } from '../storage/file-storage.js';
 import { AppError } from '../utils/http.js';
+import { formatBookingRef } from '../utils/booking-ref.js';
 import { getAllSystemSettings, getCompanyProfile } from './system-settings-service.js';
 import { cleanFactualText, stripUnitOrderSuffix } from '../utils/factual-data.js';
 
@@ -3847,9 +3848,7 @@ export async function generateAssignmentLetterPdfBuffer(data) {
       const picDisplay = data.contact_name
         ? `${data.contact_name}${data.contact_position ? ` (${data.contact_position})` : ''}${data.contact_phone ? ` — ${data.contact_phone}` : ''}`
         : '-';
-      const poOrderRef = data.po_number
-        ? `${data.po_number} (Order: ${dashText(data.order_no)})`
-        : dashText(data.order_no);
+      const poOrderRef = formatBookingRef(data.po_number, data.order_no);
       const scheduleDisplay = formatScheduleWindowIndo(data.start_at, data.end_at);
       const legalBasis =
         stTemplate.legal_basis ||
@@ -4123,7 +4122,7 @@ export async function generateBastPdfBuffer(data) {
       : Array.isArray(data.objects)
         ? data.objects
         : [];
-    const poRef = data.po_number || data.order_no || '-';
+    const poRef = formatBookingRef(data.po_number, data.order_no);
 
     const formatIdDate = (val) => {
       if (!val) return null;

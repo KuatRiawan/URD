@@ -24,6 +24,7 @@ import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import {
+  formatBookingRef,
   formatDate,
   formatDateTime,
   ORDER_STATUS_LABELS,
@@ -361,7 +362,7 @@ export function OrderDetailModal({
   };
 
   const titleText = activeOrder
-    ? `Detail Booking ${activeOrder.po_number || activeOrder.order_no}`
+    ? `Detail Booking ${formatBookingRef(activeOrder.po_number, activeOrder.order_no)}`
     : 'Detail Booking';
 
   const subtitleText = activeOrder
@@ -1685,7 +1686,7 @@ export function OrderDetailModal({
         if (!submitting) setCancelModalOpen(false);
       }}
       title="Batalkan Booking?"
-      subtitle={activeOrder ? `${activeOrder.po_number || activeOrder.order_no} · ${activeOrder.client_name}` : undefined}
+      subtitle={activeOrder ? `${formatBookingRef(activeOrder.po_number, activeOrder.order_no)} · ${activeOrder.client_name}` : undefined}
       size="sm"
       footer={
         <div className="flex w-full items-center justify-end gap-2">

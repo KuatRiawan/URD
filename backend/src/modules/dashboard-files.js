@@ -11,6 +11,7 @@ import { computeInspectorDuration, toJakartaDateKey } from '../services/duration
 import { getCalibrationTools, summarizeCalibrationTools } from '../services/calibration-tools.js';
 import { resolveAttachmentPath } from '../storage/file-storage.js';
 import { escapeCsvCell } from '../utils/csv.js';
+import { formatBookingRef } from '../utils/booking-ref.js';
 import { AppError } from '../utils/http.js';
 
 // Satu Booking tanpa tanggal dihitung sekali; jadwal tanpa tim dihitung per kunjungan.
@@ -1135,7 +1136,7 @@ router.get('/work-queue', async (req, res, next) => {
 
     // 2. Form pengujian lapangan masih draf
     const inspectionSql = isInspector
-      ? `SELECT i.id, i.order_id, i.created_at, o.order_no, t.name AS object_name, c.name AS client_name,
+      ? `SELECT i.id, i.order_id, i.created_at, o.order_no, o.po_number, t.name AS object_name, c.name AS client_name,
                 (count(*) OVER())::int AS row_total
          FROM inspections i
          JOIN orders o ON o.id = i.order_id
@@ -1145,7 +1146,7 @@ router.get('/work-queue', async (req, res, next) => {
          ORDER BY i.created_at ASC
          LIMIT 10`
       : isOperationalAdmin
-        ? `SELECT i.id, i.order_id, i.created_at, o.order_no, t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
+        ? `SELECT i.id, i.order_id, i.created_at, o.order_no, o.po_number, t.name AS object_name, c.name AS client_name, u.full_name AS inspector_name,
                 (count(*) OVER())::int AS row_total
          FROM inspections i
          JOIN orders o ON o.id = i.order_id
@@ -1167,7 +1168,7 @@ router.get('/work-queue', async (req, res, next) => {
         type: 'INSPECTION_DRAFT',
         urgency: 'SEDANG',
         title: `Form Uji Belum Selesai: ${r.object_name}`,
-        description: `Klien: ${r.client_name} (Order: ${r.order_no})${!isInspector ? ` - Ahli K3: ${r.inspector_name}` : ''}`,
+        description: `Klien: ${r.client_name} (${formatBookingRef(r.po_number, r.order_no)})${!isInspector ? ` - Ahli K3: ${r.inspector_name}` : ''}`,
         createdAt: r.created_at,
         actionLabel: isPimpinan ? 'Pantau Inspeksi' : 'Lanjutkan Form',
         link: isPimpinan ? '/app/lhpp?view=monitoring' : '/app/dashboard'

@@ -10,7 +10,7 @@ import {
   TableCell
 } from '../../../components/ui/TableWrapper.jsx';
 import { PaginationBar } from '../../../components/feedback/StateViews.jsx';
-import { formatDate, formatDateTime, ORDER_STATUS_LABELS, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
+import { formatBookingRef, formatDate, formatDateTime, ORDER_STATUS_LABELS, SERVICE_TYPE_LABELS } from '../../../lib/utils/format.js';
 import { STATUS_TONE } from '../orderConstants.js';
 
 export function OrderTable({
@@ -85,10 +85,10 @@ export function OrderTable({
                       ? 'Non PO'
                       : order.booking_document_type === 'PO_SP'
                         ? 'PO/SPK'
-                        : order.booking_document_type || 'PO'} · {order.po_number || order.order_no}
+                        : order.booking_document_type || 'PO'} · {formatBookingRef(order.po_number, order.order_no)}
                   </span>
-                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                    Booking: {order.order_no}
+                  <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400">
+                    {formatDate(order.po_date || order.requested_date)}
                   </span>
                   {attention && (
                     <span className={`mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
@@ -240,10 +240,10 @@ export function OrderTable({
                         ? 'Non PO'
                         : order.booking_document_type === 'PO_SP'
                           ? 'PO/SPK'
-                          : order.booking_document_type || 'PO'} · {order.po_number || order.order_no}
+                          : order.booking_document_type || 'PO'} · {formatBookingRef(order.po_number, order.order_no)}
                     </div>
-                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5">
-                      {order.order_no} · <span className="font-sans">{formatDate(order.po_date || order.requested_date)}</span>
+                    <div className="text-[11px] text-[#6E6E73] dark:text-[#98989D] mt-0.5 font-sans">
+                      {formatDate(order.po_date || order.requested_date)}
                     </div>
                     {attention && (
                       <div className={`mt-1 inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold ${attention.tone === 'danger' ? 'text-[#C81E1E] dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>

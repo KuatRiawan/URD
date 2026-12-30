@@ -11,6 +11,47 @@ import { computeSuketProcessDuration, toJakartaDateKey } from '../../services/du
 import { generateObjectQrStickerPdfBuffer } from '../../services/pdf-generator.js';
 import { saveUploadedFile, uploadMiddleware } from '../../storage/file-storage.js';
 import { AppError, parsePagination } from '../../utils/http.js';
+import { syncOrderUnitStatus } from '../../services/workflow.js';
+
+async function syncDeliveredUnitStatus(db, { lhppId, objectId, actorId }) {
+  if (lhppId) {
+    const { rows } = await db.query(
+      `SELECT i.order_id, i.object_id
+       FROM lhpp_documents l
+       JOIN inspections i ON i.id = l.inspection_id
+       WHERE l.id = $1
+       LIMIT 1`,
+      [lhppId]
+    );
+    if (rows[0]?.order_id && rows[0]?.object_id) {
+      await syncOrderUnitStatus(db, {
+        orderId: rows[0].order_id,
+        objectId: rows[0].object_id,
+        unitStatus: 'SELESAI',
+        actorId
+      });
+      return;
+    }
+  }
+  if (objectId) {
+    const { rows } = await db.query(
+      `SELECT order_id, object_id
+       FROM order_objects
+       WHERE object_id = $1 AND unit_status <> 'DIBATALKAN'
+       ORDER BY updated_at DESC
+       LIMIT 1`,
+      [objectId]
+    );
+    if (rows[0]?.order_id && rows[0]?.object_id) {
+      await syncOrderUnitStatus(db, {
+        orderId: rows[0].order_id,
+        objectId: rows[0].object_id,
+        unitStatus: 'SELESAI',
+        actorId
+      });
+    }
+  }
+}
 
 const router = Router();
 router.use(authenticate);
@@ -1069,6 +1110,12 @@ router.post(
             }
           }
 
+          await syncDeliveredUnitStatus(db, {
+            lhppId: saved.lhpp_id,
+            objectId: saved.object_id,
+            actorId: req.user.id
+          });
+
           await recordAudit(
             {
               userId: req.user.id,
@@ -1247,6 +1294,13 @@ router.post(
           actorId: req.user.id,
           ip: req.ip
         });
+        if (rows[0].status === 'TERBIT' && ['DIKIRIM', 'DITERIMA_KLIEN'].includes(rows[0].distribution_status)) {
+          await syncDeliveredUnitStatus(db, {
+            lhppId: rows[0].lhpp_id,
+            objectId: rows[0].object_id,
+            actorId: req.user.id
+          });
+        }
         await recordAudit(
           {
             userId: req.user.id,
@@ -1416,6 +1470,13 @@ router.patch(
           actorId: req.user.id,
           ip: req.ip
         });
+        if (nextStatus === 'TERBIT' && ['DIKIRIM', 'DITERIMA_KLIEN'].includes(nextDistStatus)) {
+          await syncDeliveredUnitStatus(db, {
+            lhppId: rows[0].lhpp_id,
+            objectId: rows[0].object_id,
+            actorId: req.user.id
+          });
+        }
         await recordAudit(
           {
             userId: req.user.id,

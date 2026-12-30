@@ -24,7 +24,7 @@ import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
-import { BAP_STATUS_LABELS, formatDateTime } from '../../../lib/utils/format.js';
+import { BAP_STATUS_LABELS, formatBookingRef, formatDateTime } from '../../../lib/utils/format.js';
 
 const FIELD_CLASS =
   'w-full h-11 sm:h-9.5 px-3 text-xs rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-hidden focus:border-[#C81E1E] transition-colors';
@@ -569,7 +569,7 @@ export function BapDetailModal({
                       {form.install_location || selectedBap.install_location || selectedBap.location_name || '-'}
                     </span>
                     <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 block mt-0.5 break-all">
-                      Booking: {selectedBap.po_number || selectedBap.order_no || '-'}
+                      Booking: {formatBookingRef(selectedBap.po_number, selectedBap.order_no)}
                     </span>
                   </div>
                 </div>

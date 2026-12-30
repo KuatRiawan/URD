@@ -3,6 +3,7 @@ import { Calendar, CheckCircle, FileText, Plus, Wrench, X } from '@phosphor-icon
 import { Button } from '../../../components/ui/Button.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { api } from '../../../lib/api/axios.js';
+import { formatBookingRef } from '../../../lib/utils/format.js';
 
 export function PrepareBapModal({
   open,
@@ -144,7 +145,7 @@ export function PrepareBapModal({
             <option value="">-- Pilih Booking / Klien --</option>
             {orders.map((ord) => (
               <option key={ord.id} value={ord.id}>
-                {ord.po_number || ord.order_no} · {ord.client_name || ord.client?.name || 'Klien'} ({ord.units?.length || ord.test_objects?.length || 0} unit)
+                {formatBookingRef(ord.po_number, ord.order_no)} · {ord.client_name || ord.client?.name || 'Klien'} ({ord.units?.length || ord.test_objects?.length || 0} unit)
               </option>
             ))}
           </select>

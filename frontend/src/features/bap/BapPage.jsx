@@ -1,4 +1,5 @@
 import { responseFilename } from '../../lib/utils/document-filename.js';
+import { formatBookingRef } from '../../lib/utils/format.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MagnifyingGlass, PenNib } from '@phosphor-icons/react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -611,7 +612,7 @@ export function BapPage() {
           <div className="text-xs font-bold text-[#1D1D1F] dark:text-white">
             {selectedBaps.length} BAP dipilih
             <span className="font-normal text-slate-600 dark:text-slate-300 ml-1.5">
-              · Booking {selectedBaps[0]?.po_number || selectedBaps[0]?.order_no}
+              · Booking {formatBookingRef(selectedBaps[0]?.po_number, selectedBaps[0]?.order_no)}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">

@@ -9,7 +9,7 @@ import {
   TableRow,
   TableCell
 } from '../../../components/ui/TableWrapper.jsx';
-import { BAP_STATUS_LABELS, formatDate } from '../../../lib/utils/format.js';
+import { BAP_STATUS_LABELS, formatBookingRef, formatDate } from '../../../lib/utils/format.js';
 
 function getBapAttention(b, isPicSigned) {
   if (b.status !== 'FINAL' && !isPicSigned) {
@@ -76,7 +76,7 @@ export function BapTable({
                       {b.bap_no}
                     </span>
                     <span className="text-[11px] font-mono font-medium text-[#C81E1E] dark:text-red-400 block mt-0.5">
-                      Booking: {b.po_number || b.order_no}
+                      Booking: {formatBookingRef(b.po_number, b.order_no)}
                     </span>
                     <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
                       Tanggal BAP: {formatDate(b.inspection_date)}
@@ -223,7 +223,7 @@ export function BapTable({
                   <TableCell className={attention ? 'border-l-[3px] border-l-amber-500' : ''}>
                     <div className="font-mono font-bold text-slate-900 dark:text-white">{b.bap_no}</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">
-                      Booking: <span className="font-mono font-semibold text-[#C81E1E] dark:text-red-400">{b.po_number || b.order_no}</span>
+                      Booking: <span className="font-mono font-semibold text-[#C81E1E] dark:text-red-400">{formatBookingRef(b.po_number, b.order_no)}</span>
                     </div>
                     <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                       Tgl BAP: {formatDate(b.inspection_date)}

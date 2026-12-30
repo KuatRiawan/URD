@@ -16,7 +16,7 @@ import {
   TableRow,
   TableWrapper
 } from '../../../components/ui/TableWrapper.jsx';
-import { formatDate } from '../../../lib/utils/format.js';
+import { formatBookingRef, formatDate } from '../../../lib/utils/format.js';
 
 const PROCESS_TONE = {
   green: 'success',
@@ -347,7 +347,7 @@ export function SuketWorkflowTable({
                       {item.object_name} · SN: {item.serial_number || '-'}
                     </p>
                     <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                      PO: {item.po_number || item.order_no || '-'}
+                      {formatBookingRef(item.po_number, item.order_no)}
                     </p>
                   </div>
                 </div>
@@ -509,7 +509,7 @@ export function SuketWorkflowTable({
                           {item.object_name} · <span className="font-mono text-[11px]">{item.serial_number || '-'}</span>
                         </div>
                         <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                          PO: {item.po_number || item.order_no || '-'}
+                          {formatBookingRef(item.po_number, item.order_no)}
                         </div>
                       </div>
                     </div>

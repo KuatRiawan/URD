@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { app } from '../app.js';
 import { env } from '../config/env.js';
 import { query } from '../database/pool.js';
+import { formatBookingRef } from '../utils/booking-ref.js';
 
 const sfx = crypto.randomBytes(3).toString('hex');
 const sign = (u) => jwt.sign({ sub: u.id, role: u.role, email: u.email }, env.jwtSecret, { expiresIn: '2h' });
@@ -275,6 +276,15 @@ describe('Simplified 3-Step Distribution Workflow (Dinas -> Suket -> Klien)', ()
       [createdSuketId]
     );
     expect(suketRow.distribution_status).toBe('DITERIMA_KLIEN');
+
+    const { rows: [unitRow] } = await query(
+      'SELECT unit_status FROM order_objects WHERE order_id = $1 AND object_id = $2',
+      [orderId, objectId]
+    );
+    expect(unitRow.unit_status).toBe('SELESAI');
+    expect(formatBookingRef('PO-TEST-001', 'ORD/202612/0014')).toBe('PO-TEST-001 / ORD/202612/0014');
+    expect(formatBookingRef('', 'ORD/202612/0014')).toBe('ORD/202612/0014');
+    expect(formatBookingRef('ORD/202612/0014', 'ORD/202612/0014')).toBe('ORD/202612/0014');
   });
 
   it('Opsi A: POST /api/v1/suket DIAJUKAN & PATCH TERBIT otomatis menyinkronkan pengiriman Disnaker dan LHPP', async () => {
@@ -283,12 +293,23 @@ describe('Simplified 3-Step Distribution Workflow (Dinas -> Suket -> Klien)', ()
        VALUES ($1, 1, 'Crane QA Opsi A', $2, $3) RETURNING id`,
       [clientId, `SN-DFA-${sfx}`, marketing.id]
     );
-    await query(
-      `INSERT INTO order_objects (order_id, object_id) VALUES ($1, $2)`,
-      [orderId, obj2.id]
-    );
+    const ord2Res = await request(app)
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${mktToken}`)
+      .send({
+        clientId,
+        poNumber: `PO-DFA-${sfx}`,
+        poDate: '2026-12-28',
+        serviceType: 'PEMERIKSAAN_BERKALA',
+        source: 'DOKUMEN_PO',
+        bookingDocumentType: 'PO',
+        inspectionTypeCode: 'BERKALA',
+        objectIds: [obj2.id]
+      });
+    expect(ord2Res.status).toBe(201);
+    const order2Id = ord2Res.body.order.id;
     const act2Res = await request(app)
-      .post(`/api/v1/orders/${orderId}/activities`)
+      .post(`/api/v1/orders/${order2Id}/activities`)
       .set('Authorization', `Bearer ${mktToken}`)
       .send({
         objectId: obj2.id,
@@ -308,12 +329,12 @@ describe('Simplified 3-Step Distribution Workflow (Dinas -> Suket -> Klien)', ()
       `INSERT INTO inspections (order_id, object_id, activity_id, inspector_id, template_version_id, status, conclusion, inspected_at, general_data)
        VALUES ($1, $2, $3, $4, $5, 'TERKIRIM', 'MEMENUHI_SYARAT', '2026-12-28T03:00:00Z', '{"inspection_date":"2026-12-28"}'::jsonb)
        RETURNING id`,
-      [orderId, obj2.id, act2Id, inspector.id, tpl.id]
+      [order2Id, obj2.id, act2Id, inspector.id, tpl.id]
     );
     const { rows: [bap2] } = await query(
       `INSERT INTO bap_documents (bap_no, inspection_id, order_id, object_id, status, conclusion, finalized_at, finalized_by)
        VALUES ($1, $2, $3, $4, 'FINAL', 'MEMENUHI_SYARAT', now(), $5) RETURNING id`,
-      [`BAP/DFA/${sfx}`, insp2.id, orderId, obj2.id, inspector.id]
+      [`BAP/DFA/${sfx}`, insp2.id, order2Id, obj2.id, inspector.id]
     );
     const { rows: [lhpp2] } = await query(
       `INSERT INTO lhpp_documents (

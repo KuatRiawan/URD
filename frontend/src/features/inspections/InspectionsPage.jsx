@@ -28,7 +28,7 @@ import {
 import { useConfirm } from '../../components/ui/FeedbackProvider.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { api } from '../../lib/api/axios.js';
-import { CONCLUSION_LABELS, formatDateTime } from '../../lib/utils/format.js';
+import { CONCLUSION_LABELS, formatBookingRef, formatDateTime } from '../../lib/utils/format.js';
 import { StartInspectionModal } from './components/StartInspectionModal.jsx';
 import { InspectionDetailModal } from './components/InspectionDetailModal.jsx';
 import { PdfPreviewModal } from './components/PdfPreviewModal.jsx';
@@ -456,10 +456,7 @@ export function InspectionsPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="font-mono text-xs font-bold text-[#C81E1E] dark:text-red-400">
-                            {item.po_number || item.order_no}
-                          </div>
-                          <div className="font-mono text-[10px] text-slate-400">
-                            Order: {item.order_no}
+                            {formatBookingRef(item.po_number, item.order_no)}
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
@@ -553,7 +550,7 @@ export function InspectionsPage() {
                 <TableWrapper>
                   <TableHead>
                     <tr>
-                      <TableCell isHeader>Order &amp; Klien</TableCell>
+                      <TableCell isHeader>Booking &amp; Klien</TableCell>
                       <TableCell isHeader>Objek Uji K3</TableCell>
                       <TableCell isHeader>Ahli K3 Pemeriksa</TableCell>
                       <TableCell isHeader>Kesimpulan Teknis</TableCell>
@@ -566,10 +563,7 @@ export function InspectionsPage() {
                       <TableRow key={item.id} isClickable onClick={() => openInspectionModal(item.id)}>
                         <TableCell className="text-xs">
                           <div className="font-mono font-bold text-[#C81E1E] dark:text-red-400">
-                            {item.po_number || item.order_no}
-                          </div>
-                          <div className="font-mono text-[11px] text-[#6E6E73] dark:text-[#98989D]">
-                            Order: {item.order_no}
+                            {formatBookingRef(item.po_number, item.order_no)}
                           </div>
                           <div className="font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{item.client_name}</div>
                         </TableCell>

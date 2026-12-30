@@ -29,7 +29,8 @@ import {
   LHPP_DISTRIBUTION_STATUS_LABELS,
   formatDate,
   formatDateTime,
-  LHPP_STATUS_LABELS
+  LHPP_STATUS_LABELS,
+  formatBookingRef
 } from '../../../lib/utils/format.js';
 import { STATUS_TONE } from '../lhppConstants.js';
 
@@ -783,7 +784,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                 <div className="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                   <div className="min-w-0">
                     <span className="font-mono font-semibold text-xs text-slate-900 dark:text-white block break-words">
-                      {row.po_number || row.order_no}
+                      {formatBookingRef(row.po_number, row.order_no)}
                     </span>
                     <span className="text-[11px] text-slate-500 block break-words">
                       {row.client_name} · {row.object_name}
@@ -894,7 +895,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
                     >
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-mono font-semibold text-xs text-slate-900 dark:text-white">
-                          {row.po_number || row.order_no}
+                          {formatBookingRef(row.po_number, row.order_no)}
                         </span>
                         {row.lhpp_no && (
                           <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 truncate">
@@ -1010,7 +1011,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
             tabIndex={-1}
             role="dialog"
             aria-modal="true"
-            aria-label={`Riwayat Tahapan LHPP ${timelineRow.po_number || timelineRow.order_no}`}
+            aria-label={`Riwayat Tahapan LHPP ${formatBookingRef(timelineRow.po_number, timelineRow.order_no)}`}
             className="w-full max-w-lg h-dvh bg-white dark:bg-[#151821] border-l border-black/[0.08] dark:border-white/[0.1] shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1019,7 +1020,7 @@ export function LhppMonitoringView({ onOpenDetail }) {
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
-                    {timelineRow.po_number || timelineRow.order_no}
+                    {formatBookingRef(timelineRow.po_number, timelineRow.order_no)}
                   </span>
                   <Badge tone={STATUS_TONE[timelineRow.status] || 'neutral'}>
                     {LHPP_STATUS_LABELS[timelineRow.status] || timelineRow.status}

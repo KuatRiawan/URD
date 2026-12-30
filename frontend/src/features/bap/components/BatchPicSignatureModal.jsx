@@ -3,6 +3,7 @@ import { Eraser, PenNib, WarningCircle } from '@phosphor-icons/react';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
+import { formatBookingRef } from '../../../lib/utils/format.js';
 
 const FIELD_CLASS =
   'w-full h-11 sm:h-9.5 px-3 text-xs rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-hidden focus:border-[#C81E1E] transition-colors';
@@ -32,7 +33,7 @@ export function BatchPicSignatureModal({
     setError('');
   }, [open, targets, initialSignerName]);
 
-  const bookingLabel = targets[0]?.po_number || targets[0]?.order_no || '-';
+  const bookingLabel = formatBookingRef(targets[0]?.po_number, targets[0]?.order_no);
 
   const toggleTarget = (id) => {
     setSelectedIds((prev) =>

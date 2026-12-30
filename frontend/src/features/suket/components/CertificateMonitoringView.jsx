@@ -25,6 +25,7 @@ import {
   formatDate,
   formatDateTime,
   SUKET_DISTRIBUTION_STATUS_LABELS,
+  formatBookingRef,
   SUKET_STATUS_LABELS
 } from '../../../lib/utils/format.js';
 
@@ -416,7 +417,7 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
                       {row.suket_no || row.application_no || 'Menunggu Nomor'}
                     </div>
                     <div className="text-[11px] text-slate-500 truncate">
-                      PO: {row.po_number || row.order_no || '-'} · {row.client_name}
+                      {formatBookingRef(row.po_number, row.order_no)} · {row.client_name}
                     </div>
                   </div>
                    {row.perlu_dicek && <Badge tone="warning">Perlu dicek</Badge>}
@@ -507,7 +508,7 @@ export function CertificateMonitoringView({ onOpenDetail, canManage = false }) {
                   <TableRow key={row.id}>
                     <TableCell className="py-3 max-w-[230px]">
                       <div className="font-mono font-semibold text-xs text-slate-900 dark:text-white truncate">
-                        {row.po_number || row.order_no || '-'}
+                        {formatBookingRef(row.po_number, row.order_no)}
                       </div>
                       <div className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate mt-0.5">
                         {row.client_name}

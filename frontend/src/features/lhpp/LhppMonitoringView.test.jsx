@@ -149,7 +149,7 @@ describe('LhppMonitoringView Component', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getAllByText('PO-2026-001').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('PO-2026-001 / ORD/202612/0001').length).toBeGreaterThan(0);
     });
 
     // Summary card labels present
