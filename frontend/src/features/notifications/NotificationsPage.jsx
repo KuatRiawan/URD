@@ -98,18 +98,22 @@ export function NotificationsPage() {
     }
   };
 
-  const loadNotifications = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const loadNotifications = useCallback(async (isSilent = false) => {
+    if (!isSilent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await api.get('/notifications', { params: { page, limit: 20 } });
       setItems(res.data?.items || []);
       setTotal(Number(res.data?.total || 0));
       setUnreadCount(res.data?.unreadCount || 0);
     } catch (err) {
-      setError(err.response?.data?.message || 'Gagal memuat daftar notifikasi sistem.');
+      if (!isSilent) {
+        setError(err.response?.data?.message || 'Gagal memuat daftar notifikasi sistem.');
+      }
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   }, [page]);
 
@@ -117,6 +121,13 @@ export function NotificationsPage() {
     loadNotifications();
     refreshPushState();
   }, [loadNotifications, refreshPushState]);
+
+  useEffect(() => {
+    if (page !== 1) return undefined;
+    const handleRealtime = () => loadNotifications(true);
+    window.addEventListener('urd:realtime-notification', handleRealtime);
+    return () => window.removeEventListener('urd:realtime-notification', handleRealtime);
+  }, [page, loadNotifications]);
 
   const [busyId, setBusyId] = useState(null);
   const [markingAll, setMarkingAll] = useState(false);

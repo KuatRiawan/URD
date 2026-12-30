@@ -7,7 +7,8 @@ export async function listBastUnits(orderId) {
     `SELECT oo.unit_status, t.id AS object_id, t.name AS object_name, t.serial_number,
             oc.code AS category_code, oc.name AS category_name, b.bap_no,
             string_agg(DISTINCT l.lhpp_no, ', ' ORDER BY l.lhpp_no) AS lhpp_no,
-            string_agg(DISTINCT s.suket_no, ', ' ORDER BY s.suket_no) AS suket_no
+            string_agg(DISTINCT s.suket_no, ', ' ORDER BY s.suket_no) AS suket_no,
+            to_char(MAX(s.valid_until), 'YYYY-MM-DD') AS suket_valid_until
      FROM order_objects oo
      JOIN test_objects t ON t.id=oo.object_id
      JOIN object_categories oc ON oc.id=t.category_id

@@ -127,13 +127,18 @@ export function TopHeader({
     }
   }, [setUnreadCount]);
 
-  // Segarkan daftar notifikasi secara berkala selama popover terbuka.
+  // Segarkan daftar notifikasi secara berkala selama popover terbuka dan saat ada event SSE.
   useEffect(() => {
     if (!notifMenuOpen) return;
     const interval = setInterval(() => {
       fetchNotifications(true);
     }, 30000);
-    return () => clearInterval(interval);
+    const handleRealtime = () => fetchNotifications(true);
+    window.addEventListener('urd:realtime-notification', handleRealtime);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('urd:realtime-notification', handleRealtime);
+    };
   }, [notifMenuOpen, fetchNotifications]);
 
   const toggleNotifMenu = () => {

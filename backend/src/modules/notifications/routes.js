@@ -12,6 +12,7 @@ import {
   savePushSubscription,
   sendWebPushToUser
 } from '../../services/web-push.js';
+import { registerSseClient } from '../../services/realtime-sse.js';
 
 const router = Router();
 router.use(authenticate);
@@ -97,6 +98,13 @@ router.post('/push/test', async (req, res, next) => {
   } catch (err) {
     return next(err);
   }
+});
+
+router.get('/stream', (req, res) => {
+  req.setTimeout?.(0);
+  res.setTimeout?.(0);
+  const cleanup = registerSseClient(req.user.id, res);
+  req.on('close', cleanup);
 });
 
 router.get('/', async (req, res, next) => {

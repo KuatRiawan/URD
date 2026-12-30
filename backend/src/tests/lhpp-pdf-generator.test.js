@@ -348,6 +348,34 @@ describe('LHPP PDF template output', () => {
       expect(bastPdf.length).toBeGreaterThan(1000);
     });
 
+    it('generates a paginated multi-page BAST PDF for 18 units cleanly', async () => {
+      const items = Array.from({ length: 18 }, (_, i) => ({
+        object_name: `Forklift Elektrik Unit ${i + 1}`,
+        serial_number: `FE-2026-${String(i + 1).padStart(3, '0')}`,
+        category_code: 'PAA',
+        lhpp_no: `${String(i + 1).padStart(4, '0')}/INSP-PAA/2026`,
+        bap_no: `BAP/URD/2026/${String(i + 1).padStart(3, '0')}`,
+        suket_no: `560/SUKET-${String(i + 1).padStart(3, '0')}/2026`,
+        suket_valid_until: '2027-12-28'
+      }));
+      const bastPdf = await generateBastPdfBuffer({
+        bast_no: 'BAST/URD/2026/099',
+        handover_date: '2026-12-30',
+        po_number: 'PO-MULTI-18',
+        client_name: 'PT Industri Nusantara Tbk',
+        client_address: 'Kawasan Industri Jababeka II, Cikarang, Bekasi',
+        recipient_name: 'Bapak Manager HSE',
+        dispatched_by_name: 'Melina Rahman',
+        items
+      });
+
+      expect(Buffer.isBuffer(bastPdf)).toBe(true);
+      expect(bastPdf.subarray(0, 5).toString()).toBe('%PDF-');
+      const rawText = bastPdf.toString('latin1');
+      const pageCount = (rawText.match(/\/Type\s*\/Page\b/g) || []).length;
+      expect(pageCount).toBeGreaterThanOrEqual(2);
+    });
+
     it('generates a valid QR Sticker PDF buffer matching PRD Document #6 specification', async () => {
       const stickerPdf = await generateObjectQrStickerPdfBuffer({
         id: 'test-obj-id',

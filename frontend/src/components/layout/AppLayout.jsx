@@ -6,9 +6,10 @@ import { prefetchCoreRoutes } from '../../app/router.jsx';
 import { APP_COPYRIGHT } from '../../lib/constants/appMeta.js';
 import { AppVersionInfo } from '../ui/AppVersionInfo.jsx';
 import { api } from '../../lib/api/axios.js';
+import { useRealtimeNotifications } from '../../lib/realtime/useRealtimeNotifications.js';
 import { getPendingSyncSummary, setupAutoSyncListener } from '../../lib/utils/offline-sync.js';
 import { ErrorBoundary } from '../feedback/ErrorBoundary.jsx';
-import { FeedbackProvider, useConfirm } from '../ui/FeedbackProvider.jsx';
+import { FeedbackProvider, useConfirm, useToast } from '../ui/FeedbackProvider.jsx';
 import { GlobalSearchDialog } from '../search/GlobalSearchDialog.jsx';
 import { getVisibleNav } from './navConfig.js';
 import { BrandBlock, SidebarNav, SidebarLogout } from './SidebarNav.jsx';
@@ -20,6 +21,7 @@ import { PullToRefresh } from './PullToRefresh.jsx';
 function LayoutShell() {
   const { user, logout } = useAuth();
   const confirm = useConfirm();
+  const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -87,6 +89,22 @@ function LayoutShell() {
   // Ambil jumlah notifikasi dan indikator pekerjaan tertunda secara berkala,
   // serta perbarui langsung ketika ada aksi/perubahan data atau perpindahan halaman.
   const checkStatusRef = useRef(null);
+
+  useRealtimeNotifications({
+    enabled: Boolean(user?.id),
+    onNotification: (payload) => {
+      checkStatusRef.current?.();
+      window.dispatchEvent(new CustomEvent('urd:realtime-notification', { detail: payload }));
+      window.dispatchEvent(new CustomEvent('urd:refresh'));
+      const text = payload?.body || payload?.title;
+      if (text) {
+        toast(text, 'info', payload?.title);
+      }
+    },
+    onReconnect: () => {
+      checkStatusRef.current?.();
+    }
+  });
 
   useEffect(() => {
     let active = true;

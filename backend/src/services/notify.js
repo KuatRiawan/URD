@@ -2,6 +2,7 @@ import { afterCommit, query } from '../database/pool.js';
 import { env } from '../config/env.js';
 import { sendWebPushToUser } from './web-push.js';
 import { sendWhatsApp } from './notifier.js';
+import { publishUserEvent } from './realtime-sse.js';
 import { getWhatsAppNotificationSettings } from './system-settings-service.js';
 
 const NOTIFICATION_TYPE_TO_EVENT_KEY = {
@@ -79,9 +80,23 @@ export async function createNotification(
     [userId, type, title, body, link]
   );
 
+  const created = rows[0];
+  if (created) {
+    afterCommit(dbClient, () => {
+      publishUserEvent(userId, 'notification', {
+        id: created.id,
+        type: created.type,
+        title: created.title,
+        body: created.body,
+        link: created.link,
+        created_at: created.created_at
+      });
+    });
+  }
+
   // Kirim Web Push & WhatsApp operasional secara asinkron tanpa menghambat transaksi bisnis
   if (process.env.NODE_ENV !== 'test') {
-    const createdId = rows[0]?.id;
+    const createdId = created?.id;
     afterCommit(dbClient, () => {
       sendWebPushToUser(userId, {
         title,
@@ -101,7 +116,7 @@ export async function createNotification(
     });
   }
 
-  return rows[0];
+  return created;
 }
 
 const NOTIFY_ROLE_ALIASES = {

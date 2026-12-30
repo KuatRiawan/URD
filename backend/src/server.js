@@ -3,6 +3,7 @@ import { env, validateProductionEnv } from './config/env.js';
 import { pool } from './database/pool.js';
 import { startReminderJob } from './jobs/reminder-scheduler.js';
 import { logger, sendOperationalAlert } from './services/logger.js';
+import { closeAllSseConnections } from './services/realtime-sse.js';
 
 validateProductionEnv(env, { strict: true });
 
@@ -37,6 +38,8 @@ async function shutdown(signal) {
   } catch (err) {
     logger.warn('server.reminder_stop_failed', { error: err?.message });
   }
+
+  closeAllSseConnections();
 
   server.close(async () => {
     try {
