@@ -31,7 +31,8 @@ export const PO_SUBMENUS = [
   { to: '/app/orders?status=TERJADWAL', label: 'Terjadwal', statusKey: 'TERJADWAL' },
   { to: '/app/orders?status=SEDANG_DIPERIKSA', label: 'Diperiksa', statusKey: 'SEDANG_DIPERIKSA' },
   { to: '/app/orders?status=MENUNGGU_DOKUMEN', label: 'Tunggu Dokumen', statusKey: 'MENUNGGU_DOKUMEN' },
-  { to: '/app/orders?status=SELESAI', label: 'Selesai', statusKey: 'SELESAI' }
+  { to: '/app/orders?status=SELESAI', label: 'Selesai', statusKey: 'SELESAI' },
+  { to: '/app/orders?status=DIBATALKAN', label: 'Dibatalkan', statusKey: 'DIBATALKAN' }
 ];
 
 export const EXECUTIVE_DASHBOARD_SUBMENUS = [

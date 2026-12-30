@@ -73,7 +73,11 @@ createServer(async (request, response) => {
     }
     // URD retries 5xx and 429. Once OpenWA handled the request, avoid automatic
     // duplicate sends if WhatsApp accepted it but the acknowledgement was lost.
-    return sendJson(response, 422, { status: false, reason: 'OpenWA belum mengonfirmasi pengiriman. Periksa percakapan.' });
+    const rawErr = String(result?.error || result?.message || result?.detail || '');
+    const reason = /unknown_number|new number|license/i.test(rawErr)
+      ? 'OpenWA menolak nomor baru (butuh lisensi OpenWA atau penerima harus memulai chat terlebih dahulu ke nomor WA kantor).'
+      : 'OpenWA belum mengonfirmasi pengiriman. Periksa percakapan.';
+    return sendJson(response, 422, { status: false, reason });
   } catch {
     return sendJson(response, 422, { status: false, reason: 'Pengiriman belum terkonfirmasi. Periksa sesi OpenWA.' });
   }

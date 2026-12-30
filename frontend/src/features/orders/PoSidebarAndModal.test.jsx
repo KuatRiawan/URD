@@ -57,7 +57,7 @@ describe('Booking Sidebar Dropdown & Modal Verification', () => {
 
     expect(poItem).toBeDefined();
     expect(poItem.label).toBe('Booking');
-    expect(poItem.submenus).toHaveLength(6);
+    expect(poItem.submenus).toHaveLength(7);
 
     render(
       <MemoryRouter initialEntries={['/app/orders?status=TERJADWAL']}>
@@ -70,13 +70,14 @@ describe('Booking Sidebar Dropdown & Modal Verification', () => {
     expect(parentBtn).toBeInTheDocument();
     expect(parentBtn).toHaveAttribute('aria-expanded', 'true');
 
-    // All 6 submenus are visible
+    // All 7 submenus are visible
     expect(screen.getByRole('menuitem', { name: /Semua Booking/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Booking Baru/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Terjadwal/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Diperiksa/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Tunggu Dokumen/i })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Selesai/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Dibatalkan/i })).toBeInTheDocument();
 
     // Clicking parent button collapses the submenu
     fireEvent.click(parentBtn);

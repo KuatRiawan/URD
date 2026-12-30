@@ -38,7 +38,8 @@ const ALLOWED_TRANSITIONS = {
   TERJADWAL: ['DITUGASKAN', 'DIBATALKAN'],
   DITUGASKAN: ['SEDANG_DIPERIKSA', 'TERJADWAL', 'DIBATALKAN'],
   SEDANG_DIPERIKSA: ['MENUNGGU_LAPORAN', 'DIBATALKAN'],
-  MENUNGGU_LAPORAN: ['SEDANG_DIPERIKSA', 'MENUNGGU_DOKUMEN'],
+  MENUNGGU_LAPORAN: ['SEDANG_DIPERIKSA', 'MENUNGGU_DOKUMEN', 'DIBATALKAN'],
+  MENUNGGU_DOKUMEN: ['SELESAI', 'DIBATALKAN'],
   SELESAI: [],
   DIBATALKAN: []
 };
@@ -834,7 +835,8 @@ router.get('/:id', async (req, res, next) => {
                 u_insp.full_name AS unit_inspector_name,
                 i.id AS inspection_id, i.status AS inspection_status, i.conclusion, i.submitted_at,
                 b.id AS bap_id, b.bap_no, b.status AS bap_status, b.finalized_at AS bap_finalized_at,
-                l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status, l.published_at AS lhpp_published_at
+                l.id AS lhpp_id, l.lhpp_no, l.status AS lhpp_status, l.published_at AS lhpp_published_at,
+                l.ak3_approved_at AS lhpp_ak3_approved_at
          FROM order_objects oo
          JOIN test_objects t ON t.id = oo.object_id
          JOIN object_categories oc ON oc.id = t.category_id
@@ -2452,12 +2454,29 @@ router.post(
 
 router.patch(
   '/:id/status',
-  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR'),
+  authorize('ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'),
   validate(statusUpdateSchema),
   async (req, res, next) => {
     try {
       const { id } = req.params;
       const { status, note } = req.body;
+      const trimmedNote = String(note || '').trim();
+
+      if (req.user.role === 'MARKETING' && status !== 'DIBATALKAN') {
+        throw new AppError(
+          403,
+          'FORBIDDEN',
+          'Peran Marketing hanya dapat mengubah status Booking menjadi Dibatalkan.'
+        );
+      }
+
+      if (status === 'DIBATALKAN' && trimmedNote.length < 5) {
+        throw new AppError(
+          400,
+          'CANCEL_REASON_REQUIRED',
+          'Alasan pembatalan Booking wajib diisi minimal 5 karakter.'
+        );
+      }
 
       const updated = await withTransaction(async (db) => {
         const { rows: curRows } = await db.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
@@ -2489,6 +2508,50 @@ router.patch(
           );
         }
 
+        let affectedInspectorIds = [];
+        if (status === 'DIBATALKAN') {
+          const { rows: finalBap } = await db.query(
+            `SELECT id FROM bap_documents WHERE order_id = $1 AND status = 'FINAL' LIMIT 1`,
+            [id]
+          );
+          const { rows: finalLhpp } = await db.query(
+            `SELECT l.id FROM lhpp_documents l
+             JOIN inspections i ON i.id = l.inspection_id
+             WHERE i.order_id = $1
+               AND (l.ak3_approved_at IS NOT NULL OR l.status IN ('FINAL', 'TERBIT', 'DISAHKAN_AK3', 'MENUNGGU_DISTRIBUSI_ADMIN', 'DISTRIBUSI_PROSES', 'SELESAI_DISTRIBUSI', 'DIKIRIM_KLIEN'))
+             LIMIT 1`,
+            [id]
+          );
+          if (finalBap[0] || finalLhpp[0]) {
+            throw new AppError(
+              409,
+              'ORDER_HAS_FINAL_DOCUMENTS',
+              'Booking tidak dapat dibatalkan karena sudah memiliki BAP Final atau LHPP yang telah disahkan/terbit.'
+            );
+          }
+
+          const { rows: inspRows } = await db.query(
+            `SELECT DISTINCT inspector_id FROM (
+               SELECT inspector_id FROM inspection_activities
+               WHERE order_id = $1 AND inspector_id IS NOT NULL AND status <> 'DIBATALKAN'
+               UNION
+               SELECT iai.inspector_id FROM inspection_activity_inspectors iai
+               JOIN inspection_activities ia ON ia.id = iai.activity_id
+               WHERE ia.order_id = $1 AND ia.status <> 'DIBATALKAN'
+               UNION
+               SELECT inspector_id FROM assignments
+               WHERE order_id = $1 AND inspector_id IS NOT NULL AND status IN ('MENUNGGU', 'DITERIMA')
+               UNION
+               SELECT inspector_id FROM order_objects
+               WHERE order_id = $1 AND inspector_id IS NOT NULL AND unit_status <> 'DIBATALKAN'
+             ) t`,
+            [id]
+          );
+          affectedInspectorIds = inspRows.map((r) => r.inspector_id).filter(Boolean);
+        }
+
+        const effectiveNote = status === 'DIBATALKAN' ? trimmedNote : (note || null);
+
         const { rows } = await db.query(
           `UPDATE orders
            SET status = $1,
@@ -2497,22 +2560,53 @@ router.patch(
                updated_at = now()
            WHERE id = $3
            RETURNING *`,
-          [status, note || null, id]
+          [status, effectiveNote, id]
         );
 
         if (status === 'DIBATALKAN') {
           await db.query(
             `UPDATE order_objects
              SET unit_status = 'DIBATALKAN', cancel_reason = COALESCE($2, cancel_reason), updated_at = now()
-             WHERE order_id = $1`,
-            [id, note || null]
+             WHERE order_id = $1 AND unit_status <> 'DIBATALKAN'`,
+            [id, trimmedNote]
+          );
+
+          const { rows: activeActs } = await db.query(
+            `SELECT id, status FROM inspection_activities
+             WHERE order_id = $1 AND status NOT IN ('SELESAI', 'DIBATALKAN')`,
+            [id]
+          );
+          if (activeActs.length > 0) {
+            await db.query(
+              `UPDATE inspection_activities
+               SET status = 'DIBATALKAN', cancel_reason = $2, updated_at = now()
+               WHERE order_id = $1 AND status NOT IN ('SELESAI', 'DIBATALKAN')`,
+              [id, trimmedNote]
+            );
+            for (const act of activeActs) {
+              await recordActivityHistory(db, {
+                activityId: act.id,
+                action: 'CANCELLED',
+                fromStatus: act.status,
+                toStatus: 'DIBATALKAN',
+                note: trimmedNote,
+                actorId: req.user.id
+              });
+            }
+          }
+
+          await db.query(
+            `UPDATE assignments
+             SET status = 'DIBATALKAN', reject_reason = $2, responded_at = now()
+             WHERE order_id = $1 AND status IN ('MENUNGGU', 'DITERIMA')`,
+            [id, trimmedNote]
           );
         }
 
         await db.query(
           `INSERT INTO order_status_history (order_id, from_status, to_status, note, changed_by)
            VALUES ($1, $2, $3, $4, $5)`,
-          [id, order.status, status, note || null, req.user.id]
+          [id, order.status, status, effectiveNote, req.user.id]
         );
 
         await recordAudit(
@@ -2521,11 +2615,60 @@ router.patch(
             action: 'ORDER_STATUS_CHANGE',
             entity: 'orders',
             entityId: id,
-            summary: { from: order.status, to: status, note: note || null },
+            summary: { from: order.status, to: status, note: effectiveNote },
             ip: req.ip
           },
           db
         );
+
+        if (status === 'DIBATALKAN') {
+          const { rows: clientRows } = await db.query('SELECT name FROM clients WHERE id = $1', [order.client_id]);
+          const clientName = clientRows[0]?.name || 'Klien';
+          const bookingRef = order.po_number || order.order_no;
+          const notifTitle = `Booking Dibatalkan: ${bookingRef}`;
+          const notifBody = `Booking ${bookingRef} (${clientName}) dibatalkan. Alasan: ${trimmedNote}. Jadwal pemeriksaan terkait telah dibatalkan.`;
+          const notifLink = `/app/orders?orderId=${id}`;
+          const notifiedIds = new Set([req.user.id]);
+
+          for (const inspectorId of affectedInspectorIds) {
+            if (notifiedIds.has(inspectorId)) continue;
+            notifiedIds.add(inspectorId);
+            await createNotification(
+              {
+                userId: inspectorId,
+                type: 'ORDER_CANCELLED',
+                title: notifTitle,
+                body: notifBody,
+                link: notifLink
+              },
+              db
+            );
+          }
+
+          const targetRoles = ['ADMIN_KANTOR', 'PIMPINAN', 'MANAGER'];
+          if (req.user.role !== 'MARKETING') {
+            targetRoles.push('MARKETING');
+          }
+          const { rows: roleUsers } = await db.query(
+            `SELECT id FROM users WHERE role = ANY($1::text[]) AND is_active = true`,
+            [targetRoles]
+          );
+          for (const u of roleUsers) {
+            if (notifiedIds.has(u.id)) continue;
+            notifiedIds.add(u.id);
+            await createNotification(
+              {
+                userId: u.id,
+                type: 'ORDER_CANCELLED',
+                title: notifTitle,
+                body: notifBody,
+                link: notifLink
+              },
+              db
+            );
+          }
+        }
+
         return rows[0];
       });
 

@@ -378,6 +378,7 @@ export function OrdersPage() {
         canManageSchedule={canManageSchedule}
         canManageActivitySchedule={canManageActivitySchedule}
         canManageStatus={canManageStatus}
+        canCancelOrder={['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role)}
         user={user}
         inspectors={inspectors}
         scheduleConflicts={scheduleConflicts}

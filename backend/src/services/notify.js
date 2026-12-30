@@ -10,6 +10,7 @@ const NOTIFICATION_TYPE_TO_EVENT_KEY = {
   SCHEDULE_CHANGED: 'assignment',
   SCHEDULE_UPDATED: 'assignment',
   ACTIVITY_CANCELLED: 'assignment',
+  ORDER_CANCELLED: 'assignment',
   ORDER_NEW: 'order',
   LHPP_SUBMITTED_TO_ADMIN: 'lhpp_review',
   LHPP_READY_TO_FINALIZE: 'lhpp_review',

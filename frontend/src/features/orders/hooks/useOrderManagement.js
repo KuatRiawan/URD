@@ -553,25 +553,28 @@ export function useOrderManagement(role, { onOrderCreated } = {}) {
     }
   };
 
-  const handleStatusChange = async (nextStatus) => {
-    if (!detailData?.order?.id) return;
+  const handleStatusChange = async (nextStatus, customNote) => {
+    if (!detailData?.order?.id) return false;
+    const noteToSend = customNote !== undefined ? customNote : statusNote;
     setSubmitting(true);
     setError('');
     try {
       await api.patch(`/orders/${detailData.order.id}/status`, {
         status: nextStatus,
-        note: statusNote || null
+        note: noteToSend || null
       });
       setStatusNote('');
       setFeedback(`Status Booking berhasil diubah menjadi ${ORDER_STATUS_LABELS[nextStatus] || nextStatus}.`);
       await openOrderDetail(detailData.order.id);
       loadOrders();
+      return true;
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
           err.response?.data?.message ||
           'Gagal mengubah status Booking.'
       );
+      return false;
     } finally {
       setSubmitting(false);
     }

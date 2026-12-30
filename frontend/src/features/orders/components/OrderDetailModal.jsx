@@ -15,14 +15,14 @@ import {
   UploadSimple,
   UserCheck,
   Warning,
-  X
+  X,
+  XCircle
 } from '@phosphor-icons/react';
 import { api } from '../../../lib/api/axios.js';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { ActionMenu } from '../../../components/ui/ActionMenu.jsx';
 import { Modal } from '../../../components/ui/Modal.jsx';
-import { useFeedback } from '../../../components/ui/FeedbackProvider.jsx';
 import {
   formatDate,
   formatDateTime,
@@ -45,6 +45,7 @@ export function OrderDetailModal({
   canManageSchedule: propCanManageSchedule,
   canManageActivitySchedule: propCanManageActivitySchedule,
   canManageStatus: propCanManageStatus,
+  canCancelOrder: propCanCancelOrder,
   user,
   inspectors,
   categories = [],
@@ -75,7 +76,6 @@ export function OrderDetailModal({
   openOrderDetail,
   onRefreshList
 }) {
-  const { confirm } = useFeedback();
   const [activeTab, setActiveTab] = useState('UNITS');
   const [showActivityHistory, setShowActivityHistory] = useState(false);
   const [activityHistory, setActivityHistory] = useState([]);
@@ -88,6 +88,10 @@ export function OrderDetailModal({
   const canManageActivitySchedule =
     propCanManageActivitySchedule ?? ['ADMIN_SISTEM', 'MARKETING'].includes(user?.role);
   const canManageStatus = propCanManageStatus ?? ['ADMIN_SISTEM', 'ADMIN_KANTOR'].includes(user?.role);
+  const canCancelOrder =
+    propCanCancelOrder ?? ['ADMIN_SISTEM', 'ADMIN_KANTOR', 'MARKETING'].includes(user?.role);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
 
   const isInspectorRole = ['AHLI_K3', 'INSPECTOR'].includes(user?.role);
 
@@ -104,6 +108,8 @@ export function OrderDetailModal({
     setEditingPo(false);
     setAddingUnits(false);
     setEditingUnitId(null);
+    setCancelModalOpen(false);
+    setCancelReason('');
   }, [activeOrder?.id, initialActivityId, user?.role]);
 
   const [editingPo, setEditingPo] = useState(false);
@@ -322,6 +328,37 @@ export function OrderDetailModal({
     (detailData?.assignments || activeOrder?.assignments || []).length > 0 ||
     (detailData?.activities || []).some((a) => a.inspector_id && a.status !== 'DIBATALKAN');
   const isCompleted = activeOrder?.status === 'SELESAI';
+  const isCancelled = activeOrder?.status === 'DIBATALKAN';
+  const isCancellable =
+    canCancelOrder && activeOrder && !['SELESAI', 'DIBATALKAN'].includes(activeOrder.status);
+  const hasFinalDocs = (detailData?.objects || []).some(
+    (obj) =>
+      obj.bap_status === 'FINAL' ||
+      Boolean(obj.lhpp_ak3_approved_at) ||
+      [
+        'FINAL',
+        'TERBIT',
+        'DISAHKAN_AK3',
+        'MENUNGGU_DISTRIBUSI_ADMIN',
+        'DISTRIBUSI_PROSES',
+        'SELESAI_DISTRIBUSI',
+        'DIKIRIM_KLIEN'
+      ].includes(obj.lhpp_status)
+  );
+  const openCancelDialog = () => {
+    setCancelReason((prev) => prev || statusNote || '');
+    setCancelModalOpen(true);
+  };
+  const submitCancelBooking = async (e) => {
+    e?.preventDefault?.();
+    const trimmed = cancelReason.trim();
+    if (trimmed.length < 5) return;
+    const ok = await handleStatusChange('DIBATALKAN', trimmed);
+    if (ok !== false) {
+      setCancelModalOpen(false);
+      setCancelReason('');
+    }
+  };
 
   const titleText = activeOrder
     ? `Detail Booking ${activeOrder.po_number || activeOrder.order_no}`
@@ -332,6 +369,7 @@ export function OrderDetailModal({
     : undefined;
 
   return (
+    <>
     <Modal
       open={open}
       onClose={onClose}
@@ -423,6 +461,20 @@ export function OrderDetailModal({
           {/* ======================================================== */}
           {activeTab === 'UNITS' && (
             <div key="tab-units" className="space-y-4 animate-section-in">
+              {isCancelled && (
+                <div
+                  role="status"
+                  className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2.5"
+                >
+                  <XCircle size={18} weight="fill" className="shrink-0 mt-0.5 text-[#C81E1E]" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="font-bold">Booking Dibatalkan</p>
+                    <p className="mt-0.5 text-rose-700 dark:text-rose-300 break-words">
+                      Alasan: {activeOrder.cancel_reason || 'Tidak ada catatan alasan.'}
+                    </p>
+                  </div>
+                </div>
+              )}
               {/* Ringkasan Booking */}
               <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
                 <div className="flex items-start justify-between gap-3">
@@ -458,7 +510,17 @@ export function OrderDetailModal({
                             label: 'Impor Unit CSV',
                             icon: FileCsv,
                             onClick: () => handleOpenCsvImport(activeOrder.id)
-                          }
+                          },
+                          ...(isCancellable && !hasFinalDocs
+                            ? [
+                                {
+                                  label: 'Batalkan Booking',
+                                  icon: XCircle,
+                                  variant: 'danger',
+                                  onClick: openCancelDialog
+                                }
+                              ]
+                            : [])
                         ]}
                       />
                     )}
@@ -1461,34 +1523,67 @@ export function OrderDetailModal({
                       className="flex-1 min-h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
                     />
                     <div className="flex flex-wrap gap-2">
-                      {nextStatuses.map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          disabled={submitting}
-                          onClick={async () => {
-                            if (st === 'DIBATALKAN') {
-                              const ok = await confirm({
-                                title: 'Batalkan Booking Pemeriksaan?',
-                                message: 'Booking yang dibatalkan akan menghentikan seluruh proses riksa uji pada Booking ini. Pastikan catatan alasan pembatalan sudah diisi.',
-                                confirmLabel: 'Ya, Batalkan Booking',
-                                tone: 'danger'
-                              });
-                              if (!ok) return;
+                      {nextStatuses.map((st) => {
+                        const isCancelBtn = st === 'DIBATALKAN';
+                        const disabledByDocs = isCancelBtn && hasFinalDocs;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={submitting || disabledByDocs}
+                            title={
+                              disabledByDocs
+                                ? 'Tidak dapat dibatalkan karena sudah memiliki BAP Final atau LHPP disahkan.'
+                                : undefined
                             }
-                            handleStatusChange(st);
-                          }}
-                          className={`min-h-10 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer ${
-                            st === 'DIBATALKAN'
-                              ? 'bg-red-700 hover:bg-red-800'
-                              : 'bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600'
-                          }`}
-                        >
-                          Ubah ke: {ORDER_STATUS_LABELS[st] || st}
-                        </button>
-                      ))}
+                            onClick={() => {
+                              if (isCancelBtn) {
+                                openCancelDialog();
+                                return;
+                              }
+                              handleStatusChange(st);
+                            }}
+                            className={`min-h-10 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                              isCancelBtn
+                                ? 'bg-red-700 hover:bg-red-800'
+                                : 'bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600'
+                            }`}
+                          >
+                            Ubah ke: {ORDER_STATUS_LABELS[st] || st}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
+                  {nextStatuses.includes('DIBATALKAN') && hasFinalDocs && (
+                    <p className="text-xs text-rose-700 dark:text-rose-300">
+                      Booking tidak dapat dibatalkan karena sudah memiliki BAP Final atau LHPP yang telah disahkan/terbit.
+                    </p>
+                  )}
+                </div>
+              )}
+              {isCancellable && !canManageStatus && (
+                <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-200">
+                      Pembatalan Booking
+                    </h4>
+                    <p className="mt-1 text-xs text-rose-700 dark:text-rose-300">
+                      {hasFinalDocs
+                        ? 'Booking tidak dapat dibatalkan karena sudah memiliki BAP Final atau LHPP yang telah disahkan/terbit.'
+                        : 'Batalkan Booking jika klien membatalkan pemeriksaan. Jadwal aktif dan penugasan Inspector akan ikut dibatalkan.'}
+                    </p>
+                  </div>
+                  {!hasFinalDocs && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={openCancelDialog}
+                      className="min-h-10 shrink-0 rounded-xl bg-red-700 hover:bg-red-800 px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                    >
+                      Batalkan Booking
+                    </button>
+                  )}
                 </div>
               )}
               {!canManageStatus && (
@@ -1583,5 +1678,64 @@ export function OrderDetailModal({
         </div>
       )}
     </Modal>
+
+    <Modal
+      open={cancelModalOpen}
+      onClose={() => {
+        if (!submitting) setCancelModalOpen(false);
+      }}
+      title="Batalkan Booking?"
+      subtitle={activeOrder ? `${activeOrder.po_number || activeOrder.order_no} · ${activeOrder.client_name}` : undefined}
+      size="sm"
+      footer={
+        <div className="flex w-full items-center justify-end gap-2">
+          <Button
+            variant="secondary"
+            size="md"
+            disabled={submitting}
+            onClick={() => setCancelModalOpen(false)}
+          >
+            Batal
+          </Button>
+          <Button
+            variant="danger"
+            size="md"
+            disabled={submitting || cancelReason.trim().length < 5}
+            onClick={submitCancelBooking}
+          >
+            {submitting ? 'Membatalkan...' : 'Ya, Batalkan Booking'}
+          </Button>
+        </div>
+      }
+    >
+      <form onSubmit={submitCancelBooking} className="space-y-3 text-sm">
+        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-800 dark:text-rose-200 leading-relaxed">
+          Seluruh unit, jadwal pemeriksaan, dan penugasan aktif pada Booking ini akan dibatalkan. Inspector yang sudah ditugaskan, Admin Kantor, dan Pimpinan akan menerima notifikasi pembatalan.
+        </div>
+        <div>
+          <label
+            htmlFor="cancel-booking-reason"
+            className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+          >
+            Alasan Pembatalan <span className="text-[#C81E1E]">*</span>
+          </label>
+          <textarea
+            id="cancel-booking-reason"
+            rows={3}
+            required
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            placeholder="Contoh: Klien menunda atau membatalkan jadwal riksa uji..."
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#C81E1E]"
+          />
+          {cancelReason.length > 0 && cancelReason.trim().length < 5 && (
+            <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300">
+              Alasan pembatalan wajib diisi minimal 5 karakter.
+            </p>
+          )}
+        </div>
+      </form>
+    </Modal>
+    </>
   );
 }
