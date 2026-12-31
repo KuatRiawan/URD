@@ -234,7 +234,8 @@ export function BapPage() {
         scopeItems: formToSave.scope_items,
         isCompliant: formToSave.is_compliant,
         conclusion: resolvedConclusion,
-        inspectionNotes: formToSave.inspection_notes,
+        notes: formToSave.inspection_notes ?? '',
+        inspectionNotes: formToSave.inspection_notes ?? '',
         documentData
       });
       await openBapDetail(selectedBap.id);

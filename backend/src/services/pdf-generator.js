@@ -141,19 +141,72 @@ const TEMPLATE_BAP_COLUMNS = [
   ]
 ];
 
+const BAP_BIDANG_FALLBACK_MAP = {
+  PAA: 'PESAWAT ANGKAT DAN ANGKUT',
+  PAPA: 'PESAWAT ANGKAT DAN ANGKUT',
+  PUBT: 'PESAWAT UAP DAN BEJANA TEKANAN',
+  PTP: 'PESAWAT TENAGA DAN PRODUKSI',
+  LIS: 'INSTALASI LISTRIK DAN PENYALUR PETIR',
+  IPP: 'INSTALASI PENYALUR PETIR',
+  ILPP: 'INSTALASI LISTRIK DAN PENYALUR PETIR',
+  IPK: 'INSTALASI PROTEKSI KEBAKARAN',
+  LE: 'ESKALATOR DAN ELEVATOR',
+  ELEVATOR: 'ESKALATOR DAN ELEVATOR',
+  LIFT: 'ESKALATOR DAN ELEVATOR',
+  ELEVATOR_ESKALATOR: 'ESKALATOR DAN ELEVATOR',
+  ANCHOR: 'ANGKUR DAN LIFELINE',
+  ANCHOR_LIFELINE: 'ANGKUR DAN LIFELINE'
+};
+
+export function parseLocalDateOnly(value) {
+  if (!value) return new Date();
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? new Date() : value;
+  }
+  const str = String(value).trim();
+  const ymd = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (ymd) {
+    const [, y, m, d] = ymd;
+    const local = new Date(Number(y), Number(m) - 1, Number(d), 12, 0, 0);
+    if (!Number.isNaN(local.getTime())) return local;
+  }
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
+export function resolveBapBidangTitle(bap = {}) {
+  const rawName = String(bap.category_name || bap.domain_name || '').trim();
+  if (rawName) {
+    const cleaned = rawName.replace(/\s*\([^)]*\)\s*$/g, '').trim();
+    if (cleaned) return cleaned.toUpperCase();
+  }
+  const code = String(bap.domain_code || bap.category_code || '').trim().toUpperCase();
+  if (code && BAP_BIDANG_FALLBACK_MAP[code]) {
+    return BAP_BIDANG_FALLBACK_MAP[code];
+  }
+  return 'PESAWAT ANGKAT DAN ANGKUT';
+}
+
+export function formatCompanyProseName(companyProfile = null) {
+  const raw = String(companyProfile?.company_name || '').trim();
+  if (!raw || /^PT\.?\s+UPAYA\s+RIKSA\s+DAYA$/i.test(raw)) {
+    return 'PT. Upaya Riksa Daya';
+  }
+  return raw;
+}
+
 function renderSingleBapPage(doc, bap, companyProfile = null) {
   const companyName = companyProfile?.company_name || 'PT. UPAYA RIKSA DAYA';
-  const equipmentTitle = String(
-    bap.equipment_subtype_name ||
+  const companyProseName = formatCompanyProseName(companyProfile);
+  const bidangTitle = resolveBapBidangTitle(bap);
+  const cleanObjectName = stripUnitOrderSuffix(
+    bap.object_name ||
       bap.equipment_type_name ||
-      bap.object_name ||
+      bap.equipment_subtype_name ||
       bap.equipment_name ||
       bap.equipment_type ||
-      bap.category_name ||
-      'ALAT K3'
-  )
-    .trim()
-    .toUpperCase();
+      'Alat K3'
+  ).replace(/\s*\((?:PAA|PAPA|PUBT|PTP|LIS|IPP|ILPP|IPK|LE|ANCHOR|ELEVATOR_ESKALATOR|ANCHOR_LIFELINE)\)\s*$/i, '').trim() || 'Alat K3';
 
   // 1. Kop sesuai template resmi Berita Acara Riksa Uji PT. UPAYA RIKSA DAYA
   // Bar merah marun di sisi kiri + Nama PT. UPAYA RIKSA DAYA + Logo resmi di kanan atas
@@ -176,7 +229,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
     doc.image(officialLogoPath, 475, 22, { width: 70 });
   }
 
-  // Judul utama, nama jenis/alat langsung di bawah judul (menggantikan garis titik-titik), & nomor BAP
+  // Judul utama, nama bidang K3 tepat di bawah judul, & nomor BAP
   // Tanpa kode QR sesuai standar dokumen Berita Acara Riksa Uji (BAP)
   doc
     .font('Times-Bold')
@@ -188,7 +241,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
     .font('Times-Bold')
     .fontSize(11.5)
     .fillColor('#8B262B')
-    .text(equipmentTitle, 45, 87, { align: 'center', width: 505 });
+    .text(bidangTitle, 45, 87, { align: 'center', width: 505 });
 
   doc
     .font('Times-Roman')
@@ -201,24 +254,20 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
       { align: 'center', width: 505 }
     );
 
-  // 2. Kalimat Pembuka (Hari, Tanggal, Bulan, Tahun)
-  const dObj = bap.inspection_date ? new Date(bap.inspection_date) : new Date();
-  const validDate = Number.isNaN(dObj.getTime()) ? new Date() : dObj;
+  // 2. Kalimat Pembuka (Hari, Tanggal, Bulan, Tahun — bebas pergeseran UTC)
+  const validDate = parseLocalDateOnly(bap.inspection_date);
   const dayName = INDONESIAN_DAYS[validDate.getDay()];
   const dayNum = String(validDate.getDate()).padStart(2, '0');
   const monthName = INDONESIAN_MONTHS[validDate.getMonth()];
   const yearFull = String(validDate.getFullYear());
   const hasConclusion = Boolean(bap.conclusion);
-  const openingVerb = hasConclusion
-    ? 'telah dilaksanakan pekerjaan pemeriksaan dan pengujian (riksa uji)'
-    : 'dilaksanakan pekerjaan / berita acara pemeriksaan dan pengujian (riksa uji)';
 
   doc
     .font('Times-Roman')
     .fontSize(10)
     .fillColor('#1D1414')
     .text(
-      `Pada hari ini ${dayName}, Tanggal ${dayNum} Bulan ${monthName} Tahun ${yearFull} ${openingVerb} oleh ${companyName} pada :`,
+      `Pada hari ini ${dayName}, Tanggal ${dayNum} Bulan ${monthName} Tahun ${yearFull} telah dilaksanakan pekerjaan pemeriksaan dan pengujian (riksa uji) oleh ${companyProseName} pada :`,
       45,
       122,
       { width: 505, lineGap: 2 }
@@ -226,7 +275,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
 
   // 3. Identitas Objek & Perusahaan (dengan garis titik-titik sesuai form asli)
   const identityRows = [
-    ['Objek Periksa', `${bap.object_name || equipmentTitle} (${bap.category_code || '-'})`],
+    ['Objek Periksa', cleanObjectName],
     ['Nama Perusahaan', bap.client_name || '-'],
     ['Alamat Perusahaan', bap.client_address || bap.location_address || '-'],
     [
@@ -239,7 +288,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
     ],
     [
       'Lokasi Pemeriksaan',
-      `${dashText(bap.install_location, bap.location_name)}${bap.po_number ? ` (PO: ${bap.po_number})` : ''}`
+      dashText(bap.install_location, bap.location_name)
     ]
   ];
 
@@ -334,7 +383,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
     }
   }
 
-  // 5. Hasil Riksa Uji (jujur terhadap status penandatanganan situasional)
+  // 5. Hasil Riksa Uji (selaras persis dengan template kertas resmi URD)
   const resultTop = scopeTop + 134;
   doc
     .font('Times-Roman')
@@ -344,31 +393,22 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
 
   const resultBoxTop = resultTop + 14;
   const isNotCompliant = bap.conclusion === 'TIDAK_MEMENUHI_SYARAT';
-  let resultBoxHeight = 36;
+  const resultBoxHeight = 40;
+
+  doc.rect(45, resultBoxTop, 505, resultBoxHeight).lineWidth(0.9).strokeColor('#1D1414').stroke();
 
   if (!hasConclusion) {
-    const stmtText =
-      'Berdasarkan hasil riksa uji, dapat disimpulkan unit tersebut MEMENUHI / TIDAK MEMENUHI *) Persyaratan Keselamatan dan Kesehatan Kerja.';
-    const noteText =
-      '*) Kesimpulan teknis definitif sedang menunggu penyelesaian evaluasi checklist & laporan LHPP.';
-    doc.font('Times-Roman').fontSize(9.5);
-    const stmtH = doc.heightOfString(stmtText, { width: 486 });
-    doc.font('Times-Italic').fontSize(8);
-    const noteH = doc.heightOfString(noteText, { width: 486 });
-    resultBoxHeight = Math.max(46, Math.ceil(stmtH + noteH + 16));
-
-    doc.rect(45, resultBoxTop, 505, resultBoxHeight).lineWidth(0.9).strokeColor('#1D1414').stroke();
     doc
       .font('Times-Roman')
       .fontSize(9.5)
       .fillColor('#1D1414')
-      .text(stmtText, 53, resultBoxTop + 6, { width: 486 })
-      .font('Times-Italic')
-      .fontSize(8)
-      .fillColor('#475569')
-      .text(noteText, 53, resultBoxTop + 6 + stmtH + 4, { width: 486 });
+      .text(
+        'Berdasarkan hasil riksa uji, dapat disimpulkan unit tersebut MEMENUHI / TIDAK MEMENUHI Persyaratan Keselamatan dan Kesehatan Kerja.',
+        53,
+        resultBoxTop + 8,
+        { width: 486, lineGap: 2 }
+      );
   } else {
-    doc.rect(45, resultBoxTop, 505, resultBoxHeight).lineWidth(0.9).strokeColor('#1D1414').stroke();
     doc
       .font('Times-Roman')
       .fontSize(9.5)
@@ -376,7 +416,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
       .text(
         'Berdasarkan hasil riksa uji, dapat disimpulkan unit tersebut ',
         53,
-        resultBoxTop + 7,
+        resultBoxTop + 8,
         { continued: true, width: 486 }
       )
       .font(isNotCompliant ? 'Times-Roman' : 'Times-Bold')
@@ -398,8 +438,8 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
       );
   }
 
-  // 6. Catatan (Kotak dengan baris titik-titik seperti pada template asli)
-  const notesTop = resultBoxTop + resultBoxHeight + 6;
+  // 6. Catatan (Kotak dengan baris titik-titik bersih seperti template asli)
+  const notesTop = resultBoxTop + resultBoxHeight + 8;
   doc
     .font('Times-Roman')
     .fontSize(10.5)
@@ -407,7 +447,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
     .text('Catatan', 45, notesTop);
 
   const notesBoxTop = notesTop + 14;
-  const notesBoxHeight = resultBoxHeight > 40 ? 84 : 94;
+  const notesBoxHeight = 92;
   doc.rect(45, notesBoxTop, 505, notesBoxHeight).lineWidth(0.9).strokeColor('#1D1414').stroke();
 
   for (let lineIdx = 0; lineIdx < 5; lineIdx += 1) {
@@ -424,22 +464,20 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
       );
   }
 
-  const defaultHonestNote = hasConclusion
-    ? 'Pemeriksaan dan pengujian telah dilaksanakan sesuai standar K3.'
-    : 'Berita acara disiapkan/ditandatangani di lapangan. Rincian teknis & kesimpulan akhir dituangkan pada dokumen LHPP setelah checklist selesai dievaluasi.';
+  const bapNotesText = String(bap.notes ?? '').trim();
+  if (bapNotesText) {
+    doc
+      .font('Times-Roman')
+      .fontSize(9.2)
+      .fillColor('#1D1414')
+      .text(bapNotesText, 55, notesBoxTop + 8, {
+        width: 485,
+        height: notesBoxHeight - 14,
+        lineGap: 4
+      });
+  }
 
-  doc
-    .font('Times-Roman')
-    .fontSize(9.2)
-    .fillColor('#1D1414')
-    .text(
-      bap.notes || bap.conclusion_notes || defaultHonestNote,
-      55,
-      notesBoxTop + 8,
-      { width: 485, height: notesBoxHeight - 14, lineGap: 4 }
-    );
-
-  // 7. Kotak Tanda Tangan Terpadu (Inspector di kiri & Pemilik Alat / Unit di kanan)
+  // 7. Kotak Tanda Tangan Terpadu (tanpa timestamp tanggal/jam TTD sesuai template resmi)
   const sigTop = notesBoxTop + notesBoxHeight + 8;
   const sigHeight = 102;
   doc.rect(45, sigTop, 505, sigHeight).lineWidth(0.9).strokeColor('#1D1414').stroke();
@@ -448,8 +486,8 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
     .font('Times-Roman')
     .fontSize(10)
     .fillColor('#1D1414')
-    .text('Inspector', 55, sigTop + 5, { align: 'center', width: 220 })
-    .text('Pemilik Alat / Unit', 315, sigTop + 5, { align: 'center', width: 220 });
+    .text('Inspector', 55, sigTop + 6, { align: 'center', width: 220 })
+    .text('Pemilik Alat / Unit', 315, sigTop + 6, { align: 'center', width: 220 });
 
   // Cap / Watermark Logo PT. UPAYA RIKSA DAYA pada area Inspector sesuai template
   if (fs.existsSync(officialLogoPath)) {
@@ -461,7 +499,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
 
   if (bap.inspector_signature_path && fs.existsSync(bap.inspector_signature_path)) {
     try {
-      doc.image(bap.inspector_signature_path, 105, sigTop + 18, { fit: [120, 46], align: 'center' });
+      doc.image(bap.inspector_signature_path, 105, sigTop + 20, { fit: [120, 48], align: 'center' });
     } catch {
       // Abaikan jika berkas tanda tangan gagal dimuat
     }
@@ -469,7 +507,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
 
   if (bap.client_signature_path && fs.existsSync(bap.client_signature_path)) {
     try {
-      doc.image(bap.client_signature_path, 375, sigTop + 18, { fit: [120, 46], align: 'center' });
+      doc.image(bap.client_signature_path, 375, sigTop + 20, { fit: [120, 48], align: 'center' });
     } catch {
       // Abaikan jika berkas tanda tangan gagal dimuat
     }
@@ -484,33 +522,11 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
     .font('Times-Roman')
     .fontSize(9.5)
     .fillColor('#1D1414')
-    .text(`(   ${inspDisplayName}   )`, 55, sigTop + 69, { align: 'center', width: 220 })
-    .text(`(   ${clientDisplayName}   )`, 315, sigTop + 69, { align: 'center', width: 220 });
-
-  const fmtSigTime = (ts) => {
-    if (!ts) return '';
-    try {
-      const d = new Date(ts);
-      if (Number.isNaN(d.getTime())) return '';
-      return `TTD: ${d.toLocaleDateString('id-ID')} ${d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
-    } catch {
-      return '';
-    }
-  };
-  const inspSignedLabel = fmtSigTime(bap.inspector_signed_at);
-  const clientSignedLabel = fmtSigTime(bap.client_signed_at);
-  if (inspSignedLabel || clientSignedLabel) {
-    doc.font('Times-Roman').fontSize(7).fillColor('#475569');
-    if (inspSignedLabel) {
-      doc.text(inspSignedLabel, 55, sigTop + 83, { align: 'center', width: 220 });
-    }
-    if (clientSignedLabel) {
-      doc.text(clientSignedLabel, 315, sigTop + 83, { align: 'center', width: 220 });
-    }
-  }
+    .text(`(   ${inspDisplayName}   )`, 55, sigTop + 76, { align: 'center', width: 220 })
+    .text(`(   ${clientDisplayName}   )`, 315, sigTop + 76, { align: 'center', width: 220 });
 
   // 8. Kalimat Penutup & Alamat Kantor Resmi Sesuai Template
-  const closingTop = sigTop + sigHeight + 7;
+  const closingTop = sigTop + sigHeight + 8;
   doc
     .font('Times-Roman')
     .fontSize(8.8)
@@ -532,7 +548,7 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
   const addrText = companyProfile?.address || 'Jl. Pondasi No. 50B Kel. Kayu Putih Kec. Pulo Gadung Jakarta Timur 13210';
   const phoneText = companyProfile?.phone ? `ph. ${companyProfile.phone}` : 'ph. 021.4891409, 4715699, 47861912 Fax. 021.47865925';
   const emailText = companyProfile?.email ? `Email. ${companyProfile.email}` : 'Email. urd@upayariksadaya.com, upayariksadaya@gmail.com';
-  const webText = companyProfile?.website ? `Website. ${companyProfile.website.replace(/^https?:\/\//, '')}` : 'Website. www.upayariksadaya.com';
+  const webText = companyProfile?.website ? `Website.${companyProfile.website.replace(/^https?:\/\//, '')}` : 'Website.www.upayariksadaya.com';
 
   doc
     .font('Times-Roman')

@@ -28,6 +28,7 @@ import {
 } from '../../services/duration-sla.js';
 import {
   resolveLhppTemplate,
+  isDocxTemplateCompatibleWithUnit,
   validateLhppDocumentData,
   buildLhppDataSnapshot
 } from '../../services/lhpp-template-service.js';
@@ -159,6 +160,10 @@ export async function fetchFullLhppContext(db, id) {
             tpl_fa.storage_key AS template_docx_storage_key,
             tpl_fa.original_name AS template_docx_file_name,
             lt.code AS template_code, lt.name AS template_name,
+            lt.equipment_group_id AS template_equipment_group_id,
+            lt.equipment_type_id AS template_equipment_type_id,
+            lt.equipment_name_id AS template_equipment_name_id,
+            lt.equipment_subtype_id AS template_equipment_subtype_id,
             oc.id AS category_id, oc.code AS category_code, oc.name AS category_name, oc.lhpp_schema,
             u_insp.full_name AS inspector_name,
             u_insp.signature_file_id AS inspector_saved_sig_file_id,
@@ -304,8 +309,29 @@ export async function fetchFullLhppContext(db, id) {
       ? base.inspection_general_data
       : {};
 
-  let effectiveTemplateDocxKey = base.template_docx_storage_key || null;
-  let effectiveTemplateDocxName = base.template_docx_file_name || null;
+  const unitTemplateCtx = {
+    equipmentTypeId: base.equipment_type_id,
+    equipmentSubtypeId: base.equipment_subtype_id,
+    objectName: base.object_name,
+    equipmentTypeName: base.equipment_type_name,
+    equipmentSubtypeName: base.equipment_subtype_name
+  };
+  const baseTplCompatible = base.template_docx_storage_key
+    ? isDocxTemplateCompatibleWithUnit(
+        {
+          code: base.template_code,
+          name: base.template_name,
+          template_docx_file_name: base.template_docx_file_name,
+          equipment_group_id: base.template_equipment_group_id,
+          equipment_type_id: base.template_equipment_type_id,
+          equipment_name_id: base.template_equipment_name_id,
+          equipment_subtype_id: base.template_equipment_subtype_id
+        },
+        unitTemplateCtx
+      )
+    : false;
+  let effectiveTemplateDocxKey = baseTplCompatible ? base.template_docx_storage_key : null;
+  let effectiveTemplateDocxName = baseTplCompatible ? (base.template_docx_file_name || null) : null;
   if (!effectiveTemplateDocxKey) {
     try {
       const resolvedTpl = await resolveLhppTemplate(runner, {
@@ -316,7 +342,10 @@ export async function fetchFullLhppContext(db, id) {
         inspectionTypeCode: base.inspection_type_code,
         objectName: base.object_name
       });
-      if (resolvedTpl?.template_docx_storage_key) {
+      if (
+        resolvedTpl?.template_docx_storage_key &&
+        isDocxTemplateCompatibleWithUnit(resolvedTpl, unitTemplateCtx)
+      ) {
         effectiveTemplateDocxKey = resolvedTpl.template_docx_storage_key;
         effectiveTemplateDocxName = resolvedTpl.template_docx_file_name || null;
       }

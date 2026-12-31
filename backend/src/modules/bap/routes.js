@@ -275,8 +275,7 @@ export async function ensureBapsForOrderUnits(db, { orderId = null, objectId = n
         serial_number: unit.serial_number || '',
         capacity: unit.capacity || '',
         install_location: unit.install_location || '',
-        bap_no: bapNo,
-        notes: unit.unit_notes || ''
+        bap_no: bapNo
       };
 
       const { rows: bapRows } = await db.query(
@@ -325,6 +324,7 @@ export async function fetchFullBapContext(db, id) {
   }
   const { rows } = await db.query(
     `SELECT b.*,
+            b.inspection_date::text AS inspection_date,
             i.inspector_id, i.status AS inspection_status, i.conclusion AS inspection_conclusion,
             i.conclusion_notes, i.inspected_at, i.submitted_at,
             o.order_no, o.po_number, o.po_date, o.service_type,
@@ -420,18 +420,26 @@ export async function fetchFullBapContext(db, id) {
     ? bap.inspector_signer_title || bap.activity_insp_signer_title || bap.inspector_saved_signer_title || 'Ahli K3 Spesialis'
     : bap.activity_insp_signer_title || bap.inspector_saved_signer_title || bap.inspector_signer_title || 'Ahli K3 Spesialis';
 
+  const { notes: overrideNotes, ...restOverrides } = overrides;
+  const effectiveNotes =
+    bap.notes !== null && bap.notes !== undefined
+      ? bap.notes
+      : (overrideNotes || '');
+
   return {
     ...bap,
-    ...overrides,
+    ...restOverrides,
     id: bap.id,
     order_id: bap.order_id,
     object_id: bap.object_id,
     inspection_id: bap.inspection_id,
+    inspection_date: bap.inspection_date ? String(bap.inspection_date).slice(0, 10) : null,
     status: bap.status,
     version: bap.version,
+    notes: effectiveNotes,
     created_at: bap.created_at,
     updated_at: bap.updated_at,
-    document_data: overrides,
+    document_data: restOverrides,
     raw_source: {
       client_name: bap.client_name,
       client_address: bap.client_address,
@@ -446,12 +454,12 @@ export async function fetchFullBapContext(db, id) {
       bap_no: bap.bap_no
     },
     is_compliant:
-      (overrides.conclusion || bap.conclusion) === 'TIDAK_MEMENUHI_SYARAT'
+      (restOverrides.conclusion || bap.conclusion) === 'TIDAK_MEMENUHI_SYARAT'
         ? false
-        : (overrides.conclusion || bap.conclusion)
+        : (restOverrides.conclusion || bap.conclusion)
         ? true
         : null,
-    inspection_notes: overrides.notes !== undefined ? overrides.notes : (bap.notes || ''),
+    inspection_notes: effectiveNotes,
     inspector_name: assignedInspectorName,
     inspector_sig_file_id: effectiveInspectorSigFileId,
     inspector_signature_file_id: effectiveInspectorSigFileId,
@@ -852,6 +860,7 @@ router.get('/', async (req, res, next) => {
     params.push(limit, offset);
     const { rows } = await query(
       `SELECT b.*,
+              b.inspection_date::text AS inspection_date,
               o.order_no, o.po_number,
               c.name AS client_name, c.address AS client_address, c.phone AS client_phone,
               COALESCE(b.client_signer_name, cc.name) AS contact_name,
@@ -908,7 +917,7 @@ router.get('/:id', async (req, res, next) => {
     const isInspectorUser = ['AHLI_K3', 'INSPECTOR'].includes(req.user.role);
     const siblingParams = isInspectorUser ? [bap.order_id, bap.id, req.user.id] : [bap.order_id, bap.id];
     const { rows: siblingDraftBaps } = await query(
-      `SELECT b.id, b.bap_no, b.status, b.inspection_date,
+      `SELECT b.id, b.bap_no, b.status, b.inspection_date::text AS inspection_date,
               b.client_signed_at, b.client_signature_file_id, b.client_signer_name,
               t.name AS object_name,
               COALESCE(NULLIF(NULLIF(btrim(i.general_data->>'serial_number'), ''), '-'), t.serial_number) AS serial_number,
@@ -960,6 +969,7 @@ router.put(
           ...(cur.document_data || {}),
           ...(documentData || {})
         };
+        delete mergedDocData.notes;
         if (documentData && Object.hasOwn(documentData, 'serial_number')) {
           const { displaySerial } = await syncUnitSerialNumber(db, {
             inspectionId: cur.inspection_id,
@@ -971,6 +981,10 @@ router.put(
         }
         const customBapNo = mergedDocData.bap_no ? String(mergedDocData.bap_no).trim() : null;
         const customContactName = mergedDocData.contact_name ? String(mergedDocData.contact_name).trim() : null;
+        const finalNotesValue =
+          resolvedNotes !== undefined
+            ? (String(resolvedNotes ?? '').trim() || null)
+            : (cur.notes ?? null);
 
         await db.query(
           `UPDATE bap_documents
@@ -988,7 +1002,7 @@ router.put(
             inspectionDate || null,
             JSON.stringify(scopeItems),
             resolvedConclusion,
-            resolvedNotes || null,
+            finalNotesValue,
             JSON.stringify(mergedDocData),
             customBapNo,
             id,
@@ -1003,8 +1017,10 @@ router.put(
             id,
             (cur.version || 1),
             JSON.stringify({
+              inspection_date: inspectionDate || cur.inspection_date || null,
               scope_items: scopeItems,
               conclusion: resolvedConclusion,
+              notes: finalNotesValue,
               document_data: mergedDocData
             }),
             req.user.id

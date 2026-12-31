@@ -16,7 +16,13 @@ import {
   VerticalAlign,
   WidthType
 } from 'docx';
-import { buildLhppReportContent, getOfficialLogoPath } from './pdf-generator.js';
+import {
+  buildLhppReportContent,
+  formatCompanyProseName,
+  getOfficialLogoPath,
+  parseLocalDateOnly,
+  resolveBapBidangTitle
+} from './pdf-generator.js';
 import { getCompanyProfile } from './system-settings-service.js';
 import { resolveAttachmentPath } from '../storage/file-storage.js';
 import { cleanFactualText, pickGeneralField, stripUnitOrderSuffix } from '../utils/factual-data.js';
@@ -1592,19 +1598,18 @@ export async function generateLhppDocxBuffer(data) {
 // =============================================================================
 export async function generateBapDocxBuffer(bap) {
   const companyProfile = await getCompanyProfile().catch(() => null);
-  const companyName = companyProfile?.company_name || 'PT UPAYA RIKSA DAYA';
+  const companyName = companyProfile?.company_name || 'PT. UPAYA RIKSA DAYA';
+  const companyProseName = formatCompanyProseName(companyProfile);
   const tagline = companyProfile?.tagline || 'JASA PEMERIKSAAN & PENGUJIAN KESELAMATAN DAN KESEHATAN KERJA (PJK3)';
-  const equipmentTitle = String(
-    bap.equipment_subtype_name ||
+  const bidangTitle = resolveBapBidangTitle(bap);
+  const cleanObjectName = stripUnitOrderSuffix(
+    bap.object_name ||
       bap.equipment_type_name ||
-      bap.object_name ||
+      bap.equipment_subtype_name ||
       bap.equipment_name ||
       bap.equipment_type ||
-      bap.category_name ||
-      'ALAT K3'
-  )
-    .trim()
-    .toUpperCase();
+      'Alat K3'
+  ).replace(/\s*\((?:PAA|PAPA|PUBT|PTP|LIS|IPP|ILPP|IPK|LE|ANCHOR|ELEVATOR_ESKALATOR|ANCHOR_LIFELINE)\)\s*$/i, '').trim() || 'Alat K3';
 
   const logoPath = getOfficialLogoPath();
   const logoBuf = logoPath && fs.existsSync(logoPath) ? fs.readFileSync(logoPath) : null;
@@ -1623,14 +1628,6 @@ export async function generateBapDocxBuffer(bap) {
 
   const hasConclusion = Boolean(bap.conclusion);
   const isNotCompliant = bap.conclusion === 'TIDAK_MEMENUHI_SYARAT';
-  const statusColor = !hasConclusion ? '334155' : isNotCompliant ? '991B1B' : '107038';
-  const statusText = !hasConclusion
-    ? 'MEMENUHI / TIDAK MEMENUHI *) (Kesimpulan teknis menunggu penyelesaian checklist & LHPP)'
-    : isNotCompliant
-    ? 'TIDAK MEMENUHI PERSYARATAN K3'
-    : bap.conclusion === 'MEMENUHI_SYARAT_DENGAN_CATATAN'
-    ? 'MEMENUHI PERSYARATAN K3 DENGAN CATATAN'
-    : 'MEMENUHI PERSYARATAN KESELAMATAN DAN KESEHATAN KERJA';
 
   const companyHeader = new Paragraph({
     children: [new TextRun({ text: companyName, bold: true, size: 26, color: 'C81E1E' })],
@@ -1651,7 +1648,7 @@ export async function generateBapDocxBuffer(bap) {
   });
 
   const equipmentTitleParagraph = new Paragraph({
-    children: [new TextRun({ text: equipmentTitle, bold: true, size: 24, color: 'C81E1E' })],
+    children: [new TextRun({ text: bidangTitle, bold: true, size: 24, color: '8B262B' })],
     alignment: AlignmentType.CENTER,
     spacing: { after: 60 }
   });
@@ -1662,15 +1659,21 @@ export async function generateBapDocxBuffer(bap) {
     spacing: { after: 200 }
   });
 
-  const dateFormatted = formatDateIndo(bap.inspection_date) || bap.date_formatted || formatDateIndo(new Date());
-  const openingVerb = hasConclusion
-    ? 'telah dilaksanakan pekerjaan pemeriksaan dan pengujian (riksa uji)'
-    : 'dilaksanakan pekerjaan / berita acara pemeriksaan dan pengujian (riksa uji)';
+  const indoDays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const indoMonths = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
+  const validDate = parseLocalDateOnly(bap.inspection_date);
+  const dayName = indoDays[validDate.getDay()];
+  const dayNum = String(validDate.getDate()).padStart(2, '0');
+  const monthName = indoMonths[validDate.getMonth()];
+  const yearFull = String(validDate.getFullYear());
 
   const introParagraph = new Paragraph({
     children: [
       new TextRun({
-        text: `Pada hari ini, tanggal ${dateFormatted}, ${openingVerb} Keselamatan dan Kesehatan Kerja (K3) oleh ${companyName} terhadap peralatan kerja dengan rincian sebagai berikut:`,
+        text: `Pada hari ini ${dayName}, Tanggal ${dayNum} Bulan ${monthName} Tahun ${yearFull} telah dilaksanakan pekerjaan pemeriksaan dan pengujian (riksa uji) oleh ${companyProseName} pada :`,
         size: 18
       })
     ],
@@ -1679,14 +1682,12 @@ export async function generateBapDocxBuffer(bap) {
 
   const capText = [bap.capacity || '-', bap.capacity_unit || ''].filter(Boolean).join(' ').trim();
   const identityRows = [
-    ['Objek Periksa', `${bap.object_name || equipmentTitle} (${bap.category_code || '-'})`],
-    ['Nama Perusahaan / Klien', bap.client_name || '-'],
+    ['Objek Periksa', cleanObjectName],
+    ['Nama Perusahaan', bap.client_name || '-'],
     ['Alamat Perusahaan', bap.client_address || bap.location_address || '-'],
     ['Pabrik Pembuat / Tahun', `${bap.manufacturer || bap.brand || '-'} / ${bap.manufacture_year || '-'}`],
     ['Nomor Seri / Kapasitas', `${bap.serial_number || '-'} / ${capText}`],
-    ['Lokasi Pemeriksaan', `${dashText(bap.install_location, bap.location_name)}${bap.po_number ? ` (PO: ${bap.po_number})` : ''}`],
-    ['Jenis Riksa Uji', bap.inspection_type || bap.service_type || 'Berkala'],
-    ['Ahli K3 / Inspector', bap.inspector_signer_name || bap.inspector_name || '-']
+    ['Lokasi Pemeriksaan', dashText(bap.install_location, bap.location_name)]
   ].map(
     ([label, val]) =>
       new TableRow({
@@ -1707,7 +1708,7 @@ export async function generateBapDocxBuffer(bap) {
   });
 
   const scopeTitle = new Paragraph({
-    children: [new TextRun({ text: 'RUANG LINGKUP RIKSA UJI YANG DILAKSANAKAN', bold: true, size: 20 })],
+    children: [new TextRun({ text: 'Lingkup Riksa Uji', bold: true, size: 20 })],
     spacing: { before: 200, after: 80 }
   });
 
@@ -1724,26 +1725,53 @@ export async function generateBapDocxBuffer(bap) {
   );
 
   const resultTitle = new Paragraph({
-    children: [new TextRun({ text: 'HASIL RIKSA UJI', bold: true, size: 20 })],
+    children: [new TextRun({ text: 'Hasil Riksa Uji', bold: true, size: 20 })],
     spacing: { before: 180, after: 80 }
   });
 
+  const conclusionRuns = !hasConclusion
+    ? [
+        new TextRun({
+          text: 'Berdasarkan hasil riksa uji, dapat disimpulkan unit tersebut MEMENUHI / TIDAK MEMENUHI Persyaratan Keselamatan dan Kesehatan Kerja.',
+          size: 18
+        })
+      ]
+    : [
+        new TextRun({ text: 'Berdasarkan hasil riksa uji, dapat disimpulkan unit tersebut ', size: 18 }),
+        new TextRun({
+          text: 'MEMENUHI',
+          bold: !isNotCompliant,
+          strike: isNotCompliant,
+          color: isNotCompliant ? '94A3B8' : '065F46',
+          size: 18
+        }),
+        new TextRun({ text: ' / ', size: 18 }),
+        new TextRun({
+          text: 'TIDAK MEMENUHI',
+          bold: isNotCompliant,
+          strike: !isNotCompliant,
+          color: isNotCompliant ? '991B1B' : '94A3B8',
+          size: 18
+        }),
+        new TextRun({
+          text:
+            bap.conclusion === 'MEMENUHI_SYARAT_DENGAN_CATATAN'
+              ? ' (Dengan Catatan) Persyaratan Keselamatan dan Kesehatan Kerja.'
+              : ' Persyaratan Keselamatan dan Kesehatan Kerja.',
+          size: 18
+        })
+      ];
+
   const conclusionParagraph = new Paragraph({
-    children: [
-      new TextRun({ text: 'Berdasarkan hasil riksa uji, dapat disimpulkan unit tersebut dinyatakan: ', size: 18 }),
-      new TextRun({ text: statusText, bold: true, size: 18, color: statusColor })
-    ],
+    children: conclusionRuns,
     spacing: { after: 100 }
   });
 
-  const defaultHonestNote = hasConclusion
-    ? 'Pemeriksaan dan pengujian telah dilaksanakan sesuai standar K3.'
-    : 'Berita acara disiapkan/ditandatangani di lapangan. Rincian teknis dan kesimpulan definitif dituangkan pada dokumen LHPP setelah checklist selesai dievaluasi.';
-
+  const bapNotesText = String(bap.notes ?? '').trim();
   const notesParagraph = new Paragraph({
     children: [
       new TextRun({ text: 'Catatan: ', bold: true, size: 17 }),
-      new TextRun({ text: bap.notes || bap.conclusion_notes || defaultHonestNote, size: 17 })
+      new TextRun({ text: bapNotesText, size: 17 })
     ],
     spacing: { after: 220 }
   });
@@ -1755,23 +1783,10 @@ export async function generateBapDocxBuffer(bap) {
     bap.client_signature_path || bap.client_sig_storage_key || bap.client_signature || bap.client_signature_file_id || bap.client_sig_file_id
   );
 
-  const fmtSigTimestamp = (ts) => {
-    if (!ts) return '';
-    try {
-      const d = new Date(ts);
-      if (Number.isNaN(d.getTime())) return '';
-      return `Ditandatangani: ${d.toLocaleDateString('id-ID')} ${d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
-    } catch {
-      return '';
-    }
-  };
-  const inspSignedTime = fmtSigTimestamp(bap.inspector_signed_at);
-  const clientSignedTime = fmtSigTimestamp(bap.client_signed_at);
-
   const inspectorSigCellParas = [
     ...multilineParagraphs(
-      'Inspector / Penguji\nPT UPAYA RIKSA DAYA',
-      { bold: true, size: 17, font: 'Times New Roman' },
+      'Inspector',
+      { bold: true, size: 18, font: 'Times New Roman' },
       { alignment: AlignmentType.CENTER, spacing: { after: 60 } }
     ),
     inspectorSigBuf
@@ -1785,17 +1800,22 @@ export async function generateBapDocxBuffer(bap) {
           spacing: { before: 240, after: 240 },
           children: [new TextRun({ text: ' ', size: 16 })]
         }),
-    ...multilineParagraphs(
-      `( ${bap.inspector_signer_name || bap.inspector_name || 'Ahli K3 Spesialis'} )\n${bap.inspector_signer_title || 'Ahli K3 Pemeriksa'}${inspSignedTime ? `\n${inspSignedTime}` : ''}`,
-      { size: 15, font: 'Times New Roman', color: '555555' },
-      { alignment: AlignmentType.CENTER }
-    )
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [
+        new TextRun({
+          text: `(   ${bap.inspector_signer_name || bap.inspector_name || '........................................'}   )`,
+          size: 16,
+          font: 'Times New Roman'
+        })
+      ]
+    })
   ];
 
   const clientSigCellParas = [
     ...multilineParagraphs(
-      `Pemilik Alat / Unit\n${bap.client_name || 'Perusahaan Klien'}`,
-      { bold: true, size: 17, font: 'Times New Roman' },
+      'Pemilik Alat / Unit',
+      { bold: true, size: 18, font: 'Times New Roman' },
       { alignment: AlignmentType.CENTER, spacing: { after: 60 } }
     ),
     clientSigBuf
@@ -1809,11 +1829,16 @@ export async function generateBapDocxBuffer(bap) {
           spacing: { before: 240, after: 240 },
           children: [new TextRun({ text: ' ', size: 16 })]
         }),
-    ...multilineParagraphs(
-      `( ${bap.client_signer_name || '........................................'} )\n${bap.client_signer_title || 'Pemilik Alat / Perwakilan Klien'}${clientSignedTime ? `\n${clientSignedTime}` : ''}`,
-      { size: 15, font: 'Times New Roman', color: '555555' },
-      { alignment: AlignmentType.CENTER }
-    )
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [
+        new TextRun({
+          text: `(   ${bap.client_signer_name || '........................................'}   )`,
+          size: 16,
+          font: 'Times New Roman'
+        })
+      ]
+    })
   ];
 
   const sigTable = new Table({
@@ -1842,35 +1867,41 @@ export async function generateBapDocxBuffer(bap) {
     ]
   });
 
-  const isBothSigned = Boolean(inspectorSigBuf && clientSigBuf);
-  const signatureStatusParagraph = isBothSigned
-    ? new Paragraph({
-        alignment: AlignmentType.CENTER,
-        children: [
-          new TextRun({
-            text: '✓ DITANDATANGANI SECARA ELEKTRONIK OLEH KEDUA BELAH PIHAK',
-            bold: true,
-            size: 15,
-            color: '107038',
-            font: 'Times New Roman'
-          })
-        ],
-        spacing: { before: 100, after: 80 }
-      })
-    : null;
-
   const closingText = new Paragraph({
     children: [
       new TextRun({
-        text: 'Hasil pemeriksaan ini dilakukan sesuai dengan kenyataan yang ada pada saat pemeriksaan dan pengujian unit di lapangan tanpa ada pengaruh dari pihak manapun. Demikian berita acara pemeriksaan ini dibuat dan ditandatangani oleh kedua belah pihak untuk dipergunakan sebagaimana mestinya.',
-        italics: true,
-        size: 15,
-        color: '64748B'
+        text: 'Hasil pemeriksaan ini dilakukan sesuai dengan kenyataan yang ada pada saat pemeriksaan dan pengujian unit dilapangan tanpa ada pengaruh dari pihak manapun.',
+        size: 16,
+        font: 'Times New Roman'
       })
     ],
-    alignment: AlignmentType.CENTER,
-    spacing: { before: 180, after: 80 }
+    spacing: { before: 180, after: 40 }
   });
+
+  const closingText2 = new Paragraph({
+    children: [
+      new TextRun({
+        text: 'Demikian berita acara pemeriksaan ini dibuat dan ditandatangani oleh kedua belah pihak untuk dipergunakan sebagaimana mestinya.',
+        size: 16,
+        font: 'Times New Roman'
+      })
+    ],
+    spacing: { after: 120 }
+  });
+
+  const addrText = companyProfile?.address || 'Jl. Pondasi No. 50B Kel. Kayu Putih Kec. Pulo Gadung Jakarta Timur 13210';
+  const phoneText = companyProfile?.phone ? `ph. ${companyProfile.phone}` : 'ph. 021.4891409, 4715699, 47861912 Fax. 021.47865925';
+  const emailText = companyProfile?.email ? `Email. ${companyProfile.email}` : 'Email. urd@upayariksadaya.com, upayariksadaya@gmail.com';
+  const webText = companyProfile?.website ? `Website.${companyProfile.website.replace(/^https?:\/\//, '')}` : 'Website.www.upayariksadaya.com';
+
+  const footerAddrParagraphs = [addrText, phoneText, emailText, webText].map(
+    (line) =>
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 15 },
+        children: [new TextRun({ text: line, size: 15, font: 'Times New Roman' })]
+      })
+  );
 
   const doc = new Document({
     sections: [
@@ -1891,8 +1922,9 @@ export async function generateBapDocxBuffer(bap) {
           conclusionParagraph,
           notesParagraph,
           sigTable,
-          ...(signatureStatusParagraph ? [signatureStatusParagraph] : []),
-          closingText
+          closingText,
+          closingText2,
+          ...footerAddrParagraphs
         ]
       }
     ]

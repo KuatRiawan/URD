@@ -28,6 +28,15 @@ import { BAP_STATUS_LABELS, formatBookingRef, formatDateTime } from '../../../li
 
 const FIELD_CLASS =
   'w-full h-11 sm:h-9.5 px-3 text-xs rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-hidden focus:border-[#C81E1E] transition-colors';
+
+function formatBapDateOnly(value) {
+  if (!value) return '-';
+  const m = String(value).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return String(value);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const monthLabel = months[Number(m[2]) - 1] || m[2];
+  return `${Number(m[3])} ${monthLabel} ${m[1]}`;
+}
 const TEXTAREA_CLASS =
   'w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-hidden focus:border-[#C81E1E] transition-colors';
 const SECTION_CARD =
@@ -300,7 +309,9 @@ export function BapDetailModal({
               </p>
               <p className="text-slate-600 dark:text-slate-300 mt-0.5">
                 {selectedBap.status === 'FINAL'
-                  ? 'Dokumen BAP sudah terkunci dan siap diunduh atau didistribusikan.'
+                  ? canFinalize || canManage
+                    ? 'Dokumen BAP terkunci. Untuk mengubah tanggal atau catatan, buka kembali lewat Revisi BAP di bawah.'
+                    : 'Dokumen BAP sudah terkunci dan siap diunduh atau didistribusikan.'
                   : readyToFinalize
                     ? canFinalize
                       ? 'Klik Finalisasi & Kunci BAP di bagian bawah untuk mengunci dokumen.'
@@ -507,7 +518,18 @@ export function BapDetailModal({
                       className={`${FIELD_CLASS} font-mono font-bold`}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      Tanggal BAP *
+                    </label>
+                    <input
+                      type="date"
+                      value={form.inspection_date || ''}
+                      onChange={(e) => handleFieldChange('inspection_date', e.target.value)}
+                      className={FIELD_CLASS}
+                    />
+                  </div>
+                  <div>
                     <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
                       Nama PIC Perwakilan Klien (Otomatis dari Booking, dapat diedit)
                     </label>
@@ -582,7 +604,14 @@ export function BapDetailModal({
                   </div>
                 </div>
 
-                <div className="pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="pt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Clock size={15} className="text-slate-400 shrink-0" />
+                    <span className="text-slate-500 dark:text-slate-400 shrink-0">Tanggal BAP:</span>
+                    <strong className="text-slate-800 dark:text-slate-200 font-semibold truncate">
+                      {formatBapDateOnly(form.inspection_date || selectedBap.inspection_date)}
+                    </strong>
+                  </div>
                   <div className="flex items-center gap-2 min-w-0">
                     <User size={15} className="text-slate-400 shrink-0" />
                     <span className="text-slate-500 dark:text-slate-400 shrink-0">PIC Klien:</span>
@@ -614,7 +643,7 @@ export function BapDetailModal({
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 shrink-0">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">Tanggal Pelaksanaan</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">Tanggal BAP</label>
                 <input
                   type="date"
                   disabled={!isEditable}

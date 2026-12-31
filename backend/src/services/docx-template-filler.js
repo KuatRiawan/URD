@@ -228,6 +228,79 @@ function buildInlineDrawingXml({ relId, docPrId, name, widthPx, heightPx }) {
   );
 }
 
+function isEmptyWordTable(tableXml) {
+  if (/<a:blip\b|<w:drawing\b|<v:imagedata\b/i.test(tableXml)) return false;
+  const plainText = tableXml
+    .replace(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .trim();
+  return plainText.length === 0;
+}
+
+function isEmptyWordParagraph(paraXml) {
+  if (/<a:blip\b|<w:drawing\b|<v:imagedata\b|<w:br\b[^>]*w:type="page"/i.test(paraXml)) return false;
+  const plainText = paraXml
+    .replace(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .trim();
+  return plainText.length === 0;
+}
+
+/**
+ * Menghapus tabel kosong yatim tepat setelah marker tabel BAB VIII yang telah diganti,
+ * agar template Word lama tidak menyisakan halaman-halaman grid kosong.
+ */
+function stripTrailingEmptyTables(xml, startPos) {
+  let cursor = startPos;
+  while (cursor < xml.length) {
+    // Lewati spasi / newline
+    const wsMatch = xml.slice(cursor).match(/^\s+/);
+    if (wsMatch) {
+      cursor += wsMatch[0].length;
+      continue;
+    }
+    // Lewati paragraf kosong di antara tabel
+    if (xml.startsWith('<w:p', cursor) && (xml[cursor + 4] === '>' || xml[cursor + 4] === ' ')) {
+      const pEnd = xml.indexOf('</w:p>', cursor);
+      if (pEnd === -1) break;
+      const paraXml = xml.slice(cursor, pEnd + 6);
+      if (!isEmptyWordParagraph(paraXml)) break;
+      cursor = pEnd + 6;
+      continue;
+    }
+    // Deteksi tabel kosong yatim (mendukung kedalaman nested <w:tbl>)
+    if (xml.startsWith('<w:tbl', cursor) && (xml[cursor + 6] === '>' || xml[cursor + 6] === ' ')) {
+      let depth = 0;
+      let scan = cursor;
+      let tblEnd = -1;
+      const tagRe = /<w:tbl(?:\s|>)|<\/w:tbl>/g;
+      tagRe.lastIndex = cursor;
+      let m;
+      while ((m = tagRe.exec(xml)) !== null) {
+        if (m[0].startsWith('</')) {
+          depth -= 1;
+          if (depth === 0) {
+            tblEnd = m.index + m[0].length;
+            break;
+          }
+        } else {
+          depth += 1;
+        }
+        scan = tagRe.lastIndex;
+      }
+      if (tblEnd === -1 || tblEnd <= scan - 1) break;
+      const tblXml = xml.slice(cursor, tblEnd);
+      if (!isEmptyWordTable(tblXml)) break;
+      xml = xml.slice(0, cursor) + xml.slice(tblEnd);
+      continue;
+    }
+    break;
+  }
+  return xml;
+}
+
 function buildBab8TableXml(photoEntries, registerImage) {
   const colW = 4680; // 2 kolom seimbang (total 9360 dxa)
   const tblBorders =
@@ -272,7 +345,7 @@ function buildBab8TableXml(photoEntries, registerImage) {
     const right = photoEntries[i + 1] || null;
 
     const makeCaptionCell = (item) => {
-      const capText = item ? escapeXml(item.caption || 'Dokumentasi Lapangan') : '';
+      const capText = item && item.caption ? escapeXml(item.caption) : '';
       return (
         `<w:tc><w:tcPr><w:tcW w:w="${colW}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/><w:vAlign w:val="center"/></w:tcPr>` +
           `<w:p><w:pPr><w:keepNext/><w:jc w:val="center"/><w:spacing w:before="40" w:after="40"/></w:pPr>` +
@@ -441,10 +514,10 @@ export async function fillDocxTemplateBuffer(
     return { relId, docPrId: docPrCounter, width: dims.width, height: dims.height };
   };
 
-  // Resolver foto lapangan
+  // Resolver foto lapangan (jangan tampilkan nama file mentah seperti IMG_*.jpg sebagai caption)
   const resolvedPhotos = photos
     .map((ph) => ({
-      caption: String(ph.caption || ph.original_name || ph.originalName || '').trim(),
+      caption: String(ph.caption || '').trim(),
       buffer: resolveAttachmentBuffer(ph)
     }))
     .filter((p) => p.buffer);
@@ -476,12 +549,21 @@ export async function fillDocxTemplateBuffer(
   docXml = ensureNs(docXml, 'wp', 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing');
 
   // 1. Ganti placeholder `{dokumentasi_foto}` di level paragraf dengan tabel 2 kolom BAB VIII
+  //    lalu bersihkan tabel kosong yatim tepat sesudahnya (jika ada di template Word lama).
+  const bab8Marker = '<!--URD_BAB8_TABLE_END-->';
   docXml = docXml.replace(/<w:p\b[\s\S]*?<\/w:p>/g, (paraXml) => {
     if (/\{dokumentasi_foto\}/i.test(paraXml)) {
-      return buildBab8TableXml(resolvedPhotos, registerImage);
+      return `${buildBab8TableXml(resolvedPhotos, registerImage)}${bab8Marker}`;
     }
     return paraXml;
   });
+  let markerIdx = docXml.indexOf(bab8Marker);
+  while (markerIdx !== -1) {
+    const before = docXml.slice(0, markerIdx);
+    const after = stripTrailingEmptyTables(docXml.slice(markerIdx + bab8Marker.length), 0);
+    docXml = before + after;
+    markerIdx = docXml.indexOf(bab8Marker, markerIdx);
+  }
 
   // 2. Ganti placeholder gambar (`{ttd_inspector}`, `{foto_cover}`, dll.)
   for (const [key, cfg] of Object.entries(imagePlaceholders)) {
@@ -507,7 +589,8 @@ export async function fillDocxTemplateBuffer(
             widthPx: dims.width,
             heightPx: dims.height
           });
-          return `${textXml}${drawing}`;
+          const needsBreakBeforeSig = key === 'ttd_inspector' && chunk.trim().length > 0;
+          return `${textXml}${needsBreakBeforeSig ? '<w:br/>' : ''}${drawing}`;
         })
         .join('');
     });

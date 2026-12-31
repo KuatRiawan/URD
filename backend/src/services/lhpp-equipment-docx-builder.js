@@ -408,11 +408,11 @@ export function buildEquipmentDocxDocument(
       tableHeader: true,
       cantSplit: true,
       children: [
-        createFixedCell('Lokasi', { widthDxa: 1680, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createFixedCell('Komponen', { widthDxa: 1850, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createFixedCell('Pemeriksaan\nKomponen', { widthDxa: 3250, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Lokasi', { widthDxa: 1600, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Komponen', { widthDxa: 1750, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
+        createFixedCell('Pemeriksaan\nKomponen', { widthDxa: 3080, rowSpan: 2, bold: true, align: AlignmentType.CENTER }),
         createFixedCell('Kondisi', { widthDxa: 2200, columnSpan: 2, bold: true, align: AlignmentType.CENTER }),
-        createFixedCell('Keterangan', { widthDxa: 1100, rowSpan: 2, bold: true, align: AlignmentType.CENTER })
+        createFixedCell('Keterangan', { widthDxa: 1450, rowSpan: 2, bold: true, align: AlignmentType.CENTER })
       ]
     }),
     new TableRow({
@@ -430,15 +430,15 @@ export function buildEquipmentDocxDocument(
       const cells = [];
       if (idx === 0) {
         cells.push(
-          createFixedCell(sec.lokasi, { widthDxa: 1680, rowSpan: sec.items.length, bold: true, align: AlignmentType.CENTER }),
-          createFixedCell(sec.komponen, { widthDxa: 1850, rowSpan: sec.items.length, align: AlignmentType.CENTER })
+          createFixedCell(sec.lokasi, { widthDxa: 1600, rowSpan: sec.items.length, bold: true, align: AlignmentType.CENTER }),
+          createFixedCell(sec.komponen, { widthDxa: 1750, rowSpan: sec.items.length, align: AlignmentType.CENTER })
         );
       }
       cells.push(
-        createFixedCell(itemLabel, { widthDxa: 3250 }),
+        createFixedCell(itemLabel, { widthDxa: 3080 }),
         createFixedCell('☐', { widthDxa: 1050, align: AlignmentType.CENTER }),
         createFixedCell('☐', { widthDxa: 1150, align: AlignmentType.CENTER }),
-        createFixedCell('', { widthDxa: 1100, align: AlignmentType.CENTER })
+        createFixedCell('', { widthDxa: 1450, align: AlignmentType.CENTER })
       );
       bab3Rows.push(new TableRow({ cantSplit: true, children: cells }));
     });
@@ -447,7 +447,7 @@ export function buildEquipmentDocxDocument(
   contentChildren.push(
     new Table({
       width: { size: 10080, type: WidthType.DXA },
-      columnWidths: [1680, 1850, 3250, 1050, 1150, 1100],
+      columnWidths: [1600, 1750, 3080, 1050, 1150, 1450],
       layout: TableLayoutType.FIXED,
       borders: TABLE_BORDERS_BLACK,
       rows: bab3Rows
@@ -664,7 +664,7 @@ export function buildEquipmentDocxDocument(
     ...[
       '1.   Operator / teknisi yang mengoperasikan unit harus memiliki lisensi / kompetensi K3 sesuai peraturan perundangan.',
       '2.   Lakukan perawatan dan pemeriksaan rutin secara berkala pada unit sesuai standar pabrikan.',
-      `3.   Lakukan pemeriksaan dan pengujian berkala pada unit paling lambat tanggal ${reInspDateStr || '........................................'} sesuai ${standardUsed || tpl.regulationRef}.`,
+      `3.   Lakukan pemeriksaan dan pengujian berkala pada unit paling lambat tanggal ${reInspDateStr || '........................................'} sesuai ${(standardUsed && standardUsed !== '-' ? standardUsed : tpl.regulationRef)}.`,
       `4.   ${recText}`
     ].map(
       (line) =>
@@ -718,6 +718,7 @@ export function buildEquipmentDocxDocument(
           yearParagraph,
           ...titleParagraphs,
           coverInfoTable,
+          new Paragraph({ spacing: { before: 120, after: 120 }, children: [new TextRun({ text: '', size: 10 })] }),
           coverHeroElement,
           ...coverFooterLines,
           redBannerBottom

@@ -162,9 +162,60 @@ describe('Custom DOCX Template Filler (Opsi 1)', () => {
     const outZip = await JSZip.loadAsync(filledBuf);
     const outXml = await outZip.file('word/document.xml').async('string');
     expect(outXml).toContain('TTD: ');
+    expect(outXml).toContain('<w:br/>');
     expect(outXml).toContain(' (Sah)');
     expect(outXml).toContain('<w:drawing>');
     expect((outXml.match(/<w:t(?:\s|>)/g) || []).length).toBe((outXml.match(/<\/w:t>/g) || []).length);
     expect((outXml.match(/<w:r(?:\s|>)/g) || []).length).toBe((outXml.match(/<\/w:r>/g) || []).length);
+  });
+
+  it('strips trailing orphan empty tables after {dokumentasi_foto} and never uses raw filename as caption', async () => {
+    const { Table, TableRow, TableCell } = await import('docx');
+    const emptyOrphanTable = new Table({
+      rows: [
+        new TableRow({
+          children: [new TableCell({ children: [new Paragraph('')] }), new TableCell({ children: [new Paragraph('')] })]
+        }),
+        new TableRow({
+          children: [new TableCell({ children: [new Paragraph(' ')] }), new TableCell({ children: [new Paragraph(' ')] })]
+        })
+      ]
+    });
+    const tplDoc = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({ children: [new TextRun('DOKUMENTASI')] }),
+            new Paragraph({ children: [new TextRun('{dokumentasi_foto}')] }),
+            new Paragraph(''),
+            emptyOrphanTable
+          ]
+        }
+      ]
+    });
+    const tplBuf = await Packer.toBuffer(tplDoc);
+    const filledBuf = await fillDocxTemplateBuffer(
+      tplBuf,
+      {
+        photos: [
+          { caption: '', original_name: 'IMG_20250814_102533.jpg', buffer: TINY_PNG },
+          { caption: 'Tampak Keseluruhan', original_name: 'IMG_20250814_103206.jpg', buffer: TINY_PNG }
+        ]
+      },
+      {},
+      {},
+      {
+        formatDateIndo: () => '',
+        addYear: () => '',
+        resolveAttachmentBuffer: (x) => x?.buffer || null
+      }
+    );
+    const outZip = await JSZip.loadAsync(filledBuf);
+    const outXml = await outZip.file('word/document.xml').async('string');
+    const tables = outXml.match(/<w:tbl[\s\S]*?<\/w:tbl>/g) || [];
+    expect(tables.length).toBe(1);
+    expect(outXml).toContain('Tampak Keseluruhan');
+    expect(outXml).not.toContain('IMG_20250814_102533.jpg');
+    expect(outXml).not.toContain('IMG_20250814_103206.jpg');
   });
 });

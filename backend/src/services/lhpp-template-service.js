@@ -20,6 +20,78 @@ const DOMAIN_ALIAS_MAP = {
   ANCHOR: 'ANCHOR_LIFELINE'
 };
 
+const EQUIPMENT_TEMPLATE_KEYWORDS = [
+  { tpl: /forklift/i, unit: /forklift/i },
+  { tpl: /eskalator|escalator/i, unit: /eskalator|escalator|travelator/i },
+  { tpl: /elevator|lift\b/i, unit: /elevator|lift\b/i },
+  { tpl: /tangki[\s_-]*timbun|storage[\s_-]*tank/i, unit: /tangki[\s_-]*timbun|storage[\s_-]*tank/i },
+  { tpl: /bejana[\s_-]*tekan|pressure[\s_-]*vessel/i, unit: /bejana|pressure[\s_-]*vessel|kompresor|boiler|ketel/i },
+  { tpl: /motor[\s_-]*diesel|genset/i, unit: /diesel|genset/i },
+  { tpl: /penyalur[\s_-]*petir|petir|lightning/i, unit: /petir|lightning/i },
+  { tpl: /instalasi[\s_-]*listrik|listrik/i, unit: /listrik|panel|trafo|transformator/i },
+  { tpl: /proteksi[\s_-]*kebakaran|kebakaran|fire[\s_-]*alarm/i, unit: /kebakaran|hydrant|sprinkler|alarm|apar|fire/i },
+  { tpl: /angkur|anchor|lifeline/i, unit: /angkur|anchor|lifeline/i },
+  { tpl: /overhead[\s_-]*crane|bridge[\s_-]*crane|hoist[\s_-]*crane/i, unit: /overhead|bridge|hoist|crane/i }
+];
+
+/**
+ * Memastikan template Word (.docx) spesifik jenis alat tidak pernah dipakai
+ * untuk jenis alat yang berbeda di domain K3 yang sama (mis. Forklift -> Overhead Crane).
+ */
+export function isDocxTemplateCompatibleWithUnit(templateRow, unitCtx = {}) {
+  if (!templateRow) return false;
+
+  const tplGroupId = templateRow.equipment_group_id ?? templateRow.template_equipment_group_id ?? null;
+  const tplTypeId = templateRow.equipment_type_id ?? templateRow.template_equipment_type_id ?? null;
+  const tplNameId = templateRow.equipment_name_id ?? templateRow.template_equipment_name_id ?? null;
+  const tplSubtypeId = templateRow.equipment_subtype_id ?? templateRow.template_equipment_subtype_id ?? null;
+
+  // Template generik domain (tidak terikat alat spesifik) selalu kompatibel
+  if (!tplGroupId && !tplTypeId && !tplNameId && !tplSubtypeId) {
+    return true;
+  }
+
+  const unitTypeId = unitCtx.equipmentNameId || unitCtx.equipmentTypeId || null;
+  const unitSubtypeId = unitCtx.equipmentSubtypeId || null;
+  const unitGroupId = unitCtx.equipmentGroupId || null;
+
+  if (tplSubtypeId) {
+    return Boolean(unitSubtypeId && unitSubtypeId === tplSubtypeId);
+  }
+
+  const boundTypeId = tplNameId || tplTypeId;
+  if (boundTypeId) {
+    if (unitTypeId) {
+      return unitTypeId === boundTypeId;
+    }
+    const tplText = [
+      templateRow.name,
+      templateRow.code,
+      templateRow.template_docx_file_name
+    ].filter(Boolean).join(' ');
+    const unitText = [
+      unitCtx.objectName,
+      unitCtx.equipmentTypeName,
+      unitCtx.equipmentSubtypeName
+    ].filter(Boolean).join(' ');
+
+    if (!unitText.trim()) return false;
+
+    for (const rule of EQUIPMENT_TEMPLATE_KEYWORDS) {
+      if (rule.tpl.test(tplText)) {
+        return rule.unit.test(unitText);
+      }
+    }
+    return false;
+  }
+
+  if (tplGroupId) {
+    return Boolean(unitGroupId && unitGroupId === tplGroupId);
+  }
+
+  return false;
+}
+
 export async function resolveLhppTemplate(dbOrQuery, {
   domainCode,
   equipmentGroupId: inputGroupId,
@@ -110,7 +182,15 @@ export async function resolveLhppTemplate(dbOrQuery, {
     );
   }
 
-  return rows[0];
+  return {
+    ...rows[0],
+    docx_template_compatible: isDocxTemplateCompatibleWithUnit(rows[0], {
+      equipmentGroupId,
+      equipmentTypeId,
+      equipmentSubtypeId,
+      objectName: cleanObjectName
+    })
+  };
 }
 
 /**
