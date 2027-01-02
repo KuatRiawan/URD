@@ -150,7 +150,8 @@ export async function fetchFullLhppContext(db, id) {
             t.manufacture_year, t.capacity, t.capacity_unit, t.install_location, t.previous_permit_no,
             t.attributes AS object_attributes,
             COALESCE(eq.domain_code, oc.code) AS domain_code,
-            t.equipment_type_id, t.equipment_subtype_id, COALESCE(act.inspection_type_code, t.inspection_type_code) AS inspection_type_code,
+            t.equipment_group_id, t.equipment_name_id, t.equipment_type_id, t.equipment_subtype_id,
+            COALESCE(act.inspection_type_code, t.inspection_type_code) AS inspection_type_code,
             eq.name AS equipment_type_name, eq.code AS equipment_type_code,
             sub.name AS equipment_subtype_name, sub.code AS equipment_subtype_code,
             dm.name AS domain_name,
@@ -296,13 +297,46 @@ export async function fetchFullLhppContext(db, id) {
   const effectiveInspSignerTitle = inspSigRow?.signer_title || base.inspector_saved_signer_title || 'Ahli K3 Spesialis';
 
   const compRes = await runner(
-    `SELECT certificate_no
-     FROM inspector_competencies
-     WHERE inspector_id = $1 AND is_active = true
-     ORDER BY (CASE WHEN category_id = (SELECT category_id FROM test_objects WHERE id = $2) THEN 0 ELSE 1 END), valid_until DESC
-     LIMIT 1`,
-    [base.inspector_id, base.object_id]
+    `SELECT ic.certificate_no,
+            ic.id AS competency_id,
+            fa.storage_key AS skp_storage_key,
+            fa.mime_type AS skp_mime_type
+     FROM inspector_competencies ic
+     LEFT JOIN file_attachments fa
+       ON fa.id = ic.skp_file_id
+      AND fa.deleted_at IS NULL
+     WHERE ic.is_active = true
+       AND (
+         ($1::uuid IS NOT NULL AND ic.id = $1::uuid)
+         OR ($2::uuid IS NOT NULL AND ic.inspector_id = $2::uuid)
+         OR ($3::uuid IS NOT NULL AND ic.inspector_id = $3::uuid)
+         OR ic.inspector_id = $4::uuid
+       )
+     ORDER BY
+       (CASE WHEN $1::uuid IS NOT NULL AND ic.id = $1::uuid THEN 0
+             WHEN $2::uuid IS NOT NULL AND ic.inspector_id = $2::uuid THEN 1
+             WHEN $3::uuid IS NOT NULL AND ic.inspector_id = $3::uuid THEN 2
+             ELSE 3 END),
+       (CASE WHEN ic.category_id = (SELECT category_id FROM test_objects WHERE id = $5::uuid) THEN 0 ELSE 1 END),
+       (CASE WHEN fa.id IS NOT NULL AND lower(coalesce(fa.mime_type, '')) IN ('image/jpeg', 'image/jpg', 'image/png') THEN 0 ELSE 1 END),
+       ic.valid_until DESC
+     LIMIT 5`,
+    [
+      base.ak3_competency_id || null,
+      base.ak3_approved_by || null,
+      base.specialist_ak3_id || null,
+      base.inspector_id,
+      base.object_id
+    ]
   );
+  const expertSkpRow = compRes.rows.find(
+    (row) =>
+      row.skp_storage_key &&
+      ['image/jpeg', 'image/jpg', 'image/png'].includes(String(row.skp_mime_type || '').toLowerCase())
+  );
+  const expertSkpFilePath = expertSkpRow?.skp_storage_key
+    ? resolveAttachmentPath(expertSkpRow.skp_storage_key)
+    : null;
 
   const gd =
     base.inspection_general_data && typeof base.inspection_general_data === 'object'
@@ -310,6 +344,8 @@ export async function fetchFullLhppContext(db, id) {
       : {};
 
   const unitTemplateCtx = {
+    equipmentGroupId: base.equipment_group_id,
+    equipmentNameId: base.equipment_name_id,
     equipmentTypeId: base.equipment_type_id,
     equipmentSubtypeId: base.equipment_subtype_id,
     objectName: base.object_name,
@@ -336,9 +372,7 @@ export async function fetchFullLhppContext(db, id) {
     try {
       const resolvedTpl = await resolveLhppTemplate(runner, {
         domainCode: base.domain_code || base.category_code,
-        equipmentTypeId: base.equipment_type_id,
-        equipmentNameId: base.equipment_name_id,
-        equipmentSubtypeId: base.equipment_subtype_id,
+        ...unitTemplateCtx,
         inspectionTypeCode: base.inspection_type_code,
         objectName: base.object_name
       });
@@ -418,7 +452,8 @@ export async function fetchFullLhppContext(db, id) {
     inspection_type_override: gd.inspection_type !== undefined && gd.inspection_type !== null ? (cleanFactualText(gd.inspection_type) || null) : null,
     inspected_by: gd.inspected_by !== undefined && gd.inspected_by !== null ? (cleanFactualText(gd.inspected_by) || 'PT UPAYA RIKSA DAYA') : 'PT UPAYA RIKSA DAYA',
     general_data: gd,
-    inspector_skp_no: compRes.rows[0]?.certificate_no || null,
+    inspector_skp_no: base.ak3_certificate_no || compRes.rows[0]?.certificate_no || null,
+    expert_skp_file_path: expertSkpFilePath,
     inspector_signer_name: effectiveInspSignerName,
     inspector_signer_title: effectiveInspSignerTitle,
     inspector_signature_file_id: effectiveInspSigFileId,

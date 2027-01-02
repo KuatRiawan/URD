@@ -465,16 +465,15 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
   }
 
   const bapNotesText = String(bap.notes ?? '').trim();
+  const notesOptions = { width: 485, lineGap: 4 };
+  doc.font('Times-Roman').fontSize(9.2);
+  const notesNeedAppendix = bapNotesText &&
+    doc.heightOfString(bapNotesText, notesOptions) > notesBoxHeight - 14;
   if (bapNotesText) {
-    doc
-      .font('Times-Roman')
-      .fontSize(9.2)
-      .fillColor('#1D1414')
-      .text(bapNotesText, 55, notesBoxTop + 8, {
-        width: 485,
-        height: notesBoxHeight - 14,
-        lineGap: 4
-      });
+    doc.fillColor('#1D1414').text(
+      notesNeedAppendix ? 'Catatan lengkap tercantum pada lampiran BAP ini.' : bapNotesText,
+      55, notesBoxTop + 8, notesOptions
+    );
   }
 
   // 7. Kotak Tanda Tangan Terpadu (tanpa timestamp tanggal/jam TTD sesuai template resmi)
@@ -558,6 +557,17 @@ function renderSingleBapPage(doc, bap, companyProfile = null) {
     .text(phoneText, 45, footerAddrTop + 10, { align: 'center', width: 505 })
     .text(emailText, 45, footerAddrTop + 20, { align: 'center', width: 505 })
     .text(webText, 45, footerAddrTop + 30, { align: 'center', width: 505 });
+
+  // Keep the official form and signature block together. Long notes flow on continuation pages.
+  if (notesNeedAppendix) {
+    doc.addPage();
+    doc.font('Times-Bold').fontSize(13).fillColor('#1D1414')
+      .text('Lampiran Catatan Pemeriksaan', { width: 505 });
+    doc.moveDown(0.5).font('Times-Roman').fontSize(10)
+      .text(`Nomor BAP: ${bap.bap_no || '-'}`, { width: 505 })
+      .text(`Unit: ${cleanObjectName}`, { width: 505 });
+    doc.moveDown().text(bapNotesText, { width: 505, lineGap: 3 });
+  }
 }
 
 export async function generateBapPdfBuffer(bapInput) {
@@ -3584,8 +3594,8 @@ export async function generateLhppPdfBuffer(data, options = {}) {
       }
       c.drawFooters();
 
-      // Lampiran SKP / izin dari contoh bidang (halaman penuh, tanpa footer)
-      for (const attachmentPath of getLhppSkpAppendixPaths(report.categoryCode)) {
+      // Lampiran SKP / izin: SKP PJK3 per bidang + SKP Ahli K3 dinamis (jika JPG/PNG tersedia)
+      for (const attachmentPath of getLhppSkpAppendixPaths(report.categoryCode, { expertSkpImagePath: data.expert_skp_file_path })) {
         doc.addPage({ size: report.pageSize, margins: { top: 0, right: 0, bottom: 0, left: 0 } });
         doc.image(attachmentPath, 0, 0, { fit: [doc.page.width, doc.page.height], align: 'center', valign: 'center' });
       }

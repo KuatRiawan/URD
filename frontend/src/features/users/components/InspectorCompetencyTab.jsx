@@ -669,6 +669,9 @@ export function InspectorCompetencyTab({ focusUserId = null, onClearFocus = null
                     className="hidden"
                   />
                 </label>
+                <p className="text-[10px] leading-snug text-[#6E6E73] dark:text-[#98989D]">
+                  Format JPG/PNG otomatis dilampirkan sebagai halaman SKP Ahli K3 pada dokumen LHPP (PDF &amp; Word).
+                </p>
               </div>
 
               <div className="rounded-xl border border-dashed border-black/[0.14] dark:border-white/[0.16] bg-[#F5F5F7]/60 dark:bg-white/[0.03] p-3 space-y-1">

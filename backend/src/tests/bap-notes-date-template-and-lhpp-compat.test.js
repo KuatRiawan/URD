@@ -4,9 +4,10 @@ import JSZip from 'jszip';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { app } from '../app.js';
-import { query } from '../database/pool.js';
+import { pool, query } from '../database/pool.js';
 import { generateBapPdfBuffer } from '../services/pdf-generator.js';
 import { generateBapDocxBuffer, generateLhppDocxBuffer } from '../services/docx-generator.js';
+import { fetchFullLhppContext } from '../modules/lhpp/routes.js';
 import { isDocxTemplateCompatibleWithUnit } from '../services/lhpp-template-service.js';
 
 async function extractPdfText(pdfBuffer) {
@@ -154,6 +155,13 @@ describe('BAP Notes, Editable Date, Official Template Alignment & LHPP Template 
     expect(getRes.body.bap.inspection_notes).toBe('Catatan lapangan wajib tersimpan dan tampil di BAP.');
     expect(getRes.body.bap.inspection_date).toBe('2026-12-22');
 
+    const pdf = await request(app)
+      .get(`/api/v1/bap/${bapId}/pdf`)
+      .set('Authorization', `Bearer ${inspectorToken}`)
+      .expect(200);
+    expect(await extractPdfText(pdf.body)).toContain('Catatan lapangan wajib tersimpan dan tampil di BAP.');
+
+
     // Clearing notes sets notes back to empty cleanly
     const clearRes = await request(app)
       .put(`/api/v1/bap/${bapId}/draft`)
@@ -223,6 +231,52 @@ describe('BAP Notes, Editable Date, Official Template Alignment & LHPP Template 
     const emptyNotePdf = await extractPdfText(await generateBapPdfBuffer({ ...sampleBap, notes: '' }));
     expect(emptyNotePdf).not.toContain('Berita acara disiapkan/ditandatangani di lapangan');
     expect(emptyNotePdf).not.toContain('Pemeriksaan dan pengujian telah dilaksanakan sesuai standar K3.');
+  });
+
+  it('keeps the end of a long Inspector note in the BAP PDF', async () => {
+    const pdf = await generateBapPdfBuffer({
+      bap_no: 'BAP-QA-001',
+      object_name: 'Overhead Crane',
+      notes: 'Catatan pemeriksaan lanjutan. '.repeat(105) + 'AKHIR CATATAN REGRESI'
+    });
+    expect(await extractPdfText(pdf)).toContain('AKHIR CATATAN REGRESI');
+  });
+
+  it('keeps the matching group template when exporting a crane report', async () => {
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      const {rows: [group]} = await db.query("SELECT id, domain_code FROM equipment_groups WHERE domain_code='PAPA' LIMIT 1");
+      await db.query('UPDATE test_objects SET equipment_group_id=$1 WHERE id=$2', [group.id, objectId]);
+      const {rows: [template]} = await db.query(
+        'INSERT INTO lhpp_templates(code,name,domain_code,equipment_group_id) VALUES ($1,$2,$3,$4) RETURNING id',
+        [tag, 'QA Crane Group', group.domain_code, group.id]
+      );
+      const {rows: [file]} = await db.query(
+        `INSERT INTO file_attachments(owner_type,owner_id,original_name,mime_type,size_bytes,storage_key)
+        VALUES ('LHPP_TEMPLATE_DOCX', $1, 'QA Crane.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 1, $2)
+        RETURNING id`,
+        [template.id, tag + '.docx']
+      );
+      const {rows: [version]} = await db.query(
+        `INSERT INTO lhpp_template_versions(template_id,version_number,version_code,title,docx_template_file_id)
+        VALUES ($1,1,'QA','QA Crane Group',$2) RETURNING id`,
+        [template.id, file.id]
+      );
+      await db.query('UPDATE lhpp_templates SET active_version_id=$1 WHERE id=$2',[version.id, template.id]);
+      const {rows: [report]} = await db.query(
+        'INSERT INTO lhpp_documents(inspection_id,template_version_id) VALUES ($1,$2) RETURNING id',
+        [inspectionId, version.id]
+      );
+      const templateKey = tag + '.docx';
+      expect((await fetchFullLhppContext(db, report.id)).template_docx_storage_key).toBe(templateKey);
+
+      await db.query('UPDATE lhpp_documents SET template_version_id=NULL WHERE id=$1', [report.id]);
+      expect((await fetchFullLhppContext(db, report.id)).template_docx_storage_key).toBe(templateKey);
+    } finally {
+      await db.query('ROLLBACK');
+      db.release();
+    }
   });
 
   it('prevents Forklift DOCX template from matching Overhead Crane and generates clean Overhead Crane LHPP DOCX', async () => {

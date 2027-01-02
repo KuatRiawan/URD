@@ -43,7 +43,7 @@ export function StepDataUmum({
     user_name: '',
     user_address: cleanFactualText(inspection.location_address),
     pic_name: cleanFactualText(inspection.contact_name),
-    install_location: cleanFactualText(inspection.install_location),
+    install_location: '',
     equipment_type: stripUnitOrderSuffix(
       inspection.equipment_subtype_name ||
       inspection.equipment_type_name ||

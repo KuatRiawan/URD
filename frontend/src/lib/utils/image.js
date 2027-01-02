@@ -60,3 +60,76 @@ export async function compressImage(file, { maxDimension = 1400, quality = 0.78 
     decoded?.cleanup?.();
   }
 }
+
+/**
+ * Memutar foto (mis. 90 derajat searah jarum jam) agar foto lapangan yang miring/terbalik
+ * tersimpan tegak secara permanen sebelum diunggah kembali ke server.
+ */
+export async function rotateImageFile(sourceBlobOrFile, degrees = 90, fileName = 'foto.jpg') {
+  if (!sourceBlobOrFile) return null;
+  const normalized = ((Number(degrees) % 360) + 360) % 360;
+  const rad = (normalized * Math.PI) / 180;
+  const swapSides = normalized === 90 || normalized === 270;
+
+  let decoded = null;
+  try {
+    decoded = await decodeImageSource(sourceBlobOrFile);
+    const canvas = document.createElement('canvas');
+    canvas.width = swapSides ? Math.max(1, decoded.height) : Math.max(1, decoded.width);
+    canvas.height = swapSides ? Math.max(1, decoded.width) : Math.max(1, decoded.height);
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(rad);
+    ctx.drawImage(decoded.source, -decoded.width / 2, -decoded.height / 2, decoded.width, decoded.height);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    if (!blob) return null;
+    const baseName = String(fileName || 'foto').replace(/\.[^.]+$/, '') || 'foto';
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+  } catch {
+    return null;
+  } finally {
+    decoded?.cleanup?.();
+  }
+}
+
+/**
+ * Memicu penyimpanan salinan foto yang baru diambil langsung dari kamera ke perangkat pengguna.
+ * Di Android Chrome biasanya tersimpan ke Downloads/Galeri; di iOS Safari tersimpan ke Files/Downloads.
+ * Dibungkus try/catch agar tidak pernah mengganggu proses unggah utama.
+ */
+export function saveCapturedFileToDevice(file) {
+  if (!file || typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return false;
+  }
+  try {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const extMatch = String(file.name || '').match(/\.([a-zA-Z0-9]+)$/);
+    const ext = extMatch ? extMatch[1].toLowerCase() : (file.type === 'image/png' ? 'png' : 'jpg');
+    const downloadName = `URD_Foto_${stamp}.${ext}`;
+
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = downloadName;
+    link.rel = 'noopener';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Abaikan jika sudah dilepas
+      }
+    }, 3000);
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
+  ArrowClockwise,
   ArrowCounterClockwise,
   ArrowDown,
   ArrowLeft,
@@ -9,6 +10,7 @@ import {
   Camera,
   Check,
   CircleNotch,
+  DownloadSimple,
   FolderOpen,
   FolderPlus,
   Image as ImageIcon,
@@ -20,6 +22,8 @@ import {
 } from '@phosphor-icons/react';
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { api } from '../../../lib/api/axios.js';
+import { rotateImageFile, saveCapturedFileToDevice } from '../../../lib/utils/image.js';
 
 export const StepDocumentation = forwardRef(function StepDocumentation({
   photos = [],
@@ -51,6 +55,8 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
   const [savingCaptionId, setSavingCaptionId] = useState('');
   const [enlargedPhoto, setEnlargedPhoto] = useState(null);
   const [replacingPhotoId, setReplacingPhotoId] = useState('');
+  const [rotatingPhotoId, setRotatingPhotoId] = useState('');
+  const [savingToDevice, setSavingToDevice] = useState(false);
 
   const targetCategoryRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -84,13 +90,69 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
     }
   };
 
-  const handleFilesSelected = async (e) => {
+  const handleFilesSelected = async (e, fromCamera = false) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length || !onUploadPhotosBatch) return;
+    if (fromCamera) {
+      files.forEach((f) => saveCapturedFileToDevice(f));
+    }
     const resolvedCategory = targetCategoryRef.current !== null ? targetCategoryRef.current : activeCategoryId;
     targetCategoryRef.current = null;
     await onUploadPhotosBatch(resolvedCategory || null, files);
+  };
+
+  const handleRotatePhoto = async (photo) => {
+    if (!photo?.id || !onReplacePhoto || !online || rotatingPhotoId) return;
+    setRotatingPhotoId(photo.id);
+    try {
+      const res = await api.get(`/dashboard/files/${photo.id}`, {
+        params: { v: photo.storageKey || photo.createdAt || undefined },
+        responseType: 'blob'
+      });
+      const blob = res.data;
+      const rotated = await rotateImageFile(blob, 90, photo.originalName || photo.original_name || `foto-${photo.id}.jpg`);
+      if (!rotated) return;
+      await onReplacePhoto(photo.id, rotated);
+      setEnlargedPhoto((prev) =>
+        prev && prev.id === photo.id
+          ? { ...prev, url: `/api/v1/dashboard/files/${photo.id}?v=${Date.now()}` }
+          : prev
+      );
+    } catch {
+      // Penanganan pesan error sudah dilakukan pada hook/interceptor
+    } finally {
+      setRotatingPhotoId('');
+    }
+  };
+
+  const handleSavePreviewToDevice = async (photoInfo) => {
+    if (!photoInfo?.url || savingToDevice) return;
+    setSavingToDevice(true);
+    try {
+      let blob = null;
+      if (photoInfo.id) {
+        const res = await api.get(`/dashboard/files/${photoInfo.id}`, { responseType: 'blob' });
+        blob = res.data;
+      } else {
+        const res = await fetch(photoInfo.url);
+        blob = await res.blob();
+      }
+      if (!blob) return;
+      const ext = blob.type === 'image/png' ? 'png' : 'jpg';
+      const file = new File([blob], `URD_${(photoInfo.caption || 'foto').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40)}.${ext}`, {
+        type: blob.type || 'image/jpeg'
+      });
+      if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: photoInfo.caption || 'Foto Dokumentasi URD' });
+        return;
+      }
+      saveCapturedFileToDevice(file);
+    } catch {
+      // User membatalkan Share Sheet atau unduhan gagal
+    } finally {
+      setSavingToDevice(false);
+    }
   };
 
   const handleReplaceSelected = async (e, photoId) => {
@@ -254,6 +316,8 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
     const captionVal =
       captionDrafts[ph.id] !== undefined ? captionDrafts[ph.id] : String(ph.caption || '');
     const isReplacing = replacingPhotoId === ph.id;
+    const isRotating = rotatingPhotoId === ph.id;
+    const isBusy = isReplacing || isRotating;
     const isSavingCap = savingCaptionId === ph.id;
     const capError = captionErrors[ph.id];
     const photoCatId = ph.docCategoryId ?? ph.doc_category_id ?? '';
@@ -270,6 +334,8 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
           type="button"
           onClick={() =>
             setEnlargedPhoto({
+              id: ph.id,
+              photo: ph,
               url: photoUrl,
               caption: captionVal || `Foto ${globalIdx + 1}`
             })
@@ -392,7 +458,18 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
                 />
                 <button
                   type="button"
-                  disabled={isReplacing || submitting || !online}
+                  disabled={isBusy || submitting || !online}
+                  onClick={() => handleRotatePhoto(ph)}
+                  title="Putar foto 90° searah jarum jam"
+                  aria-label={`Putar foto ${globalIdx + 1} 90 derajat`}
+                  className="min-h-11 px-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                >
+                  <ArrowClockwise size={13} className={isRotating ? 'animate-spin' : ''} />
+                  <span>{isRotating ? 'Memutar...' : 'Putar'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy || submitting || !online}
                   onClick={() => replaceInputRefs.current[ph.id]?.click()}
                   className="min-h-11 px-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
@@ -401,7 +478,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
                 </button>
                 <button
                   type="button"
-                  disabled={isReplacing || submitting || !online}
+                  disabled={isBusy || submitting || !online}
                   onClick={() => onDeletePhoto && onDeletePhoto(ph.id)}
                   className="min-h-11 px-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
@@ -432,7 +509,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
             capture="environment"
             ref={cameraInputRef}
             className="hidden"
-            onChange={handleFilesSelected}
+            onChange={(e) => handleFilesSelected(e, true)}
           />
           <input
             type="file"
@@ -440,7 +517,7 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
             multiple
             ref={galleryInputRef}
             className="hidden"
-            onChange={handleFilesSelected}
+            onChange={(e) => handleFilesSelected(e, false)}
           />
         </>
       )}
@@ -814,7 +891,35 @@ export const StepDocumentation = forwardRef(function StepDocumentation({
             alt={enlargedPhoto.caption}
             className="mx-auto max-h-[65dvh] max-w-full object-contain"
           />
-          <p className="mt-3 break-words text-sm">{enlargedPhoto.caption}</p>
+          <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p className="break-words text-sm text-slate-800 dark:text-slate-100">{enlargedPhoto.caption}</p>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!readOnly && enlargedPhoto.photo && onReplacePhoto && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={ArrowClockwise}
+                  disabled={!online || submitting || rotatingPhotoId === enlargedPhoto.id}
+                  loading={rotatingPhotoId === enlargedPhoto.id}
+                  onClick={() => handleRotatePhoto(enlargedPhoto.photo)}
+                >
+                  Putar 90°
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={DownloadSimple}
+                disabled={savingToDevice}
+                loading={savingToDevice}
+                onClick={() => handleSavePreviewToDevice(enlargedPhoto)}
+              >
+                Simpan ke HP
+              </Button>
+            </div>
+          </div>
         </Modal>
       )}
     </div>

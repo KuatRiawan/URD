@@ -12,6 +12,7 @@ import {
 import { Modal } from '../../../components/ui/Modal.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { formatDateTime } from '../../../lib/utils/format.js';
+import { saveCapturedFileToDevice } from '../../../lib/utils/image.js';
 
 const LHPP_SECTION_TAGS = [
   { tag: '[3.1 Foto Unit]', label: 'Foto Unit' },
@@ -277,7 +278,11 @@ export function LhppPhotosSection({
                   accept="image/jpeg,image/png,image/webp"
                   capture="environment"
                   className="hidden"
-                  onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    if (file) saveCapturedFileToDevice(file);
+                    setPhotoFile(file);
+                  }}
                 />
               </label>
               <label className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-9.5 px-3 rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white dark:bg-[#1C1F2B] text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap">

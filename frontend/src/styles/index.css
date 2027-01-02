@@ -643,7 +643,15 @@ html.dark .urd-skeleton {
   padding-left: 14px;
   padding-right: 14px;
 }
-/* Jaga ukuran font input konsisten dengan skala UI mobile (13px). */
+/* Jaga ukuran font input minimal 16px di mobile agar iOS Safari tidak auto-zoom saat mengisi form. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="range"], [type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 @media (max-width: 639px) {
   .urd-button:not([data-compact-chip]) {
     min-height: 44px;
@@ -655,7 +663,7 @@ html.dark .urd-skeleton {
     min-height: 44px;
     min-width: 0;
     max-width: 100%;
-    font-size: 13px;
+    font-size: 16px;
     line-height: 1.35;
   }
 

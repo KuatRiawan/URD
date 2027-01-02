@@ -62,6 +62,7 @@ export function StepPoIdentity({ createForm, setCreateForm }) {
             onChange={(e) => setCreateForm((prev) => ({ ...prev, inspectionTypeCode: e.target.value }))}
             className="w-full h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs text-slate-900 dark:text-slate-100 cursor-pointer focus:outline-hidden focus:ring-1 focus:ring-slate-400"
           >
+            <option value="">Pilih jenis pemeriksaan...</option>
             {INSPECTION_TYPE_OPTIONS.map(({ value, label }) => (
               <option key={value} value={value}>{label}</option>
             ))}

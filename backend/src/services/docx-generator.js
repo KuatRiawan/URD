@@ -1506,7 +1506,7 @@ function buildForkliftDocxDocument(data, report, companyProfile) {
   // ===========================================================================
   // LAMPIRAN SKP KEMNAKER RI
   // ===========================================================================
-  contentChildren.push(...buildSkpAppendix('PAA'));
+  contentChildren.push(...buildSkpAppendix('PAA', { expertSkpImagePath: data.expert_skp_file_path }));
 
   return new Document({
     styles: {

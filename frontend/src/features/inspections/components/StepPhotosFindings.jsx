@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { saveCapturedFileToDevice } from '../../../lib/utils/image.js';
 import {
   ArrowsClockwise,
   Camera,
@@ -99,9 +100,12 @@ export function StepPhotosFindings({
   const galleryInputRefs = useRef({});
   const replaceInputRefs = useRef({});
 
-  const handleTriggerUpload = async (e, category) => {
+  const handleTriggerUpload = async (e, category, fromCamera = false) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
+    if (fromCamera) {
+      files.forEach((f) => saveCapturedFileToDevice(f));
+    }
     setUploadingCategory(category.key);
     try {
       for (const f of files) {
@@ -218,7 +222,7 @@ export function StepPhotosFindings({
                       capture="environment"
                       ref={(el) => (cameraInputRefs.current[cat.key] = el)}
                       className="hidden"
-                      onChange={(e) => handleTriggerUpload(e, cat)}
+                      onChange={(e) => handleTriggerUpload(e, cat, true)}
                     />
                     <input
                       type="file"
@@ -226,7 +230,7 @@ export function StepPhotosFindings({
                       multiple
                       ref={(el) => (galleryInputRefs.current[cat.key] = el)}
                       className="hidden"
-                      onChange={(e) => handleTriggerUpload(e, cat)}
+                      onChange={(e) => handleTriggerUpload(e, cat, false)}
                     />
 
                     <Button

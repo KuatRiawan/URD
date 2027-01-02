@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { saveCapturedFileToDevice } from '../../../lib/utils/image.js';
 import {
   Camera,
   CheckCircle,
@@ -184,7 +185,10 @@ function ItemInput({ item, row, readOnly, onChange, onUploadPhoto, uploading, ph
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
-                if (file) onUploadPhoto(item, file);
+                if (file) {
+                  saveCapturedFileToDevice(file);
+                  onUploadPhoto(item, file);
+                }
               }}
             />
           </label>

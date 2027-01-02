@@ -695,7 +695,7 @@ export function buildEquipmentDocxDocument(
 
   // BAB VIII. DOKUMENTASI (Dinamis sesuai Tab Dokumentasi Inspector)
   const bab8Children = buildBab8DynamicDocumentation(data, { resolveAttachmentBuffer });
-  contentChildren.push(...bab8Children, ...buildSkpAppendix(report.categoryCode));
+  contentChildren.push(...bab8Children, ...buildSkpAppendix(report.categoryCode, { expertSkpImagePath: data.expert_skp_file_path }));
 
   return new Document({
     styles: {

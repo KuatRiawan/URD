@@ -102,12 +102,16 @@ function SearchableRegionCombobox({
         />
         <input
           id={id}
+          name={`region-search-${id}`}
           type="text"
           role="combobox"
           aria-expanded={open}
           aria-controls={listboxId}
           aria-autocomplete="list"
-          autoComplete="off"
+          autoComplete="new-password"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
           disabled={disabled}
           required={required && !value}
           value={open ? query : selectedOption ? selectedOption.name : query}
